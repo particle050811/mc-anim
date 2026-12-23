@@ -6,6 +6,7 @@ import { faceTrack } from '../../角色/酒狐表情.ts';
 import type { FoxMoment } from '../../角色/酒狐飘动.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
+import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
 import { clash } from './戏/交手.ts';
@@ -106,7 +107,7 @@ export const windAt = (t: number): V3 => actAt(t).wind?.(t) ?? [-0.8, 0.5 + 0.3 
 export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
-export const marks = all((a) => a.marks);
+export const marks = [...all((a) => a.marks), ...pillarMarks(pillars)];
 /** 每一刻现算的特效：各段自己决定几时有，所以全问一遍（一段的余波可以拖进下一段） */
 export const ribbonsAt = (t: number) => acts.flatMap((a) => a.ribbons?.(t) ?? []);
 export const glowsAt = (t: number) => acts.flatMap((a) => a.glows?.(t) ?? []);

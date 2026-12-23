@@ -12,6 +12,7 @@ import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { JIUHU } from '@库/角色/九胡.tsx';
 import { PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
+import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { moodAt } from '../../场/1-教堂前/光色.ts';
@@ -20,16 +21,22 @@ import { foxPoses } from '../../角色/酒狐姿势.ts';
 import { InfinityBlade } from '../../物品/无尽拔刀剑.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { foxBladeScale } from '../../物品/双刀/握刀.tsx';
+import { GroundMarks } from '../../特效/地痕.tsx';
+import { PetalField } from '../../特效/花瓣.tsx';
 import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
-import { views } from './视图.ts';
+import { petalSec, views } from './视图.ts';
 
 const Exposure: React.FC = () => {
   useThree().gl.toneMappingExposure = fieldExposure;
   return null;
 };
 
+/** 正门的门扇收起来，跟片子里一样 */
+const doorHide = [[41.9, -75.1, 9.05, 45.1, -73.9, 12.2]];
+/** 每个视图各有一阵固定的风；函数要稳定，花瓣按它累加漂了多远 */
+const winds = views.map((v) => (v.wind ? () => [...v.wind!] as V3 : undefined));
 const picture: React.FC = () => {
-  const v = useCheckView(views), sec = useCurrentSec(), mood = moodAt((v.when ?? 3) + (sec % 1));
+  const v = useCheckView(views), sec = useCurrentSec(), mood = moodAt((v.when ?? 3) + (sec % 1)), petal = petalSec + (sec % 1), cut = (v.slash ?? -1) >= cutAtSec;
   const actors = [...(v.fox ? [{ at: [...v.fox.at] as V3 }] : []), ...(v.her ? [{ at: [...v.her.at] as V3, black: true }] : [])];
   return (
     <AbsoluteFill>
@@ -39,8 +46,11 @@ const picture: React.FC = () => {
         <Exposure />
         <ScreenAo />
         <ZUp>
-          <ChurchField cut={(v.slash ?? -1) >= cutAtSec} />
-          <PinkChurch />
+          <ChurchField cut={cut} />
+          <PinkChurch hide={doorHide} />
+          <ChurchLamps />
+          <PetalField sec={petal} gusts={v.gusts ?? []} marks={v.marks} wind={winds[views.indexOf(v)]} pile={v.pile} cut={cut} />
+          <GroundMarks items={v.marks ?? []} sec={petal} />
           {v.fox && <FightingFox loc={[...v.fox.at] as V3} yaw={v.fox.yaw} pose={foxPoses.guard} />}
           {v.her && <GirlYaBoLun pose={{ loc: [...v.her.at], yaw: v.her.yaw }} sec={sec} holdWand />}
           {actors.length > 0 && <ActorLights {...mood} rig={{ pos: [...v.eye] as V3, tgt: [...v.target] as V3, lens: fovToLens(v.fov, 16 / 9) }} actors={actors} />}

@@ -34,6 +34,7 @@ import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
+import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
@@ -65,7 +66,9 @@ import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-�
 import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
-const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
+const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) })), stillMarks = marks.map((m) => ({ ...m, sec: spellSec(m.sec) }));
+/** 花瓣那只钟停过一会儿，往后比场里的秒慢这么多；问风的时候换回来 */
+const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -149,10 +152,10 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
+          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} />{!inChurch && <ChurchLamps />}</>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <PetalField sec={still} gusts={stillGusts} />
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} cut={cut} /></group>
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
               <Monolith sec={t} split={splitAt(t)} />
