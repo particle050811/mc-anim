@@ -4,28 +4,47 @@ import * as THREE from 'three';
 import { mulberry32 } from '@engine/core/数学.ts';
 import { boneGeometry } from '@engine/model/基岩骨骼.ts';
 import type { BedrockBone, BedrockCube, BedrockModel } from '@engine/model/基岩模型.tsx';
+import { boneMatrixTable } from '@engine/model/连续弯曲.ts';
 
 type Shape = Omit<BedrockModel, 'texture'>;
 /** 护甲贴图 apostle_aura 的宽高（像素） */
 export const weaveSize = [64, 128] as const;
 /** 罩这些骨骼和它们的子孙：躯干、胸、披风和身前长带、两臂连袖、两腿连靴、袍子。帽子见 hatShell。脸和头发不罩，哈欠、呲牙都靠脸；光环、手里的杖原版也不罩 */
 const worn = new Set(['UpperBody2', 'pifeng', 'Breast', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg', 'Skirt']);
+/** 手也不罩：前臂骨骼里往下伸得最长的那块是手，其余是袖子。呲牙那镜两手贴着脸，手上有纹就看不出是手（主 Agent 12-23 看样定） */
+const isHand = (b: BedrockBone, c: BedrockCube) => b.name.endsWith('ForeArm') && c.origin[1] === Math.min(...b.cubes!.map((x) => x.origin[1]));
 /** 往外鼓几个模型像素：贴着皮肤画会和衣服抢深度 */
 const inflate = 0.3;
-/** 薄板的边不画：不到 1.2 像素宽的面上只剩碎点。成对的面一起少，方盒中心不变，弯曲链的轴不会偏 */
+/** 壳自己也有好些块落在同一个平面上（领口横条和 V 领、袖口里侧、袍子侧片），会互相抢深度，花成一片网点：后放的那块一档一档再往外鼓这么多，直到和谁都不共面 */
+const apart = 0.03;
+/** 薄板的边不画：不到 1.2 像素宽的面上只剩碎点。量的是方盒自己缩完以后的厚度，披风和胸前的带子名义上 2.5、缩掉 1 只剩 0.5。成对的面一起少，方盒中心不变，弯曲链的轴不会偏 */
 const thin = 1.2;
 
-const project = (c: BedrockCube): BedrockCube => {
-  const [ox, oy, oz] = c.origin, [sx, sy, sz] = c.size, top = -(oy + sy), uv: Exclude<BedrockCube['uv'], [number, number]> = {};
-  const face = (name: keyof typeof uv, u: number, v: number, w: number, h: number) => { if (Math.min(w, h) >= thin) uv[name] = { uv: [u, v], uv_size: [w, h] }; };
+/** 方盒往外鼓 out，贴图跟着鼓出去的边一起铺，不拉宽：同一个平面上前后两节的纹才接得上 */
+const project = (c: BedrockCube, out: number): BedrockCube => {
+  const [ox, oy, oz] = c.origin, [sx, sy, sz] = c.size, top = -(oy + sy), own = c.inflate ?? 0, e = own + out, uv: Exclude<BedrockCube['uv'], [number, number]> = {};
+  const face = (name: keyof typeof uv, u: number, v: number, w: number, h: number) => { if (Math.min(w, h) + 2 * own >= thin) uv[name] = { uv: [u - e, v - e], uv_size: [w + 2 * e, h + 2 * e] }; };
   face('north', ox, top, sx, sy);
   face('south', -(ox + sx), top, sx, sy);
   face('east', -(oz + sz), top, sz, sy);
   face('west', oz, top, sz, sy);
   face('up', ox, -(oz + sz), sx, sz);
   face('down', ox, oz, sx, sz);
-  return { ...c, uv, inflate: (c.inflate ?? 0) + inflate };
+  return { ...c, uv, inflate: e };
 };
+
+/** 静止姿势里的一个面 */
+type Side = { plane: THREE.Plane; box: THREE.Box3; corners: THREE.Vector3[] };
+const sidesOf = (bone: BedrockBone, cube: BedrockCube, place: THREE.Matrix4): Side[] => {
+  const p = boneGeometry({ ...bone, cubes: [cube] }, ...weaveSize)?.getAttribute('position');
+  return Array.from({ length: (p?.count ?? 0) / 4 }, (_, i) => {
+    const corners = [0, 1, 2, 3].map((k) => new THREE.Vector3().fromBufferAttribute(p!, 4 * i + k).applyMatrix4(place));
+    return { plane: new THREE.Plane().setFromCoplanarPoints(corners[0]!, corners[1]!, corners[2]!), box: new THREE.Box3().setFromPoints(corners).expandByScalar(apart / 2), corners };
+  });
+};
+/** 两个面共面又叠着。四角都重合的不算：袍子侧片有三份原样叠着，纹也一样，谁盖谁都看不出 */
+const clash = (a: Side, b: Side) => Math.abs(a.plane.normal.dot(b.plane.normal)) > 0.9995 && a.box.intersectsBox(b.box) && b.corners.every((p) => Math.abs(a.plane.distanceToPoint(p)) < 0.9 * apart)
+  && !b.corners.every((p, k) => p.distanceTo(a.corners[k]!) < 1e-3);
 
 /** 从她的模型做出壳。弯曲链和几何都按模型对象缓存，所以只在模块里做一次 */
 export const armorModel = (source: Shape): Shape => {
@@ -34,7 +53,21 @@ export const armorModel = (source: Shape): Shape => {
     for (let b: BedrockBone | undefined = bone; b; b = byName.get(b.parent ?? '')) if (worn.has(b.name)) return !bone.name.startsWith('ysmGlow');
     return false;
   };
-  return { texW: weaveSize[0], texH: weaveSize[1], bones: source.bones.map((b) => (b.cubes && covered(b) ? { ...b, cubes: b.cubes.map(project) } : { ...b, cubes: undefined, quads: undefined })) };
+  const placed: Side[] = [];
+  const cover = (bone: BedrockBone, cube: BedrockCube, place: THREE.Matrix4): BedrockCube => {
+    for (let out = inflate; ; out += apart) {
+      const shell = project(cube, out), sides = sidesOf(bone, shell, place);
+      if (sides.some((s) => placed.some((p) => clash(p, s)))) continue;
+      placed.push(...sides);
+      return shell;
+    }
+  };
+  const bones = source.bones.map((b): BedrockBone => {
+    if (!b.cubes || !covered(b)) return { ...b, cubes: undefined, quads: undefined };
+    const place = boneMatrixTable(source.bones, [b.name])(b.name);
+    return { ...b, cubes: b.cubes.filter((c) => !isHand(b, c)).map((c) => cover(b, c, place)) };
+  });
+  return { texW: weaveSize[0], texH: weaveSize[1], bones };
 };
 
 /** 帽子的骨骼，和它的轴心（模型文件里的坐标，X 已取负） */
