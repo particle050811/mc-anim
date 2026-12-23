@@ -1,60 +1,23 @@
-// 带颜色的刀迹：刀扫过的面，靠刀尖那边亮、往刀根和往后褪掉，外沿一道近白的亮边。形状取自 库/特效/夜幕刀光 的 trailEdges（真实刀位连成的面）。
-// 库里的 BladeTrail 颜色写死灰、靠泛光；这部片双刀一紫一蓝，要各画各的颜色，所以另写材质。
-import React, { useEffect, useMemo } from 'react';
-import * as THREE from 'three';
-import { trailEdges, type BladePos } from '@库/特效/夜幕刀光/刀光拖尾.tsx';
+// 带颜色的刀迹：刀真扫过的那片面，刀尖那条边近白、锋利，往刀根和往后散成一缕缕，用流光带的刀光质感画。
+// 库里的 BladeTrail 颜色写死灰、靠泛光；这部片双刀一紫一蓝，要各画各的颜色。挥完以后这片面留在原地，从尾巴往刀那头烧掉（库里那份是缩成刀边上一小块）。
+import React from 'react';
+import { clamp01, lerp, lerpV } from '@engine/core/数学.ts';
+import { hexRgb } from '@库/特效/命中火花状态.ts';
+import type { BladePos } from '@库/特效/夜幕刀光/刀光拖尾.tsx';
+import { vLen, vScale, vSub } from '@库/特效/向量.ts';
+import { StreamRibbons } from './流光.tsx';
+import type { Ribbon } from './流光项.ts';
 
-const material = () =>
-  new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color('#ffffff') }, gain: { value: 1 } },
-    vertexShader: `#include <common>
-#include <logdepthbuf_pars_vertex>
-attribute vec2 aUv; varying vec2 vUv;
-void main() { vUv = aUv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-#include <logdepthbuf_vertex>
-}`,
-    // u 沿时间（1 = 刀现在的位置），v 沿刀身（0 = 刀尖、1 = 刀根）
-    fragmentShader: `#include <common>
-#include <logdepthbuf_pars_fragment>
-uniform vec3 tint; uniform float gain; varying vec2 vUv;
-void main() {
-#include <logdepthbuf_fragment>
-  float age = pow(vUv.x, 1.6), body = age * pow(1.0 - vUv.y, 1.5), edge = age * smoothstep(0.16, 0.0, vUv.y);
-  vec3 c = tint * body * 1.15 + mix(tint, vec3(1.0), 0.75) * edge * 1.25;
-  gl_FragColor = vec4(c * gain, 1.0);
-}`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
+export type BladeSweep = { bladeAt: (sec: number) => BladePos; /** 从几秒挥到几秒 */ from: number; to: number; sec: number; color: string; /** 一直挥着不停的（to − from 超过 0.4 秒）身后留多久的面；短的一刀整刀都留着 */ visibleSec?: number; /** 挥完再烧多久 */ fadeSec?: number; gain?: number };
+/** 扫过的面靠刀根那几成不画、刀尖外头多画一点：看着是刀光，不是一片玻璃 */
+const inner = 0.2, outer = 1.12, samples = 26;
+export const trailRibbon = ({ bladeAt, from, to, sec, color, visibleSec = 0.13, fadeSec = 0.2, gain = 1 }: BladeSweep): Ribbon[] => {
+  const newest = Math.min(sec, to), oldest = to - from <= 0.4 ? from : Math.max(from, newest - visibleSec), burn = clamp01((sec - to) / fadeSec);
+  if (newest - oldest < 1e-3 || burn >= 1) return [];
+  const body = hexRgb(color), rows = Array.from({ length: samples + 1 }, (_, i) => {
+    const u = i / samples, { root, tip } = bladeAt(lerp(oldest, newest, u)), along = vSub(tip, root), wide = (outer - inner) * Math.min(1, u / 0.5) ** 0.7;
+    return { mid: lerpV(root, tip, outer - wide / 2), along, half: (vLen(along) * wide) / 2 };
   });
-
-export const ColorTrail: React.FC<{ bladeAt: (sec: number) => BladePos; from: number; to: number; sec: number; color: string; visibleSec?: number; fadeSec?: number; gain?: number }> = ({ bladeAt, from, to, sec, color, visibleSec = 0.13, fadeSec = 0.14, gain = 1 }) => {
-  const mesh = useMemo(() => {
-    const m = new THREE.Mesh(new THREE.BufferGeometry(), material());
-    m.frustumCulled = false;
-    m.renderOrder = 22;
-    return m;
-  }, []);
-  useEffect(() => () => (mesh.material as THREE.Material).dispose(), [mesh]);
-  const trail = trailEdges(bladeAt, from, to, sec, visibleSec, fadeSec);
-  const geometry = useMemo(() => {
-    if (!trail) return null;
-    const pos: number[] = [], uv: number[] = [], index: number[] = [];
-    trail.edges.forEach((e, i) => {
-      pos.push(...e.root, ...e.tip);
-      uv.push(e.u, 1, e.u, 0);
-      if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i);
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    return g;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sec, from, to]);
-  useEffect(() => () => geometry?.dispose(), [geometry]);
-  if (!geometry || !trail) return null;
-  mesh.geometry = geometry;
-  const u = (mesh.material as THREE.ShaderMaterial).uniforms;
-  (u.tint!.value as THREE.Color).setStyle(color, THREE.LinearSRGBColorSpace);
-  u.gain!.value = trail.fading * gain;
-  return <primitive object={mesh} />;
+  return [{ path: rows.map((r) => r.mid), spread: rows.map((r) => r.along), width: rows.map((r) => r.half), look: 'blade', core: lerpV(body, [1, 1, 1], 0.88), body, edge: vScale(body, 0.6), alpha: Math.min(1, (1 - burn ** 2) * gain), burn: 0.95 * burn, seed: Math.round(from * 60), flow: 9 }];
 };
+export const ColorTrail: React.FC<BladeSweep> = (props) => <StreamRibbons items={trailRibbon(props)} sec={props.sec} />;
