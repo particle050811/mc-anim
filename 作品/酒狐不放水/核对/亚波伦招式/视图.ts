@@ -23,10 +23,11 @@ const notes: Record<HerPoseName, string> = {
   thrustWind: '杖当枪刺·预备', thrustEnd: '杖当枪刺·送出', backhandWind: '反抡·预备', backhandEnd: '反抡·收势', riseWind: '上挑·预备', riseEnd: '上挑·收势',
   callHigh: '双手举杖引雷', castWind: '叉腰挥法术·扬', castEnd: '叉腰挥法术·挥', dropWind: '半空踩下·收腿', dropEnd: '半空踩下·跺', skid: '被震退往后滑',
   stagger: '打空了趔趄', catch: '左手接住', crush: '攥住捏碎', startle: '惊住，蛛腿炸开', pinBlade: '杖尖点住刀', brim: '捏帽檐', nails: '看指甲', yawn: '打哈欠', hairFlip: '撩头发',
+  handOver: '把杖递给蛛腿', handedOver: '蛛腿捏住了，手还没松', cheeks: '两手指着腮（杖在蛛腿上）',
 };
 const faceNotes: Record<HerFace, string> = {
   calm: '平时', closed: '闭眼', down: '往下瞥', side: '斜眼看（往她左边）', sideR: '斜眼看（往她右边）', bored: '半睁着，懒得理',
-  smirk: '笑一下', glare: '眯眼盯着', yawn: '打哈欠', hurt: '挨了一下', strain: '咬牙硬顶', shock: '惊讶（第一次变脸）',
+  smirk: '笑一下', glare: '眯眼盯着', yawn: '打哈欠', hurt: '挨了一下', strain: '咬牙硬顶', grin: '呲牙', shock: '惊讶（第一次变脸）',
 };
 const pages = <T,>(items: readonly T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, p) => items.slice(p * size, (p + 1) * size));
 const moves = pages(Object.keys(notes) as HerPoseName[], 6).map((names, p): View => ({
@@ -45,7 +46,7 @@ const strip = (name: string, keys: readonly HerKey[], from: number, to: number, 
 /** 小动作带着表情，近一点看 */
 const acted = (name: string, { moves: keys, faces: looks }: { moves: readonly HerKey[]; faces: readonly HerFaceKey[] }, from: number, to: number, yaw = 166) => sheet(name, near, from, to, (t) => ({ keys, yaw, face: herFaceAt(looks)(t) }));
 const seq = (...keys: [number, HerKey['pose'], HerKey['ease']?][]): HerKey[] => keys.map(([t, pose, ease]) => ({ t, pose, ease }));
-const gestures: Record<HerGestureName, string> = { dust: '掸肩', yawnDust: '打着哈欠掸袖子', brim: '整帽檐', nails: '看指甲', yawn: '打哈欠', hairFlip: '撩头发', doze: '打瞌睡', shrug: '摊手' };
+const gestures: Record<HerGestureName, string> = { dust: '掸肩', yawnDust: '打着哈欠掸袖子', brim: '整帽檐', nails: '看指甲', yawn: '打哈欠', hairFlip: '撩头发', doze: '打瞌睡', shrug: '摊手', grin: '呲牙，杖交给蛛腿' };
 const spinning = (plane: 'side' | 'front') => { const f = twirl(0.2, 0.9, 2, plane); return seq([0, 'free'], [0.2, f, 'out'], [0.9, f], [1.2, 'free']); };
 export const views: readonly View[] = [
   ...moves, ...faces,

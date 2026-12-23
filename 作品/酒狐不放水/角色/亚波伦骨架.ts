@@ -38,8 +38,8 @@ const frame = (along: V3, side: V3): Mat3 => { const u = vNorm(along), w = vNorm
 
 // ── 上身、手臂、杖 ──
 export type Side = 'R' | 'L';
-/** 上身绕着转的那一点 */
-const waist: V3 = [0, 20.65, 0];
+/** 上身、头绕着转的那一点 */
+const waist: V3 = [0, 20.65, 0], neck: V3 = [0, 33.05, 0];
 const armOf = {
   R: { shoulder: [3.4, 31.025, 0], upper: [0.725, -5.95, 0.025], hand: [-0.08, -5.78, 0.5], rest: [0, 0, 18], bones: ['RightArm', 'RightForeArm'] },
   L: { shoulder: [-3.4, 31.025, 0], upper: [-0.725, -5.95, 0.025], hand: [0.08, -5.78, 0.5], rest: [0, 0, -18], bones: ['LeftArm', 'LeftForeArm'] },
@@ -51,6 +51,9 @@ export const torsoOf = (bones: Bones): Mat3 => boneMatrix(bones.UpBody?.rot);
 const intoTorso = (p: V3, torso: Mat3): V3 => vAdd(waist, mulMat3Vec(transpose(torso), vSub(toPixel(p), waist)));
 const outOfTorso = (p: V3, torso: Mat3): V3 => toBody(vAdd(waist, mulMat3Vec(torso, vSub(p, waist))));
 const dirIntoTorso = (d: V3, torso: Mat3): V3 => mulMat3Vec(transpose(torso), toPixel(d));
+
+/** 脸上一点在身体坐标里哪儿：p 从脖子根量，照脸自己的方向往右、往前、往上几格；face 是脸的朝向（身体坐标） */
+export const onFace = (torso: Mat3, face: Mat3, p: V3): V3 => vAdd(outOfTorso(neck, torso), toBody(mulMat3Vec(face, toPixel(p))));
 
 /** 让一只手的手心够到 target（上身像素坐标），肘往 pole 那边拐。够不到就伸直指着它 */
 const reachIn = (side: Side, target: V3, pole: V3): Record<string, BonePose> => {
@@ -83,7 +86,7 @@ export const reachTo = (side: Side, { torso, at, pole }: ArmGoal) => reachIn(sid
 /** 右手握着杖，杖尖朝 axis */
 export const wristTo = (bones: Bones, axis: V3): Record<string, BonePose> => ({ RightHand: { rot: wristFor(handIn('R', bones).fore, dirIntoTorso(axis, torsoOf(bones))) } });
 
-/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少 */
+/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少；carry 杖交给蛛腿拿着：[握点 x、y、z, 杖尖朝哪 x、y、z, 交出去几成]（上身像素坐标）；point 伸着的食指：[指尖停在哪 x、y、z, 伸出几成]，右手四个数、左手四个数（上身像素坐标） */
 export const slideOf = (bones: Bones) => bones.slide?.pos?.[0] ?? 0;
 /** 左手也攥着杖的，两个姿势之间过渡时手不能离开杖：按这一刻杖在哪重新够一次 */
 export const keepHold = (bones: Bones): Bones => {
@@ -94,12 +97,22 @@ export const keepHold = (bones: Bones): Bones => {
   if (grip >= 1) return { ...bones, ...solved };
   return { ...bones, ...Object.fromEntries(Object.entries(solved).map(([name, p]) => [name, { rot: mixRot(bones[name]?.rot ?? zero, p.rot!, grip, restOf[name]) }])) };
 };
-export type WandLine = { /** 右手心 */ hand: V3; /** 杖尖 */ tip: V3; /** 杖尾 */ tail: V3; /** 从杖尾指向杖尖 */ axis: V3; /** 左手心 */ left: V3 };
+/** 杖不在手里、由蛛腿拿着：握点在哪、杖尖朝哪（身体坐标）。交接时两头之间慢慢过去 */
+export const carryAt = (torso: Mat3, grip: V3, axis: V3): Bones => ({ carry: { pos: [...intoTorso(grip, torso), ...vNorm(dirIntoTorso(axis, torso)), 1] } });
+/** 伸出食指，指尖停在哪（身体坐标） */
+export const pointAt = (torso: Mat3, tips: Partial<Record<Side, V3>>): Bones => ({ point: { pos: (['R', 'L'] as const).flatMap((side) => (tips[side] ? [...intoTorso(tips[side], torso), 1] : [...intoTorso([side === 'R' ? 0.3 : -0.3, 0.3, 1.2], torso), 0])) } });
+/** 伸着的食指从手心到指尖（以腰为原点的上身像素坐标，就是 UpBody 骨骼自己的坐标），伸出几成 */
+export const pointing = (bones: Bones): { from: V3; to: V3; out: number }[] => (['R', 'L'] as const).flatMap((side, i) => {
+  const [x, y, z, out = 0] = bones.point?.pos?.slice(i * 4, i * 4 + 4) ?? [];
+  return out > 0.02 ? [{ from: vSub(handIn(side, bones).at, waist), to: vSub([x!, y!, z!], waist), out }] : [];
+});
+export type WandLine = { /** 右手心 */ hand: V3; /** 杖上的握点：在手里就是右手心，蛛腿拿着就是蛛腿捏着的地方 */ grip: V3; /** 杖尖 */ tip: V3; /** 杖尾 */ tail: V3; /** 从杖尾指向杖尖 */ axis: V3; /** 左手心 */ left: V3 };
 /** 这一套骨骼下杖和手在哪（身体坐标）。纯模块里定打中点用；画面里要准的用 她的演出.ts 的 wandAt */
 export const wandLine = (bones: Bones): WandLine => {
   const torso = torsoOf(bones), { fore, at } = handIn('R', bones), hand = outOfTorso(at, torso), reach = wandReach(slideOf(bones));
-  const axis = vNorm(toBody(mulMat3Vec(torso, mulMat3Vec(mulMat3(fore, boneMatrix(bones.RightHand?.rot)), [0, 0, -1]))));
-  return { hand, axis, tip: vAddScaled(hand, axis, reach.tip), tail: vAddScaled(hand, axis, -reach.tail), left: outOfTorso(handIn('L', bones).at, torso) };
+  const inHand = vNorm(toBody(mulMat3Vec(torso, mulMat3Vec(mulMat3(fore, boneMatrix(bones.RightHand?.rot)), [0, 0, -1])))), [x, y, z, ax, ay, az, away = 0] = bones.carry?.pos ?? [];
+  const grip = away > 0 ? lerpV(hand, outOfTorso([x!, y!, z!], torso), away) : hand, axis = away > 0 ? slerpDir(inHand, vNorm(toBody(mulMat3Vec(torso, [ax!, ay!, az!]))), away) : inHand;
+  return { hand, grip, axis, tip: vAddScaled(grip, axis, reach.tip), tail: vAddScaled(grip, axis, -reach.tail), left: outOfTorso(handIn('L', bones).at, torso) };
 };
 
 /** 肘这一刻往哪边拐（身体坐标的方向），挪手的时候照着它 */
