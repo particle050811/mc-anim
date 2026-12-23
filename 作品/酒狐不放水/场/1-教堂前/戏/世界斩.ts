@@ -1,4 +1,4 @@
-// 7 世界斩（第 33～41 小节）：重拍上出刀，第 2 帧一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第 2 拍整个维度从中间劈成两半往两边漂，断面全是星空。
+// 7 世界斩（第 33～41 小节）：重拍上出刀，刀撩到一半，一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第 2 拍整个维度从中间劈成两半往两边漂，断面全是星空。
 // 之后酒狐收刀、往裂口里看一眼：只有碎了的光环漂着；过很久，星空一格格褪掉，露出被劈开的方块。裂口不合上。纯数据、纯函数；画面在 世界斩-画面.tsx 和 ../劈开/。
 // 几镜共用一根竖线：出刀时在她身后、穿过亚波伦时在正中、裂开时从它往两边张，镜头都放在刀口那个面上。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -20,8 +20,8 @@ const [px, py] = perch, sx = slashSpot[0];
 // ── 时刻 ──
 /** 出刀的那一刻：重拍 */
 export const slashAt = toCut.t;
-/** 白线从天到地：重拍后第 2 帧，一帧就全在 */
-export const lineAt = slashAt + 0.03;
+/** 白线从天到地：重拍后第 3 帧，刀正撩过半路，一帧就全在 */
+export const lineAt = slashAt + 0.045;
 /** 世界裂开的那一下：第二拍。在这以前安静，响的都从这里起 */
 export const openAt = b(33, 2);
 /** 光从线上漫出来把她盖住；她在光最宽的那一刻没了，光再收回成一条线 */
@@ -146,13 +146,14 @@ export const worldCut: Act = {
   fox: {
     at: foxAt,
     poses: [
-      key(slashAt, coiled), key(slashAt + 0.018, drawn, 'in'), key(slashAt + 0.036, rising, 'linear'), key(slashAt + 0.058, skyward, 'linear'), key(slashAt + 0.14, poised, 'inOut'), key(b(33, 2.2), poised), key(b(33, 3.4), after),
+      // 五帧从身后抽到头顶：再快就只看见结果，看不见刀走过来
+      key(slashAt, coiled), key(slashAt + 0.036, drawn, 'in'), key(slashAt + 0.066, rising, 'linear'), key(slashAt + 0.092, skyward, 'linear'), key(slashAt + 0.2, poised, 'inOut'), key(b(33, 2.2), poised), key(b(33, 3.4), after),
       key(b(35, 2), after), key(b(36) - 0.02, sheathing(32)), key(b(36, 0.42), sheathing(24), 'in'), key(b(36, 0.74), sheathing(16), 'linear'), key(b(36, 1.05), sheathing(8), 'out'), key(b(36, 1.36), sheathing(8)), key(b(36, 1.5), sheathing(0), 'in'), key(b(36, 1.95), sheathing(0)), key(b(36, 2.9), peer), key(b(37, 0.5), peer), key(b(41), breathe('stare', 1)),
     ],
     faces: [{ t: b(33), face: 'fierce' }, { t: slashAt + 0.05, face: 'shout', sec: 0.04 }, { t: slashAt + 0.3, face: 'cold', sec: 0.16 }, { t: b(36), face: 'cold' }, { t: b(36, 2), face: { ...foxFaces.puzzled, steady: true }, sec: 0.3 }],
     gear: (t) => ({ hold: t < b(36, 1.5) ? 'R' : 'none', weapon: 'infinity', sheaths: true }),
-    // 出刀那四帧、收刀时手都要走在排好的线上，不加惯性
-    inertia: (t) => (t < b(34) ? smoothstep01(progress(t, slashAt + 0.06, slashAt + 0.16)) : 1 - smoothstep01(progress(t, b(35, 3), b(35, 3.6))) * (1 - smoothstep01(progress(t, b(36, 1.6), b(36, 2.1))))),
+    // 出刀那几帧、收刀时手都要走在排好的线上，不加惯性
+    inertia: (t) => (t < b(34) ? smoothstep01(progress(t, slashAt + 0.1, slashAt + 0.2)) : 1 - smoothstep01(progress(t, b(35, 3), b(35, 3.6))) * (1 - smoothstep01(progress(t, b(36, 1.6), b(36, 2.1))))),
     yaw: (t) => lerp(-90, -115, smoothstep01(progress(t, b(35, 2), b(36) - 0.05))) - 49 * smoothstep01(progress(t, b(36, 1.9), b(36, 2.7))),
   },
   her: {
@@ -172,13 +173,13 @@ export const worldCut: Act = {
   ],
   wind: (t) => (t < slashAt ? [0, 0, 0] : t < openAt ? [0, 0, 0] : t < b(36) ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
   // 刀光：一大道圆弧，从左腰底下撩过身前到头顶，弧头跟着刀尖走
-  ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0455, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 128, radius: 1.95, width: 0.3, hue: hues.blue, tail: hues.white, swing: 0.045, linger: 0.3, seed: 71 }, t)),
+  ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0865, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 128, radius: 1.95, width: 0.3, hue: hues.blue, tail: hues.white, swing: 0.085, linger: 0.3, seed: 71 }, t)),
   impacts: [{ sec: openAt, strength: 0.07, durationSec: 1.5 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
   lights,
   // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开；镜头一退到维度外面，响的全抽走，只剩歌。
   // 第二拍上叠了六样，各自的峰值是照混出来的总峰值定的：合起来约 −1 dBFS，再加就削波
   sounds: [
-    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -8, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.03, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -7 }),
+    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -8, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.06, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -7 }),
     { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, ...sucked, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, ...sucked, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
     { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, ...sucked, peakDb: -11, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -12, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -12, name: '石头裂2', 速率: 0.45 },
     { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -14, name: '法术碎', 速率: 0.8 },
