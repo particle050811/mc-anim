@@ -16,7 +16,7 @@ export const arena = { x0: -26, x1: 122, z0: 97, z1: 172 } as const;
 export const pillar = { x: 52.5, y: -8, z: 129, width: 0.875, height: 3.125 } as const;
 export const cavity = { x: 52.5, y: -4.5, z: 129, rx: 9, ry: 4.6, rz: 9 } as const;
 /** 世界斩的竖槽：从酒狐身前往正东，直到网格外的天边；正穿过柱子。z 是槽中线 */
-export const trench = { x0: 27, z: 129, half: 4, bottom: -30 } as const;
+export const trench = { x0: 39, z: 129, half: 4, bottom: -30 } as const;
 
 const inPlot = (x: number, z: number) => x >= churchPlot.x0 && x < churchPlot.x1 && z >= churchPlot.z0 && z < churchPlot.z1;
 /** 离打斗场地（和教堂南沿那条通道）多远，场内是负的 */

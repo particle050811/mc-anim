@@ -41,7 +41,9 @@ const base: FoxPose = {
   armR: [-12, 0, 16, 18], armL: [6, 0, -14, 16], legR: [4, 2, 4], legL: [-4, 2, 4],
   aimR: down, aimL: downL, ears: 0,
 };
-const pose = (p: Partial<FoxPose>): FoxPose => ({ ...base, ...p });
+/** 摆一个新姿势：只写和站直不一样的 */
+export const foxPose = (p: Partial<FoxPose>): FoxPose => ({ ...base, ...p });
+const pose = foxPose;
 
 /** 关键姿态。预备（wind）和收势（end）成对写，出手那几帧从一个直接插到另一个 */
 export const foxPoses = {

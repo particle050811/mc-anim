@@ -14,6 +14,7 @@ import { DualSheath } from '../物品/双刀/双刀.tsx';
 import type { DualBladeKey } from '../物品/双刀/刀位.ts';
 import { InfinityBlade, infinityBlade } from '../物品/无尽拔刀剑.tsx';
 import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, foxHandBone, type BladeAim, type FoxHand, type FoxStance } from '../物品/双刀/握刀.tsx';
+import { faceBones, type FoxFace } from './酒狐表情.ts';
 import type { Aim, FoxPose, Leg } from './酒狐姿势.ts';
 
 /** 九胡的模型带贴图，跳舞那段直接按骨骼摆也用它 */
@@ -88,9 +89,9 @@ const infinitySheath = (drawn: boolean, runes: number, turn: number) => (
   </group>
 );
 
-export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; weapon?: FoxWeapon; /** 无尽拔刀剑的符文环：亮多少、转到几弧度 */ runes?: readonly [number, number]; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
-export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, attach }) => {
-  const bones = foxBones(pose, tail), stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
+export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; weapon?: FoxWeapon; /** 无尽拔刀剑的符文环：亮多少、转到几弧度 */ runes?: readonly [number, number]; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 表情；不给就是平常那张脸 */ face?: FoxFace; /** 头发、尾巴这些跟着动的骨骼（酒狐飘动.ts 的 foxFlow），盖在姿势上面 */ flow?: Record<string, BonePose>; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
+export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, face, flow, attach }) => {
+  const bones = foxBones(pose, tail), worn = { ...bones, ...flow, ...(face ? faceBones(face) : {}) }, stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
   const [lit, turn] = runes;
   const waist = useMemo(
     () => (weapon === 'infinity' ? (sheaths ? { UpperBody: infinitySheath(hold !== 'none', lit, turn) } : {}) : sheaths ? { UpperBody: <>{sheathAt(foxHandBlade.R, 1, hold !== 'none', glow)}{sheathAt(foxHandBlade.L, -1, hold === 'both', glow)}</> } : {}),
@@ -100,7 +101,7 @@ export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold =
   return (
     <group position={[stance.loc[0]!, stance.loc[1]!, stance.loc[2]!]} rotation={[0, 0, rad(yaw)]}>
       <group rotation={[rad(pose.pitch), 0, 0]}>
-        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={bones} attach={{ ...waist, ...inHand, ...attach }} />
+        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={worn} attach={{ ...waist, ...inHand, ...attach }} />
       </group>
     </group>
   );

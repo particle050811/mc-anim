@@ -1,0 +1,113 @@
+// 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
+import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { planHitBurst } from '@库/特效/打中计划.ts';
+import { faceTrack } from '../../角色/酒狐表情.ts';
+import type { FoxMoment } from '../../角色/酒狐飘动.ts';
+import { foxTrack } from '../../角色/酒狐姿势.ts';
+import { groundY } from '../../地点/教堂外/战场.ts';
+import { facing, headingOf, type PosAt } from './轨.ts';
+import { clash } from './戏/交手.ts';
+import { dual } from './戏/双刀.ts';
+import { reveal } from './戏/看穿.ts';
+import { order } from './戏/下单.ts';
+import { catchBlade } from './戏/接刀.ts';
+import { brace } from './戏/蓄势.ts';
+import { slashAt, worldCut } from './戏/世界斩.ts';
+import { chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
+import type { Act, Shot, Span } from './戏/类型.ts';
+
+export const acts: readonly Act[] = [clash, dual, reveal, order, catchBlade, brace, worldCut];
+for (let i = 1; i < acts.length; i++) if (Math.abs(acts[i]!.from - acts[i - 1]!.to) > 1e-9) throw new Error(`${acts[i - 1]!.name} 和 ${acts[i]!.name} 的时间没接上`);
+const actAt = (t: number): Act => { let i = 0; while (i + 1 < acts.length && acts[i + 1]!.from <= t + 1e-9) i++; return acts[i]!; };
+const all = <T,>(pick: (a: Act) => readonly T[] | undefined): readonly T[] => acts.flatMap((a) => pick(a) ?? []);
+const within = (spans: readonly Span[], t: number) => spans.some(([p, q]) => t >= p && t < q);
+
+// ── 站位 ──
+export const foxAt: PosAt = (t) => actAt(t).fox.at(t);
+export const apollyonAt: PosAt = (t) => actAt(t).her.at(t);
+const foxCuts = [...all((a) => a.fox.cuts), order.to];
+export const apollyonCuts = [...all((a) => a.her.cuts), order.to];
+const foxTurn = facing(foxAt, (t) => (actAt(t).fox.lookAt ?? apollyonAt)(t), foxCuts, { locked: all((a) => a.fox.eyesOn) });
+export const foxYaw = (t: number) => { const own = actAt(t).fox.yaw; return own ? own(t) : foxTurn(t); };
+/** 她一直朝着酒狐；挨了世界斩以后不再跟着转 */
+export const apollyonYaw = (t: number) => {
+  const act = actAt(t), lazy = act.her.lazy?.(t) ?? 0;
+  let [x, y] = [0, 0];
+  for (let i = -8; i <= 8; i++) {
+    const s = Math.min(t + i * 0.045, slashAt);
+    if (apollyonCuts.some((c) => (s < c) !== (t < c))) continue;
+    const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = 0.75 + 0.3 * Math.sin(s * 1.3);
+    x += (1 - lazy) * ((q[0] - p[0]) / (d + 1.5)) - lazy * Math.cos(idle);
+    y += (1 - lazy) * ((q[1] - p[1]) / (d + 1.5)) - lazy * Math.sin(idle);
+  }
+  return headingOf(x, y);
+};
+export const apollyonGone = all((a) => a.her.gone);
+
+// ── 酒狐的动作 ──
+const stops = all((a) => a.stops);
+/** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
+export const actionSec = (t: number): number => {
+  for (const [s, hold] of stops) {
+    const u = t - s, total = hold * 2.5;
+    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
+  }
+  return t;
+};
+const poseTrack = foxTrack(all((a) => a.fox.poses));
+/** 这一刻的酒狐：a 是动作的钟（actionSec 换过的） */
+export const foxStateAt = (a: number): FoxMoment => {
+  const act = actAt(a), p = foxAt(a);
+  return { loc: [p[0], p[1], p[2] + (act.fox.lift?.(a) ?? 0)], yaw: foxYaw(a) + (act.fox.spin?.(a) ?? 0), pose: poseTrack(a) };
+};
+export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
+export const foxGear = (t: number) => actAt(t).fox.gear(t);
+export const trails = all((a) => a.fox.trails);
+const ghosts = all((a) => a.fox.ghosts);
+export const ghostAt = (t: number) => ghosts.find((g) => within([g.span], t));
+
+// ── 亚波伦的动作（骨骼在 她的演出.ts，那边要用角色组件，声音这边引不得） ──
+export const herBars = all((a) => a.her.bars);
+export const herMoves = all((a) => a.her.moves);
+export const herFaces = all((a) => a.her.faces);
+export const casts = [...all((a) => a.casts)].sort((x, y) => x.sec - y.sec);
+export const wandNear = wandNearOf(apollyonAt, foxAt);
+// ── 打中 ──
+export const blows = all((a) => a.blows);
+/** 挨打闪红：只有真掉血的那几下闪 */
+export const hurtAt = (t: number, who: 'her' | 'fox') => (blows.some((x) => x.kind === 'hurt' && x.who === who && t >= x.t && t < x.t + 0.42) ? 1 : 0);
+const healthSteps = all((a) => a.health);
+/** 她的血条：前面几下真掉，柱子立起来以后一动不动 */
+export const healthAt = (t: number) => {
+  let v = 1;
+  for (const [s, to] of healthSteps) if (t >= s) v = to + (v - to) * Math.exp(-(t - s) * 14);
+  return v;
+};
+export const bursts = [
+  ...all((a) => a.bursts),
+  ...blows.map((x, i) => {
+    const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
+    const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
+    return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
+  }),
+];
+export const shocks = [...bursts.flatMap((p) => p.shocks), ...all((a) => a.shocks)];
+export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts)];
+export const arts = all((a) => a.arts);
+export const puffs = all((a) => a.puffs);
+export const gusts = all((a) => a.gusts);
+export const starbursts = all((a) => a.starbursts);
+export const whirls = all((a) => a.whirls);
+export const rocks = all((a) => a.rocks);
+export const marks = all((a) => a.marks);
+export const pillars = all((a) => a.pillars);
+/** 每一刻现算的特效：各段自己决定几时有，所以全问一遍（一段的余波可以拖进下一段） */
+export const ribbonsAt = (t: number) => acts.flatMap((a) => a.ribbons?.(t) ?? []);
+export const glowsAt = (t: number) => acts.flatMap((a) => a.glows?.(t) ?? []);
+export const lightsAt = (t: number) => acts.flatMap((a) => a.lights?.(t) ?? []);
+export const actSounds = all((a) => a.sounds);
+
+// ── 镜头 ──
+export const shots: readonly Shot[] = all((a) => a.shots);
+for (let i = 1; i < shots.length; i++) if (shots[i]!.from < shots[i - 1]!.from) throw new Error(`镜头没按时间排：${shots[i]!.name}`);
+export const shotAt = (t: number): Shot => { let i = 0; while (i + 1 < shots.length && shots[i + 1]!.from <= t + 1e-6) i++; return shots[i]!; };

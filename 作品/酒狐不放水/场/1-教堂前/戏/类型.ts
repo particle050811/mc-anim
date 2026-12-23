@@ -1,0 +1,107 @@
+// 教堂前这一场按戏拆成几个文件（交手、双刀、看穿、下单、接刀、世界斩），一个文件管自己那几小节：谁在哪、什么姿势和表情、机位、法术、打中、特效、声音。
+// 这里是它们共同的形状；拼起来在 ../全场.ts，段与段之间谁站在哪写死在 交接.ts。纯类型。
+import type { Cam } from '@engine/core/机位.ts';
+import type { V3 } from '@engine/core/坐标.ts';
+import type { SceneSoundDef } from '@engine/段/窗口段.ts';
+import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
+import type { SpellOptions } from '@库/法术/演出/接口.ts';
+import type { Shock } from '@库/特效/冲击扭曲状态.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import type { HitBurstPlan } from '@库/特效/打中计划.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
+import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import type { Puff } from '@库/特效/烟尘计划.ts';
+import type { Impact } from '@库/特效/震屏.ts';
+import type { FoxHold, FoxWeapon } from '../../../角色/酒狐.tsx';
+import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
+import type { HerKey } from '../../../角色/亚波伦招式.ts';
+import type { FaceKey } from '../../../角色/酒狐表情.ts';
+import type { FoxKey } from '../../../角色/酒狐姿势.ts';
+import type { GroundMark } from '../../../特效/地痕项.ts';
+import type { FireRock } from '../../../特效/火陨石项.ts';
+import type { Gust } from '../../../特效/花瓣项.ts';
+import type { Ribbon } from '../../../特效/流光项.ts';
+import type { Pillar } from '../../../特效/柱群项.ts';
+import type { Starburst } from '../../../特效/星芒项.ts';
+import type { Whirl } from '../../../特效/旋风项.ts';
+import type { PosAt } from '../轨.ts';
+
+/** 一个镜头：从 from 起一直到下一镜 */
+export type Shot = { name: string; from: number; cam: (t: number) => Cam };
+/** 一发法术。sec 出手的时刻；track 目标跟着酒狐走；end 画到这一刻为止；loud 出不出声（一片连着放的隔几发响一声） */
+export type Cast = { id: string; sec: number; target: V3; seed: number; options?: SpellOptions; end?: number; track?: boolean; loud?: boolean };
+/** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤 */
+export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number };
+/** 打击停顿：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来 */
+export type Stop = readonly [sec: number, hold: number];
+/** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
+export type Trail = { hand: 'R' | 'L'; from: number; to: number; color: string; weapon?: FoxWeapon };
+export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean };
+export type Span = readonly [from: number, to: number];
+export type SceneSound = SceneSoundDef<never, never>;
+
+export type FoxPart = {
+  /** 脚底在哪（场景坐标） */
+  at: PosAt;
+  /** 关键姿态，时刻是动作的钟 */
+  poses: readonly FoxKey[];
+  faces?: readonly FaceKey[];
+  gear: (t: number) => FoxGear;
+  /** 直接出现在新位置的时刻（换场、瞬步） */
+  cuts?: readonly number[];
+  /** 这几段里不管跑多快脸都冲着看的那个人 */
+  eyesOn?: readonly Span[];
+  /** 看着谁，不给就看亚波伦 */
+  lookAt?: PosAt;
+  /** 自己定朝向（度，0 朝北、正 = 往左转），给了就不用上面两项 */
+  yaw?: (t: number) => number;
+  /** 在朝向、位置上再加的：原地转圈（度）、离地（格） */
+  spin?: (a: number) => number;
+  lift?: (a: number) => number;
+  trails?: readonly Trail[];
+  /** 拖残影的几段和残影的颜色 */
+  ghosts?: readonly { span: Span; tint: string }[];
+};
+export type HerPart = {
+  at: PosAt;
+  /** 悬停、施法、躲：共用演出系统的动作 */
+  bars: readonly PerformanceBar[];
+  /** 近身的招式，盖在上面；用完写一个 'free' 交还 */
+  moves?: readonly HerKey[];
+  faces?: readonly HerFaceKey[];
+  cuts?: readonly number[];
+  /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
+  lazy?: (t: number) => number;
+  /** 不画她的几段（瞬移走了） */
+  gone?: readonly Span[];
+};
+export type Act = {
+  name: string;
+  /** 归这一段管的场内秒：[from, to) */
+  from: number;
+  to: number;
+  fox: FoxPart;
+  her: HerPart;
+  shots: readonly Shot[];
+  casts?: readonly Cast[];
+  blows?: readonly Blow[];
+  stops?: readonly Stop[];
+  /** 她的血条：几时掉到几成 */
+  health?: readonly (readonly [sec: number, to: number])[];
+  bursts?: readonly HitBurstPlan[];
+  shocks?: readonly Shock[];
+  impacts?: readonly Impact[];
+  arts?: readonly SwordArt[];
+  puffs?: readonly Puff[];
+  gusts?: readonly Gust[];
+  starbursts?: readonly Starburst[];
+  whirls?: readonly Whirl[];
+  rocks?: readonly FireRock[];
+  marks?: readonly GroundMark[];
+  /** 立在地面上的黑曜石柱 */
+  pillars?: readonly Pillar[];
+  ribbons?: (t: number) => readonly Ribbon[];
+  glows?: (t: number) => readonly GlowItem[];
+  lights?: (t: number) => readonly FxLight[];
+  sounds?: readonly SceneSound[];
+};

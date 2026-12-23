@@ -1,0 +1,18 @@
+// 教堂前这一场的光走到哪一步（纯数据）：开打时最亮，她张开结界以后火光旺起来、天更压，抽空那一小节近乎全黑，世界劈开以后星空的冷光照进来。天和灯怎么画在 地点/教堂外/天光.tsx。
+import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { b } from './戏/交接.ts';
+import { slashAt } from './戏/世界斩.ts';
+
+export type Mood = {
+  /** 全场压暗几成 */
+  dim: number;
+  /** 天边和结界的火光多旺（0～1） */
+  ember: number;
+  /** 世界劈开以后，星空照进来几成（0～1） */
+  star: number;
+};
+const step = (t: number, from: number, sec: number) => smoothstep01(clamp01((t - from) / sec));
+export const moodAt = (t: number): Mood => {
+  const caged = step(t, b(8, 1), 0.7), silence = step(t, b(31, 3.4), 0.5), slash = t - slashAt;
+  return { dim: slash >= 0 ? 0.82 * Math.exp(-slash * 5) : Math.max(0.22 * caged, 0.82 * silence), ember: lerp(0.3, 1, caged) * (slash >= 0 ? Math.exp(-slash * 1.5) : 1), star: slash >= 0 ? clamp01(slash / 0.5) * lerp(1, 0.35, step(t, b(39), 2.4)) : 0 };
+};
