@@ -5,8 +5,8 @@ import type { Cam } from '@engine/core/机位.ts';
 import { sightDir } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { cellRange } from '@库/界面/径向轮盘数.ts';
-import { RingState, defaultRingShape, defaultOpenClose, type OpenClose } from './分圈.ts';
-import { arrangeWheel, type ArrangeOptions } from './轮盘法术.ts';
+import { RingState, defaultRingShape, defaultOpenClose, type OpenClose } from '@库/界面/分圈.ts';
+import { arrangeWheel, type ArrangeOptions } from '@库/界面/轮盘法术.ts';
 
 /**
  * 盘面朝哪：

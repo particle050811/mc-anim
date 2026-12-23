@@ -8,9 +8,9 @@ import { ASPECT_HALF_WIDTH, type Cam } from '@engine/core/机位.ts';
 import { realNetherScene, realNetherPick } from '../../地点/真下界位置.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
-import { ringRadius } from '../../界面/分圈.ts';
+import { ringRadius } from '@库/界面/分圈.ts';
 import type { DiscPlacement } from '../../界面/杖尖盘位姿.ts';
-import { arrangeWheel } from '../../界面/轮盘法术.ts';
+import { arrangeWheel } from '@库/界面/轮盘法术.ts';
 import type { CageGlowAppearance } from '@库/特效/炼狱结界辉线.tsx';
 
 export const aspect = { width: 1280, height: 720 } as const;

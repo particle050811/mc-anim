@@ -4,7 +4,7 @@ import { smoothstep01 } from '@engine/core/数学.ts';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { withCastingHem } from '@库/角色/亚波伦/空中施法袍摆.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
-import { YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
+import { YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
 import { staffTipPlatePose } from '../../界面/杖尖盘位姿.ts';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';

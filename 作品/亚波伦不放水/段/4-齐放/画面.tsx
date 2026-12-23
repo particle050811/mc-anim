@@ -19,7 +19,7 @@ import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { fightGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { ascensionHaloIcon } from '../../角色/史蒂夫掉落.tsx';
-import { BattleUi, guiScale } from '../../界面/战斗界面.tsx';
+import { BattleUi, guiScale } from '@库/界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
 import { Valettein, valetteinDisplay } from '../../物品/断曜流光.tsx';
 import { defaultAppearance } from '../../物品/装备外观.ts';

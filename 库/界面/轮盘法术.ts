@@ -1,4 +1,4 @@
-// 多圈聚晶轮盘上放哪些法术、按什么顺序：从 库/法术/法术表.ts 选、排，再按 分圈.ts 落到各圈各格。纯模块（图标在 多圈轮盘.tsx 里按 聚晶键 取）。
+// 多圈聚晶轮盘上放哪些法术、按什么顺序：从 库/法术/法术表.ts 选、排，再按 分圈.ts 落到各圈各格。纯模块（图标在 作品/亚波伦不放水/界面/多圈轮盘.tsx 里按 聚晶键 取）。
 import { spellTable, type Spell, type SpellSchool } from '@库/法术/法术表.ts';
 import { splitRings, placeCells, type SplitMode, type RingShape } from './分圈.ts';
 
@@ -14,7 +14,7 @@ export const pickSpells = (spellSet: SpellFilter): Spell[] => spellTable.filter(
 
 export const sortSpells = (spells: readonly Spell[], sortMode: SortMode): Spell[] => (sortMode === '注册' ? [...spells] : schoolOrder.flatMap((school) => spells.filter((spell) => spell.school === school)));
 
-/** 聚晶图标.ts 的键：命名空间:注册名_focus */
+/** 库/物品/聚晶图标.ts 的键：命名空间:注册名_focus */
 export const focusKey = (spell: Pick<Spell, 'registryName' | '来源'>) => `${spell.来源 === '本体' ? 'goety' : 'goety_revelation'}:${spell.registryName}_focus`;
 
 export type WheelItem = { 法: Spell; key: string; ring: number; cell: number; /** 进不进齐放（不进的在「全部」档里压暗） */ inReveal: boolean };

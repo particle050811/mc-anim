@@ -11,7 +11,7 @@ import { definePerformance, transitionAt, type TiltSettings, type DragSettings, 
 import { swordMoveLength, type MoveName } from '../../角色/剑招.ts';
 import type { RightHandItem, SteveState } from '../../角色/史蒂夫反应.ts';
 import { defineWalk } from '../../角色/史蒂夫走位.ts';
-import { defaultOpenClose } from '../../界面/分圈.ts';
+import { defaultOpenClose } from '@库/界面/分圈.ts';
 import type { DiscPlacement } from '../../界面/杖尖盘位姿.ts';
 import { wheelOuterRadius, type MultiRingParams } from '../../界面/多圈轮盘参数.ts';
 import type { Teleport } from '../../特效/瞬移烟.tsx';
@@ -303,7 +303,7 @@ export const perform = definePerformance({ timeline: openingTimeline, 位: yaBoL
 export const wheelRadius = 0.66;
 export const cellsPerPixel = wheelRadius / wheelOuterRadius({ 放: '有画面' });
 export const wheelPlace = { facing: '垂直杖身', tipOffset: 0.1 } satisfies DiscPlacement;
-/** 张盘的那一刻（编排的钟，世界秒）。张开照原版快慢（每圈 2.5 刻，界面/分圈.ts 的 默认开合），慢放里看着慢 */
+/** 张盘的那一刻（编排的钟，世界秒）。张开照原版快慢（每圈 2.5 刻，库/界面/分圈.ts 的 默认开合），慢放里看着慢 */
 export const openWheelTick = act(beats.openWheelSec);
 /** 第 2 幕这一刻盘的参数（编排的钟）；张盘前 null。不亮格（选中在第 4 幕）。
  *  图标从盘心散出去（用户 11-11「应该是一开始都是从中心点蜷缩的 重叠的 移到正确的位置上」），只这里开；第 2 幕末盘早张满了，和第 4 幕第一帧画的一样 */

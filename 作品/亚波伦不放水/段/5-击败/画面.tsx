@@ -6,7 +6,7 @@ import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { steveDrops, steveDropCount, DeathDrop, deathDropTrack } from '../../角色/史蒂夫掉落.tsx';
-import { yaBoLunName, yaBoLunTitle, BattleUi, guiScale } from '../../界面/战斗界面.tsx';
+import { yaBoLunName, yaBoLunTitle, BattleUi, guiScale } from '@库/界面/战斗界面.tsx';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';
 import { summonPlans } from '../../特效/安息仪式时序.ts';
 import { RevelationCageGlow } from '@库/特效/炼狱结界辉线.tsx';

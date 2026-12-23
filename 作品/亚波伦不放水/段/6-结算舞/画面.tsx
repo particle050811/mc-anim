@@ -19,7 +19,7 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
 import type { StevePose } from '@库/角色/史蒂夫.tsx';
-import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
+import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { dressedDance } from '@库/角色/亚波伦/结算舞姿势.ts';
 import { EquippedSteve } from '../../角色/史蒂夫装备.tsx';

@@ -1,6 +1,6 @@
 // 核对-法术轮盘 的视图表（纯数据，段.ts 也读）：一秒一个视图。原版一圈的照搬当对照，后面是多圈轮盘的各档、张开过程和立在世界里的示意。
-import type { OpenClose } from '../../界面/分圈.ts';
-import type { ArrangeOptions } from '../../界面/轮盘法术.ts';
+import type { OpenClose } from '@库/界面/分圈.ts';
+import type { ArrangeOptions } from '@库/界面/轮盘法术.ts';
 
 type MultiRing = ArrangeOptions & { 刻?: number; selectedId?: string; centerIcon?: string | null; backdropMode?: '原大' | '随外圈' | '无'; colorBySchool?: boolean; openClose?: Partial<OpenClose> };
 

@@ -11,7 +11,7 @@ import { boneGeometry } from '@engine/model/基岩模型.tsx';
 const { teleportTick, stevePos, yaBoLunPos, altarPoint, hoverHeight, afterAppear, steveRightHand, stillCheck, trappedLocal, openingTimeline, actionTable, localGroundHeight, actStart, actEnd, act2End, steveEye } = await import('./编排-开盘.ts');
 const openingTimes = await import('./开盘时刻.ts');
 const { calcDash, groundElevMax } = await import('../../物品/断曜流光冲刺.ts');
-const { openDoneTick } = await import('../../界面/分圈.ts');
+const { openDoneTick } = await import('@库/界面/分圈.ts');
 const { toWorldSec, toClipSec, slowRateAt } = await import('./开盘拍.ts');
 const { baseCells, soulFireCells } = await import('../../特效/安息仪式时序.ts');
 const timeline = (await import('./时间线.ts')).default;

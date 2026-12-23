@@ -3,7 +3,7 @@ import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, CheckLabel, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
 import { GirlYaBoLun, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
-import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
+import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { aspect, views } from './视图.ts';
 
 const skyColor = '#b4cfff';

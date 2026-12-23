@@ -1,6 +1,6 @@
 // 出手表的纯计算部分：一发是什么、从哪打到哪、几时命中（段.ts 排声音也引，不引 React、贴图）。画法在同目录 出手.tsx。
 import type { V3 } from '@engine/model/parts.tsx';
-import { focusKey } from '../../界面/轮盘法术.ts';
+import { focusKey } from '@库/界面/轮盘法术.ts';
 import { spellTable } from '@库/法术/法术表.ts';
 import { spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';

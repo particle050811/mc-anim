@@ -8,7 +8,7 @@ import { smoothstep01 } from '@engine/core/数学.ts';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
-import { guiScale, YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
+import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';
 import { summonPlans } from '../../特效/安息仪式时序.ts';

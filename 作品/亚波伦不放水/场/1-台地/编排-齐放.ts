@@ -8,7 +8,7 @@ import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { definePerformance, type TiltSettings, type PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { leanBackEnvelope, type SteveState } from '../../角色/史蒂夫反应.ts';
-import { defaultOpenClose } from '../../界面/分圈.ts';
+import { defaultOpenClose } from '@库/界面/分圈.ts';
 import type { MultiRingParams } from '../../界面/多圈轮盘参数.ts';
 import { STEVE, steveSize } from '@库/角色/史蒂夫姿势.ts';
 import { cagePerformanceDefaults, type CagePerformanceSetting } from '@库/特效/炼狱结界演出状态.ts';
