@@ -23,6 +23,7 @@ import cherry10 from 'asset:贴图/粒子/樱花/cherry_10';
 import cherry11 from 'asset:贴图/粒子/樱花/cherry_11';
 import { hellUniforms } from '../地点/教堂外/地狱天.ts';
 import { scatterPetals } from '../地点/教堂外/落花.ts';
+import { outdoorOnly } from '../地点/教堂外/战场材质.ts';
 import { groundY, trench } from '../地点/教堂外/战场.ts';
 import type { GroundMark } from './地痕项.ts';
 import type { Gust } from './花瓣项.ts';
@@ -192,6 +193,7 @@ const petalMaterial = (name: string, place: string, map: THREE.Texture, uniforms
   m.customProgramCacheKey = () => `花瓣-${name}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
+    s.fragmentShader = outdoorOnly(s.fragmentShader);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${windGlsl}\n${place}`)
       // 离得远了四个缺角只会闪，整片取中间那个颜色

@@ -14,7 +14,7 @@ import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { Steve } from '@库/角色/史蒂夫.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
-import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
+import { church, PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
@@ -34,7 +34,7 @@ import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
-import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
+import { ChurchIndoor, ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
@@ -145,7 +145,8 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
     ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
   ];
   const her = apollyonAt(t);
-  const inChurch = t < b(1);
+  /** 开场从教堂里飞出来：门洞在 y −75，到门口时屋里的灯收掉、门口的灯接上（镜头贴着树过，只开一半） */
+  const inChurch = t < b(1), out = smoothstep01(clamp01((-rig.pos[1] - 60) / 17));
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
@@ -156,8 +157,8 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} />{!inChurch && <ChurchLamps />}</>}
-          {inChurch && <ChurchLighting />}
+          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
+          {inChurch && <ChurchIndoor power={1 - out} />}
           {inChurch && <LyingSteve />}
           <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} cut={cut} /></group>
           {(underground || slash > 0) && (

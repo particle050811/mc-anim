@@ -132,6 +132,13 @@ const insert = (code: string, at: string, more: string) => {
   return code.replace(at, more);
 };
 const pointLight = 'light.color = pointLight.color;';
+/** 场地只吃天光那一套灯（每种的头一盏）：开场镜头还在教堂里时，屋里的灯是排在后面的第二盏，照不到门外的草木上 */
+export const outdoorOnly = (code: string) => {
+  const hemi = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );', sun = 'directionalLight = directionalLights[ i ];';
+  let f = insert(code, '#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);
+  f = insert(f, hemi, `#if UNROLLED_LOOP_INDEX < 1\n\t\t${hemi}\n\t\t#endif`);
+  return insert(f, sun, `${sun}\n\t\t#if UNROLLED_LOOP_INDEX > 0\n\t\tdirectionalLight.color = vec3( 0.0 );\n\t\t#endif`);
+};
 let shared: ReturnType<typeof groundUniforms> | null = null;
 const made = new Map<MeshClass, THREE.MeshStandardMaterial>();
 export const fieldMaterial = (kind: MeshClass): THREE.MeshStandardMaterial => {
@@ -151,7 +158,7 @@ export const fieldMaterial = (kind: MeshClass): THREE.MeshStandardMaterial => {
       f = insert(f, 'diffuseColor.rgb *= vTint;', `diffuseColor.rgb *= vTint;${ground ? '\n  if ( vBed > 0.5 ) diffuseColor.rgb = paintBed( vAt.xy );' : ''}${scorchGrass}${ground ? '' : crownRim}`);
       f = insert(f, '#include <lights_physical_fragment>', `${ground ? '  if ( vBed > 0.5 ) { normal = normalize( normalMatrix * bedNormal ); roughnessFactor = bedRough; totalEmissiveRadiance += bedMirror(); }\n' : ''}  totalEmissiveRadiance += bedGlow;\n#include <lights_physical_fragment>${ground ? '\n  // 石头不是水面，掠射那一下的高光压住，不然迎着火光一整片发亮\n  if ( vBed > 0.5 ) material.specularF90 = 0.10 + 0.55 * bedShine;' : ''}`);
     }
-    s.fragmentShader = f;
+    s.fragmentShader = outdoorOnly(f);
   };
   made.set(kind, m);
   return m;
