@@ -41,16 +41,17 @@ import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { ColorTrail } from '../../特效/刀迹.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
 import { FireRocks, rockLights } from '../../特效/火陨石.tsx';
+import { burnLights } from '../../特效/炼狱火.tsx';
 import { PetalField } from '../../特效/花瓣.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
 import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
-import { Cage } from './结界.tsx';
+import { Cage, CageFlames } from './结界.tsx';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
@@ -136,7 +137,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...rockLights(rocks, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
+    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
   ];
   const her = apollyonAt(t);
   const inChurch = t < b(1);
@@ -166,6 +167,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Apollyon t={t} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           <Cage t={t} />
+          <CageFlames t={t} burns={cageBurns} />
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           {slash >= 0 && <WorldSlash sec={slash} cover={coverAt(t)} clock={cosmicClock(t)} />}
