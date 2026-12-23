@@ -1098,6 +1098,20 @@
 ["sourcing"."artifacts"]
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
 
+# 战场上飘的、铺在地上的花瓣：原版 cherry_leaves 粒子的 12 张贴图（particles/cherry_leaves.json，每张 3×3）。
+[["sourcing"]]
+"displayName" = "樱花瓣-酒狐不放水"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1"
+"license" = "Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:client-1.20.1}", "樱花瓣.贴图", "cherry_0=assets/minecraft/textures/particle/cherry_0.png", "cherry_1=assets/minecraft/textures/particle/cherry_1.png", "cherry_2=assets/minecraft/textures/particle/cherry_2.png", "cherry_3=assets/minecraft/textures/particle/cherry_3.png", "cherry_4=assets/minecraft/textures/particle/cherry_4.png", "cherry_5=assets/minecraft/textures/particle/cherry_5.png", "cherry_6=assets/minecraft/textures/particle/cherry_6.png", "cherry_7=assets/minecraft/textures/particle/cherry_7.png", "cherry_8=assets/minecraft/textures/particle/cherry_8.png", "cherry_9=assets/minecraft/textures/particle/cherry_9.png", "cherry_10=assets/minecraft/textures/particle/cherry_10.png", "cherry_11=assets/minecraft/textures/particle/cherry_11.png"],
+]
+["sourcing"."artifacts"]
+"贴图/粒子/樱花/*" = "樱花瓣.贴图/*.png"
+
 [["sourcing"]]
 "displayName" = "AE终端界面"
 "work" = "酒狐不放水"
