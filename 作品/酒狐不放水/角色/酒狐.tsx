@@ -32,6 +32,7 @@ export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
   return {
     ...bones,
     Head: { rot: [-p.head[0], -p.head[1], p.head[2]] },
+    AllBody: { rot: [0, p.drill, p.roll] },
     UpBody: { rot: [p.bend, -p.twist, p.lean] },
     RightArm: { rot: [p.armR[0], -p.armR[1], p.armR[2]] },
     RightForeArm: { rot: [-p.armR[3], 0, 0] },
