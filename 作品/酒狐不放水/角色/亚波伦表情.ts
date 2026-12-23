@@ -17,6 +17,8 @@ export type HerFacePose = {
   /** 上睫毛斜几度：正的内侧压低（凶、使劲），负的内侧挑起来（慌） */
   slant: number;
   mouth: HerMouth;
+  /** 眼睛换成 Q 版那一双（亚波伦脸型.ts 的 toonEye），lid、look、iris、slant 都不管用了。只给呲牙用，平时的眼睛不动（用户 12-23） */
+  toon?: boolean;
   /** 这个表情眨不眨眼 */
   blink: boolean;
 };
@@ -46,8 +48,8 @@ export const herFaces = {
   hurt: face({ lid: 0.7, lidL: 0.9, slant: 9, mouth: 'grit', blink: false }),
   /** 咬着牙硬顶 */
   strain: face({ lid: 0.14, iris: 0.84, slant: 11, mouth: 'grit', blink: false }),
-  /** 呲牙：半睁着眼，咧一口白牙 */
-  grin: face({ lid: 0.44, slant: -3, mouth: 'grin' }),
+  /** 呲牙：照用户指的那张表情包，Q 版的半睁眼、一排大牙，定住不动 */
+  grin: face({ lid: 0.4, mouth: 'grin', toon: true, blink: false }),
   /** 瞪大：第一次变脸 */
   shock: face({ lid: widest, iris: 0.56, mouth: 'gasp', blink: false }),
 } as const satisfies Record<string, HerFacePose>;
@@ -69,7 +71,7 @@ const blinkAt = (t: number): number => {
 
 const poseOf = (f: HerFaceKey['face']): HerFacePose => (typeof f === 'string' ? herFaces[f] : f);
 const mixFace = (a: HerFacePose, b: HerFacePose, k: number): HerFacePose => ({
-  lid: lerp(a.lid, b.lid, k), lidL: lerp(a.lidL ?? a.lid, b.lidL ?? b.lid, k), look: lerpV(a.look, b.look, k), iris: lerp(a.iris, b.iris, k), slant: lerp(a.slant, b.slant, k), mouth: k < 0.5 ? a.mouth : b.mouth, blink: a.blink && b.blink,
+  lid: lerp(a.lid, b.lid, k), lidL: lerp(a.lidL ?? a.lid, b.lidL ?? b.lid, k), look: lerpV(a.look, b.look, k), iris: lerp(a.iris, b.iris, k), slant: lerp(a.slant, b.slant, k), mouth: k < 0.5 ? a.mouth : b.mouth, toon: k < 0.5 ? a.toon : b.toon, blink: a.blink && b.blink,
 });
 /** 这一刻的脸，眨眼已经算进去 */
 export const herFaceAt = (keys: readonly HerFaceKey[]) => (t: number): HerFacePose => {
@@ -95,7 +97,7 @@ const eye = (name: 'Right' | 'Left', lid: number, { look, iris, slant }: HerFace
 };
 /** 脸 → 骨骼 */
 export const faceBones = (f: HerFacePose): Record<string, BonePose> => ({
-  ...eye('Right', f.lid, f, 1, [0.73, 0.355]), ...eye('Left', f.lidL ?? f.lid, f, -1, [-0.63, 0.355]),
+  ...(f.toon ? { RightEyelid: { scale: 0 }, RightEyebrow: { scale: 0 }, LeftEyelid: { scale: 0 }, LeftEyebrow: { scale: 0 } } : { ...eye('Right', f.lid, f, 1, [0.73, 0.355]), ...eye('Left', f.lidL ?? f.lid, f, -1, [-0.63, 0.355]) }),
   ...(f.mouth === 'line' ? { Face: {}, Eyes: {} } : { Face: { pos: [0, 0, 0.5] }, Eyes: { pos: [0, 0, -0.5] } }),
 });
 export const herFaceTrack = (keys: readonly HerFaceKey[]) => { const at = herFaceAt(keys); return (t: number): Record<string, BonePose> => faceBones(at(t)); };
