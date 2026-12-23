@@ -1,4 +1,5 @@
 // 下界剖面的材质：方块贴图取图集，光全是烘好的（遮蔽、方块光、岩浆海往上映的红光），不吃场景的灯；洞里越深越沉进下界的红雾。
+// 剖面只有三百来格长，再往外一直到天边的断面用 farCutMaterial：石头、洞、岩浆海都是现画的，盖着的星空跟着一起褪。
 // 外侧面（flags 8）往下、往两头暗下去，亮的只留给断口附近和洞口一圈。断面（flags 2）上盖着无尽星空：靠近断面边缘的几格一开始就露着方块，reveal 从 0 到 1 时从边上一格格往里褪，正在褪的那几格亮一圈。空腔不盖，从断面看进去是亮着的洞。
 import * as THREE from 'three';
 import { blockAtlas } from '@engine/voxel/真实方块图集.ts';
@@ -174,3 +175,69 @@ export const applyLook = (m: THREE.ShaderMaterial, look: SlabLook) => {
     (u.spotColors!.value as THREE.Color[])[i]!.setRGB(...(s ? s.color : [0, 0, 0] as const));
   }
 };
+
+const farVertex = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec3 vCam;
+void main() {
+  vAt = position;
+  vCam = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
+  vec4 w = modelMatrix * vec4( position, 1.0 );
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+  #include <logdepthbuf_vertex>
+}`;
+const farFragment = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec3 vCam;
+uniform float sec;
+uniform float cosmicSec;
+uniform float reveal;
+uniform float bare;
+uniform float haze;
+uniform vec3 hazeColor;
+uniform vec2 ends;
+uniform float shade;
+${cosmicGlsl}
+${lavaGlsl}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 view = normalize( vWorld - cameraPosition );
+  // 越往外一格画得越宽：擦着墙看过去，横着的一格早就比一个像素细了。宽度钉在世界里，镜头动也不跳
+  float high = vAt.z, off = max( ends.x - vAt.x, vAt.x - ends.y ), wide = off < 24.0 ? 1.0 : off < 72.0 ? 2.0 : off < 200.0 ? 4.0 : off < 600.0 ? 8.0 : 24.0;
+  vec2 cell = floor( ( vAt.xz + 0.001 ) / vec2( wide, 1.0 ) ) * vec2( wide, 1.0 ), foot = fwidth( vAt.xz ), q = cell + vec2( 0.5 * wide, 0.5 );
+  float fine = 1.0 - smoothstep( 0.6, 1.8, max( foot.x / wide, foot.y ) ), h = mix( 0.5, cosmicHash( vec3( cell, 7.0 ) ), fine );
+  // 洞：噪声高过 th 的地方是空的，横着连成长长的一层；挨着剖面那一头收成实心，接得上
+  float th = 0.06, room = cosmicFbm( vec3( q.x * 0.011, q.y * 0.045, 3.0 ) ) - 0.5 + 0.05 * ( cosmicNoise( vec3( q * vec2( 0.11, 0.34 ), 8.0 ) ) - 0.5 ) - 0.4 * exp( - off / 9.0 ) - 0.3 * smoothstep( -16.0, 0.0, high ) - 0.3 * smoothstep( -108.0, -120.0, high );
+  vec3 col;
+  if ( room > th ) {
+    // 洞里：顶上暗、底下叫岩浆映亮，地上高高低低堆着绯红的一层
+    float heap = cosmicNoise( vec3( q.x * 0.05, 4.0, 1.0 ) ) * 0.05, low = exp( - max( 0.0, high + 89.0 ) / 30.0 );
+    col = high < -89.0 ? lavaColor( vec2( vAt.x, high * 0.55 ), sec ) : mix( vec3( 0.15, 0.022, 0.018 ), vec3( 0.46, 0.12, 0.03 ), low );
+    if ( high > -88.0 && room - th < 0.03 + heap && cosmicFbm( vec3( q.x * 0.011, ( q.y - 6.0 ) * 0.045, 3.0 ) ) - 0.5 < th ) col = mix( vec3( 0.34, 0.03, 0.03 ), vec3( 0.46, 0.09, 0.03 ), low ) * ( 0.7 + 0.6 * h );
+  } else {
+    float broad = 0.62 + 0.72 * cosmicNoise( vec3( vAt.xz * vec2( 0.03, 0.09 ), 5.0 ) ) + 0.2 * ( cosmicNoise( vec3( vAt.xz * vec2( 0.13, 0.30 ), 9.0 ) ) - 0.5 ), rim = min( min( 7.0 - high, high + 121.0 ), ( th - room ) * 85.0 );
+    col = vec3( 0.335, 0.034, 0.055 ) * broad * ( 0.80 + 0.40 * h );
+    // 顶上几格基岩，越往下越稀；远得分不出一格一格时按掺了几成的颜色画
+    float grit = clamp( ( 6.0 - high ) / 5.0, 0.0, 1.0 ), rock = mix( 1.0 - grit, step( grit, h ), fine );
+    col = mix( col, vec3( 0.27, 0.25, 0.27 ) * ( 0.55 + 0.7 * h ), rock );
+    col += vec3( 0.30, 0.06, 0.02 ) * exp( - ( th - room ) * 30.0 );
+    float patchy = cosmicNoise( vec3( cell * 0.16, 3.0 ) ), k = rim - 1.0 + h * 1.7 - patchy * 3.4 - bare - reveal * 66.0;
+    col *= shade;
+    if ( k > 0.0 ) col = cosmicSlice( view, vAt, vCam, cosmicSec, 3.0, length( fwidth( view ) ) * 0.7 ) + vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * step( 0.002, reveal ) ) * fine;
+    else if ( reveal > 0.002 ) col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5 * fine;
+  }
+  gl_FragColor = vec4( mix( col, hazeColor, 1.0 - exp( - haze * length( vWorld - cameraPosition ) ) ), 1.0 );
+}`;
+/** 剖面那一块以外的断面，朝着 y 的平面；颜色都是画面数值。shade 这一面石头的明暗，照剖面那边量的 */
+export const farCutMaterial = (shade: number) => new THREE.ShaderMaterial({
+  vertexShader: farVertex, fragmentShader: farFragment, side: THREE.DoubleSide, toneMapped: false, fog: false,
+  uniforms: { icons: cosmicIcons(), sec: { value: 0 }, cosmicSec: { value: 0 }, reveal: { value: 0 }, bare: { value: 1.1 }, haze: { value: 0 }, hazeColor: { value: new THREE.Vector3(0.03, 0.035, 0.10) }, ends: { value: new THREE.Vector2(slab.x0, slab.x1) }, shade: { value: shade } },
+});
+export const applyFarLook = (m: THREE.ShaderMaterial, look: SlabLook) => { for (const k of ['sec', 'cosmicSec', 'reveal', 'bare', 'haze'] as const) m.uniforms[k]!.value = look[k]; };

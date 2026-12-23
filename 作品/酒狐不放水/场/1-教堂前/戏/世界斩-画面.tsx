@@ -7,6 +7,7 @@ import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { MonolithLink } from '../../../物品/黑曜石柱.tsx';
+import { carried, unmoved } from '../../../地点/下界剖面/姿态.ts';
 import { pillar } from '../../../地点/教堂外/战场.ts';
 import { BrokenHalo } from '../劈开/碎光环.tsx';
 import { cutLine } from '../劈开/白线.ts';
@@ -37,7 +38,7 @@ const PillarCut: React.FC<{ t: number }> = ({ t }) => {
   // 断口上还亮着的紫边：两半柱子各一道，慢慢熄
   if (age >= 0) {
     const r = mulberry32(5), k = 0.25 + 0.75 * Math.exp(-age / 0.5);
-    for (const [z0, z1] of [[pillar.y, top]] as const) for (const cy of [cutY, cutY + southPose(t).move[1]]) items.push({ a: [pillar.x - 0.44, cy, z0], b: [pillar.x - 0.44, cy, z1], w: 0.03, color: [0.72, 0.36, 1], alpha: k, hot: 0.6 }, { a: [pillar.x - 0.44, cy, z0], b: [pillar.x - 0.44, cy, z1], w: 0.16, color: [0.45, 0.10, 1], alpha: 0.4 * k, hot: 0 });
+    for (const pose of [unmoved, southPose(t)]) { const [a, c] = [pillar.y, top].map((z) => carried([pillar.x - 0.44, cutY, z], pose)) as [V3, V3]; items.push({ a, b: c, w: 0.03, color: [0.72, 0.36, 1], alpha: k, hot: 0.6 }, { a, b: c, w: 0.16, color: [0.45, 0.10, 1], alpha: 0.4 * k, hot: 0 }); }
     for (let i = 0; i < 70; i++) {
       const v: V3 = [(r() - 0.6) * 7, (r() - 0.5) * 9, (r() - 0.35) * 8], life = 0.3 + 0.6 * r(), from = pillar.y + r() * 5.6;
       if (age > life) continue;
@@ -56,12 +57,7 @@ const PillarCut: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
-const Halo: React.FC<{ t: number }> = ({ t }) => {
-  const h = haloAt(t);
-  if (!h) return null;
-  const deep = t < pillarSpan[1];
-  return <BrokenHalo at={h.at} age={h.age} yaw={deep ? 90 : 60} scale={deep ? 0.9 : 1} spread={deep ? 0.8 : 1} bright={deep ? 0.95 : 0.8} />;
-};
+const Halo: React.FC<{ t: number }> = ({ t }) => { const h = haloAt(t); return h && <BrokenHalo {...h} />; };
 export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(33) ? null : <><Line t={t} /><BreakingWall t={t} /><OpeningBurst t={t} /><PillarCut t={t} /><Halo t={t} /></>);
 
 /** 她的血条：光盖住她的时候才亮出来（先让人看清脸），白线正好从中间穿过去，世界一裂它也断成两半，各自歪着滑走、暗掉。停在几成就是几成，不归零 */

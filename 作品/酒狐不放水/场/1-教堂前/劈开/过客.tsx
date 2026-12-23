@@ -49,23 +49,23 @@ const Mob: React.FC<{ kind: Kind; at: V3; yaw: number; step: number; size?: numb
   );
 };
 const y = -pillar.z;
-/** 谁、过到几成时间时露面、露多久、从哪走到哪（离断口、离地都写在坐标里） */
+/** 谁、过到几成时间时露面、露多久、从哪走到哪（离断口、离地都写在坐标里）。贴着断口走，照「过很久」那个机位排在画面左边三分之一 */
 const seen: readonly { kind: Kind; from: number; to: number; a: V3; b: V3; size?: number }[] = [
-  { kind: 'piglin', from: 0.12, to: 0.18, a: [35.2, y + 1.4, 0], b: [41.5, y + 0.8, 0] },
-  { kind: 'cube', from: 0.29, to: 0.35, a: [45.5, y + 1.6, 0], b: [38.6, y + 2.4, 0], size: 2 },
-  { kind: 'strider', from: 0.47, to: 0.53, a: [37.5, y + 3.6, 0], b: [47, y + 1.4, 0] },
-  { kind: 'piglin', from: 0.665, to: 0.71, a: [49, y + 1.2, 0], b: [44, y + 1.8, 0] },
-  { kind: 'piglin', from: 0.68, to: 0.725, a: [50.5, y + 2.4, 0], b: [45.4, y + 3, 0] },
-  { kind: 'cube', from: 0.86, to: 0.91, a: [36, y + 1.1, 0], b: [43, y + 0.9, 0], size: 1.4 },
+  { kind: 'piglin', from: 0.12, to: 0.18, a: [35, y + 1.3, 0], b: [41, y + 0.8, 0] },
+  { kind: 'cube', from: 0.29, to: 0.35, a: [42.5, y + 1.2, 0], b: [35.8, y + 1.4, 0], size: 2 },
+  { kind: 'strider', from: 0.47, to: 0.53, a: [35.2, y + 1.6, 0], b: [42.5, y + 0.9, 0] },
+  { kind: 'piglin', from: 0.665, to: 0.71, a: [43, y + 0.8, 0], b: [37.5, y + 1.1, 0] },
+  { kind: 'piglin', from: 0.68, to: 0.725, a: [44.5, y + 1.6, 0], b: [39, y + 1.8, 0] },
+  { kind: 'cube', from: 0.86, to: 0.91, a: [35.2, y + 0.9, 0], b: [41.5, y + 0.8, 0], size: 1.4 },
 ];
-/** age 过了几成（0～1）。每只后面拖两个淡影子：时间过得快，一帧里它已经走出好几步 */
+/** age 过了几成（0～1）。每只后面拖一道淡影子：时间过得快，一帧里它已经走出好几步 */
 export const Passersby: React.FC<{ age: number }> = ({ age }) => (
   <>
     {seen.flatMap((s, i) => {
       const k = (age - s.from) / (s.to - s.from);
       if (k < 0 || k >= 1) return [];
-      const yaw = (Math.atan2(-(s.b[0] - s.a[0]), s.b[1] - s.a[1]) * 180) / Math.PI, far = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), fade = clamp01(Math.min(k, 1 - k) * 6);
-      return [0, 1, 2].map((g) => { const u = clamp01(k - g * 0.13), p = lerpV(s.a, s.b, u); return <Mob key={`${i}-${g}`} kind={s.kind} at={[p[0], p[1], groundY]} yaw={yaw} step={far * u} size={s.size} opacity={[0.92, 0.4, 0.18][g]! * fade} />; });
+      const yaw = (Math.atan2(-(s.b[0] - s.a[0]), s.b[1] - s.a[1]) * 180) / Math.PI, far = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+      return [0, 1].map((g) => { const u = clamp01(k - g * 0.11), p = lerpV(s.a, s.b, u); return <Mob key={`${i}-${g}`} kind={s.kind} at={[p[0], p[1], groundY]} yaw={yaw} step={far * u} size={s.size} opacity={g ? 0.28 : 1} />; });
     })}
   </>
 );

@@ -8,8 +8,8 @@ import sound2 from "asset:音效/block.deepslate.break.1";
 import sound3 from "asset:音效/block.deepslate.break.3";
 import sound4 from "asset:音效/block.glass.break.1";
 import sound5 from "asset:音效/block.glass.break.2";
-import sound6 from "asset:音效/cataclysm.strongswingattack.2";
-import sound7 from "asset:音效/efn.whoosh_heavy_3";
+import sound6 from "asset:音效/cataclysm.strongswingattack.1";
+import sound7 from "asset:音效/efn.whoosh_heavy_4";
 import sound8 from "asset:音效/entity.lightning_bolt.thunder.2";
 import sound9 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
 import sound10 from "asset:音效/诡厄巫法/goety.rumble.1";
@@ -26,8 +26,8 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.break.3": sound3,
     "音效/block.glass.break.1": sound4,
     "音效/block.glass.break.2": sound5,
-    "音效/cataclysm.strongswingattack.2": sound6,
-    "音效/efn.whoosh_heavy_3": sound7,
+    "音效/cataclysm.strongswingattack.1": sound6,
+    "音效/efn.whoosh_heavy_4": sound7,
     "音效/entity.lightning_bolt.thunder.2": sound8,
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound9,
     "音效/诡厄巫法/goety.rumble.1": sound10,

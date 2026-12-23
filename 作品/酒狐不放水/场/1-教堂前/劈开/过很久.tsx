@@ -1,4 +1,4 @@
-// 「过了很长一段时间」那一镜里长出来的：花瓣一层层积起来，断口边上冒出菌子、藤蔓垂下去，酒狐站过的地方长成一棵小樱花树，对面断口也挂满了藤。
+// 「过了很长一段时间」那一镜里长出来的：花瓣一层层积起来，断口边上冒出菌子、藤蔓垂下去，断口沿上长成一棵小樱花树，对面断口也挂满了藤。
 // 照游戏的长法，一格一格蹦出来：每样东西写好第几成时间冒头，分成若干阶段各建一份网格，到哪一阶段画哪份。坐标照 战场.ts（x 东、y 上、z 南）。
 import React from 'react';
 import * as THREE from 'three';
@@ -26,22 +26,22 @@ const north = (): Grow[] => {
       out.push({ x, y: groundY, z, block: `minecraft:${block}`, born: 0.3 + 0.6 * hash(x, 8, z, 505) });
     }
   }
-  // 小樱花树：先是一棵树苗，再抽成小树，再散开树冠
-  const [tx, tz] = [40, cut - 3], log = (axis: string) => state('cherry_log', { axis });
+  // 小樱花树：先是一棵树苗，再抽成小树，再散开树冠，有一半伸到裂口外头。照画面收着个头，整棵都看得见
+  const [tx, tz] = [46, cut - 2], log = (axis: string) => state('cherry_log', { axis });
   out.push({ x: tx, y: groundY, z: tz, block: 'minecraft:cherry_sapling', born: 0.2 });
-  for (let i = 0; i < 5; i++) out.push({ x: tx, y: groundY + i, z: tz, block: log('y'), born: 0.5 + i * 0.012 });
-  for (const [dx, dy, dz, a] of [[1, 3, 0, 'x'], [2, 4, 0, 'x'], [0, 4, 1, 'z'], [-1, 4, 0, 'x']] as const) out.push({ x: tx + dx, y: groundY + dy, z: tz + dz, block: log(a), born: 0.6 });
+  for (let i = 0; i < 4; i++) out.push({ x: tx, y: groundY + i, z: tz, block: log('y'), born: 0.46 + i * 0.012 });
+  for (const [dx, dy, dz, a] of [[1, 2, 0, 'x'], [2, 3, 0, 'x'], [-1, 3, 0, 'x']] as const) out.push({ x: tx + dx, y: groundY + dy, z: tz + dz, block: log(a), born: 0.55 });
   const blob = (cx: number, cy: number, cz: number, r: number, ry: number, from: number) => {
     for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
       const d = ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / r) ** 2;
       if (d <= 1 && !(d > 0.62 && hash(x, y, z, 506) < 0.45)) out.push({ x, y, z, block: 'minecraft:cherry_leaves', born: from + 0.12 * d + 0.03 * hash(x, y, z, 507) });
     }
   };
-  blob(tx, groundY + 5.4, tz, 2.6, 1.5, 0.52);
-  blob(tx + 2.2, groundY + 5, tz, 2.7, 1.4, 0.62);
-  blob(tx - 1.2, groundY + 4.8, tz - 0.6, 2.4, 1.2, 0.66);
+  blob(tx + 0.2, groundY + 4, tz + 0.3, 2.2, 1.3, 0.48);
+  blob(tx + 2, groundY + 3.7, tz + 0.2, 2.1, 1.2, 0.58);
+  blob(tx - 1.3, groundY + 3.5, tz - 0.5, 2, 1.1, 0.62);
   // 远一点再冒两棵树苗
-  out.push({ x: 52, y: groundY, z: cut - 5, block: 'minecraft:cherry_sapling', born: 0.44 }, { x: 47, y: groundY, z: cut - 2, block: 'minecraft:cherry_sapling', born: 0.7 });
+  out.push({ x: 40, y: groundY, z: cut - 4, block: 'minecraft:cherry_sapling', born: 0.44 }, { x: 53, y: groundY, z: cut - 3, block: 'minecraft:cherry_sapling', born: 0.7 });
   return out;
 };
 /** 对面断口：藤蔓从地面那一沿挂下来，贴着断面一格格往下长 */
@@ -59,7 +59,7 @@ const south = (): Grow[] => {
   }
   return out;
 };
-const boxes = { north: [[18, groundY - 1, cut - 18], [98, groundY + 12, cut]], south: [[8, groundY - 24, cut - 1], [132, groundY + 2, cut + 2]] } as const;
+const boxes = { north: [[18, groundY - 1, cut - 18], [98, groundY + 12, cut + 4]], south: [[8, groundY - 24, cut - 1], [132, groundY + 2, cut + 2]] } as const;
 const built = new Map<string, THREE.Mesh[]>();
 const meshesAt = (side: Side, stage: number) => {
   const id = `${side}${stage}`;

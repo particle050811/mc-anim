@@ -51,7 +51,7 @@ import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, fo
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
-import { b, slashSpot } from './戏/交接.ts';
+import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
@@ -64,7 +64,7 @@ import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画�
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
 import { Outside } from './劈开/大全景.tsx';
-import { southMatrix, SplitWorld } from './劈开/裂开的世界.tsx';
+import { rubbleCarry, SplitWorld } from './劈开/裂开的世界.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
@@ -142,7 +142,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t), torn = splitWorldAt(t), south = torn ? southMatrix(t) : null;
+  const inChurch = t < b(1), outside = outsideAt(t), torn = splitWorldAt(t);
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
@@ -171,7 +171,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={south ? (at) => (at[1] < slashSpot[1] ? south : null) : undefined} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={torn ? rubbleCarry(t) : undefined} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
