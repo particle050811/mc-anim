@@ -1,4 +1,4 @@
-// 双刀那一段自己的画面。画布里：迎面来的骷髅群、甩出去的刀、在结界里身上烧着的火、砍在亚波伦身上冒的灰烟、她瞬移回来那一下。几时有、在哪由 双刀-特效.ts、双刀-走位.ts 定；刀上的电在 场景.tsx。
+// 双刀那一段自己的画面。画布里：迎面来的骷髅群、甩出去的刀、砍在亚波伦身上冒的灰烟、她瞬移回来那一下。几时有、在哪由 双刀-特效.ts、双刀-走位.ts 定；刀上的电在 场景.tsx。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Cam } from '@engine/core/机位.ts';
@@ -11,7 +11,7 @@ import { serverSendParticles } from '@库/特效/原版粒子状态.ts';
 import { vanillaParticleAtlas, VanillaParticles } from '@库/特效/原版粒子.tsx';
 import { ParticleQuads, type Particle } from '@库/特效/粒子面片.tsx';
 import { unitOnSphere } from '@库/特效/拔刀剑剑技/共用.ts';
-import { vMad, vNorm } from '@库/特效/向量.ts';
+import { vMad, vNorm, vSub } from '@库/特效/向量.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
 import skullTexture from 'asset:贴图/法术/闹鬼骷髅头/skull';
 import { DualBlade } from '../../../物品/双刀/双刀.tsx';
@@ -20,11 +20,11 @@ import type { Ribbon } from '../../../特效/流光项.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import { hues, type Hue } from '../../../特效/斩光.ts';
 import { bladeSpark } from '../刀上电.ts';
-import { actionSec, foxStateAt } from '../全场.ts';
 import { velocity } from '../轨.ts';
 import { b } from './交接.ts';
 import { skulls, thrown, type Skull } from './双刀-特效.ts';
-import { foxAt, foxSeen, herAt, returnSec } from './双刀-走位.ts';
+import { shotCam } from './双刀-镜头.ts';
+import { foxAt, herAt, returnSec } from './双刀-走位.ts';
 import { touches } from './双刀.ts';
 import { blue, chest, groundY, row } from './小工具.ts';
 
@@ -62,7 +62,8 @@ const Skulls: React.FC<{ t: number }> = ({ t }) => {
     map.needsUpdate = true;
     return [new THREE.MeshStandardMaterial({ map, emissive: '#ff9a62', emissiveMap: map, emissiveIntensity: 0.62, roughness: 1, side: THREE.DoubleSide, alphaTest: 0.5 }), new THREE.MeshStandardMaterial({ color: '#b3a594', emissive: '#6b3a24', emissiveIntensity: 0.5, roughness: 1 }), new THREE.BoxGeometry(1, 1, 1)];
   }, []);
-  const live = skulls.filter((s) => t >= s.from && t < (s.cutAt ?? s.to)), broken = skulls.filter((s) => s.cutAt !== undefined && t >= s.cutAt && t < s.cutAt + 0.55);
+  // 从镜头跟前擦过去的不画，一张脸就能糊满半屏
+  const eye = shotCam(t).pos, live = skulls.filter((s) => t >= s.from && t < (s.cutAt ?? s.to) && Math.hypot(...vSub(s.at(t), eye)) > 1.2 + s.size), broken = skulls.filter((s) => s.cutAt !== undefined && t >= s.cutAt && t < s.cutAt + 0.55);
   if (!live.length && !broken.length) return null;
   const heading = (s: Skull) => { const v = velocity(s.at, t); return { v, yaw: Math.atan2(-v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
   const fire = live.flatMap((s): Ribbon[] => {
@@ -108,24 +109,6 @@ const Thrown: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-// ── 进了结界就挨烧：火舌从她身上往上窜，跑起来往后拖 ──
-const burnAt = (t: number) => Math.max(smoothstep(b(8, 1.9), b(8, 2.3), t) * (1 - smoothstep(b(9, 0.3), b(9, 0.9), t)), 0.5 * smoothstep(b(13), b(13, 0.5), t) * (1 - smoothstep(b(14, 3.8), b(15, 0.5), t)));
-const Burning: React.FC<{ t: number }> = ({ t }) => {
-  const k = burnAt(t);
-  if (k <= 0.02) return null;
-  const p = foxSeen(t), v = velocity(foxSeen, t), out: Ribbon[] = [], yaw = (foxStateAt(actionSec(t)).yaw * Math.PI) / 180;
-  // 脸前面的火让开
-  const face = { at: [p[0] - 0.34 * Math.sin(yaw), p[1] + 0.34 * Math.cos(yaw), p[2] + 1.28] as V3, radius: 0.5, keep: 0.04 };
-  for (let i = 0; i < 16; i++) {
-    const fixed = mulberry32(i * 97 + 5), life = lerp(0.16, 0.34, fixed()), cycle = t / life + fixed(), u = cycle % 1, rand = mulberry32(i * 97 + Math.floor(cycle) * 13), a = rand() * 6.28, r = 0.1 + 0.22 * rand(), h = 0.15 + 1.35 * rand(), tall = (0.25 + 0.35 * rand()) * (0.5 + 0.5 * k), fade = Math.sin(Math.PI * u) * k;
-    if (rand() > 0.35 + 0.65 * k) continue;
-    const base: V3 = [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), p[2] + h + 0.2 * u], drag = Math.min(0.02, 0.9 / (Math.hypot(...v) + 1));
-    const path = row(6, (j): V3 => { const x = 1 - j / 5; return [base[0] - v[0] * drag * x * x * 1.4 + 0.05 * Math.sin(t * 21 + i + x * 4) * x, base[1] - v[1] * drag * x * x * 1.4, base[2] + tall * x]; });
-    out.push({ path, width: 0.07 + 0.07 * rand(), look: 'fire', ...flame, alpha: fade, seed: i, flow: 6, glow: 0.7, veil: face });
-  }
-  return <StreamRibbons items={out} sec={t} renderOrder={26} />;
-};
-
 // ── 她瞬移回来：一道竖着的紫光撑开，紫点往外散 ──
 const arrival = (() => { const at = chest(herAt(b(8, 0.2)), 0.9); return { at, dots: [...serverSendParticles('reverse_portal', (b(8) - 0.02) * 20, at, 60, [0.3, 0.3, 0.6], 0.12, 71), ...serverSendParticles('portal', (b(8) - 0.02) * 20, at, 50, [0.5, 0.5, 0.8], 0.6, 72)] }; })();
 const arrivalGlow = (t: number): GlowItem[] => {
@@ -135,10 +118,10 @@ const arrivalGlow = (t: number): GlowItem[] => {
   return [{ a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.75 * fade, color: [0.55, 0.12, 1], alpha: 0.5 * fade }, { a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.16 * fade, color: [0.86, 0.6, 1], alpha: fade, hot: 0.8 }];
 };
 
-/** 砍在她身上冒的灰烟：一下十几粒小灰点，被刀带出去、往上一飘，不到半秒散完。贴图和换帧照原版的烟粒子；原版 smoke 近黑、poof 又大又白，都认不出是烟，所以颜色、大小、快慢自己定 */
+/** 砍在她身上冒的灰烟：一下二十来粒小灰点，被刀带出去、往上一飘，不到半秒散完。贴图和换帧照原版的烟粒子；原版 smoke 近黑、poof 又大又白，都认不出是烟，所以颜色、大小、快慢自己定 */
 const ashes = touches.map((sec, i) => {
   const rand = mulberry32(900 + i), her = herAt(sec), fox = foxAt(sec), away = vNorm([her[0] - fox[0], her[1] - fox[1], 0.4]), at: V3 = [her[0] * 0.7 + fox[0] * 0.3, her[1] * 0.7 + fox[1] * 0.3, her[2] + 1.05];
-  return { sec, dots: row(16, () => { const d = unitOnSphere(rand), speed = 1.2 + 3.4 * rand(); return { p: vMad(at, d, 0.12), v: vMad(vMad([0, 0, 0], d, speed), away, 1.6), life: 0.24 + 0.3 * rand(), half: 0.05 + 0.055 * rand(), shade: 0.4 + 0.24 * rand() }; }) };
+  return { sec, dots: row(22, () => { const d = unitOnSphere(rand), speed = 1.2 + 3.4 * rand(); return { p: vMad(at, d, 0.12), v: vMad(vMad([0, 0, 0], d, speed), away, 1.6), life: 0.24 + 0.3 * rand(), half: 0.05 + 0.065 * rand(), shade: 0.4 + 0.24 * rand() }; }) };
 });
 const Ash: React.FC<{ t: number }> = ({ t }) => {
   const items = ashes.flatMap(({ sec, dots }) => (t < sec || t > sec + 0.6 ? [] : dots.flatMap(({ p, v, life, half, shade }): Particle[] => {
@@ -154,7 +137,6 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(8) - 0.05 || t >
   <>
     <Skulls t={t} />
     <Thrown t={t} />
-    <Burning t={t} />
     {t < b(9) && <VanillaParticles spawns={arrival.dots} sec={t} size={1.6} />}
     <Ash t={t} />
     <GlowQuads items={arrivalGlow(t)} />

@@ -54,8 +54,9 @@ const chase = (t: number): Cam => {
   const side = lerp(2.5, 1.45, swing), back = lerp(-1.1, 3, swing), up = lerp(0.7, 1.2, swing) + 0.12 * sway;
   return cam(add(f, -back, side, up), add(f, lerp(0.45, 3.2, swing), lerp(-0.6, -0.8, swing), lerp(1.2, 1.15, swing)), lerp(56, 66, progress(t, b(9, 3.78), b(11))), lerp(5, -7, swing) + 2 * sway);
 };
-/** 甲 大远景：近处那根柱子当前景，往后退着看她把一圈柱子折腾完；那根炸开时镜头被顶得往后一跳 */
-const wide = spline([
+/** 甲 大远景：近处那根柱子当前景，往后退着看她把一圈柱子折腾完，视线让流光带着偏；那根炸开时镜头被顶得往后一跳 */
+const wide = (t: number): Cam => { const c = wideRail(t); return { ...c, tgt: mix(c.tgt, followed(foxSeen, t, 0.12, b(11) - 0.05, b(11, 2.29)), 0.14) }; };
+const wideRail = spline([
   [b(11) - 0.05, cam(near(-3, 12.2, 1.7), near(-2.3, -0.6, 2.35), 50, 2)],
   [b(11, 0.6), cam(near(-3.3, 12.9, 1.8), near(-0.9, -0.6, 2.7), 50, 0)],
   [b(11, 1.2), cam(near(-3.4, 13.8, 1.9), near(0.9, -0.6, 2.1), 50, -2)],
