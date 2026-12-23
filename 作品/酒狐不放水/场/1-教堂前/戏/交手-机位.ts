@@ -44,7 +44,7 @@ export const shots: readonly Shot[] = [
   // 从高一点的地方正对着她的脸：刀砍在帽子上眼皮都不抬，两条紫线从画面底下两边汇到她胸口；人弹开以后甩过去看酒狐的脸
   { name: '1-12 当的一声、看懂了', from: cue.clang - 0.1, cam: (t) => {
     const f = foxAt(Math.max(t, cue.clang)), k = eased(t, cue.clang + 0.13, cue.clang + 0.27), close = progress(t, cue.clang + 0.27, cue.pillarA - 0.19);
-    return cam([lerp(12.2, 13.5 + 0.25 * close, k), lerp(-117.9, -120.75 - 0.15 * close, k), g + lerp(2.35, 1.3, k)], [lerp(16.1, f[0], k), lerp(-118.95, f[1], k), lerp(g + 1.62, f[2] + 1.3, k)], lerp(45, 42, k), lerp(-3, 4, k));
+    return cam([lerp(12.2, 13.5 + 0.25 * close, k), lerp(-117.9, -120.75 - 0.15 * close, k), g + lerp(2.35, 1.3, k)], [lerp(16.1, f[0], k), lerp(-118.95, f[1], k), lerp(g + 1.62, f[2] + lerp(1.2, 0.95, close), k)], lerp(45, 42, k), lerp(-3, 4, k));
   } },
   // 迎着她的刀：人从柱子左后方冲过来，一刀斩穿，停在镜头跟前，柱子在她背后往下滑
   { name: '1-13 一闪断柱', from: cue.pillarA - 0.19, cam: (t) => { const k = eased(t, cue.pillarA - 0.02, cue.pillarA + 0.14); return cam([0.8 - 0.3 * k, -127.35 - 0.2 * k, g + 0.6], mix([7, -125.6, g + 1.35], [4.5, -127.35, g + 1.15], k), lerp(31, 50, eased(t, cue.pillarA - 0.17, cue.pillarA + 0.02)), -4 + 7 * k); } },
@@ -56,17 +56,24 @@ export const shots: readonly Shot[] = [
     const [cx, cy] = pillarSpots.c, k = easeInOutCubic(progress(t, cue.pillarC + 0.01, cue.pillarC + 0.15)), late = progress(t, cue.pillarC + 0.15, cue.ascend + 0.05), her = herAt(t);
     return cam([lerp(cx + 4.6, 21.3 - 0.8 * late, k), cy - 0.2 + 1.7 * Math.sin(Math.PI * Math.min(1, k)) + 0.5 * k, g + lerp(1.35, 1.5, k)], [her[0], her[1] + 0.3, her[2] + 1.52], lerp(38, 28, k), -4 * k);
   } },
-  { name: '1-17 雨', from: cue.ascend + 0.05, cam: (t) => { const f = followed(foxAt, t, 0.1), her = followed(herAt, t, 0.1), [d, r] = axes(f, her); return cam([f[0] - d[0] * 3.7 + r[0] * 1.6, f[1] - d[1] * 3.7 + r[1] * 1.6, g + 0.5], [lerp(f[0], her[0], 0.45), lerp(f[1], her[1], 0.45), lerp(g + 0.7, her[2] + 0.2, 0.29)], 62, -6); } },
+  // 她在半空、酒狐在地上，中间隔着血条：两个人一左一右错开
+  { name: '1-17 雨', from: cue.ascend + 0.05, cam: (t) => {
+    const f = followed(foxAt, t, 0.1), her = add(followed(herAt, t, 0.1), 0, 0, 1), [d, r] = axes(f, her), eye: V3 = [f[0] - d[0] * 3 + r[0] * 2.5, f[1] - d[1] * 3 + r[1] * 2.5, g + 0.5];
+    const yaw = Math.atan2(her[1] - eye[1], her[0] - eye[0]) + (15 * Math.PI) / 180, pitch = Math.atan2(her[2] - eye[2], Math.hypot(her[0] - eye[0], her[1] - eye[1])) - (12.5 * Math.PI) / 180;
+    return cam(eye, add(eye, Math.cos(yaw) * Math.cos(pitch) * 5, Math.sin(yaw) * Math.cos(pitch) * 5, Math.sin(pitch) * 5), 62, -6);
+  } },
   { name: '1-18 踩着流星', from: cue.leap - 0.02, cam: (t) => { const f = followed(foxAt, t, 0.1), k = progress(t, cue.leap, b(6, 1.4)); return cam([f[0] - 1.4 + 2.6 * k, f[1] - 3, f[2] + 1.6], add(f, 0.45, 0.2, 0.8), 58, 9 - 15 * k); } },
   { name: '1-19 越过她头顶、举刀', from: b(6, 1.4), cam: (t) => {
     const f = followed(foxAt, t, 0.08), her = followed(herAt, t, 0.16), k = eased(t, b(6, 1.7), b(6, 2.5)), low = add(her, 3.4, -4.6, 3), turn = eased(t, b(6, 2.4), b(6, 3.7));
     // 举刀那几帧人放低一点，刀尖不钻到血条后面去
-    return cam(mix(low, [f[0] - 1.5 + 0.8 * turn, f[1] - 3.5 + 0.75 * turn, f[2] + 1.5 - 0.7 * turn], k), mix(add(mix(her, f, 0.5), 0, 0, 1.1), add(f, 0, 0, lerp(1.2, 1.72, turn)), k), lerp(58, 56, k), lerp(6, -5, k));
+    return cam(mix(low, [f[0] - 1.5 + 0.8 * turn, f[1] - 3.5 + 0.75 * turn, f[2] + 1.5 - 0.15 * turn], k), mix(add(mix(her, f, 0.5), 0, 0, 1.7), add(f, 0, 0, lerp(1.62, 1.72, turn)), k), lerp(58, 56, k), lerp(6, -5, k));
   } },
-  { name: '1-20 天上那一刀', from: cue.skyCut - 0.035, cam: (t) => { const f = followed(foxAt, t, 0.05), her = followed(herAt, t, 0.05), c = mix(f, her, 0.5), k = progress(t, cue.skyCut, cue.crash); return cam([c[0] - 3.5, c[1] - 1.5 + 0.8 * k, c[2] + 1.2 + 0.6 * k], add(c, 0, 0, 1.15), 54, -9 + 17 * k); } },
-  // 砸地、压刀、化烟、砍空一镜到底：她就在眼皮底下没了
-  { name: '1-21 砸地、化烟、砍空', from: cue.crash - 0.1, cam: (t) => {
-    const k = easeOutCubic(progress(t, cue.crash + 0.04, cue.vanish - 0.05)), fall = 1 - progress(t, cue.crash - 0.1, cue.crash), out = eased(t, cue.vanish - 0.05, cue.hollow + 0.05), drift = progress(t, cue.hollow, b(8));
-    return cam(mix([lerp(39.1, 40.2, k), lerp(-115.6, -114, k), g + lerp(0.5, 0.95, k)], [41.6 - 0.2 * drift, -117.2 - 0.3 * drift, g + 0.85], out), mix([43.5, -113.75, g + lerp(1.15, 0.9, k) + 1.1 * fall], [43.4, -113.5, g + 1.12], out), lerp(lerp(52, 42, k), 48, out), lerp(3, -3, out));
+  // 劈中、跟着两个人一路往下掉、砸到地上，不切
+  { name: '1-20 天上那一刀、砸地', from: cue.skyCut - 0.035, cam: (t) => {
+    const f = followed(foxAt, t, 0.05), her = followed(herAt, t, 0.05), c = mix(f, her, 0.5), k = progress(t, cue.skyCut, cue.crash), low = eased(t, cue.crash - 0.22, cue.crash);
+    return cam([c[0] - 3.5 - 0.3 * low, c[1] - 1.5 + 0.8 * k, c[2] + lerp(1.2 + 0.6 * k, 0.5, low)], add(c, 0, -0.25 * low, lerp(1.15, 0.95, low)), 54, -9 + 17 * k);
   } },
+  // 越过酒狐肩膀往下看她的脸：咬着牙顶着刀，忽然笑一下，人就在刀底下散成烟
+  { name: '1-21 压刀、化烟', from: cue.crash + 0.16, cam: (t) => { const k = progress(t, cue.crash + 0.16, cue.vanish + 0.06); return cam([42.6 + 0.06 * k, -113.12 - 0.12 * k, g + 2.05 - 0.16 * k], [43.42, -114.6, g + 0.48], 28 - 2 * k, 5 - 2 * k); } },
+  { name: '1-22 砍空', from: cue.vanish + 0.06, cam: (t) => { const k = easeOutCubic(progress(t, cue.vanish + 0.06, b(8))); return cam([41.75 - 0.3 * k, -117 - 0.45 * k, g + 0.85], [43.4, -113.5, g + 1.14], 48, -3); } },
 ];

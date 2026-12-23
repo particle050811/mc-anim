@@ -68,8 +68,8 @@ const herKeys: MoveKey[] = [
   { t: b(6, 2.8), p: [43.6, -113.2, 16.4], ease: 'smooth' },
   { t: cue.skyCut, p: [43.5, -113.5, 16.1], ease: 'smooth' },
   { t: cue.skyCut + 0.08, p: [43.5, -113.5, 15.4], ease: 'linear' },
-  { t: cue.crash, p: [43.5, -113.7, 0.05], ease: 'linear' },
-  { t: cue.vanish, p: [43.5, -113.7, 0.05] },
+  { t: cue.crash, p: [43.5, -114.2, 0.05], ease: 'linear' },
+  { t: cue.vanish, p: [43.5, -114.2, 0.05] },
   { t: cue.vanish + 0.02, p: perch, cut: true },
 ];
 export const herAt = moveTrack(lift(herKeys));

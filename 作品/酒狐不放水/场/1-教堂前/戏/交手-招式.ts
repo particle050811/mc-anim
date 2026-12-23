@@ -84,13 +84,13 @@ export const moves = {
   airCut: foxPose({ ground: 0, pitch: -22, bend: 10, twist: -52, head: [24, 40, 0], armR: [-80, -20, 84, 0], armL: [30, 0, -66, 14], legR: [64, 96, 12], legL: [-34, 30, 12], aimR: [0.94, -0.3, 0.14, 0.3, 0.94, 0], ears: 0.8 }),
   // ── 从天上劈落 ──
   /** 右手把刀高高举到身侧后上方，左臂往外张开、人往后拉满弓：两只手都举到头顶会被头挡住，左手伸在前面又挡脸 */
-  skyWind: foxPose({ ground: 0, pitch: 12, bend: -24, twist: -12, head: [2, 10, 0], armR: [-78, -22, -16, 30], armL: [63, -14, -64, 30], legR: [38, 82, 12], legL: [-26, 60, 12], aimR: [0.34, -0.42, 0.84, 0.1, 0.9, 0.42], ears: 0.4 }),
+  skyWind: foxPose({ ground: 0, pitch: 4, bend: -18, twist: -12, head: [22, 10, 0], armR: [-78, -22, -16, 30], armL: [63, -14, -64, 30], legR: [38, 82, 12], legL: [-26, 60, 12], aimR: [0.34, -0.42, 0.84, 0.1, 0.9, 0.42], ears: 0.4 }),
   skyDrop: foxPose({ ground: 0, pitch: -40, bend: -10, twist: 0, head: [42, 0, 0], armR: [-200, 0, 2, 30], armL: [-194, -4, -2, 36], legR: [20, 70, 8], legL: [-20, 60, 8], aimR: [0, -0.7, 0.72, 0, 0.72, 0.7], ears: 1 }),
   skyHit: foxPose({ ground: 0, pitch: -34, bend: 20, twist: 0, head: [30, 0, 0], armR: [-92, 2, -2, 6], armL: [-90, -8, 6, 12], legR: [46, 80, 10], legL: [0, 70, 10], aimR: [0, 0.96, -0.1, 0, -0.1, -0.96], ears: 1 }),
   skyEnd: foxPose({ ground: 0, pitch: -48, bend: 36, twist: 4, head: [46, 0, 0], armR: [-40, 4, -4, 4], armL: [-38, -8, 8, 10], legR: [70, 96, 12], legL: [24, 90, 12], aimR: [0.04, 0.66, -0.75, 0, -0.75, -0.66], ears: 1 }),
   /** 压着她一路砸下去，刀架在她横着的杖上；落地以后骑在她身上往下摁 */
   press: foxPose({ ground: 0, pitch: -32, bend: 20, twist: 0, head: [34, 0, 0], armR: [-92, 6, -4, 16], armL: [-90, -10, 8, 22], legR: [84, 108, 20], legL: [50, 104, 20], aimR: [0, 0.9, 0.42, 0, 0.42, -0.9], ears: 1 }),
-  pressLand: foxPose({ pitch: -18, bend: 20, twist: 0, head: [14, 0, 0], armR: [-92, 6, -4, 16], armL: [-90, -10, 8, 22], legR: [80, 124, 24], legL: [40, 116, 24], aimR: [0, 0.96, 0.24, 0, 0.24, -0.96], ears: 0.6 }),
+  pressLand: foxPose({ pitch: -20, bend: 22, twist: 0, head: [16, 0, 0], armR: [-88, 6, -4, 10], armL: [-86, -10, 8, 16], legR: [74, 96, 22], legL: [14, 84, 22], aimR: [-0.24, 0.86, 0.45, 0.12, 0.44, -0.89], ears: 0.6 }),
   // ── 砍空 ──
   hollowWind: foxPose({ pitch: -20, bend: 20, twist: 62, head: [26, -54, 0], armR: [-64, 62, -30, 36], armL: [30, 0, -50, 16], legR: [60, 80, 14], legL: [-40, 34, 14], aimR: [-0.94, -0.3, 0.12, 0.3, -0.94, 0] }),
   hollowHit: foxPose({ pitch: -20, bend: 10, twist: 0, head: [20, 0, 0], armR: [-80, 0, 10, 2], armL: [36, 0, -60, 12], legR: [66, 66, 14], legL: [-48, 20, 14], aimR: [0, 0.99, 0.04, 0.99, 0, 0] }),

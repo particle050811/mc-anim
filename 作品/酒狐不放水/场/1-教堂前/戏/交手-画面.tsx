@@ -13,7 +13,8 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { invertFrameAt, planHitBurst } from '@库/特效/打中计划.ts';
 import { InvertFlash } from '@库/特效/反色帧.tsx';
-import { FirePuffs, fireBurst } from '@库/特效/烟尘团.tsx';
+import { DustPuffs, FirePuffs, fireBurst } from '@库/特效/烟尘团.tsx';
+import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { vAdd, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
 import swordPng from 'asset:贴图/法术/minecraft/item/diamond_sword';
 import witherPng from 'asset:贴图/法术/minecraft/entity/wither/wither';
@@ -25,7 +26,7 @@ import { hues, type Hue } from '../../../特效/斩光.ts';
 import { limbTipsAt, wandAt, wandTipAt } from '../她的演出.ts';
 import { actionSec, foxStateAt } from '../全场.ts';
 import { b } from './交接.ts';
-import { beamEnd, beamTarget, contact, landedRocks } from './交手-特效.ts';
+import { beamEnd, beamTarget, contact, landedRocks, vanishSmoke } from './交手-特效.ts';
 import { cue, foxAt, herAt, skullAt, skullFrom } from './交手-走位.ts';
 import { row } from './小工具.ts';
 
@@ -136,11 +137,11 @@ const gather = (t: number): { glows: GlowItem[]; ribbons: Ribbon[] } => {
 /** 化烟的时候从烟里窜出来的暗红、紫的光点 */
 const motes = (t: number): GlowItem[] => {
   const age = t - cue.vanish;
-  if (age < 0 || age > 0.75) return [];
+  if (age < -0.07 || age > 0.75) return [];
   const at = herAt(cue.vanish - 0.01);
   // 她头朝南仰躺着：从整个身子上冒出来，不是从一个点上喷
   return row(90, (i): GlowItem | null => {
-    const rand = mulberry32(760 + i * 7), born = 0.16 * rand() ** 2, life = 0.25 + 0.4 * rand(), own = age - born, a = rand() * Math.PI * 2, out = 0.6 + 2.6 * rand(), up = 0.6 + 3.4 * rand(), curl = (rand() - 0.5) * 7, from: V3 = [at[0] + (rand() - 0.5) * 0.7, at[1] + 0.5 - 1.9 * rand(), at[2] + 0.15 + 0.8 * rand()];
+    const rand = mulberry32(760 + i * 7), born = 0.2 * rand() - 0.07, life = 0.25 + 0.4 * rand(), own = age - born, a = rand() * Math.PI * 2, out = 0.6 + 2.6 * rand(), up = 0.6 + 3.4 * rand(), curl = (rand() - 0.5) * 7, from: V3 = [at[0] + (rand() - 0.5) * 0.7, at[1] + 0.6 - 1.5 * rand(), at[2] + 0.15 + 0.8 * rand()];
     if (own < 0 || own > life) return null;
     const p = (s: number): V3 => { const r = (out / 3) * (1 - Math.exp(-3 * s)); return [from[0] + Math.cos(a + curl * s) * r, from[1] + Math.sin(a + curl * s) * r, from[2] + up * s - 1.5 * s * s]; };
     return { a: p(Math.max(0, own - 0.035)), b: p(own), w: 0.012 + 0.012 * rand(), color: i % 3 ? [0.72, 0.3, 1] : [1, 0.22, 0.3], alpha: Math.min(1, own / 0.04) * (1 - own / life), hot: 0.35 };
@@ -168,6 +169,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Skull t={t} />
       <Beam t={t} />
       <FirePuffs puffs={fires} sec={t} />
+      <ParticleNearFade.Provider value={[0.3, 0.9]}><DustPuffs puffs={vanishSmoke} sec={t} /></ParticleNearFade.Provider>
       {sweeps.length > 0 && <StreamRibbons items={sweeps} sec={t} />}
       <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t)]} />
       <InvertFlash state={invertFrameAt(heaviest, t)} />

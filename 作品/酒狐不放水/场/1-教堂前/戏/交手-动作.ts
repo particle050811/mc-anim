@@ -2,7 +2,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
-import { herPoses, stabAt, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
+import { herPoses, stabAt, stance, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
 import { foxFaces, type FaceKey } from '../../../角色/酒狐表情.ts';
 import type { Ease, FoxKey, FoxPose } from '../../../角色/酒狐姿势.ts';
 import { b, onGround } from './交接.ts';
@@ -89,8 +89,11 @@ export const stabTargets: readonly V3[] = [[-0.88, 0.42, 1.6], [-0.6, -0.5, 0.9]
 export const stabPoint = (i: number) => (t: number): V3 => add(foxAt(t), ...stabTargets[i]!);
 /** 双脚落地沉下来架刀：杖正好横在胸口高 */
 const braced: HerPose = { ...herPoses.block, MAllBody: { rot: herPoses.block.MAllBody.rot, pos: [0, -4.2, 0] } };
-/** 仰面朝天压在地上，两手横着杖顶住刀。整个身子绕腰转，再往下挪到背贴地 */
-const pinned: HerPose = { ...herPoses.block, limbs: herPoses.reel.limbs, MAllBody: { rot: [-80, 0, 0], pos: [0, -14.6, 0] } };
+/** 仰面朝天压在地上：两手把杖横着往上撑住刀，下巴收着瞪他，膝盖蜷着，蛛腿往两边撑地。杖离脸远一点，从上面看下来脸不挡 */
+const pinned: HerPose = stance({
+  torso: { bend: 6 }, look: [0, -44], hand: [0.36, 0.52, 1.08], axis: [1, 0.02, 0.08], slide: -0.2, hold: -0.62, elbow: [0.9, -0.2, -0.5], elbowL: [-0.9, -0.2, -0.5], legs: [62, 88, 40, 74], tilt: [-80, 0], shift: [0, 0, -0.88],
+  limbs: { knee: [0.8, 0.4, 1.5], bulge: [0.3, 1, 0], outer: [1.5, 0.06, 1.8], middle: [1.4, 0.06, 1.3], inner: [1.1, 0.06, 0.9] },
+});
 /** 出手：先扬起来，到点往前一点，隔一会儿收 */
 const fling = (t: number, hold = 0.06): HerKey[] => [{ t: t - 0.09, pose: 'castWind', ease: 'out' }, { t, pose: 'castEnd', ease: 'snap' }, { t: t + hold, pose: 'castEnd' }];
 export const herMoveKeys: readonly HerKey[] = [

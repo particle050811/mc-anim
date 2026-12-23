@@ -25,7 +25,7 @@ const g = groundY;
 /** 每一下打在场景里哪一点：照骨骼正解量过的刀口位置 */
 export const contact = {
   split: fireAt(cue.split),
-  flickA: add(foxAt(cue.flickA), -1.41, 0.56, 1.28), flickB: add(foxAt(cue.flickB), -0.07, 1.67, 0.79),
+  flickA: add(foxAt(cue.flickA), -1.41, 0.56, 1.43), flickB: add(foxAt(cue.flickB), -0.07, 1.67, 1.05),
   bat: skullAt(cue.bat), skullBack: skullAt(cue.skullBack),
   iai: add(herAt(cue.iai), 0.34, 0.1, 1.32), poke: add(herAt(cue.poke), 0.4, -0.44, 1),
   stabs: cue.stabs.map((t, i) => stabPoint(i)(t)),
@@ -165,21 +165,26 @@ const smokeless = (o: HitBurstOptions) => ({ ...planHitBurst(o), smoke: [] });
 export const bursts = [
   smokeless({ kind: 'shield', at: contact.skullBack, sec: cue.skullBack, strength: 1.7, dir: [-1, 0, 0.2], ground: g, seed: 601, invert: false, cracks: false }),
   ...landed.map((r) => smokeless({ kind: 'impact', at: add(r.spot, 0, 0, 0.35), sec: r.t, strength: 0.7 + 0.5 * r.size, dir: [0, 0, -1], ground: g, seed: 610 + r.seed, invert: false, cracks: false, flash: 0.7, light: { scale: 1.2, distance: 12 } })),
-  smokeless({ kind: 'impact', at: [43.5, -113.5, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
+  smokeless({ kind: 'impact', at: [43.5, -113.9, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
 ];
 /** 刀砍在她头上那一下：一圈紫的荡开，看得出有东西挡着 */
-export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1] }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35 }, { at: [43.5, -113.5, g + 0.3], sec: cue.crash, radius: 4.6, strength: 1.3, rim: 0.16 }];
+export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1] }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35 }, { at: [43.5, -113.9, g + 0.3], sec: cue.crash, radius: 4.6, strength: 1.3, rim: 0.16 }];
 
 // ── 烟尘、花瓣、地痕 ──
 const grit = [0.42, 0.33, 0.36] as const, soot = [0.2, 0.1, 0.27] as const;
 /** 脚在地上蹭：from 到 to 一路往后扬 */
 const scuff = (at: (t: number) => V3, from: number, to: number, dir: V3, seed: number, size = 0.32) => row(Math.max(1, Math.round((to - from) / 0.035)), (i) => { const t = from + i * 0.035; return dustJet({ sec: t, at: add(at(t), 0, 0, 0.08), dir, speed: 4.5, count: 3, cone: 0.5, size, life: 0.55, color: grit, floor: g, seed: seed + i, alpha: 0.42 }); }).flat();
 const back = (dx: number, dy: number, up = 0.45): V3 => norm([dx, dy, up]);
-/** 化成一团黑紫的烟没了：往外涌，再慢慢往上散 */
-const vanishing = (): Puff[] => {
-  const rand = mulberry32(88), at = herAt(cue.vanish - 0.01);
-  return row(70, (i) => { const a = rand() * Math.PI * 2, far = 0.25 + rand() * 0.8, out = 2 + rand() * 4.5; return new Puff({ sec: cue.vanish - 0.03 + rand() * 0.05, p: [at[0] + Math.cos(a) * far * 0.5, at[1] - 0.5 + Math.sin(a) * far, at[2] + 0.2 + rand() * 0.7], v: [Math.cos(a) * out, Math.sin(a) * out, 0.6 + rand() * 2.4], drag: 3.4, rise: 1.6, r0: 0.2 + rand() * 0.16, r1: 0.7 + rand() * 0.6, grow: 0.3, life: 0.6 + rand() * 0.7, alpha: 0.8, color: soot, colorEnd: [0.34, 0.16, 0.44], angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g }); });
-};
+/** 化成一团黑紫的烟没了：她头朝南躺着，从脚往头一截一截散开，最后剩一张笑着的脸；接着一刀横扫，把这团烟从东往西扫开。
+ *  镜头贴得近，场景里那份烟在 2.4 格以内是淡掉的，这份由 交手-画面.tsx 另画 */
+export const vanishSmoke: readonly Puff[] = (() => {
+  const rand = mulberry32(88), at = herAt(cue.vanish - 0.01), violet = [0.46, 0.22, 0.6] as const, look = (i: number) => ({ color: i % 3 ? soot : violet, colorEnd: [0.34, 0.16, 0.44] as const, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
+  const body = row(84, (i) => { const along = (i + rand()) / 84, side = rand() - 0.5, sec = cue.vanish - 0.12 + 0.105 * along; return new Puff({ sec, p: [at[0] + side * 0.95, at[1] + 0.5 - 1.3 * along, at[2] + 0.08 + rand() * 0.5], v: [side * 1.8, 0.4 - rand(), 0.5 + rand() * 1.1], drag: 3, rise: 1.4, r0: 0.17 + rand() * 0.1, r1: 0.45 + rand() * 0.35, grow: 0.16, life: cue.hollow + 0.03 + 0.12 * rand() - sec, alpha: 0.92, fadeIn: 0.045, fadeOut: 0.4, ...look(i) }); });
+  // 一刀扫过去：低低地往西卷走，不停在酒狐脸前；剩下的贴着地散开，交给下一段之前散干净
+  const swept = row(26, (i) => new Puff({ sec: cue.hollow - 0.02 + 0.05 * rand(), p: [at[0] + (rand() - 0.5) * 1.2, at[1] - 0.2 + (rand() - 0.5) * 0.8, at[2] + 0.1 + rand() * 0.6], v: [-7 - 9 * rand(), -1.2 * rand(), 0.2 + 1.2 * rand()], drag: 3, rise: 0.8, r0: 0.24 + rand() * 0.16, r1: 0.5 + rand() * 0.4, grow: 0.22, life: 0.22 + rand() * 0.24, alpha: 0.6, fadeIn: 0.03, ...look(i) }));
+  const burst = row(30, (i) => { const a = rand() * Math.PI * 2, out = 3 + rand() * 5, sec = cue.vanish - 0.03 + rand() * 0.04; return new Puff({ sec, p: [at[0] + Math.cos(a) * 0.3, at[1] - 0.25 + Math.sin(a) * 0.5, at[2] + rand() * 0.2], v: [Math.cos(a) * out, Math.sin(a) * out, 0.1 + 0.4 * rand()], drag: 3.2, rise: 0.2, r0: 0.2 + rand() * 0.14, r1: 0.42 + rand() * 0.34, grow: 0.3, life: Math.min(b(8) - 0.05 - sec, 0.35 + rand() * 0.4), alpha: 0.5, fadeIn: 0.04, ...look(i) }); });
+  return [...body, ...swept, ...burst];
+})();
 export const puffs: readonly Puff[] = [
   ...dustRing({ sec: cue.split, at: add(foxAt(cue.split), 0, 0, 0.05), radius: 2.6, height: 0.6, count: 18, color: grit, floor: g, seed: 201 }),
   ...scuff(foxAt, cue.slide + 0.04, cue.iai - 0.14, back(1, 0.1), 210), ...scuff(herAt, cue.iai, cue.swallow + 0.1, back(-1, 0, 0.3), 230), ...scuff(foxAt, cue.stabs[0], cue.stabs[3] + 0.08, back(1, 0, 0.3), 250, 0.24),
@@ -188,21 +193,20 @@ export const puffs: readonly Puff[] = [
   ...dustColumn({ sec: cue.launch, at: onGround(pillarSpots.b), height: 3.4, radius: 1.1, count: 30, color: grit, floor: g, seed: 300 }),
   ...dustRing({ sec: cue.leap, at: onGround([15.6, -117.2, 0]), radius: 2.4, height: 0.7, count: 18, color: grit, floor: g, seed: 310 }),
   ...landed.flatMap((r) => [...dustRing({ sec: r.t, at: r.spot, radius: 1.4 + r.size, height: 0.9, count: 14, color: grit, floor: g, seed: 320 + r.seed }), ...dustColumn({ sec: r.t, at: r.spot, height: 1.2 + 1.2 * r.size, radius: 0.5 * r.size, count: 16, color: [0.16, 0.12, 0.13], floor: g, seed: 340 + r.seed })]),
-  ...dustRing({ sec: cue.crash, at: onGround([43.5, -113.5, 0]), radius: 7, height: 1.6, count: 54, color: grit, floor: g, seed: 380, speed: 1.4 }), ...dustColumn({ sec: cue.crash, at: onGround([43.5, -113.5, 0]), height: 3.2, radius: 1.8, count: 34, color: grit, floor: g, seed: 381 }),
-  ...vanishing(),
+  ...dustRing({ sec: cue.crash, at: onGround([43.5, -113.9, 0]), radius: 7, height: 1.6, count: 54, color: grit, floor: g, seed: 380, speed: 1.4 }), ...dustColumn({ sec: cue.crash, at: onGround([43.5, -113.9, 0]), height: 3.2, radius: 1.8, count: 34, color: grit, floor: g, seed: 381 }),
   ...dustJet({ sec: cue.hollow, at: add(foxAt(cue.hollow), 0.4, -1.3, 0.8), dir: [0.9, -0.5, 0.1], speed: 9, count: 16, cone: 0.5, size: 0.42, life: 0.7, color: soot, floor: g, seed: 390, alpha: 0.5 }),
 ];
 export const gusts: readonly Gust[] = [
   { sec: cue.split, at: foxAt(cue.split), radius: 4.5, power: 0.6, kind: 'ring' }, ...row(6, (i): Gust => ({ sec: cue.split + 0.2 + i * 0.32, at: foxAt(cue.split + 0.2 + i * 0.32), radius: 2.6, power: 0.4, kind: 'wake', dir: [-1, 0.2, 0] })),
   { sec: cue.iai, at: herAt(cue.iai), radius: 3.6, power: 0.5, kind: 'ring' }, { sec: cue.sweep, at: herAt(cue.sweep), radius: 3.4, power: 0.5, kind: 'ring' }, { sec: cue.blast, at: foxAt(cue.blast), radius: 7, power: 0.9, kind: 'wake', dir: [-1, 0, 0] },
   { sec: cue.leap, at: foxAt(cue.leap), radius: 4, power: 0.7, kind: 'ring' }, ...landed.map((r): Gust => ({ sec: r.t, at: r.spot, radius: 2.4 + r.size, power: 0.6, kind: 'ring' })),
-  { sec: cue.crash, at: [43.5, -113.5, g], radius: 12, power: 1.5, kind: 'ring' }, { sec: cue.hollow, at: foxAt(cue.hollow), radius: 5, power: 0.6, kind: 'wake', dir: [0.4, -1, 0] },
+  { sec: cue.crash, at: [43.5, -113.9, g], radius: 12, power: 1.5, kind: 'ring' }, { sec: cue.hollow, at: foxAt(cue.hollow), radius: 5, power: 0.6, kind: 'wake', dir: [0.4, -1, 0] },
 ];
 export const marks: readonly GroundMark[] = [
   ...landed.map((r): GroundMark => ({ sec: r.t, at: r.spot, kind: 'scorch', size: 0.7 + 0.7 * r.size, seed: r.seed })), { sec: cue.bolt, at: [47.2, -124.4, g], kind: 'scorch', size: 1.1, seed: 5 },
   { sec: cue.iai - 0.3, at: onGround([15.6, -120.9, 0]), kind: 'slash', size: 6, dir: [-1, 0.1, 0], hold: 2.4 }, { sec: cue.launch - 0.06, at: onGround([3.2, -118.1, 0]), kind: 'slash', size: 3.4, dir: [-1, 0, 0], hold: 3 },
   ...row(3, (i): GroundMark => ({ sec: cue.pillarA - 0.1 + i * 0.09, at: [10.4 - i * 1.5, -123 - i * 2, g], kind: 'frost', size: 1.2, seed: 60 + i })),
-  { sec: cue.crash, at: [43.5, -113.6, g], kind: 'scorch', size: 2.8, seed: 9 }, { sec: cue.crash, at: [43.5, -113.6, g], kind: 'sweep', size: 6, dir: [0, -1, 0] }, { sec: cue.hollow, at: onGround([43.4, -115.2, 0]), kind: 'slash', size: 5, dir: [1, 0.2, 0], hold: 4 },
+  { sec: cue.crash, at: [43.5, -114, g], kind: 'scorch', size: 2.8, seed: 9 }, { sec: cue.crash, at: [43.5, -114, g], kind: 'sweep', size: 6, dir: [0, -1, 0] }, { sec: cue.hollow, at: onGround([43.4, -115.2, 0]), kind: 'slash', size: 5, dir: [1, 0.2, 0], hold: 4 },
 ];
 
 // ── 光 ──
@@ -220,7 +224,7 @@ const grinding = (at: (t: number) => V3, from: number, to: number, dir: V3, seed
 export const glowsAt = (t: number): readonly GlowItem[] => [
   ...grinding((s) => add(foxAt(s), 0.55, -0.3, 0.05), cue.slide + 0.06, cue.iai - 0.16, [0.95, -0.2, 0], 5, t),
   ...grinding((s) => add(foxAt(s), 0.55, -0.36, 0.03), cue.blast + 0.27, cue.launch, [0.9, 0, 0], 6, t),
-  ...grinding(() => add(herAt(cue.crash), 0.1, -0.62, 0.78), cue.crash + 0.08, cue.vanish, [-0.5, 0.4, 0], 7, t),
+  ...grinding(() => add(herAt(cue.crash), 0.08, -0.07, 0.6), cue.crash + 0.08, cue.vanish, [-0.5, 0.4, 0], 7, t),
 ];
 const flash = (t: number, at: number, peak: number, decay: number) => (t < at ? 0 : peak * Math.exp(-(t - at) / decay));
 export const lightsAt = (t: number): readonly FxLight[] => {
