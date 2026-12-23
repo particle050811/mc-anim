@@ -5,7 +5,7 @@
 //   但要逐段点名（一个选择器对上多段就拒，见 认可.ts 的 点名不唯一）。认可文件都写完再从这版的切片抽认可参考。
 // anim verify backfill [<选择器…>]：从认可那版的切片抽出认可参考，之后认可那版删了也能比像素。
 // anim verify frames <选择器…> [--frames …] --save <名> [--no-images] | --compare <名> [--tolerance <级>] [--keep-images <目录>]：每帧 PNG 的 sha 存一份、再渲一次比、报差多少，见 逐帧校验.ts。
-// anim verify flicker、loudness：复看用的闪烁检测、逐段响度，见 闪烁命令.ts、响度命令.ts（collide、pose、motion 各在自己的 *命令.ts）。
+// anim verify flicker、flash、loudness：复看用的闪烁检测、整屏闪光、逐段响度，见 闪烁命令.ts、闪光命令.ts、响度命令.ts（collide、pose、motion 各在自己的 *命令.ts）。
 // verify、verify backfill 没给选择器、也没指定作品（--work、当前目录；anim.local.toml 的 work 不算）时各部作品挨个验（0004）。
 // 一律按视频级比；真要抽帧解码时才过放行闸（一次命令只过一次；指纹和认可版一样的段不解码、不等闸，用户 10-30 授权），
 // 缺切片加 --render 时渲染照旧过渲染闸（和 anim film 同一条路，出片/渲段.ts）。指纹一样、但段签说同一指纹重渲过（签名和认可记录不一样，或切片大小改于和段签记的不一样）的照样比：
@@ -42,6 +42,7 @@ import { runMotionAudit } from './动作体检命令.ts';
 import { collideUsage, runCollisionAudit } from './碰撞体检命令.ts';
 import { poseUsage, runPoseAudit } from './姿势体检命令.ts';
 import { flickerUsage, runFlickerAudit } from './闪烁命令.ts';
+import { flashUsage, runFlashAudit } from './闪光命令.ts';
 import { loudnessUsage, runLoudnessAudit } from './响度命令.ts';
 
 const level = '视频' as const;
@@ -91,12 +92,13 @@ const perFrameNote = '存基准时 --sample <n> 对每段按输出帧独立等�
 
 const verifyCmd: Command = {
   usage: 'verify [<选择器…>] [--render] [--to-preview <主题>]；verify accept <段…> --reason <…> [--render]；verify backfill [<选择器…>]；verify frames <选择器…> [--frames <a-b|帧,帧>|--sample <n>] --save <名> [--no-images]|--compare <名> [--tolerance <级>] [--keep-images <目录>]',
-  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。${poseUsage}：按作品里的姿势体检表（作品根下名叫 姿势体检.ts 的文件）逐帧逐人查方块人的姿势：关节超出真人活动度（AAOS）、肘膝反关节、空中坐姿半空跪这些看着怪的组合、四肢穿身、关节突跳一闪而过、脚滑、重心出脚，按看得见的分排（观众看得见的在前），出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-姿势体检/）；--stills n 把看得见的最差 n 帧渲出来附进报告（过渲染闸，不给就不渲染），有看得见的问题退出码 1。${flickerUsage}：闪烁检测（复看用，算法和阈值照搬古城三版的 flicker.py）：前后帧用光流拉到中间帧上比，找一两帧跳变的像素团，并成串按分排；给成片（任何视频）或段（现在指纹的切片，不渲），成片旁边有 anim film 的 manifest.json 就换成段、段内帧，每串带 anim still --tele 复查命令；出 闪烁.md、闪烁.json、局部图（只定位，不当证据）到数据根 run/草稿/<UTC>-工作-闪烁/，过放行闸，按连续三帧或四帧的实际亮度复用事件，--no-cache 强制重算，4K 未命中约 15 帧/秒；粒子、箭、碎块会误报，只是线索，退出码 0。${loudnessUsage}：逐段量响度：成片按 manifest 的段（拼接表、逐截表，中间是黑场）一截一行，段就量切片声音；每截积分响度、真峰值、最响和最静处（瞬时响度）、真峰在哪，另列长静（瞬时 < −50 连着 0.3 秒以上）；出 响度.md、响度.json 到 run/草稿/<UTC>-工作-响度/，只量不判，退出码 0。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
+  note: `verify motion [--video 成片] [--out 新报告.json] [--trace 起帧-止帧] 验动作轨、碰撞对及显示时间；trace 需与 out 同用。${collideUsage}：按作品里的碰撞体检表（作品根下名叫 碰撞体检.ts 的文件）逐帧查人怪穿模、站着时悬空陷地、撞了没碎、刀穿身、镜头入墙贴墙、主体被挡、前景挡屏，按刀的每一下查砍中够不着、碎早了、火花离刀，主体太小、出画当提示，出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-碰撞体检/，--splice 给成片的 拼接表.tsv 多一列全片帧）；只读代码、不渲染，有不止一两帧的问题退出码 1。${poseUsage}：按作品里的姿势体检表（作品根下名叫 姿势体检.ts 的文件）逐帧逐人查方块人的姿势：关节超出真人活动度（AAOS）、肘膝反关节、空中坐姿半空跪这些看着怪的组合、四肢穿身、关节突跳一闪而过、脚滑、重心出脚，按看得见的分排（观众看得见的在前），出 Markdown 表和 JSON（默认到数据根 run/草稿/<UTC>-工作-姿势体检/）；--stills n 把看得见的最差 n 帧渲出来附进报告（过渲染闸，不给就不渲染），有看得见的问题退出码 1。${flickerUsage}：闪烁检测（复看用，算法和阈值照搬古城三版的 flicker.py）：前后帧用光流拉到中间帧上比，找一两帧跳变的像素团，并成串按分排；给成片（任何视频）或段（现在指纹的切片，不渲），成片旁边有 anim film 的 manifest.json 就换成段、段内帧，每串带 anim still --tele 复查命令；出 闪烁.md、闪烁.json、局部图（只定位，不当证据）到数据根 run/草稿/<UTC>-工作-闪烁/，过放行闸，按连续三帧或四帧的实际亮度复用事件，--no-cache 强制重算，4K 未命中约 15 帧/秒；粒子、箭、碎块会误报，只是线索，退出码 0。${flashUsage}：整屏白闪、黑闪一处一行（秒、帧、段内帧、前后亮度），再报四分之一以上画面一秒里最密一起闪几次；转场自己带的一亮一暗也列出来，要不要由看片的人定，超过 WCAG 2.3.1 的一秒 3 次退出码 1；整片扫一遍，67 秒的 4K 约 10 秒，过放行闸。${loudnessUsage}：逐段量响度：成片按 manifest 的段（拼接表、逐截表，中间是黑场）一截一行，段就量切片声音；每截积分响度、真峰值、最响和最静处（瞬时响度）、真峰在哪，另列长静（瞬时 < −50 连着 0.3 秒以上）；出 响度.md、响度.json 到 run/草稿/<UTC>-工作-响度/，只量不判，退出码 0。指纹变了的段抽帧和认可版比（比切片，按输出帧；--render 先把缺的切片渲出来），超过阈值就要 anim verify accept；没给选择器、也没用 --work 或在作品目录里跑时验全部作品（backfill 同）；认可记录是旧档的（1440p、编排帧数）报要重新认可。frames：${perFrameNote}`,
   跑: async (args, runRecord) => {
     if (args[0] === 'motion') return runMotionAudit(args.slice(1));
     if (args[0] === 'collide') return runCollisionAudit(args.slice(1));
     if (args[0] === 'pose') return runPoseAudit(args.slice(1), runRecord);
     if (args[0] === 'flicker') return runFlickerAudit(args.slice(1));
+    if (args[0] === 'flash') return runFlashAudit(args.slice(1));
     if (args[0] === 'loudness') return runLoudnessAudit(args.slice(1));
     if (args[0] === 'accept') return acceptCmd.跑(args.slice(1), runRecord);
     if (args[0] === 'backfill') return backfillRef.跑(args.slice(1), runRecord);
