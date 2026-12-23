@@ -55,16 +55,6 @@ export const behind = (p: V3, q: V3, back: number, side: number, up: number): V3
   return [p[0] - f[0] * back + r[0] * side, p[1] - f[1] * back + r[1] * side, p[2] + up];
 };
 
-// ── 停顿 ──
-/** 打击停顿的钟：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来，歌的拍子不受影响。动作、跟拍的镜头走同一只钟 */
-export const stopClock = (stops: readonly Stop[]) => (t: number): number => {
-  for (const [s, hold] of stops) {
-    const u = t - s, total = hold * 2.5;
-    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
-  }
-  return t;
-};
-
 // ── 姿势 ──
 export const key = (t: number, pose: FoxKey['pose'], ease?: Ease): FoxKey => ({ t, pose, ease });
 /** 一刀：预备摆好的时刻、打中的时刻；打中前 0.09 秒甩出去，打中那一刻走了八成 */
@@ -73,6 +63,14 @@ export const cut = (hit: number, wind: FoxPoseName | FoxPose, end: FoxPoseName |
 export const breathe = (name: FoxPoseName, amp: number) => (t: number): FoxPose => {
   const p = foxPoses[name] as FoxPose, k = Math.sin(t * 7.2);
   return { ...p, bend: p.bend + amp * k, head: [p.head[0] - amp * 0.7 * k, p.head[1], p.head[2]], armR: [p.armR[0] + amp * 0.5 * k, p.armR[1], p.armR[2], p.armR[3]], armL: [p.armL[0] - amp * 0.5 * k, p.armL[1], p.armL[2], p.armL[3]] };
+};
+/** 打击停顿的钟：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
+export const actionClock = (stops: readonly Stop[]) => (t: number): number => {
+  for (const [s, hold] of stops) {
+    const u = t - s, total = hold * 2.5;
+    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
+  }
+  return t;
 };
 /** 跑步的姿势：步子按她的速度积分，快就倒得快。from、to 是要跑步的那几秒 */
 export const runner = (at: PosAt, from: number, to: number, hands?: Parameters<typeof foxRun>[2]) => {

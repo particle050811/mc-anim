@@ -4,12 +4,12 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { easeInOutCubic, easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { b } from './交接.ts';
 import { cue, fireAt, fireFrom, fireTo, foxAt as foxPath, herAt as herPath, pillarSpots, stops } from './交手-走位.ts';
-import { add, axes, cam, followed, groundY, mix, progress, spline, stopClock } from './小工具.ts';
+import { actionClock, add, axes, cam, followed, groundY, mix, progress, spline } from './小工具.ts';
 import type { Shot } from './类型.ts';
 
 const g = groundY;
 /** 打中定住的那几帧，跟着人的镜头也一起定住 */
-const clock = stopClock(stops), foxAt = (t: number): V3 => foxPath(clock(t)), herAt = (t: number): V3 => herPath(clock(t));
+const clock = actionClock(stops), foxAt = (t: number): V3 => foxPath(clock(t)), herAt = (t: number): V3 => herPath(clock(t));
 /** 两头慢中间快地走到几成 */
 const eased = (t: number, t0: number, t1: number) => smoothstep01(progress(t, t0, t1));
 /** 史蒂夫脸上抬起来、出门、擦着她肩膀过去；火球出手以后改成跟着火球 */

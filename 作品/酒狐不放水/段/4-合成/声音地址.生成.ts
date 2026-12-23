@@ -47,7 +47,7 @@ import sound41 from "asset:音效/block.stone.place.1";
 import sound42 from "asset:音效/block.stone.place.2";
 import sound43 from "asset:音效/block.stone.place.3";
 import sound44 from "asset:音效/block.stone.place.4";
-import sound45 from "asset:音效/block.stone.step.2";
+import sound45 from "asset:音效/block.stone.step.3";
 import sound46 from "asset:音效/block.stone.step.4";
 import sound47 from "asset:音效/block.stone.step.6";
 import sound48 from "asset:音效/block.water.ambient";
@@ -89,25 +89,25 @@ import sound83 from "asset:音效/efn.whoosh_light_4";
 import sound84 from "asset:音效/entity.blaze.burn";
 import sound85 from "asset:音效/entity.blaze.shoot";
 import sound86 from "asset:音效/entity.drowned.shoot.1";
-import sound87 from "asset:音效/entity.experience_orb.pickup";
-import sound88 from "asset:音效/entity.firework_rocket.large_blast";
-import sound89 from "asset:音效/entity.firework_rocket.large_blast_far";
-import sound90 from "asset:音效/entity.generic.big_fall";
-import sound91 from "asset:音效/entity.generic.eat.1";
-import sound92 from "asset:音效/entity.generic.eat.2";
-import sound93 from "asset:音效/entity.generic.eat.3";
-import sound94 from "asset:音效/entity.generic.explode.1";
-import sound95 from "asset:音效/entity.generic.explode.2";
-import sound96 from "asset:音效/entity.ghast.shoot";
-import sound97 from "asset:音效/entity.illusioner.cast_spell.1";
-import sound98 from "asset:音效/entity.illusioner.mirror_move.1";
-import sound99 from "asset:音效/entity.item.pickup";
-import sound100 from "asset:音效/entity.player.attack.knockback.1";
-import sound101 from "asset:音效/entity.player.attack.sweep.2";
-import sound102 from "asset:音效/entity.player.attack.sweep.3";
-import sound103 from "asset:音效/entity.player.levelup";
-import sound104 from "asset:音效/entity.warden.heartbeat.1";
-import sound105 from "asset:音效/entity.warden.heartbeat.4";
+import sound87 from "asset:音效/entity.drowned.shoot.2";
+import sound88 from "asset:音效/entity.experience_orb.pickup";
+import sound89 from "asset:音效/entity.firework_rocket.large_blast";
+import sound90 from "asset:音效/entity.firework_rocket.large_blast_far";
+import sound91 from "asset:音效/entity.generic.big_fall";
+import sound92 from "asset:音效/entity.generic.eat.1";
+import sound93 from "asset:音效/entity.generic.eat.2";
+import sound94 from "asset:音效/entity.generic.eat.3";
+import sound95 from "asset:音效/entity.generic.explode.1";
+import sound96 from "asset:音效/entity.generic.explode.2";
+import sound97 from "asset:音效/entity.ghast.shoot";
+import sound98 from "asset:音效/entity.illusioner.cast_spell.1";
+import sound99 from "asset:音效/entity.illusioner.mirror_move.1";
+import sound100 from "asset:音效/entity.item.pickup";
+import sound101 from "asset:音效/entity.player.attack.knockback.1";
+import sound102 from "asset:音效/entity.player.attack.sweep.2";
+import sound103 from "asset:音效/entity.player.attack.sweep.3";
+import sound104 from "asset:音效/entity.player.levelup";
+import sound105 from "asset:音效/entity.warden.heartbeat.1";
 import sound106 from "asset:音效/entity.warden.sonic_charge.1";
 import sound107 from "asset:音效/entity.warden.sonic_charge.2";
 import sound108 from "asset:音效/epicfight.sfx.slam_light";
@@ -121,9 +121,9 @@ import sound115 from "asset:音效/item.spyglass.use.1";
 import sound116 from "asset:音效/item.totem.use";
 import sound117 from "asset:音效/item.trident.hit.1";
 import sound118 from "asset:音效/ui.button.click";
-import sound119 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
+import sound119 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
 import sound120 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
-import sound121 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
+import sound121 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
 import sound122 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
 import sound123 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
 import sound124 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
@@ -181,7 +181,7 @@ const soundUrl: SoundUrl = {
     "音效/block.stone.place.2": sound42,
     "音效/block.stone.place.3": sound43,
     "音效/block.stone.place.4": sound44,
-    "音效/block.stone.step.2": sound45,
+    "音效/block.stone.step.3": sound45,
     "音效/block.stone.step.4": sound46,
     "音效/block.stone.step.6": sound47,
     "音效/block.water.ambient": sound48,
@@ -223,25 +223,25 @@ const soundUrl: SoundUrl = {
     "音效/entity.blaze.burn": sound84,
     "音效/entity.blaze.shoot": sound85,
     "音效/entity.drowned.shoot.1": sound86,
-    "音效/entity.experience_orb.pickup": sound87,
-    "音效/entity.firework_rocket.large_blast": sound88,
-    "音效/entity.firework_rocket.large_blast_far": sound89,
-    "音效/entity.generic.big_fall": sound90,
-    "音效/entity.generic.eat.1": sound91,
-    "音效/entity.generic.eat.2": sound92,
-    "音效/entity.generic.eat.3": sound93,
-    "音效/entity.generic.explode.1": sound94,
-    "音效/entity.generic.explode.2": sound95,
-    "音效/entity.ghast.shoot": sound96,
-    "音效/entity.illusioner.cast_spell.1": sound97,
-    "音效/entity.illusioner.mirror_move.1": sound98,
-    "音效/entity.item.pickup": sound99,
-    "音效/entity.player.attack.knockback.1": sound100,
-    "音效/entity.player.attack.sweep.2": sound101,
-    "音效/entity.player.attack.sweep.3": sound102,
-    "音效/entity.player.levelup": sound103,
-    "音效/entity.warden.heartbeat.1": sound104,
-    "音效/entity.warden.heartbeat.4": sound105,
+    "音效/entity.drowned.shoot.2": sound87,
+    "音效/entity.experience_orb.pickup": sound88,
+    "音效/entity.firework_rocket.large_blast": sound89,
+    "音效/entity.firework_rocket.large_blast_far": sound90,
+    "音效/entity.generic.big_fall": sound91,
+    "音效/entity.generic.eat.1": sound92,
+    "音效/entity.generic.eat.2": sound93,
+    "音效/entity.generic.eat.3": sound94,
+    "音效/entity.generic.explode.1": sound95,
+    "音效/entity.generic.explode.2": sound96,
+    "音效/entity.ghast.shoot": sound97,
+    "音效/entity.illusioner.cast_spell.1": sound98,
+    "音效/entity.illusioner.mirror_move.1": sound99,
+    "音效/entity.item.pickup": sound100,
+    "音效/entity.player.attack.knockback.1": sound101,
+    "音效/entity.player.attack.sweep.2": sound102,
+    "音效/entity.player.attack.sweep.3": sound103,
+    "音效/entity.player.levelup": sound104,
+    "音效/entity.warden.heartbeat.1": sound105,
     "音效/entity.warden.sonic_charge.1": sound106,
     "音效/entity.warden.sonic_charge.2": sound107,
     "音效/epicfight.sfx.slam_light": sound108,
@@ -255,9 +255,9 @@ const soundUrl: SoundUrl = {
     "音效/item.totem.use": sound116,
     "音效/item.trident.hit.1": sound117,
     "音效/ui.button.click": sound118,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound119,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound119,
     "音效/诡厄巫法/goety.fire_projectile_fly.1": sound120,
-    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound121,
+    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound121,
     "音效/诡厄巫法/goety.heavy_woosh.1": sound122,
     "音效/诡厄巫法/goety.ice_spike_cast": sound123,
     "音效/诡厄巫法/goety.ice_spike_hit.1": sound124,
