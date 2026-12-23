@@ -1,12 +1,13 @@
 // 2 双刀（第 8～16 小节）：亚波伦瞬移回来张开结界、六根柱子顶出来；酒狐挨烧、砍不动、被推飞，在远处拔出第二把刀；一路绞碎陨石和骷髅杀回来，一拍一根把六根柱子全打烂；凑近了往死里砍，只冒烟；最后一刀烟尘糊满，她滑出去十几格。
-// 酒狐的招：横斩、上撩 → 左右剪、陀螺、双刀上撩、风车、十字劈、螺旋突进 → 单刀断柱、贴地陀螺、十字炸柱、竖风车切片、钻穿、天顶并劈、流光四穿 → 左右横拉、剪颈、陀螺三连、钉住连剁、翻头背抹、反握双刺、乱斩八下 → X 字穿身。
-// 她的法术：风爆、火陨石、骷髅群、雷暴一击、雷电、索命红电、尖牙、霜新星、腐化光束、震击电链、炎息；小动作：摊手、单手架着、勾手指、掸肩、低头看脚下、打响指。
+// 酒狐的招，按小节：8 横斩、上撩；9 双刀出鞘、展刀旋身；10 左右剪、陀螺、双刀上撩、风车、十字劈、甩刀回旋；11 单刀断柱、翻过头顶、双刀低扫、蹬柱折返绞骷髅、双刀突刺、五连横切；12 螺旋钻穿、天顶并劈、流光四穿；13 左右横拉、背后剪颈、陀螺三连、钉住连剁；14 翻头背抹、反握双刺、乱斩八下；15 交叉蓄力、X 字穿身、贴地滑停。
+// 她的法术：震颤猛击、火陨石、骷髅群、震地、魔力束、凋灵头、索命、炽燃升腾、震撼。小动作：摊手、勾手指、单手架着、耸肩、掸肩、低头瞥脚下、打响指、打哈欠。
 // 走位、机位、特效分在 双刀-走位.ts、双刀-镜头.ts、双刀-特效.ts，姿势在 双刀-招式.ts。纯数据。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, deg, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { dustJet, dustRing, Puff } from '@库/特效/烟尘计划.ts';
+import { mortarBlast } from '@库/音效/打击音效.ts';
 import { dualRunHands, foxPoses, mixPose, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
 import { herGesture } from '../../../角色/亚波伦小动作.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
@@ -16,7 +17,7 @@ import { facing, headingOf, velocity } from '../轨.ts';
 import { b, perch, starts, toReveal } from './交接.ts';
 import { dualPoses, flipped, mirrored, turned } from './双刀-招式.ts';
 import { shots } from './双刀-镜头.ts';
-import { flurryAt, gusts, impacts, lights, marks, ribbons, rocks, shocks, starbursts, thrown, whirls } from './双刀-特效.ts';
+import { flurryAt, gusts, impacts, lights, marks, ribbons, rocks, shocks, skulls, starbursts, thrown, whirls } from './双刀-特效.ts';
 import { finalSec, foxAt, foxCuts, foxSeen, herAt, near, passes, pillars, plantSec, returnSec, stops } from './双刀-走位.ts';
 import { bladeColor, chest, cut, fast, groundY, key, landing, mix, norm, progress, row, runner } from './小工具.ts';
 import type { Act, Blow, Cast, SceneSound, Trail } from './类型.ts';
@@ -123,7 +124,7 @@ const casts: Cast[] = [
 /** 砍在她身上：没有伤害。一撮软的灰烟，很快散掉；原版那种小灰点在 双刀-画面.tsx 里跟着这张表画 */
 const smoke = (t: number, strength = 0.45): Blow => ({ t, who: 'her', kind: 'smoke', strength, plain: true });
 export const touches = [b(8, 2.5), b(8, 3), ...passes.map((p) => p.t), b(13, 0), b(13, 0.5), b(13, 1), b(13, 2), b(13, 2.33), b(13, 2.67), ...chops, b(14, 1), b(14, 1.5), ...flurry.map((_, i) => flurryAt(i))];
-const blows: Blow[] = [...touches.map((t) => smoke(t)), smoke(finalSec, 1.4)];
+const blows: Blow[] = touches.map((t) => smoke(t));
 const wisps = touches.flatMap((t, i) => { const her = herAt(t), fox = foxAt(t), away = norm([her[0] - fox[0], her[1] - fox[1], 0.7]); return dustJet({ sec: t, at: chest(mix(her, fox, 0.3), 1.05), dir: away, speed: 3.4, count: 7, cone: 0.9, size: 0.27, life: 0.6, color: [0.62, 0.57, 0.6], floor: groundY, seed: 700 + i, alpha: 0.5 }); });
 const bang = finalSec;
 /** 最后那一下炸起来的烟尘：一大团从她脚下翻起来，把她整个糊住，一直糊到「看穿」接过去 */
@@ -161,6 +162,8 @@ const swings: readonly Swing[] = [
   [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), i === 7 ? 'RL' : i % 2 ? 'L' : 'R', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.2],
 ];
 const trails = swings.flatMap(([hit, hands, before = 0.1, after = 0.1]) => ([...hands] as ('R' | 'L')[]).map((hand): Trail => ({ hand, from: hit - before, to: hit + after, color: bladeColor[hand] })));
+/** 酒狐一头撞进结界、烧起来的那一刻 */
+const burnSec = touchSec(foxSeen, herAt, b(8, 1.4), b(8, 2.5))!;
 const say = (asset: string, sec: number, peakDb: number, name: string, rate?: number): SceneSound => ({ asset, 在: { sec }, peakDb, name, 速率: rate });
 
 export const dual: Act = {
@@ -185,16 +188,21 @@ export const dual: Act = {
     lazy: (t) => smoothstep01(progress(t, b(12, 1.2), b(12, 2))) * (1 - smoothstep01(progress(t, b(15, 2), b(15, 3.8)))),
   },
   // 闯进来就挨烧：从碰到结界的那一点起火，砍下去的两刀火猛地一窜，被推飞了还追着烧
-  burns: [{ who: foxSeen, sec: touchSec(foxSeen, herAt, b(8, 1.4), b(8, 2.5))!, out: b(8, 3.5), surges: [b(8, 2.5), b(8, 3)] }],
+  burns: [{ who: foxSeen, sec: burnSec, out: b(8, 3.5), surges: [b(8, 2.5), b(8, 3)] }],
   shots, casts, blows, stops, pillars, bursts, shocks, impacts, puffs, gusts, starbursts, whirls, rocks, marks, ribbons, lights, cage, links,
   // 觉醒那一阵风从脚底下打着旋往上顶，头发、尾巴跟着飘起来
   wind: (t) => (t > b(9, 0.9) && t < b(9, 3.7) ? [2.6 * Math.cos(t * 7), 2.6 * Math.sin(t * 7), 4.5] : [-0.8, 0.5 + 0.3 * Math.sin(t * 0.7), 0]),
   sounds: [
     say('音效/诡厄巫法/goety.apostle_teleport.2', returnSec, -12, '瞬移回'), say('音效/诡厄巫法/goety.apostle_cast_spell.1', plantSec, -10, '结界'), say('音效/诡厄巫法/goety.wall_erupt.1', plantSec, -13, '结界炸开', 0.7),
+    say('音效/诡厄巫法/goety.wraith_fire', burnSec, -13, '烧起来'), say('音效/entity.player.hurt_on_fire.1', b(8, 2.5), -17, '烧着1'), say('音效/entity.player.hurt_on_fire.3', b(8, 3), -17, '烧着2'),
     // 拔刀那一下：刀出鞘的清响叠一声低吼；第二拍两把刀点着
     say('音效/efn.yamato_in', b(9, 1), -9, '第二把出鞘', 0.8), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 1), -13, '觉醒', 0.75), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 2), -13, '点着', 1.3),
-    // 最后那一刀之前往里一吸，到出刀前一帧掐断
+    // 绞碎骷髅头：一群一声脆的，追着咬的那串一颗一声
+    ...[b(10, 1.5), b(10, 2.5), b(10, 3.5), ...skulls.slice(0, 7).map((s) => s.to)].map((t, i) => say(`音效/block.pointed_dripstone.land.${(i % 5) + 1}`, t, i < 3 ? -11 : -15, `骷髅碎${i}`, 1.25)),
+    say('音效/block.lever.click', b(14, 1.92), -13, '响指', 1.7),
+    // 最后那一刀之前往里一吸，出刀前一帧掐断；炸完了才轻轻「噗」一声：还是没有伤害
     { ...say('音效/irons_spellbooks.spell.gust.charge', b(15, 0.2), -11, '收音'), end: { sec: b(15, 0.94) }, fadeOutSec: 0.04 },
+    ...mortarBlast(finalSec, { strength: 1, prefix: '最后一刀-', gainDb: -3 }), say('音效/entity.player.attack.nodamage.2', b(15, 2.1), -12, '还是无伤'),
   ],
 };
 if (Math.hypot(foxAt(toReveal.t)[0] - toReveal.fox[0], foxAt(toReveal.t)[1] - toReveal.fox[1], herAt(toReveal.t)[0] - perch[0], herAt(toReveal.t)[1] - perch[1]) > 0.05) throw new Error('双刀的结尾没落在交接点上');

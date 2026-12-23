@@ -32,9 +32,9 @@ const post = (i: number, h: number): V3 => chest(pillars[i]!.at, h);
 
 /** 打烂六根柱子：颜色、方向、圆弧的倒法一根一个样。光的中心在柱子上，人在它朝镜头那一面 */
 const pillarCuts: Cut[] = [
-  { t: b(11, 0), at: post(0, 1.5), lines: [{ deg: -34, hue: hues.purple, reach: 26, width: 0.24 }], arcs: [{ hue: hues.red, r: 3.2, deg: 20, sweep: -235, tip: [0.5, -0.4], off: [-0.6, 0.6] }], star: 1.7 },
-  { t: b(11, 1), at: post(1, 0.8), lines: [{ deg: 9, hue: hues.red, reach: 26, width: 0.22 }], arcs: [{ hue: hues.blue, tail: hues.purple, r: 3.6, deg: 200, sweep: 250, tip: [0.2, 1.1], off: [0, 0.3] }], star: 1.6 },
-  { t: b(11, 2), at: post(2, 1.6), lines: [{ deg: 128, hue: hues.purple, reach: 24, width: 0.2 }, { deg: 38, hue: hues.white, reach: 7, width: 0.1, late: 0.03 }], arcs: [{ hue: hues.red, r: 2.4, deg: 150, sweep: 240, tip: [-0.5, 0.35] }], star: 1.15 },
+  { t: b(11, 0), at: post(0, 1.5), lines: [{ deg: -34, hue: hues.purple, reach: 26, width: 0.26 }, { deg: 58, hue: hues.red, reach: 9, width: 0.14, late: 0.03 }], arcs: [{ hue: hues.red, r: 5.4, deg: 20, sweep: -250, tip: [0.45, 1.9], off: [-0.4, 0.9] }], star: 2.7, life: 0.5 },
+  { t: b(11, 1), at: post(1, 0.8), lines: [{ deg: 9, hue: hues.red, reach: 28, width: 0.26 }, { deg: 100, hue: hues.white, reach: 10, width: 0.14, late: 0.03 }], arcs: [{ hue: hues.blue, tail: hues.purple, r: 6.4, deg: 200, sweep: 265, tip: [-0.5, 2], off: [0.4, 1.7] }], star: 2.9, life: 0.5 },
+  { t: b(11, 2), at: post(2, 1.6), lines: [{ deg: 128, hue: hues.purple, reach: 24, width: 0.2 }, { deg: 38, hue: hues.white, reach: 7, width: 0.1, late: 0.03 }], arcs: [{ hue: hues.red, r: 2.9, deg: 150, sweep: 250, tip: [-0.6, 0.9], off: [0, 0.25] }], star: 1.4 },
   // 连着五刀，一刀一道横线，错着高低
   { t: b(11, 2.72), at: post(3, 2.5), lines: [{ deg: 7, hue: hues.blue, reach: 7, width: 0.1 }] },
   { t: b(11, 2.86), at: post(3, 1.9), lines: [{ deg: -6, hue: hues.purple, reach: 8, width: 0.11 }] },
