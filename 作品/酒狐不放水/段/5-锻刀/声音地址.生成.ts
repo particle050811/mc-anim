@@ -6,6 +6,7 @@ import sound0 from "asset:配乐/战斗/雨爱DJ";
 import sound1 from "asset:音效/entity.blaze.burn";
 import sound2 from "asset:音效/entity.blaze.shoot";
 import sound3 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
+import sound4 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -13,6 +14,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.blaze.burn": sound1,
     "音效/entity.blaze.shoot": sound2,
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound3,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound4,
   },
   表: soundTable,
 };
