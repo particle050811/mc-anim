@@ -5,6 +5,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { mulMat3 } from '@engine/anim/BVH.ts';
 import { alongFace, boneMatrix, boneRot, carryAt, hangLoose, keepHold, limbBones, limbPose, mixLimbs, mixRot, onFace, pixel, plantLimbs, pointArms, pointLimbs, poleFor, reachTo, restOf, stirLimbs, wristTo, type Bones, type LimbGoal, type Place, type Side, type Torso } from './亚波伦骨架.ts';
+import { aimBow, archer, arrowAlong, holding } from './亚波伦拉弓.ts';
 
 export type HerPose = Bones;
 export type Stance = {
@@ -94,6 +95,16 @@ const carrySpot = { grip: [0.62, -0.04, 1.2], axis: [0.08, -0.03, 1] } as const 
 /** 一下子炸开：吓到了 */
 const limbsFlare: LimbGoal = { knee: [0.6, -0.25, 1.75], bulge: [0.4, -0.2, 1], outer: [1.3, -0.3, 2.35], middle: [1.32, -0.1, 1.8], inner: [1.05, 0, 1.3] };
 
+/** 拉弓时两边的蛛腿都甩到身后，从哪边看都不挡弓、不挡推弓的那条手臂。上身拧得多，这组数照上身自己的方向写，跟着它转；左边那组收到背后正中 */
+const limbsAim = limbPose({
+  R: { knee: [0.62, -0.2, 1.64], bulge: [0.2, 0, 1], outer: [1.4, -0.25, 1.36], middle: [1.15, -0.28, 1], inner: [0.92, -0.24, 0.78] },
+  L: { knee: [0.12, -0.65, 1.62], bulge: [0, -0.2, 1], outer: [-0.35, -1.35, 1.34], middle: [-0.2, -1.2, 1], inner: [-0.1, -1, 0.78] },
+}, boneMatrix());
+/** 天启长弓在手，对着正前方，弦拉开几成 */
+const bowStance = (draw: number): HerPose => {
+  const ahead: V3 = [0, 1, 0], pose = archer(ahead, draw);
+  return holding({ ...stance({ ...pose, axis: ahead, legs: [-16, 26, 22, 16] }), ...limbsAim, ...arrowAlong(ahead, boneMatrix([pose.torso.bend!, pose.torso.turn!, 0])), string: { pos: [draw, 0] } }, 'bow');
+};
 const givingWand: Stance = { torso: { turn: 16 }, look: [10, -4], hand: carrySpot.grip, axis: carrySpot.axis, left: [-0.32, 0.16, 1.04], limbs: { R: limbsCarry } };
 export const herPoses = {
   /** 横杖架住砍过来的刀 */
@@ -169,6 +180,9 @@ export const herPoses = {
   handedOver: stance({ ...givingWand, carry: carrySpot }),
   /** 呲牙：两手举到嘴角两边，杖在蛛腿手里。头往她自己右肩歪一点（照用户指的那张表情包） */
   cheeks: cheekPose([0, 0, -5]),
+  /** 天启长弓：弦拉满、弦松开，对着正前方。连着射、换弓的一整套在 亚波伦机枪箭.ts */
+  bowDraw: bowStance(1),
+  bowLoose: bowStance(0),
   // ── 挨着砍也不当回事的小动作（一整套带表情的在 亚波伦小动作.ts） ──
   /** 杖尖点住对方的刀，另一只手背在身后 */
   pinBlade: stance({ torso: { bend: 6, turn: -26 }, hip: -10, look: [0, -16, 4], hand: [0.2, 0.5, 1.16], axis: [-0.12, 0.8, -0.6], slide: 0.3, left: [-0.14, -0.24, 0.98], elbowL: [-1, -0.4, 0] }),
@@ -185,13 +199,13 @@ export type HerPoseName = keyof typeof herPoses;
 
 /** 场景里的一点：定点，或者时刻的函数 */
 export type Spot = V3 | ((t: number) => V3);
-const at = (spot: Spot, t: number) => (typeof spot === 'function' ? spot(t) : spot);
+export const spotAt = (spot: Spot, t: number): V3 => (typeof spot === 'function' ? spot(t) : spot);
 /** 蛛腿刺向场景里的一点（酒狐的胸口之类）：爪收成一束，束心正好落在那一点上，离得多远就拉多长。side 只用一边刺，另一边照 pose 摆着，左右轮着来用它 */
-export const stabAt = (target: Spot, pose: HerPose = herPoses.legStab, side?: Side) => (t: number): HerPose => ({ ...pose, aim: { pos: [...at(target, t), 1, side === 'R' ? 1 : side === 'L' ? -1 : 0] } });
+export const stabAt = (target: Spot, pose: HerPose = herPoses.legStab, side?: Side) => (t: number): HerPose => ({ ...pose, aim: { pos: [...spotAt(target, t), 1, side === 'R' ? 1 : side === 'L' ? -1 : 0] } });
 /** 杖尖点到场景里的一点（对方的刀、额头）：离脚底约 0.8～1.6 格够得着，够不着就伸直了指着它 */
-export const touchAt = (target: Spot, pose: HerPose = herPoses.pinBlade) => (t: number): HerPose => ({ ...pose, touch: { pos: [...at(target, t), 1] } });
+export const touchAt = (target: Spot, pose: HerPose = herPoses.pinBlade) => (t: number): HerPose => ({ ...pose, touch: { pos: [...spotAt(target, t), 1] } });
 /** 左手够到场景里的一点（接住飞过来的东西、捏住刀尖）：离左肩半格以内 */
-export const grabAt = (target: Spot, pose: HerPose = herPoses.catch) => (t: number): HerPose => ({ ...pose, grab: { pos: [...at(target, t), 1] } });
+export const grabAt = (target: Spot, pose: HerPose = herPoses.catch) => (t: number): HerPose => ({ ...pose, grab: { pos: [...spotAt(target, t), 1] } });
 /** 蛛腿扎到地上：floor 是场景里地面多高（战场就是 groundY）。她悬在半空也够得着，往后滑时爪尖一路贴着地 */
 export const plantAt = (floor: number, pose: HerPose = herPoses.skid): HerPose => ({ ...pose, floor: { pos: [floor, 1] } });
 
@@ -201,7 +215,7 @@ const eases = { inOut: smoothstep01, linear: (x: number) => x, snap: (x: number)
 const triple = (x: number | readonly number[] | undefined, none: number): readonly number[] => (x === undefined ? [none, none, none] : typeof x === 'number' ? [x, x, x] : x);
 const mixList = (p: readonly number[], q: readonly number[], k: number) => p.map((v, j) => lerp(v, q[j] ?? v, k));
 /** 这几样记的是一个地方加「几成」，几成在第几个数 */
-const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], floor: [1] };
+const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], floor: [1], bow: [3], arrow: [3] };
 /** 一根骨骼在两个姿势之间：转角走近路，位移、大小匀着变 */
 const mixBone = (bone: string, p: BonePose, q: BonePose, k: number): BonePose => {
   if (bone === 'limbs') return { pos: mixLimbs(p.pos, q.pos, k) };
@@ -241,7 +255,8 @@ export const herTrack = (keys: readonly HerKey[]) => {
     for (const [bone, sway] of Object.entries(breathing(t, clamp01((a === base ? 0 : 1 - k) + (c === base ? 0 : k))))) out[bone] = { ...out[bone], rot: triple(out[bone]?.rot, 0).map((v, j) => v + sway[j]!) };
     const [x, y, z, weight = 0, only] = out.aim?.pos ?? [];
     out.limbs = { pos: stirLimbs(out.limbs?.pos, t, 1 - 0.8 * clamp01(weight)) };
-    const aimed = weight > 0 ? pointLimbs(out, { target: [x!, y!, z!], nominal: stabPoint, weight, only }, place) : plantLimbs(out, place), posed = keepHold(pointArms(aimed, place));
+    // 拉弓会把上身拧过去，先算它，蛛腿才对得准
+    const drawn = aimBow(out, place), aimed = weight > 0 ? pointLimbs(drawn, { target: [x!, y!, z!], nominal: stabPoint, weight, only }, place) : plantLimbs(drawn, place), posed = keepHold(pointArms(aimed, place));
     return { ...posed, ...hangLoose(posed), ...limbBones(posed.limbs?.pos) };
   };
 };
