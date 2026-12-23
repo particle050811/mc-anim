@@ -76,6 +76,15 @@ export const haloAt = (t: number): { at: V3; age: number; yaw: number; tilt: num
   if (t >= b(37) && t < b(38)) { const age = t - b(37); return { at: [sx + 5 + 5 * age, py - 8 - 3 * age, groundY - 1.8 - 1.2 * age - 3 * age * age], age: 1.6 + 2 * age, yaw: 45, tilt: 20, bright: 0.85 * Math.exp(-1.6 * age) }; }
   return null;
 };
+/** 同一镜里她帽上那撮红羽毛：漂在两半光环中间，离镜头两格多，比光环近才认得出；底下还落着单独的一根。绕 x 转 2.26 弧度时正对着仰看的镜头 */
+export const plumesAt = (t: number): { at: V3; turn: V3; nth?: number }[] => {
+  if (t < lookSpan[0] || t >= lookSpan[1]) return [];
+  const age = t - lookSpan[0], sway = Math.sin(age * 2.1);
+  return [
+    { at: [sx + 0.78 + 0.03 * sway, py - 4.4, groundY - 3.76 + 0.03 * age], turn: [2.26 + 0.25 * sway, -0.5 + 0.8 * age, 0.5 + 0.3 * age] },
+    { at: [sx + 0.77 - 0.04 * sway, py - 3.44, groundY - 3.34 - 0.03 * age], turn: [2.0, 0.4 - 0.7 * age, -0.9 + 0.4 * sway], nth: 0 },
+  ];
+};
 
 // ── 白线 ──
 /** 白线这一刻多亮；引着看的亮头沿线跑到哪（0 天上、1 地面） */
