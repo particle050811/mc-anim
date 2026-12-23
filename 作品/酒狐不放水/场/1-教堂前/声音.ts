@@ -4,11 +4,13 @@ import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { spellSoundAt } from '@库/法术/演出/接口.ts';
 import { castSounds } from '@库/法术/施放声.ts';
 import { synthesisSounds } from './合成/声音.ts';
-import { actSounds, blows, casts, foxAt, foxCuts, pillars, wandNear } from './全场.ts';
+import { artSounds, blowSounds, bodySounds, herMoveSounds, rockSounds, swingSounds, whirlSounds } from './动作声.ts';
+import { actSounds, arts, blows, casts, foxAt, foxCuts, herMoves, pillars, rocks, trails, wandNear, whirls } from './全场.ts';
 import { ambience, footsteps, pillarSounds } from './自动声.ts';
 import { forgeSounds } from './锻刀/声音.ts';
 import { b } from './戏/交接.ts';
 import type { SceneSound } from './戏/类型.ts';
+import { settleCrowd } from './叠响.ts';
 
 /** 一个资产一下：名字带时刻，不会重 */
 const one = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound & { 在: { sec: number } } => ({ asset, 在: { sec }, peakDb, name: `${name}${sec.toFixed(2)}`, ...(rate === 1 ? {} : { 速率: rate }) });
@@ -22,11 +24,13 @@ const spells = casts
   })
   // 抽空那一小节全场停住，不起新的声音
   .filter((x) => x.在.sec < b(32) || x.在.sec > b(33));
-/** 有烟无伤：刀砍在她身上只有原版「没造成伤害」那一声，和前面真砍中的声音拉开 */
-const noDamage = blows.filter((x) => x.kind === 'smoke').map((x, i) => one(`音效/entity.player.attack.nodamage.${(i % 4) + 1}`, x.t, -13, '无伤'));
+/** 酒狐在地面上打的那几段：脚步、起跳、落地、起冲从走位里认 */
+const onField = [[b(1), b(17)], [b(20), b(21, 2)], [b(30, 1), b(32)]] as const;
 
-export const sounds: readonly SceneSound[] = [
+/** 全片只有世界斩那一拍让音效盖过歌 */
+export const sounds: readonly SceneSound[] = settleCrowd([
   { asset: '配乐/战斗/雨爱DJ', 在: { sec: 0 }, loudness: -16, name: '雨爱' },
-  ...ambience, ...footsteps(foxAt, [[b(1), b(17)], [b(20), b(21, 2)], [b(30, 1), b(32)]], foxCuts), ...pillarSounds(pillars),
-  ...noDamage, ...actSounds, ...synthesisSounds, ...forgeSounds, ...spells,
-];
+  ...ambience, ...footsteps(foxAt, onField, foxCuts), ...bodySounds(foxAt, onField, foxCuts), ...pillarSounds(pillars),
+  ...blowSounds(blows), ...swingSounds(trails), ...artSounds(arts), ...rockSounds(rocks), ...whirlSounds(whirls), ...herMoveSounds(herMoves),
+  ...actSounds, ...synthesisSounds, ...forgeSounds, ...spells,
+], [[b(33) - 0.05, b(33, 1)]]);

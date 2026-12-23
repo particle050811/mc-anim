@@ -3,6 +3,7 @@
 // 报错的话 studio 起不来、改一声就要多敲一条命令。写了哪份会打出来（进 Git，git diff 看得见），anim check 照样核对。
 // 只看一眼认得出的段（段.ts 直接引 窗口段，或目录里已经有生成的声音表；anim new seg 建的段一开始就有空表），不执行老段，开跑前不慢。
 // 必须在 清单/清单.ts 的 全部段 之前跑：声音表过期时 放() 直接抛错，全部段 连加载都过不去。
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
@@ -16,6 +17,7 @@ import { freshExec, generateSeg, isFrameworkSegDir, type GenerateEnv } from './�
 import { cueChecks, prepareCueProbes } from './声音快检.ts';
 import type { SegmentSnapshot } from '../清单/段快照.ts';
 import { getAudioMeasure } from './音频数.ts';
+import { sceneSoundLists } from './场声音清单.ts';
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string };
 
@@ -31,6 +33,15 @@ export const runCuesBeforeRender = async (o: { log?: (line: string) => void; sti
   const frameworkSegs = m.manifest.filter((t) => isFrameworkSegDir(segDirOf(t.key)));
   const autoResult: AutoResult = { written: [], failed: new Map() };
   if (!frameworkSegs.length) return autoResult;
+  // 场的声音清单先更新：下面判断段的声音表过没过期，是按段.ts 引到的内容算的
+  for (const x of await sceneSoundLists(workDir, root, true)) {
+    if (x.error) for (const t of frameworkSegs) {
+      if (fs.readFileSync(path.join(segDirOf(t.key), '段.ts'), 'utf8').includes(`/${x.scene}/`)) autoResult.failed.set(t.key, x.error);
+    } else if (x.stale) {
+      autoResult.written.push(relativeToCodeRoot(x.file));
+      log(`✎ anim cues ${relativeToCodeRoot(x.file)}：和 声音.ts 对不上，重写了`);
+    }
+  }
   const assetLock = readWorkAssetLock(workDir);
   const lineTable = readLineTable(path.join(workDir, '台词.toml'));
   const filmSegments = m.manifest.filter((t) => t.章 !== '核对');

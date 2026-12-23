@@ -34,38 +34,45 @@ import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
+import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { ColorTrail } from '../../特效/刀迹.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
-import { FireRocks } from '../../特效/火陨石.tsx';
+import { FireRocks, rockLights } from '../../特效/火陨石.tsx';
+import { burnLights } from '../../特效/炼狱火.tsx';
 import { PetalField } from '../../特效/花瓣.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
 import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
-import { Cage } from './结界.tsx';
+import { Cage, CageFlames } from './结界.tsx';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
-import { bladeSpark } from './刀上电.ts';
+import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
+import { sparkAt } from './戏/双刀-特效.ts';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
+import { Extra as OrderExtra } from './戏/下单-画面.tsx';
+import { Extra as CatchExtra } from './戏/接刀-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
-const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
+const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) })), stillMarks = marks.map((m) => ({ ...m, sec: spellSec(m.sec) }));
+/** 花瓣那只钟停过一会儿，往后比场里的秒慢这么多；问风的时候换回来 */
+const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -127,23 +134,24 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
-export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
+/** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
+export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
   const still = spellSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
-  const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
-  const spark = electric > 0 ? (['R', 'L'] as const).flatMap((h) => { const e = foxBladeAt(s.loc, s.yaw, s.pose, h); return bladeSpark(e.root, e.tip, t, h === 'R' ? purple : blue, electric); }) : [];
+  const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
+  const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...lightsAt(t),
+    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
   ];
   const her = apollyonAt(t);
   const inChurch = t < b(1);
   return (
     <AbsoluteFill>
-      <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
+      <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} />
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
@@ -151,10 +159,10 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
+          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} />{!inChurch && <ChurchLamps />}</>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <PetalField sec={still} gusts={stillGusts} />
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} cut={cut} /></group>
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
               <Monolith sec={t} split={splitAt(t)} />
@@ -167,19 +175,20 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Apollyon t={t} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           <Cage t={t} />
+          <CageFlames t={t} burns={cageBurns} />
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           {slash >= 0 && <WorldSlash sec={slash} cover={coverAt(t)} clock={cosmicClock(t)} />}
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
-          <StreamRibbons items={ribbonsAt(t)} sec={still} />
+          <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
-          <GlowQuads items={[...glowsAt(t), ...spark]} />
-          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
+          <GlowQuads items={glowsAt(t)} />
+          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
           <FxLightPool lights={lights} />
         </group>
       </ThreeCanvas>
