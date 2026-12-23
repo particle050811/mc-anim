@@ -24,13 +24,13 @@ export type Dish = { id: string; icon: string; fps: number; slot: readonly [numb
 /** 八样料照做好的先后排，正好从正右边起顺时针一圈，颜色照催化剂图标那一道光芒取 */
 export const dishes: readonly Dish[] = [
   { id: '永恒奇点', icon: 'eternal', fps: 20, slot: [1116, 360], color: hex('#6f6bff'), deep: hex('#0a1250'), wall: 'lapis_block', wallTint: hex('#6f7cff') },
-  { id: '水晶矩阵锭', icon: 'crystal_matrix_ingot', fps: 0, slot: [1002, 578], color: hex('#4fe9ef'), deep: hex('#05454f'), wall: 'crystal_matrix', wallTint: hex('#a8f0f4') },
+  { id: '水晶矩阵锭', icon: 'crystal_matrix_ingot', fps: 0, slot: [1002, 578], color: hex('#4fe9ef'), deep: hex('#05454f'), wall: 'crystal_matrix', wallTint: hex('#79adb0') },
   { id: '终望珍珠', icon: 'endest_pearl', fps: 20, slot: [640, 640], color: hex('#7dff72'), deep: hex('#0f4a2c'), wall: 'end_stone', wallTint: hex('#b9e88e') },
   { id: '超级煲', icon: 'stew', fps: 10, slot: [278, 578], color: hex('#ffe14f'), deep: hex('#6b4a00'), wall: 'hay_block_side', wallTint: hex('#ffe873') },
   { id: '基岩', icon: 'bedrock_cube', fps: 0, slot: [164, 360], color: hex('#ff9240'), deep: hex('#4a1600'), wall: 'magma', wallTint: hex('#ffb27a') },
   { id: '寰宇肉丸', icon: 'cosmic_meatballs', fps: 2, slot: [278, 142], color: hex('#ff4f5e'), deep: hex('#5a0418'), wall: 'nether_wart_block', wallTint: hex('#ff8a8a') },
   { id: '唱片残片', icon: 'record_fragment', fps: 0, slot: [640, 80], color: hex('#ff4fb0'), deep: hex('#560536'), wall: 'note_block', wallTint: hex('#ff6fc0') },
-  { id: '中子锭', icon: 'neutron_ingot', fps: 6, slot: [1002, 142], color: hex('#c08bff'), deep: hex('#2a1250'), wall: 'collector_front', wallTint: hex('#c9b2ff') },
+  { id: '中子锭', icon: 'neutron_ingot', fps: 6, slot: [1002, 142], color: hex('#c08bff'), deep: hex('#2a1250'), wall: 'collector_front', wallTint: hex('#9180b8') },
 ];
 /** 正中那样东西多大、圈上的格子多大 */
 export const coreSize = 288, slotSize = 90;
