@@ -394,7 +394,7 @@ export const sounds: readonly SceneSoundDef<never, never>[] = [
   {"asset":"音效/efn.whoosh_heavy_4","name":"出刀--重挥","在":{"sec":56.97133},"peakDb":-18.9,"档":"中 -20","速率":1.1048},
   {"asset":"音效/cataclysm.strongswingattack.1","name":"出刀--风","在":{"sec":57.059715},"peakDb":-22.9,"档":"中 -20","速率":1.1363},
   {"asset":"音效/诡厄巫法/goety.thunder_strike_fast.1","在":{"sec":57.97732},"peakDb":-5,"name":"劈"},
-  {"asset":"音效/entity.lightning_bolt.thunder.2","在":{"sec":57.99732},"peakDb":-8,"name":"裂开的低频","速率":0.55},
+  {"asset":"音效/entity.lightning_bolt.thunder.2","在":{"sec":57.99732},"end":{"sec":60.96016},"fadeOutSec":1.6,"peakDb":-8,"name":"裂开的低频","速率":0.55},
   {"asset":"音效/诡厄巫法/goety.void_rift_open","在":{"sec":57.97732},"peakDb":-7,"name":"裂口张开","速率":0.8},
   {"asset":"音效/block.deepslate.break.1","在":{"sec":58.02732},"peakDb":-9,"name":"石头裂1","速率":0.5},
   {"asset":"音效/block.deepslate.break.3","在":{"sec":58.19732},"peakDb":-11,"name":"石头裂2","速率":0.45},

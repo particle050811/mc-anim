@@ -26,22 +26,22 @@ const north = (): Grow[] => {
       out.push({ x, y: groundY, z, block: `minecraft:${block}`, born: 0.3 + 0.6 * hash(x, 8, z, 505) });
     }
   }
-  // 小樱花树：先是一棵树苗，再抽成小树，再散开树冠，有一半伸到裂口外头。照画面收着个头，整棵都看得见
-  const [tx, tz] = [46, cut - 2], log = (axis: string) => state('cherry_log', { axis });
-  out.push({ x: tx, y: groundY, z: tz, block: 'minecraft:cherry_sapling', born: 0.2 });
-  for (let i = 0; i < 4; i++) out.push({ x: tx, y: groundY + i, z: tz, block: log('y'), born: 0.46 + i * 0.012 });
-  for (const [dx, dy, dz, a] of [[1, 2, 0, 'x'], [2, 3, 0, 'x'], [-1, 3, 0, 'x']] as const) out.push({ x: tx + dx, y: groundY + dy, z: tz + dz, block: log(a), born: 0.55 });
-  const blob = (cx: number, cy: number, cz: number, r: number, ry: number, from: number) => {
+  // 小樱花树：先是一棵树苗，照游戏的样子一下子变成一棵小树，隔一会儿再散开树冠，有一半伸到裂口外头。照画面收着个头，整棵都看得见
+  const [tx, tz] = [46, cut - 2], sapling = (x: number, z: number, born: number): Grow => ({ x, y: groundY, z, block: 'minecraft:cherry_sapling', born });
+  const wood = ([[0, 0, 'y', 0.47], [0, 1, 'y', 0.47], [0, 2, 'y', 0.47], [0, 3, 'y', 0.47], [1, 2, 'x', 0.6], [2, 3, 'x', 0.6], [-1, 3, 'x', 0.6]] as const).map(([dx, dy, axis, born]): Grow => ({ x: tx + dx, y: groundY + dy, z: tz, block: state('cherry_log', { axis }), born }));
+  out.push(sapling(tx, tz, 0.2), ...wood);
+  const blob = (cx: number, cy: number, cz: number, r: number, ry: number, born: number) => {
     for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
       const d = ((x - cx) / r) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / r) ** 2;
-      if (d <= 1 && !(d > 0.62 && hash(x, y, z, 506) < 0.45)) out.push({ x, y, z, block: 'minecraft:cherry_leaves', born: from + 0.12 * d + 0.03 * hash(x, y, z, 507) });
+      if (d > 1 || (d > 0.62 && hash(x, y, z, 506) < 0.45) || wood.some((w) => w.x === x && w.y === y && w.z === z && w.born <= born)) continue;
+      out.push({ x, y, z, block: 'minecraft:cherry_leaves', born });
     }
   };
-  blob(tx + 0.2, groundY + 4, tz + 0.3, 2.2, 1.3, 0.48);
-  blob(tx + 2, groundY + 3.7, tz + 0.2, 2.1, 1.2, 0.58);
-  blob(tx - 1.3, groundY + 3.5, tz - 0.5, 2, 1.1, 0.62);
+  blob(tx + 0.2, groundY + 4, tz + 0.3, 2.2, 1.3, 0.47);
+  blob(tx + 2, groundY + 3.7, tz + 0.2, 2.1, 1.2, 0.6);
+  blob(tx - 1.3, groundY + 3.5, tz - 0.5, 2, 1.1, 0.6);
   // 远一点再冒两棵树苗
-  out.push({ x: 40, y: groundY, z: cut - 4, block: 'minecraft:cherry_sapling', born: 0.44 }, { x: 53, y: groundY, z: cut - 3, block: 'minecraft:cherry_sapling', born: 0.7 });
+  out.push(sapling(40, cut - 4, 0.44), sapling(53, cut - 3, 0.7));
   return out;
 };
 /** 对面断口：藤蔓从地面那一沿挂下来，贴着断面一格格往下长 */

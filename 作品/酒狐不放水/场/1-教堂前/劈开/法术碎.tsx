@@ -40,7 +40,7 @@ const shardsOf = (s: WallSpell, t: number): Glow[] => {
   const r = mulberry32(s.seed * 7 + 5), color = tints[s.id] ?? violet, near = far(s.at, focus) < 4.3, n = near ? 12 : 30, side = Math.sign(s.at[1] - cutY) || 1, reach = near ? 0.5 : 1, out: Glow[] = [];
   if (age < 0.09) out.push(new Glow(s.at, undefined, (near ? 0.34 : 1.5) * (0.5 + age * 8), color, 0.9 * (1 - age / 0.09), 0.8));
   for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, z = r() * 2 - 1, q = Math.sqrt(1 - z * z), speed = (4 + 13 * r() ** 2) * reach, life = 0.28 + 0.45 * r(), v: V3 = [Math.cos(a) * q * speed, Math.sin(a) * q * speed + side * 3.5 * reach, z * speed + 1.5], width = (0.022 + 0.05 * r()) * (near ? 0.5 : 1);
+    const a = r() * Math.PI * 2, z = r() * 2 - 1, q = Math.sqrt(1 - z * z), speed = (4 + 13 * r() ** 2) * reach, life = 0.28 + 0.45 * r(), v: V3 = [Math.cos(a) * q * speed, Math.sin(a) * q * speed + side * 3.5 * reach, z * speed + 1.5], width = (0.022 + 0.05 * r()) * (near ? 0.22 : 1);
     if (age > life) continue;
     // 出去得快，马上被空气拖慢
     const go = (x: number) => 0.16 * (1 - Math.exp(-x / 0.16)), at = (x: number): V3 => [s.at[0] + v[0] * go(x), s.at[1] + v[1] * go(x), s.at[2] + v[2] * go(x) - 3 * x * x];
@@ -54,7 +54,8 @@ export const BreakingWall: React.FC<{ t: number }> = ({ t }) => {
   const alive = (s: WallSpell) => t < breakAt.get(s)!, south = southPose(t);
   const half = (side: 1 | -1) => (
     <Carry pose={side > 0 ? unmoved : south}>
-      <SpellWall t={t} side={side} alive={alive} />
+      {/* 出刀那一镜背景全黑，弹体外面那圈柔光会像挂着一颗发雾的月亮，不要 */}
+      <SpellWall t={t} side={side} alive={alive} halo={t < openAt ? 0 : 1} />
       <GlowQuads items={wall.filter((s) => (s.at[1] >= cutY ? 1 : -1) === side).flatMap((s) => shardsOf(s, t))} nearFade={[0.5, 1.2]} />
     </Carry>
   );

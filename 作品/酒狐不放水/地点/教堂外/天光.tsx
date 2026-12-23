@@ -51,8 +51,7 @@ export type FieldLight = {
 /** 火光一直在轻轻跳 */
 const flicker = (t: number) => 1 + 0.035 * Math.sin(t * 5.1) + 0.022 * Math.sin(t * 11.7 + 1.3) + 0.03 * Math.sin(t * 1.9 + 4);
 
-/** sec 场里的秒；air 空气里的东西飘到第几秒（抽空那一小节几乎停住），不给就用 sec */
-/** dome：世界劈开以后天也裂成两半，由 场/1-教堂前/劈开/天壳.tsx 画，这里只留灯和雾 */
+/** sec 场里的秒；air 空气里的东西飘到第几秒（抽空那一小节几乎停住），不给就用 sec；dome 给 false 就不画天，只留灯和雾（世界劈开以后天也裂成两半，由 场/1-教堂前/劈开/天壳.tsx 画） */
 export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shadowFar?: number; dome?: boolean }> = ({ dim = 0, ember = 0.3, star = 0, sec = 0, air = sec, shadowFar = 260, dome: whole = true }) => {
   const dome = useMemo(
     () => new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, uniforms: { ...hellUniforms }, userData: { rasterDepth: true } }),

@@ -86,7 +86,7 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
   const age = ageAt(t), clock = cosmicClock(t), since = openSec(t), south = southPose(t), heat = Math.max(0, since < 0 ? 0 : 0.10 + 1.1 * Math.exp(-since / 0.7));
   // 地底那一镜照看穿那一段的光：洞里暗，柱子周围一团紫，底下岩浆往上映一点红
   const deep = t >= pillarSpan[0] && t < pillarSpan[1];
-  // 从裂口里仰看酒狐那一镜，断面上的星空盖到离沿一两格的地方：碎光环衬在星空上，不和基岩的花纹搅在一起
+  // 从裂口里仰看酒狐那一镜，断面上的星空一直盖到沿：碎光环衬在星空上，不和基岩的花纹搅在一起
   const looking = t >= lookSpan[0] && t < lookSpan[1];
   const look: SlabLook = {
     sec: t, cosmicSec: clock * 5, reveal: 1 - coverAt(t), bare: 1.4, cover: 1, sear: since < 0 ? 0 : (deep ? 0.12 : 0.5) * Math.exp(-since / 0.4), exterior: deep ? 0.14 : 0.5, red: deep ? 0.34 : 1.5, lamp: deep ? 0.3 : 1, haze: 0.0011,
@@ -96,7 +96,7 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
   baseLight.glow.value = 1.6;
   baseLight.floor.value = 0.1;
   const half = (side: Side, pose: HalfPose, extra?: React.ReactNode) => (
-    <WorldHalf side={side} pose={pose} look={side === 'north' && looking ? { ...look, bare: -2.5 } : look} cave={buildUnderground}>
+    <WorldHalf side={side} pose={pose} look={side === 'north' && looking ? { ...look, bare: -3.5 } : look} cave={buildUnderground}>
       {extra}
       <FarPlain half={side} />
       <FarCut side={side} look={look} />

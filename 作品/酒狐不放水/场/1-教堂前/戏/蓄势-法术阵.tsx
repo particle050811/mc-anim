@@ -215,7 +215,7 @@ const BeamSpell: React.FC<{ spell: Beam; clock: number; t: number }> = ({ spell,
 };
 
 /** 弹体的拖尾和柔光 */
-const trailsOf = (spells: readonly WallSpell[], clock: number) => {
+const trailsOf = (spells: readonly WallSpell[], clock: number, halo: number) => {
   const ribbons: Ribbon[] = [], glows: Glow[] = [];
   for (const spell of spells) {
     if (spell.kind !== 'fly') continue;
@@ -223,7 +223,7 @@ const trailsOf = (spells: readonly WallSpell[], clock: number) => {
     f.tracks.forEach((_, j) => {
       const head = bodyAt(f, j, clock);
       if (!head) return;
-      if (look.halo > 0) glows.push(new Glow(head, undefined, look.halo * spell.size, look.color.body, 0.42, 0.25, 0));
+      if (look.halo * halo > 0) glows.push(new Glow(head, undefined, look.halo * spell.size, look.color.body, 0.42 * halo, 0.25, 0));
       const path: V3[] = [];
       for (let i = 12; i >= 0; i--) { const p = bodyAt(f, j, Math.max(f.launch, clock - (look.sec * i) / 12)); if (p) path.push(p); }
       if (path.length > 2) ribbons.push({ path, width: look.width * spell.size, look: look.look, ...look.color, alpha: 0.9, seed: spell.seed + j });
@@ -232,10 +232,10 @@ const trailsOf = (spells: readonly WallSpell[], clock: number) => {
   return { ribbons, glows };
 };
 
-/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定；alive 给了就只画它点头的那些（世界斩劈开以后一发发灭掉） */
-export const SpellWall: React.FC<{ t: number; side?: 1 | -1; alive?: (s: WallSpell) => boolean }> = ({ t, side, alive }) => {
+/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定；alive 给了就只画它点头的那些（世界斩劈开以后一发发灭掉）；halo 弹体外面那圈柔光留几成 */
+export const SpellWall: React.FC<{ t: number; side?: 1 | -1; alive?: (s: WallSpell) => boolean; halo?: number }> = ({ t, side, alive, halo = 1 }) => {
   if (t < b(31)) return null;
-  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock);
+  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock, halo);
   return (
     <>
       {spells.map((s) => (s.kind === 'fly' ? <FlyerSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'stand' ? <StanderSpell key={s.seed} spell={s} clock={clock} /> : <BeamSpell key={s.seed} spell={s} clock={clock} t={t} />))}

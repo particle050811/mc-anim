@@ -148,8 +148,9 @@ export const worldCut: Act = {
     ],
     faces: [{ t: b(33), face: 'fierce' }, { t: slashAt + 0.05, face: 'shout', sec: 0.04 }, { t: slashAt + 0.3, face: 'cold', sec: 0.16 }, { t: b(36), face: 'cold' }, { t: b(36, 2), face: { ...foxFaces.puzzled, steady: true }, sec: 0.3 }],
     gear: (t) => ({ hold: t < b(36, 1.5) ? 'R' : 'none', weapon: 'infinity', sheaths: true }),
+    // 出刀那四帧、收刀时手都要走在排好的线上，不加惯性
+    inertia: (t) => (t < b(34) ? smoothstep01(progress(t, slashAt + 0.06, slashAt + 0.16)) : 1 - smoothstep01(progress(t, b(35, 3), b(35, 3.6))) * (1 - smoothstep01(progress(t, b(36, 1.6), b(36, 2.1))))),
     yaw: (t) => lerp(-90, -115, smoothstep01(progress(t, b(35, 2), b(36) - 0.05))) - 49 * smoothstep01(progress(t, b(36, 1.9), b(36, 2.7))),
-    // 出刀以后两拍一丝风都没有；世界一裂，风从裂口里灌出来
   },
   her: {
     at: herAt, bars: [bar(33, 1, '开盘', 0.05)], moves: [{ t: b(33, 1) + 0.05, pose: 'free' }, { t: b(33, 1) + 0.13, pose: 'reel', ease: 'snap' }],
@@ -174,7 +175,7 @@ export const worldCut: Act = {
   // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开
   sounds: [
     { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -11, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.03, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -11 }),
-    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -5, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.2', 在: { sec: openAt + 0.02 }, peakDb: -8, name: '裂开的低频', 速率: 0.55 },
+    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -5, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.2', 在: { sec: openAt + 0.02 }, end: { sec: pillarSpan[0] }, fadeOutSec: 1.6, peakDb: -8, name: '裂开的低频', 速率: 0.55 },
     { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, peakDb: -7, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -9, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -11, name: '石头裂2', 速率: 0.45 },
     { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -12, name: '法术碎', 速率: 0.8 }, { asset: '音效/诡厄巫法/goety.rumble.1', 在: { sec: outsideSpan[0] }, peakDb: -13, name: '世界漂开', 速率: 0.7 },
     { asset: '音效/block.glass.break.2', 在: { sec: pillarCut }, peakDb: -8, name: '柱子裂', 速率: 0.55 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: pillarCut + 0.02 }, peakDb: -10, name: '柱子裂开' }, { asset: '音效/诡厄巫法/goety.soul_explode.1', 在: { sec: pillarCut + 0.03 }, peakDb: -13, name: '紫线断' },
