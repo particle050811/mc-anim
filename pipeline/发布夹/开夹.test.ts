@@ -55,6 +55,7 @@ const deps = (o: Partial<NewReleaseDeps> = {}): NewReleaseDeps & { lines: string
       return '克隆';
     },
     log: (l) => lines.push(l),
+    materials: (ids, blurb) => (ids.length ? [`甲模组（${ids.length} 件，MIT）${blurb.includes('甲模组') ? '' : '。文案里没写到它'}`] : []),
     ...o,
   };
 };
@@ -85,6 +86,23 @@ describe('anim release new', () => {
     expect(d.lines.join('\n')).toContain('本机发布已完成');
     expect(d.lines.join('\n') + log).not.toMatch(/release upload|用户点头|--apply/);
     expect(d.lines.join('\n')).toMatch(/投稿前提醒用户[\s\S]*原著作者名[\s\S]*含 AI 生成内容[\s\S]*分 P/);
+    expect(d.lines.join('\n')).not.toMatch(/别人的东西|没发布过的成片/);
+  });
+
+  it('列出用了谁的东西（预演也列）；交付里没发布过的旧成片数出来问用户', async () => {
+    const { delivery, cover } = setup();
+    write(`交付/${work}/1205-0100-旧版/旧版.mp4`, '旧'.repeat(100));
+    write(`交付/${work}/1205-0200-只剩表/拼接表.tsv`, 'x');
+    const withAssets = { checkDelivery: async () => ({ ...ok, assetIds: ['贴图/甲', '贴图/乙'] }) };
+    const dry = deps(withAssets);
+    await createReleaseFolder(input({ delivery, cover, dryRun: true }), dry);
+    expect(dry.lines.join('\n')).toMatch(/用了这些别人的东西[\s\S]*甲模组（2 件，MIT）。文案里没写到它/);
+    const d = deps(withAssets);
+    await createReleaseFolder(input({ delivery, cover, blurb: write('简介.md', '用了甲模组\n') }), d);
+    const text = d.lines.join('\n');
+    expect(text).toContain('甲模组（2 件，MIT）');
+    expect(text).not.toContain('文案里没写到');
+    expect(text).toMatch(/交付里还有 1 份没发布过的成片[\s\S]*1205-0100-旧版/);
   });
 
   it('交付对不上就报出来、什么都不建', async () => {

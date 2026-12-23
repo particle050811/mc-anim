@@ -56,14 +56,27 @@ export type NewReleaseDeps = {
   /** 大文件克隆（Mac 上 cp -c），返回实际怎么拷的；目标已经在要抛 */
   clone: (from: string, to: string) => string;
   log: (line: string) => void;
+  /** 这一版用了谁的东西、什么许可（素材来源.ts），一条一行 */
+  materials: (assetIds: readonly string[], blurb: string) => string[];
+};
+
+/** 交付/<作品>/ 里没有哪一版发布记录提到的成片夹，按夹名排；大小只算 mp4 */
+export const leftoverDeliveries = (dataRoot: string, work: string, releaseLog: string): { name: string; size: number }[] => {
+  const root = path.join(dataRoot, '交付', work);
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !releaseLog.includes(d.name))
+    .map((d) => ({ name: d.name, size: fs.readdirSync(path.join(root, d.name)).filter((f) => f.endsWith('.mp4')).reduce((n, f) => n + fs.statSync(path.join(root, d.name, f)).size, 0) }))
+    .filter((d) => d.size > 0)
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
 };
 
 /** 投稿前要提醒用户的（用户定的发布步骤） */
 export const submitReminders = [
-  '补原著作者名（改编的作品）',
+  '改编的作品补原著作者名；简介里给模组、配乐署名的几行别删',
   '投稿页「作者声明」勾「含 AI 生成内容」：画面是 AI 写代码渲的，配乐、封面是 AI 生成的也照实勾',
   '分 P 变了改简介末句（如「改之前的版本放 P2 了」）',
-  '简介里「模组」那行别删：Jade 是 CC BY-NC-SA，要署名',
 ];
 
 const rel = (dataRoot: string, p: string) => path.relative(dataRoot, p).split(path.sep).join('/');
@@ -143,6 +156,8 @@ export const createReleaseFolder = async (o: NewReleaseInput, deps: NewReleaseDe
   deps.log(`  ${rel(o.dataRoot, logPath)}：最前插「## ${folderName}（最新）」${previous ? `，「${previous}」去掉「最新」` : '（新建）'}`);
   if (!code) deps.log('  注意：不在 git 里，00-说明 记不了代码提交');
   else if (code.dirty) deps.log('  注意：工作区有没提交的改动，00-说明 记的提交和交付核对用的代码不完全一样');
+  const materials = deps.materials(check.assetIds ?? [], fs.readFileSync(blurbSource, 'utf8'));
+  if (materials.length) deps.log(`\n这一版用了这些别人的东西，简介里照这个署名：\n${materials.map((m) => `  - ${m}`).join('\n')}`);
   if (o.dryRun) return { dir, folderName, entry, created: false };
 
   fs.mkdirSync(root, { recursive: true });
@@ -162,6 +177,8 @@ export const createReleaseFolder = async (o: NewReleaseInput, deps: NewReleaseDe
   deps.log(`00-说明 这一条里的「（待填）」要人填：内容、用户原话、封面画面和做法、比上一版改了什么`);
   deps.log('\n投稿前提醒用户：');
   for (const r of submitReminders) deps.log(`  - ${r}`);
+  const leftovers = leftoverDeliveries(o.dataRoot, o.work, fs.readFileSync(logPath, 'utf8'));
+  if (leftovers.length) deps.log(`\n交付里还有 ${leftovers.length} 份没发布过的成片，共 ${(leftovers.reduce((n, d) => n + d.size, 0) / 1e9).toFixed(1)} GB，清不清问用户：\n${leftovers.map((d) => `  - ${d.name}（${(d.size / 1e6).toFixed(0)} MB）`).join('\n')}`);
   deps.log('\n本机发布已完成。本命令未执行推送或上传。');
   return { dir, folderName, entry, created: true };
 };

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { readReleaseManifest, releaseTableName } from '../分发/发布.ts';
-import { getSpecifiedWork, listWorks, runEachWork, workName } from '../环境/作品.ts';
+import { getSpecifiedWork, listWorks, runEachWork, workName, workRoot } from '../环境/作品.ts';
 import { deliveryRoot } from '../环境/作品数据.ts';
 import { dataPath, dataRoot } from '../环境/配置.ts';
 import { codeRoot, commitStatus, inMainCheckout } from '../环境/路径.ts';
@@ -12,11 +12,15 @@ import { runCmd, tryRun } from '../环境/子进程.ts';
 import { runChecks } from '../检查/检查.ts';
 import { probeImage, probeVideo } from '../渲/探测.ts';
 import { utcTime } from '../运行记录/记录.ts';
+import { readManifest } from '../取材/清单.ts';
+import { jarPath } from '../取材/提取.ts';
+import { readAssetRegistryBoth } from '../资产/资产表.ts';
 import { fileSha } from '../验收/段签.ts';
 import { cloneFile } from '../环境/去重.ts';
 import { checkDeliveryAgainstCode, readDeliveryManifest } from './交付核对.ts';
 import { blurbFileName, coverSize, createReleaseFolder, submitReminders, type CodeState } from './开夹.ts';
 import { applyUpload, formatPlan, planUpload } from './上传.ts';
+import { materialLines, materialSources, modAuthors } from './素材来源.ts';
 import { releaseLogName } from './说明.ts';
 
 const usage = 'release new <交付夹> --name <一句话> --cover <封面图> [--blurb <标题和简介.md>] [--dry-run] | release upload <发布夹> [--notes <文件>] [--commit <提交>] [--apply]';
@@ -34,7 +38,8 @@ const help = () =>
     `  - ${blurbFileName}：默认照搬上一版（按夹名时间最新的那个夹），一字不动；第一次发布或要换，用 --blurb <文件>。`,
     '  放进去的：成片从交付 cp -c 克隆成 成片-<帧率>帧-<宽>x<高>.mp4（宽高帧率照 ffprobe 实测，帧数要和 manifest 一致）；封面 封面-1920x1080.png；标题和简介。',
     `  ${releaseLogName}：最前插一条「## <夹名>（最新）」，上一条去掉「最新」；写出自哪个交付、代码提交（本检出 HEAD，和交付 manifest 记的不同就两个都写）、剪辑表、几段指纹对上；内容、用户原话、封面画面和做法、比上一版改了什么留「（待填）」给人填。`,
-    '  开完打印投稿前提醒：',
+    '  开夹前后（--dry-run 也列）打印这一版用了谁的东西：各段用到的资产按模组、出处合并，带许可和要留心的（要署名、不能商用、没授权、没核清），文案里没写到的模组标出来。',
+    '  开完再列 交付/<作品>/ 里没发布过的旧成片有几份、多大，清不清问用户；并打印投稿前提醒：',
     ...submitReminders.map((r) => `    - ${r}`),
     '  --dry-run 只打计划。',
     '',
@@ -59,6 +64,11 @@ const codeState = (): CodeState | null => {
   const branch = tryRun(['git', '-C', codeRoot(), 'rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim() || null;
   const subject = tryRun(['git', '-C', codeRoot(), 'log', '-1', '--format=%s']).stdout.trim();
   return { ...s, branch, subject };
+};
+
+const usedMaterials = (assetIds: readonly string[], blurb: string) => {
+  const sourcing = readManifest();
+  return materialLines(materialSources(assetIds, readAssetRegistryBoth(workRoot()).entryMap, sourcing.jars.values(), blurb, (id) => modAuthors(jarPath(sourcing, id))));
 };
 
 const isInside = (child: string, parent: string) => {
@@ -100,7 +110,7 @@ export const releaseCommands: Record<string, Command> = {
         const [r] = await runEachWork([work], () =>
           createReleaseFolder(
             { work, dataRoot: dataRoot(), deliveryDir: dir, name: p.value['--name']!, cover: path.resolve(p.value['--cover']!), blurb: absOrUndefined(p.value['--blurb']), now: Date.now(), dryRun: p.toggles.has('--dry-run') },
-            { readManifest: readDeliveryManifest, checkDelivery: (m) => checkDeliveryAgainstCode(m, codeRoot()), probeVideo, probeImage, codeState, clone: cloneFile, log: (l) => console.log(l) },
+            { readManifest: readDeliveryManifest, checkDelivery: (m) => checkDeliveryAgainstCode(m, codeRoot()), probeVideo, probeImage, codeState, clone: cloneFile, log: (l) => console.log(l), materials: usedMaterials },
           ),
         );
         if (r!.created) runRecord.artifacts.push(r!.dir);
