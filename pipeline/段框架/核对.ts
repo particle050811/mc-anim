@@ -1,11 +1,13 @@
 // anim check 的 加载 规则调这里：段框架的段，生成的声音表、声音地址要和 段.ts 现在的 cue 对得上（不量音频，数取锁里的、缓存的或盘上表里的）；
 // continueOldSeg 做的场时间线抄的老段段长要和老段对得上。
+import path from 'node:path';
 import type { CheckReport, CheckContext } from '../源码/上下文.ts';
 import type { SegItem } from '../源码/内容.ts';
 import { isFrameworkSeg } from '../../engine/段/窗口段.ts';
 import { checkOldSeg } from '../../engine/段/老段接续.ts';
 import { checkSeg, type LineRow } from './生成.ts';
 import { knownAudioMeasure } from './音频数.ts';
+import { sceneSoundLists } from './场声音清单.ts';
 import { checkSoundSeams, parseSeamBaseline, seamBaselineFile, seamSegOf } from './声音接缝.ts';
 
 /** continueOldSeg 手给的起秒：老段按清单顺序摆，后一段不能起在前一段的止秒之前（跳过一截可以，重叠是抄错了），顺序要和清单一样。放这里不放 engine 的 checkOldSeg：engine 进指纹 */
@@ -40,6 +42,7 @@ export const checkSegFramework = async (c: CheckContext, report: CheckReport, se
   await checkLegacySegContinuity(c, report, segments);
   const frameworkSegs = segments.filter((s) => s.definition && isFrameworkSeg(s.definition));
   if (!frameworkSegs.length) return;
+  for (const x of await sceneSoundLists(c.absPath(c.workPath('')), c.root, false)) if (x.stale) report.错(`场 ${x.scene} 的声音清单${x.error ? `算不出来：${x.error}` : '和 声音.ts 对不上：跑 anim cues'}`, c.workPath(`场/${x.scene}/${path.basename(x.file)}`));
   const lockPair = c.assetLocks();
   const assetLock = { ...lockPair.共用, ...lockPair.作品 };
   let lineTable: LineRow[] = [];
