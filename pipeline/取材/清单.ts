@@ -38,7 +38,7 @@ export type SourcingEntry = {
  */
 const jarRootValues = ['游戏', 'mc资源', '数据'] as const;
 export type JarRoot = (typeof jarRootValues)[number];
-export type JarRecord = { id: string; dest: string; sha256?: string; sha1?: string; download?: string; root?: JarRoot; alsoAccept?: string[]; license?: JarLicense; oldSha256Prefixes?: string[] };
+export type JarRecord = { id: string; displayName?: string; dest: string; sha256?: string; sha1?: string; download?: string; root?: JarRoot; alsoAccept?: string[]; license?: JarLicense; oldSha256Prefixes?: string[] };
 
 /** 「<根>:<相对路径>」→ [根, 相对路径]；没写根的按游戏 */
 export const splitPosition = (x: string): [JarRoot, string] => {

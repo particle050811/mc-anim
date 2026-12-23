@@ -9,9 +9,11 @@ import { parse } from 'smol-toml';
 import { realBackend, type RenderBackend } from './后端.ts';
 import { agentJpegQuality } from './设置.ts';
 
-export type GridTile = { file: string; name: string; note?: string };
+/** 一格一张图；strip 是几张等宽横排当一格（连拍条） */
+export type GridTile = { name: string; note?: string } & ({ file: string } | { strip: readonly string[] });
 /** cols 不给排成近似方阵（2 张并排、4 张 2×2、5～9 张每行 3 格）；tileWidth 不给取第一张的宽、最多 1920（4K 原图缩一半） */
-export type GridSpec = { tiles: GridTile[]; title?: string; cols?: number; tileWidth?: number };
+export type GridSpec = { tiles: GridTile[]; title?: string; cols?: number; tileWidth?: number; /** 标签用小字，格子矮的连拍条用 */ smallLabels?: boolean };
+const tileFiles = (t: GridTile) => ('strip' in t ? t.strip : [t.file]);
 
 export const maxDefaultTileWidth = 1920;
 const gap = 6;
@@ -35,7 +37,8 @@ export const gridHtml = (spec: GridSpec): string => {
   for (let r = 0; r * cols < spec.tiles.length; r++) {
     const row = spec.tiles.slice(r * cols, (r + 1) * cols);
     const labels = row.map((t, i) => `<div class="l" style="grid-column:${i + 1}"><div class="n">${lines(t.name)}</div>${t.note ? `<div class="d">${lines(t.note)}</div>` : ''}</div>`);
-    const images = row.map((t, i) => `<img style="grid-column:${i + 1}" src="${pathToFileURL(t.file).href}">`);
+    const img = (file: string, style = '') => `<img${style} src="${pathToFileURL(file).href}">`;
+    const images = row.map((t, i) => ('strip' in t ? `<div class="s" style="grid-column:${i + 1}">${t.strip.map((f) => img(f)).join('')}</div>` : img(t.file, ` style="grid-column:${i + 1}"`)));
     rows.push(`<div class="r">${labels.join('')}${images.join('')}</div>`);
   }
   const title = spec.title ? `<div class="t">${lines(spec.title)}</div>` : '';
@@ -44,7 +47,7 @@ export const gridHtml = (spec: GridSpec): string => {
 .t{background:#111;padding:18px 20px 12px;color:#ffe678;font-weight:600;font-size:52px;line-height:1.25}
 .r{display:grid;grid-template-columns:repeat(${cols},var(--w));column-gap:${gap}px}
 .l{grid-row:1;background:#141414;padding:10px 16px;color:#fff;overflow-wrap:anywhere}.n{font-weight:600;font-size:34px;line-height:44px}.d{font-size:28px;line-height:38px;color:#c8c8c8}
-img{grid-row:2;display:block;width:var(--w);height:auto}</style>${title}${rows.join('')}`;
+img{grid-row:2;display:block;width:var(--w);height:auto}.s{grid-row:2;display:flex;gap:2px}.s img{flex:1 1 0;min-width:0;width:0}${spec.smallLabels ? '.l{padding:3px 10px}.n{font-size:22px;line-height:30px}.t{font-size:26px;padding:8px 10px}' : ''}</style>${title}${rows.join('')}`;
 };
 
 /** 命令行成对给的「图 标签」→ 格子；图按 cwd 解析 */
@@ -102,18 +105,32 @@ const unwrap = <T>(r: unknown): T => ((r as { value?: T }).value ?? r) as T;
 
 export const isJpegFile = (file: string) => /\.jpe?g$/i.test(file);
 
-/** 拼图写到 out（按扩展名出 PNG 或 JPEG）；返回整张的宽高 */
-export const writeGrid = async (spec: GridSpec, out: string, backend: RenderBackend = realBackend): Promise<[number, number]> => {
+const checkGrid = (spec: GridSpec) => {
   if (!spec.tiles.length) throw new Error('拼图至少要一张图');
-  const missing = spec.tiles.filter((t) => !fs.existsSync(t.file)).map((t) => t.file);
+  const missing = spec.tiles.flatMap(tileFiles).filter((f) => !fs.existsSync(f));
   if (missing.length) throw new Error(`这些图不在：${missing.join('、')}`);
   if (spec.cols !== undefined && (!Number.isInteger(spec.cols) || spec.cols < 1)) throw new Error('每行几张要是正整数');
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  const htmlFile = path.join(path.dirname(out), `.拼图-${process.pid}.html`);
-  fs.writeFileSync(htmlFile, gridHtml(spec));
+};
+
+/** 一次拼几张，共用一个浏览器；按 out 的扩展名出 PNG 或 JPEG，返回各张的宽高 */
+export const writeGrids = async (sheets: readonly { spec: GridSpec; out: string }[], backend: RenderBackend = realBackend): Promise<[number, number][]> => {
+  for (const { spec } of sheets) checkGrid(spec);
   const browser = await backend.launchBrowser({ logLevel: 'error' });
   try {
     const page = (await browser.newPage({ context: () => null, logLevel: 'error', indent: false, pageIndex: 0, onBrowserLog: null, onLog: () => {} })) as unknown as ShotPage;
+    const sizes: [number, number][] = [];
+    for (const { spec, out } of sheets) sizes.push(await shootGrid(page, spec, out));
+    return sizes;
+  } finally {
+    await browser.close({ silent: true });
+  }
+};
+
+const shootGrid = async (page: ShotPage, spec: GridSpec, out: string): Promise<[number, number]> => {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const htmlFile = path.join(path.dirname(out), `.拼图-${process.pid}.html`);
+  fs.writeFileSync(htmlFile, gridHtml(spec));
+  try {
     await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
     await page.goto({ url: pathToFileURL(htmlFile).href, timeout: 60_000 });
     const cdp = page._client();
@@ -134,7 +151,9 @@ export const writeGrid = async (spec: GridSpec, out: string, backend: RenderBack
     fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
     return [width, height];
   } finally {
-    await browser.close({ silent: true });
     fs.rmSync(htmlFile, { force: true });
   }
 };
+
+/** 拼图写到 out（按扩展名出 PNG 或 JPEG）；返回整张的宽高 */
+export const writeGrid = async (spec: GridSpec, out: string, backend: RenderBackend = realBackend): Promise<[number, number]> => (await writeGrids([{ spec, out }], backend))[0]!;

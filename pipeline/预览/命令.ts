@@ -10,6 +10,7 @@ import { runForeground } from '../环境/子进程.ts';
 import { isDraft, newPreviewDir } from './预览.ts';
 import { decodedFrames, extractFrames, gateAboveFrames, parseFrameSpec, probeVideo } from './抽帧.ts';
 import { reviewClips } from './看片.ts';
+import { reviewShots } from './逐镜.ts';
 import { cleanupSummary, planDefaultCleanup, planPreviewOnlyCleanup, executeCleanup, previewKeepDays } from './清理.ts';
 import { referencedDraftHint, sweepDraftsOnce } from '../环境/草稿.ts';
 import { casualReclaim } from '../缓存/顺手.ts';
@@ -35,6 +36,7 @@ const gridUsage = 'preview grid --out <png|jpg> [--title <标题>] [--cols <每�
 
 const framesUsage = 'preview frames <视频> <帧号|起-止[:步长]…> --to-preview <主题> [--full]';
 const clipUsage = 'preview clip <视频> <起帧-止帧… | --split> [--h264] --to-preview 工作-<主题>';
+const shotsUsage = 'preview shots <成片> [--events] --to-preview <主题>';
 const framesHelp = () =>
   [
     `用法：anim ${framesUsage}`,
@@ -148,11 +150,12 @@ const gridHelp = () =>
 
 export const previewCommands: Record<string, Command> = {
   preview: {
-    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${clipUsage} | ${framesUsage} | ${gridUsage}`,
+    usage: `preview new <主题> | preview clean [--apply] [--days ${previewKeepDays}] | ${clipUsage} | ${shotsUsage} | ${framesUsage} | ${gridUsage}`,
     note:
       'new：在主检出的 预览/ 下建 <UTC 月日-时分>-<主题>/，打印路径；主题以「工作-」开头的是中间稿，建在数据根 run/草稿/ 下（只给 Agent 自己看，只留 5 小时：最新改动超过 5 小时的草稿夹建草稿夹时顺手删；给人看的片子出到交付，预览 .md 引交付的路径）。每次 new 先顺手清理一遍。' +
       'clean：预览里超过天数的夹只留文字（说明、表格）挪进数据根 archive/预览/，图、视频、声音删掉，Git 管的文件按路径引用的照留；archive/预览/ 里的只留文字；草稿删按日期起名、5 小时没动、预览 .md 没引用的。默认只打印。' +
       'clip：从成片切带原声的轻量看片草稿，打印片源帧号，不上传。' +
+      'shots：逐镜连拍（一镜一条八格）和每个切口前后，拼成几页图，给看不了视频的 Agent 审节奏和转场。' +
       'frames：从成片按帧号抽图，Agent 自己看的默认长边 1920 的 JPEG，--full 出原样 PNG，详见 anim help preview。' +
       'grid：把几张图拼成一张，每格写自定标签（名字 + 说明两行）、可加标题；成对给「图 标签」或 --from 清单 toml，详见 anim help preview',
     help: () =>
@@ -166,6 +169,9 @@ export const previewCommands: Record<string, Command> = {
         `用法：anim ${clipUsage}`,
         '例：anim preview clip 成片.mp4 0-209 190-420 --to-preview 工作-看片。成片从第 0 帧数，闭区间，可重叠。要切整片，用 --split 代替帧号，每段约 12 秒，切点前后各多留半秒。1080p60 AV1 MP4 默认直接截取，解码失败时加 --h264。其他片源和 --h264 输出长边至多 960 的 H.264 MP4。保留帧率、原声轨直拷，帧号对照见 00-帧表.tsv。只供审片，原声按音频包边界收尾，查细节和精确采样回原片。',
         '',
+        `用法：anim ${shotsUsage}`,
+        '一镜一条、从头到尾等距八格，另把每个切口前后各四格排在一起，拼成几页 JPEG（一页 8 条、宽 1920），附 00-镜头表.tsv（起止帧、秒长、段内帧、切口依据、切前切后亮度），末尾报一句整屏闪光（同 verify flash）。切口取成片清单的段首、时间轴里的镜头、自动认的硬切；叠化、甩镜这类软转场自动认不出，--events 把成片旁边时间轴文件里的场时间线事件也当切口。67 秒的 4K 约 15 秒，过放行闸。',
+        '',
         framesHelp(),
         '',
         gridHelp(),
@@ -173,6 +179,14 @@ export const previewCommands: Record<string, Command> = {
     跑: async (args, runRecord) => {
       if (args[0] === 'grid') return runGrid(args, runRecord);
       if (args[0] === 'frames') return runFrames(args, runRecord);
+      if (args[0] === 'shots') {
+        const p = parseArgs(args, { toggles: ['--events'], value: ['--to-preview'] });
+        const [, video, ...rest] = p.位置;
+        const topic = p.value['--to-preview'];
+        if (!video || rest.length || !topic) throw new UsageError(`要 anim ${shotsUsage}`);
+        runRecord.artifacts.push(...(await reviewShots(path.resolve(video), topic, { events: p.toggles.has('--events') })));
+        return;
+      }
       if (args[0] === 'clip') {
         const p = parseArgs(args, { toggles: ['--split', '--h264'], value: ['--to-preview'] });
         const [, video, ...ranges] = p.位置;
@@ -196,7 +210,7 @@ export const previewCommands: Record<string, Command> = {
         console.log(cleanupSummary(executeCleanup(plan, drafts)));
         return;
       }
-      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N]、anim preview frames … 或 anim preview grid …');
+      if (p.位置[0] !== 'new' || p.位置.length !== 2 || p.toggles.size || Object.keys(p.value).length) throw new UsageError('要 anim preview new <主题>、anim preview clean [--apply] [--days N]、anim preview shots …、anim preview frames … 或 anim preview grid …');
       // 清理出错不挡建预览；草稿每次建夹前清（环境/草稿.ts），这里只清预览，再顺手清一遍草稿
       try {
         const summary = cleanupSummary(executeCleanup(planPreviewOnlyCleanup()));

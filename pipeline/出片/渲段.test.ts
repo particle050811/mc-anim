@@ -1,4 +1,4 @@
-// 渲段（唯一的出片路，决策/0014）的契约：命中已是最新不渲、只在有旧的时候过一张不渲染的清旧票；过期段一段一张 render 票，画面声音同一遍渲成切片（先写临时名、核帧数再改名）、
+// 渲段（唯一的出片路，决策/0014）的契约：命中已是最新不渲、只在有旧的时候过一张不渲染的清旧票；只改了声音的段沿用旧画面不渲，没做成的照常渲；过期段一段一张 render 票，画面声音同一遍渲成切片（先写临时名、核帧数再改名）、
 // 派生段签、删旧、记耗时；帧数不对不留切片；本机没有区段包的段跳过。渲染后端换假的（渲/假后端.ts），切片用 ffmpeg 现造；指纹（段产物）、段签、删旧换成假的。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,8 +11,9 @@ import type { RunRecord } from '../运行记录/记录.ts';
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-渲段测试-'));
 process.env.ANIM_DATA = dataRoot;
 
-const fake = vi.hoisted(() => ({ fingerprint: {} as Record<string, string>, frameShortfall: 0, hasOld: false }));
-const spy = vi.hoisted(() => ({ deriveSegStamp: vi.fn(async () => ({})), deleteOld: vi.fn() }));
+const fake = vi.hoisted(() => ({ fingerprint: {} as Record<string, string>, frameShortfall: 0, hasOld: false, soundOnly: [] as string[] }));
+type Adopted = { from: string; soundChanged: boolean; sec: number } | null;
+const spy = vi.hoisted(() => ({ deriveSegStamp: vi.fn(async () => ({})), deleteOld: vi.fn(), adoptSamePicture: vi.fn(async (_r: { 画面: string; sound: string }): Promise<Adopted> => null) }));
 vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<object>()), workName: () => '测试作品', workRoot: () => path.join(process.env.ANIM_DATA!, '作品') }));
 vi.mock('../分发/随仓库.ts', () => ({ fillBytesAndReport: () => {} }));
 // 渲染明细的系统采样不读芯片温度（会在数据根建缓存）
@@ -21,6 +22,7 @@ vi.mock('../环境/温度.ts', () => {
   return { readTemperature: noTempReading, readTempParallel: async () => noTempReading(), noTempReading };
 });
 vi.mock('../验收/段签.ts', () => ({ deriveSegStamp: spy.deriveSegStamp }));
+vi.mock('../验收/沿用画面.ts', () => ({ soundOnlyChange: (r: { segment: { key: string } }) => fake.soundOnly.includes(r.segment.key), adoptSamePicture: spy.adoptSamePicture }));
 vi.mock('../缓存/钉.ts', () => ({ deleteOld: spy.deleteOld, hasOldToDelete: () => fake.hasOld }));
 // 指纹由 fake.fingerprint 定（没给是 a…），路径、输出窗照真的算
 vi.mock('../渲/段产物.ts', async (importOriginal) => {
@@ -75,7 +77,8 @@ const masterFiles = () => (fs.readdirSync(path.join(dataRoot), { recursive: true
 beforeEach(() => {
   fs.rmSync(path.join(dataRoot, 'cache'), { recursive: true, force: true });
   fs.rmSync(path.join(dataRoot, 'run'), { recursive: true, force: true });
-  Object.assign(fake, { fingerprint: {}, frameShortfall: 0, hasOld: false });
+  Object.assign(fake, { fingerprint: {}, frameShortfall: 0, hasOld: false, soundOnly: [] });
+  spy.adoptSamePicture.mockReset();
   spy.deriveSegStamp.mockClear();
   spy.deleteOld.mockClear();
   for (const s of segs) fs.rmSync(path.join(s.目录, '本机地形.txt'), { force: true });
@@ -127,6 +130,41 @@ describe.skipIf(!hasFfmpeg)('渲段', () => {
     expect([f.sessions, f.calls]).toEqual([[], []]);
     expect(f.tickets).toEqual([{ gate: 'render', decl: { kind: '清命中的旧', noRender: true } }]);
     expect(spy.deleteOld.mock.calls.map((c) => c.slice(0, 4))).toEqual([['母版', '甲', '视频', ['a'.repeat(64), 'a'.repeat(64)]]]);
+  });
+
+  it('只改了声音的段：沿用旧画面，不开会话、不渲；没做成的照常渲，报错的留一条警告', async () => {
+    fake.soundOnly = ['甲', '乙'];
+    spy.adoptSamePicture.mockImplementation(async (r) => {
+      for (const f of [r.画面, r.sound]) {
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, '沿用的');
+      }
+      return { from: 'c'.repeat(64), soundChanged: true, sec: 1.2 };
+    });
+    const f = setup();
+    const runRecord = makeRunRecord();
+    const outputs = await renderSegments(segs, segs, '视频', { runRecord, backend: f.backend });
+    expect([f.sessions, f.calls, f.tickets]).toEqual([[], [], []]);
+    expect(runRecord.artifacts).toEqual(outputs.flatMap((r) => [r.画面, r.sound]));
+    expect(vi.mocked(console.log).mock.calls.flat().filter((x) => String(x).startsWith('♪'))).toHaveLength(2);
+
+    // 已经沿用过的就是最新，不再重混；--rerender 不沿用
+    spy.adoptSamePicture.mockClear();
+    await renderSegments(segs, segs, '视频', { runRecord: makeRunRecord(), backend: f.backend });
+    await renderSegments(segs, [segs[1]!], '视频', { rerender: true, runRecord: makeRunRecord(), backend: f.backend });
+    expect(spy.adoptSamePicture).not.toHaveBeenCalled();
+    expect(f.calls).toHaveLength(1);
+
+    fake.fingerprint = { 甲: 'd'.repeat(64), 乙: 'd'.repeat(64) };
+    spy.adoptSamePicture.mockImplementation(async (r) => {
+      if (r.画面.includes('甲')) throw new Error('混不了');
+      return null;
+    });
+    const fallback = setup();
+    const record = makeRunRecord();
+    await renderSegments(segs, segs, '视频', { runRecord: record, backend: fallback.backend });
+    expect(fallback.calls).toHaveLength(2);
+    expect(vi.mocked(record.log).mock.calls).toEqual([['警告', expect.stringContaining('甲 只改了声音，但沿用旧画面没做成（混不了）')]]);
   });
 
   it('--rerender 已是最新的也重渲；只渲一段的票不让路', async () => {

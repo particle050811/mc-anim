@@ -1,6 +1,9 @@
 // anim check 的十五类规则（方案三-6，副本是 10-30 整体优化方案 0.6 加的，时间是 11-06 原生 60 帧加的，标识符是 11-15 代码名改英文加的，分层是 11-16 查循环引用加的，调试开关、裁级是 11-17 加的，测试是 12-06 基建梳理加的）：类型、结构、分层、清单、加载、台词、资产、规矩、平台、副本、时间、标识符、调试开关、裁级、测试。没有白名单：违规就改代码或改表。
 // 一次查一部作品（选项 作品；不给且只有一部就查它）；漫剧专属的表（台词、旧名、规矩）作品里没有、也没用到就跳过。
 // 「待迁移」不算违规：落点、例外还在旧项目、对应的段或场没搬进来的，列出来提醒，搬完自然消失。
+import fs from 'node:fs';
+import path from 'node:path';
+import { WorkSelectError } from '../环境/作品.ts';
 import { CheckReport, CheckContext, isPureModule, ruleNames, type RuleKind, type SharedCheckCache } from '../源码/上下文.ts';
 import type { StageRecord } from '../运行记录/阶段.ts';
 import { typeCheck } from './规则/类型.ts';
@@ -45,6 +48,18 @@ export const resolveSelectedRules = (only?: readonly RuleKind[], skip?: readonly
   if (!skip?.length) return base;
   const skipSet = new Set(skip);
   return base.filter((r) => !skipSet.has(r));
+};
+
+/** 作品不在本检出的 作品/ 下时它的目录（CheckOptions.externalWorkRoot）；在就是 undefined，查不了的抛 WorkSelectError */
+export const resolveExternalWorkRoot = (root: string, work: string, dir: string): string | undefined => {
+  // 作品/ 以外的（anim.local.toml [works] 登记的）当作 作品/<名>/ 查，读写映射到它的目录（源码/上下文.ts）
+  const externalWorkRoot = path.relative(path.join(root, '作品', work), dir) === '' ? undefined : dir;
+  // [works] 指到另一份检出（主检出）的 作品/<名>/：在 worktree 里跑会查成主检出那份，不查（0004「公开和私有」）
+  const otherCheckout = externalWorkRoot && path.basename(path.dirname(externalWorkRoot)) === '作品' ? path.dirname(path.dirname(externalWorkRoot)) : undefined;
+  if (otherCheckout && fs.existsSync(path.join(otherCheckout, 'engine')) && fs.existsSync(path.join(otherCheckout, 'pipeline'))) {
+    throw new WorkSelectError(`作品「${work}」登记在 anim.local.toml [works]，指到另一份检出的 ${externalWorkRoot}：anim check 只查本检出的作品，到那份检出里跑，或把作品放到仓库外`);
+  }
+  return externalWorkRoot;
 };
 
 export type CheckOptions = {

@@ -1,4 +1,4 @@
-// 默克尔图的几条边界：环（强连通分量整体哈希）、略过的边（外壳到 清单.ts）、一次建图按组取 = 每组单独算。
+// 默克尔图的几条边界：环（强连通分量整体哈希）、略过的边（外壳到 清单.ts）、一次建图按组取 = 每组单独算、去掉声音定义后的根。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -83,5 +83,43 @@ describe('一次建图', () => {
     expect(Object.keys(merkleTree.取([second]).detail.asset)).toEqual(['核对/冒烟色块']);
     expect(Object.keys(merkleTree.取([moduleA]).detail.asset)).toEqual(['核对/冒烟色块', '核对/冒烟音']);
     expect(() => merkleTree.取([writeFile('不在图里.ts', 'export {}')])).toThrow(/不在建图时给的入口里/);
+  });
+});
+
+describe('去掉声音定义的根', () => {
+  const files = (o: { gain?: number; cutSec?: number; table?: number; picture?: string } = {}) => {
+    writeFile('工厂.ts', 'export const defineSceneTimeline = (x: object) => x; export const windowSeg = (t: object, x: object) => ({ t, x }); export const definePicture = (...x: unknown[]) => x;');
+    writeFile('音效.ts', "import 音 from 'asset:核对/冒烟音'; export const thunder = 音;");
+    writeFile('时间线.ts', `import { defineSceneTimeline } from './工厂.ts'; import { thunder } from './音效.ts'; export default defineSceneTimeline({ scene: '场', events: { hit: ${o.cutSec ?? 1} }, sound: [{ asset: thunder, peakDb: ${o.gain ?? -6} }] });`);
+    writeFile('段/声音表.生成.ts', `export default { peak: ${o.table ?? 1} };`);
+    writeFile('段/声音地址.生成.ts', "import 表 from './声音表.生成.ts'; import 音 from 'asset:核对/冒烟音'; export default { 表, urls: [音] };");
+    const seg = writeFile('段/段.ts', "import { windowSeg } from '../工厂.ts'; import timeline from '../时间线.ts'; import soundTable from './声音表.生成.ts'; export default windowSeg(timeline, { start: 'hit', soundTable });");
+    const picture = writeFile('段/画面.tsx', `import { definePicture } from '../工厂.ts'; import seg from './段.ts'; import soundUrl from './声音地址.生成.ts'; ${o.picture ?? 'export default definePicture(seg, soundUrl, 1);'}`);
+    return [picture, seg];
+  };
+  const compute = async (o?: Parameters<typeof files>[0]) => {
+    const entries = files(o);
+    const graph = await buildMerkleGraph(entries);
+    return { root: graph.取(entries).root, ...{ soundless: graph.soundlessOf(entries) } };
+  };
+
+  it('只改响度、声音表：普通的根变，去掉声音的根不变；改事件、改画面都变', async () => {
+    const base = await compute();
+    expect(base.soundless.readers).toEqual([]);
+    expect(base.soundless.root).not.toEqual(base.root);
+    const louder = await compute({ gain: -2, table: 3 });
+    expect(louder.root[0]).not.toBe(base.root[0]);
+    expect(louder.root[1]).not.toBe(base.root[1]);
+    expect(louder.soundless).toEqual(base.soundless);
+    expect((await compute({ cutSec: 2 })).soundless.root[0]).not.toBe(base.soundless.root[0]);
+    expect((await compute({ picture: 'export default definePicture(seg, soundUrl, 2);' })).soundless.root[0]).not.toBe(base.soundless.root[0]);
+  });
+
+  it('画面拿声音画东西的，交出是哪个模块；没有声音定义的入口两种根一样', async () => {
+    const { soundless } = await compute({ picture: 'export default definePicture(seg, soundUrl, soundUrl.urls.length);' });
+    expect(soundless.readers).toEqual([relPath(path.join(d, '段/画面.tsx'))]);
+    const plain = writeFile('没声音.ts', 'export const a = 1;');
+    const graph = await buildMerkleGraph([plain]);
+    expect(graph.soundlessOf([plain])).toEqual({ root: graph.取([plain]).root, readers: [] });
   });
 });

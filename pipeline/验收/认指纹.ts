@@ -7,8 +7,8 @@
 //   档 2（微差）：maxDiff <= 2 且块平均差在 verify/阈值.toml「容差内」，自动放行并打印/记录差值统计；
 //   档 3（阈值内）：超 2 级（或触及「看一眼」）但块平均差未判「变了」，默认待确认并报最差帧与 --vs 复查命令，带 --accept-within-threshold 才登记；
 //   档 4（不同）：块平均差判「变了」或解码/尺寸出错，任何参数下一律拒认。
-// 只比切片（决策/0014）。旧切片要连着配的那份 wav 都在（声音不比，原样沿用）。
-// 登记：在新指纹名下克隆（Mac 上 APFS clonefile，不占空间；别处退回硬链接、再不行整份复制）旧切片和 wav，段签照抄并记下 沿用（含档位与差值统计），.指纹.json 记像素源头的提交；
+// 只比切片（决策/0014）。声音不比：登记时照现在的代码重混（重混声音.ts，2026-12-23 起，以前原样沿用旧 wav，改过的声音会丢）；画面自己挂音轨、混不了的才沿用旧 wav。
+// 登记：在新指纹名下克隆（Mac 上 APFS clonefile，不占空间；别处退回硬链接、再不行整份复制）旧切片，段签照抄（声音那几项换成重混的）并记下 沿用（含档位与差值统计），.指纹.json 记像素源头的提交；
 //   之后 stale、film、verify、cache gc 都把它当这个指纹渲出来的切片，不用改它们。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +20,10 @@ import { segPicturePath, segSoundPath, sameTier, pairedSoundFingerprint } from '
 import { videoInfo } from '../渲/探测.ts';
 import { makeSegStamp, matchesSlice, readSegStamp, segStampComplete, segStampFile, soundFileName, stampFileName, historyFileName, type SegStamp, type ReuseRecord, type ReuseTier, type ReuseDiffSummary } from './段签.ts';
 import type { Threshold } from './比较.ts';
+import type { RemixedSound } from './重混声音.ts';
 import { frameDiff, frameDiffText, worseFirst, type FrameDiff } from './帧差.ts';
-import { stableJson, type SegFingerprint, type FingerprintItem } from '../指纹/指纹.ts';
+import { oggRuleFile, stableJson, type SegFingerprint, type FingerprintItem } from '../指纹/指纹.ts';
+import { isGeneratedSoundFile } from '../指纹/去声音.ts';
 
 /** 默认抽几帧（含首、尾）：首尾加中间均匀 10 帧。12 帧在两部作品上出帧约 10～30 秒，比整段重渲省得多；用户点名的「首、尾 + 均匀抽十来帧」 */
 export const DEFAULT_SAMPLE_COUNT = 12;
@@ -40,19 +42,28 @@ export const pickFrames = (frameCount: number, n = DEFAULT_SAMPLE_COUNT): number
 
 /**
  * 静帧证明不了的差异：只影响编码或声音的输入变了，抽帧比得再像也不能沿用。
- * 渲染设置（编码参数、尺寸、帧数、inputProps 都在里面）、私有配乐（只是声音）、ogg 解码规则（只是声音），和新指纹记了缺字节（打进的是占位，指纹不可信）
+ * 渲染设置（编码参数、尺寸、帧数、inputProps 都在里面）、私有配乐和 ogg 解码规则（只是声音，登记时会重混的段不拦），和新指纹记了缺字节（打进的是占位，指纹不可信）
  */
-export const stillCannotProve = (oldItem: FingerprintItem, newItem: FingerprintItem): string[] => {
+export const stillCannotProve = (oldItem: FingerprintItem, newItem: FingerprintItem, remixable = false): string[] => {
   const blockers: string[] = [];
   if (stableJson(oldItem.renderSettings) !== stableJson(newItem.renderSettings)) {
     const keys = [...new Set([...Object.keys(oldItem.renderSettings ?? {}), ...Object.keys(newItem.renderSettings)])].filter((k) => stableJson(oldItem.renderSettings?.[k]) !== stableJson(newItem.renderSettings[k]));
     blockers.push(`渲染设置变了（${keys.join('、')}）：编码参数、尺寸、帧数这些静帧看不出`);
   }
-  if (stableJson(oldItem.privateMusic ?? {}) !== stableJson(newItem.privateMusic ?? {})) blockers.push('私有配乐变了：只影响声音，静帧证明不了');
-  const ogg = 'pipeline/资产/ogg解码.cjs';
-  if (oldItem.bundleRules?.[ogg] !== newItem.bundleRules?.[ogg]) blockers.push(`打包规则 ${ogg} 变了：只影响声音，静帧证明不了`);
+  if (!remixable && stableJson(oldItem.privateMusic ?? {}) !== stableJson(newItem.privateMusic ?? {})) blockers.push('私有配乐变了：只影响声音，静帧证明不了');
+  if (!remixable && oldItem.bundleRules?.[oggRuleFile] !== newItem.bundleRules?.[oggRuleFile]) blockers.push(`打包规则 ${oggRuleFile} 变了：只影响声音，静帧证明不了`);
   if (newItem.缺字节?.length) blockers.push(`新指纹里记了缺字节 ${newItem.缺字节.length} 件（打进的是占位，先 anim assets seed / pull）`);
   return blockers;
+};
+
+const audioAsset = /^(音效|配乐|配音|台词)\//;
+/** 两份指纹之间声音的输入变没变：生成的声音表、声音地址，或闭包里的音频资产。重混不了的段拿它挡：旧 wav 不能当新的用 */
+export const soundInputsChanged = (oldRecord: Pick<SegFingerprint, 'detail'>, newRecord: Pick<SegFingerprint, 'detail'>): boolean => {
+  const pick = (d: SegFingerprint['detail'] | undefined) => ({
+    modules: Object.fromEntries(Object.entries(d?.modules ?? {}).filter(([p]) => isGeneratedSoundFile(p))),
+    assets: Object.fromEntries(Object.entries(d?.asset ?? {}).filter(([id]) => audioAsset.test(id))),
+  });
+  return stableJson(pick(oldRecord.detail)) !== stableJson(pick(newRecord.detail));
 };
 
 /** 记录：这个指纹的 .指纹.json（stale 比差异用的那份，含算法、明细）；母版、声音：旧切片和配的 wav */
@@ -70,12 +81,12 @@ export const hasNewFingerprint = (segKey: string, newSeg: { 画面: string; soun
 /**
  * 拿来比的旧版：同一档（渲染级别、输出帧率一样）渲过的画面指纹里最近一份（和 anim stale 比差异的是同一串，新的在前），
  * 切片和配的 wav 都在、切片帧数和这段现在的输出帧数一样、check 不拦（认指纹拿它挡静帧证明不了的、找不到旧提交的，再往前找）。段签缺了、不是这一对派生的，过放行闸当场补。
- * 都不行返回 null 和每份为什么不行
+ * only 先按指纹记录筛（不补段签、不探文件）。都不行返回 null 和每份为什么不行
  */
-export const findOldVersion = async (segKey: string, newFingerprint: SegFingerprint, o: { frameCount: number; waitGate: () => Promise<void>; work?: string; check?: (oldVersion: OldVersion) => string | null }): Promise<{ oldVersion: OldVersion | null; unused: string[] }> => {
+export const findOldVersion = async (segKey: string, newFingerprint: SegFingerprint, o: { frameCount: number; waitGate: () => Promise<void>; work?: string; only?: (record: SegFingerprint) => boolean; check?: (oldVersion: OldVersion) => string | null }): Promise<{ oldVersion: OldVersion | null; unused: string[] }> => {
   const work = o.work ?? workName();
   const unused: string[] = [];
-  for (const h of fingerprintHistory(segKey, masterDir(segKey, work)).filter((h) => h.fingerprint !== newFingerprint.fingerprint && sameTier(h, newFingerprint))) {
+  for (const h of fingerprintHistory(segKey, masterDir(segKey, work)).filter((h) => h.fingerprint !== newFingerprint.fingerprint && sameTier(h, newFingerprint) && (o.only?.(h) ?? true))) {
     const shortFpName = h.fingerprint.slice(0, 16);
     const master = segPicturePath(segKey, h.fingerprint, work);
     if (!fs.existsSync(master)) continue;
@@ -218,14 +229,17 @@ export const evaluateReuseFrames = (frames: readonly FrameCompare[], o: { accept
 export const recheckCommand = (segKey: string, worstFrame: number, sourceCommit: string) =>
   `anim still ${segKey} ${worstFrame} --vs ${sourceCommit.slice(0, 12)} --to-preview 工作-认指纹复查`;
 
-/** commit：认下时的提交（记进段签的 沿用）；sourceCommit：像素源头那次渲的提交（记进新 .指纹.json 的 renderCommit，下次认指纹在它上面重出旧帧）；tier/acceptedWithinThreshold/diff 记本次分档放行情况 */
+/** commit：认下时的提交（记进段签的 沿用）；renderCommit：像素源头那次渲的提交（记进新 .指纹.json，下次认指纹在它上面重出旧帧），不知道是 null；
+ *  sound：照现在的代码重混的声音，不给就沿用旧 wav；method：怎么认定画面没变，不给是抽帧比；tier/acceptedWithinThreshold/diff 记本次分档放行情况 */
 export type RegisterInfo = {
   sourceProof?: ReuseRecord['sourceProof'];
   sourceProofHit?: boolean;
   reason: string;
   frame: number[];
   commit: string;
-  sourceCommit: string;
+  renderCommit: RenderCommit | null;
+  sound?: RemixedSound;
+  method?: string;
   level: string | null;
   now?: Date;
   tier?: ReuseTier;
@@ -242,7 +256,7 @@ const cloneToTemp = (fromPath: string, destPath: string) => {
 };
 
 /**
- * 把新指纹登记成沿用旧版：段签（声音.flac 克隆过来、签.json 照抄并记 沿用）、两份 .指纹.json 先写，切片和 wav 克隆到临时名、最后改名成新指纹的名字。
+ * 把新指纹登记成沿用旧版：段签（签.json 照抄并记 沿用，声音取重混的那份、没给就取旧的）、两份 .指纹.json 先写，切片和 wav 克隆到临时名、最后改名成新指纹的名字。
  * 中途断了：切片没改名过来，stale 看到的是「渲过、切片不在」，重跑 认指纹 会接着认。
  * 不删旧指纹的任何东西（主检出的 anim film、cache gc 照常按钉清；克隆的块不跟着删）
  */
@@ -254,22 +268,24 @@ export const registerReuse = (segKey: string, oldVersion: OldVersion, newFingerp
   const picturePath = segPicturePath(segKey, fingerprint, work);
   const soundPath = segSoundPath(segKey, newFingerprints.soundFingerprint.fingerprint, work);
   const masterClone = cloneToTemp(oldVersion.master, picturePath);
-  // 声音指纹没变（只改了画面代码）时 wav 本来就在，不用克隆
-  const soundClone = fs.existsSync(soundPath) ? null : cloneToTemp(oldVersion.sound, soundPath);
+  const { sound: remixed } = info;
+  // 上次认到一半断掉留下的 wav（切片还没改名过来）：有重混的就换掉
+  if (remixed) fs.rmSync(soundPath, { force: true });
+  const soundClone = fs.existsSync(soundPath) ? null : cloneToTemp(remixed?.wav ?? oldVersion.sound, soundPath);
   try {
     let soundRecord: SegStamp['sound'] = null;
-    if (oldVersion.segStamp.sound) {
+    if (remixed || oldVersion.segStamp.sound) {
       const destPath = path.join(stampDir, soundFileName);
       fs.rmSync(destPath, { force: true });
-      cloneFile(segStampFile(oldVersion.segStamp, oldVersion.segStamp.sound.file), destPath);
-      soundRecord = { ...oldVersion.segStamp.sound, file: soundFileName };
+      cloneFile(remixed?.flac ?? segStampFile(oldVersion.segStamp, oldVersion.segStamp.sound!.file), destPath);
+      soundRecord = remixed ? { file: soundFileName, sha: remixed.flacSha, size: remixed.flacSize } : { ...oldVersion.segStamp.sound!, file: soundFileName };
     }
     const reuse: ReuseRecord = {
       reusedFrom: oldVersion.fingerprint,
       origRender: oldVersion.segStamp.reuse?.origRender ?? oldVersion.fingerprint,
       reason: info.reason,
       frame: [...info.frame],
-      compareMethod: info.sourceProofHit ? '旧检出完整指纹重算一致，同批无损 PNG 的 SHA-256 与原渲提交出过的旧帧逐一相同' : compareMethod,
+      compareMethod: info.method ?? (info.sourceProofHit ? '旧检出完整指纹重算一致，同批无损 PNG 的 SHA-256 与原渲提交出过的旧帧逐一相同' : compareMethod),
       ...(info.sourceProofHit ? { sourceProofHit: true } : {}),
       ...(info.sourceProof ? { sourceProof: info.sourceProof } : {}),
       at: atIso,
@@ -277,9 +293,12 @@ export const registerReuse = (segKey: string, oldVersion: OldVersion, newFingerp
       ...(info.tier ? { tier: info.tier } : {}),
       ...(info.acceptedWithinThreshold ? { acceptedWithinThreshold: true } : {}),
       ...(info.diff ? { diff: info.diff } : {}),
+      ...(remixed ? { soundRemixed: true } : {}),
     };
-    const soundSource = soundClone ? { ...oldVersion.segStamp.soundSource!, modifiedAt: fs.statSync(soundClone.tempPath).mtimeMs } : { ...oldVersion.segStamp.soundSource!, modifiedAt: fs.statSync(soundPath).mtimeMs };
-    const segStamp: SegStamp = { ...oldVersion.segStamp, version: 3, work: work, segment: segKey, fingerprint: fingerprint, soundFingerprint: newFingerprints.soundFingerprint.fingerprint, level: info.level, master: { ...oldVersion.segStamp.master, modifiedAt: fs.statSync(masterClone.tempPath).mtimeMs }, soundSource: soundSource, sound: soundRecord, reuse: reuse };
+    const soundStat = fs.statSync(soundClone?.tempPath ?? soundPath);
+    const soundSource = { ...(remixed ? { byteSha: remixed.wavSha, size: soundStat.size } : oldVersion.segStamp.soundSource!), modifiedAt: soundStat.mtimeMs };
+    const signature = remixed ? { ...oldVersion.segStamp.signature, ...remixed.signature } : oldVersion.segStamp.signature;
+    const segStamp: SegStamp = { ...oldVersion.segStamp, signature, version: 3, work: work, segment: segKey, fingerprint: fingerprint, soundFingerprint: newFingerprints.soundFingerprint.fingerprint, level: info.level, master: { ...oldVersion.segStamp.master, modifiedAt: fs.statSync(masterClone.tempPath).mtimeMs }, soundSource: soundSource, sound: soundRecord, reuse: reuse };
     fs.appendFileSync(
       path.join(stampDir, historyFileName),
       JSON.stringify({
@@ -298,9 +317,8 @@ export const registerReuse = (segKey: string, oldVersion: OldVersion, newFingerp
       'utf8',
     );
     atomicWrite(path.join(stampDir, stampFileName), JSON.stringify(segStamp, null, 1) + '\n');
-    const renderCommit = { commit: info.sourceCommit, dirty: false };
-    writeFingerprint(newFingerprints.pictureFingerprint, masterDir(segKey, work), renderCommit);
-    writeFingerprint(newFingerprints.soundFingerprint, masterDir(segKey, work), renderCommit);
+    writeFingerprint(newFingerprints.pictureFingerprint, masterDir(segKey, work), info.renderCommit);
+    writeFingerprint(newFingerprints.soundFingerprint, masterDir(segKey, work), info.renderCommit);
     if (soundClone) fs.renameSync(soundClone.tempPath, soundPath);
     fs.renameSync(masterClone.tempPath, picturePath);
     markUsed(masterDir(segKey, work), fingerprint);

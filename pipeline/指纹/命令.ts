@@ -10,7 +10,7 @@ import path from 'node:path';
 import type { Command } from '../cli/命令.ts';
 import { UsageError, parseArgs } from '../cli/参数.ts';
 import { loadAllSegments, selectSegs } from '../清单/清单.ts';
-import { fingerprintHistory, fingerprintFile } from '../渲/母版.ts';
+import { fingerprintHistory, fingerprintFile, rememberPictureKey } from '../渲/母版.ts';
 import { readSegStamp, segStampComplete, type SourceProof } from '../验收/段签.ts';
 import { segmentProducts, sameTier, isPictureRecord, type SegArtifact } from '../渲/段产物.ts';
 import { renderLabel } from '../渲/渲.ts';
@@ -40,7 +40,10 @@ import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { readThresholds } from '../验收/比较.ts';
 import { frameNumText } from '../验收/逐帧校验.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
-import { DEFAULT_SAMPLE_COUNT, MICRO_DIFF_MAX, pickFrames, findOldVersion, hasNewFingerprint, comparePng, evaluateReuseFrames, recheckCommand, registerReuse, stillCannotProve, type FrameCompare, type OldVersion, type SegReuseEvaluation } from '../验收/认指纹.ts';
+import { canRemix, remixSound, type RemixedSound } from '../验收/重混声音.ts';
+import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { samePictureRecords, soundOnlyChange } from '../验收/沿用画面.ts';
+import { DEFAULT_SAMPLE_COUNT, MICRO_DIFF_MAX, pickFrames, findOldVersion, hasNewFingerprint, comparePng, evaluateReuseFrames, recheckCommand, registerReuse, soundInputsChanged, stillCannotProve, type FrameCompare, type OldVersion, type SegReuseEvaluation } from '../验收/认指纹.ts';
 
 const parseLevel = (v: string | undefined): RenderLevel => {
   const level = (v ?? '视频') as RenderLevel;
@@ -84,6 +87,8 @@ export type ReuseVerdictInput = {
   level: RenderLevel;
   acceptWithinThreshold: boolean;
   timeNote: string;
+  /** 照现在的代码重混的声音；不给是混不了，沿用旧 wav */
+  sound?: RemixedSound;
   work?: string;
 };
 
@@ -154,7 +159,8 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
       reason,
       frame: [...frames],
       commit,
-      sourceCommit,
+      renderCommit: { commit: sourceCommit, dirty: false },
+      sound: input.sound,
       sourceProof: input.sourceProof,
       sourceProofHit: input.sourceProofHit,
       level: segLevel,
@@ -165,10 +171,11 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
     work,
   );
 
+  const soundNote = !input.sound ? '画面自己挂音轨、混不了，沿用旧声音（没比）' : input.sound.signature.audioSha === oldVersion.segStamp.signature.audioSha ? '声音重混过，和旧切片一样' : '声音照现在的代码重混，换成新的了';
   if (evaluation.tier === '微差') {
     const summary = evaluation.diffSummary!;
     const lines = [
-      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.microDiffFrames.length} 帧有微差（最大差 ${summary.overallMaxDiff} 级 ≤ ${MICRO_DIFF_MAX}，块平均差容差内），自动放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`,
+      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.microDiffFrames.length} 帧有微差（最大差 ${summary.overallMaxDiff} 级 ≤ ${MICRO_DIFF_MAX}，块平均差容差内），自动放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${soundNote}；${timeNote}`,
       ...formatDiffFrameLines(evaluation.microDiffFrames, evaluation.worstFrame),
     ];
     return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message: lines.join('\n    ') };
@@ -177,13 +184,13 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
   if (evaluation.tier === '阈值内') {
     const summary = evaluation.diffSummary!;
     const lines = [
-      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.withinThresholdFrames.length} 帧在块差阈值内（最大差 ${summary.overallMaxDiff} 级，${withinThresholdDetail(evaluation)}），经 --accept-within-threshold 放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`,
+      `✓ ${segKey}：${frames.length} 帧里 ${evaluation.withinThresholdFrames.length} 帧在块差阈值内（最大差 ${summary.overallMaxDiff} 级，${withinThresholdDetail(evaluation)}），经 --accept-within-threshold 放行并记数，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${soundNote}；${timeNote}`,
       ...formatDiffFrameLines(evaluation.withinThresholdFrames, evaluation.worstFrame),
     ];
     return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message: lines.join('\n    ') };
   }
 
-  const message = `✓ ${segKey}：${frames.length} 帧和旧代码出的逐像素一样${evaluation.pixelSameCount ? `（${evaluation.pixelSameCount} 帧 PNG 字节不同、像素一样）` : '（PNG 逐字节一样）'}，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${timeNote}`;
+  const message = `✓ ${segKey}：${frames.length} 帧和旧代码出的逐像素一样${evaluation.pixelSameCount ? `（${evaluation.pixelSameCount} 帧 PNG 字节不同、像素一样）` : '（PNG 逐字节一样）'}，${newShort} 沿用 ${oldShort} 的切片（${r.copyHow}）；${soundNote}；${timeNote}`;
   return { status: 'accepted', evaluation, master: r.master, sound: r.sound, copyHow: r.copyHow, message };
 };
 
@@ -228,7 +235,9 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
       frameCount: artifact.outputFrames,
       waitGate,
       check: (ov) => {
-        const blockers = stillCannotProve(ov.items, newFingerprint.items);
+        const remixable = canRemix(s);
+        const blockers = stillCannotProve(ov.items, newFingerprint.items, remixable);
+        if (!remixable && soundInputsChanged(ov.segFingerprintRecord, newFingerprint)) blockers.push('声音的输入变了，画面自己挂音轨、没法单独重混');
         if (blockers.length) return blockers.join('；');
         const { source, why } = findRenderSource(s.key, ov, work);
         if (!source) return why!;
@@ -263,6 +272,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
       return x ? `${x.commit}${x.dirty ? '+未提交改动' : ''}` : '不在 git 里';
     })();
     const imageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-认指纹-旧帧-'));
+    const audioCache = new AudioDecodeCache();
     const undoImageRoot = registerCleanup(() => fs.rmSync(imageRoot, { recursive: true, force: true }));
     try {
       // 旧那边同提交共用检出。支持按段抽样的版本一次准备清单和声音，同材质包共用浏览器，逐段回读核帧序。
@@ -420,6 +430,8 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             for (const file of oldSide.png.values()) fs.rmSync(file, { force: true });
             const method = oldSide.reused && !toDecode.length ? '旧源帧摘要命中' : '旧代码出帧';
             const timeNote = `${method}约 ${oldSide.sec.toFixed(0)} 秒（含开检出摊到这段的），新代码 ${newSec.toFixed(0)} 秒`;
+            const accepted = evaluateReuseFrames(frameCompares, { acceptWithinThreshold }).accepted;
+            const sound = accepted ? ((await remixSound(x.artifacts, imageRoot, audioCache)) ?? undefined) : undefined;
             const outcome = applyReuseVerdict({
               segKey,
               frames: x.frame,
@@ -434,6 +446,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
               level,
               acceptWithinThreshold,
               timeNote,
+              sound,
               work,
             });
             if (outcome.status !== 'accepted') {
@@ -450,6 +463,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
         }, runRecord, { preload: group.map((x) => x.segment.key) }),
       );
     } finally {
+      audioCache.clear();
       fs.rmSync(imageRoot, { recursive: true, force: true });
       undoImageRoot();
     }
@@ -460,7 +474,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   if (!o.viewOnly && withinThresholdPendingSegs.length) {
     console.log(`其中 ${withinThresholdPendingSegs.length} 段在块差阈值内待确认（${withinThresholdPendingSegs.join('、')}）：复查静帧无误后加 --accept-within-threshold 可批量认下`);
   }
-  if (!o.viewOnly && acceptedCount) console.log('认了的段没真渲过：没抽到的帧和声音没比。要补整段比对：anim --low-priority film <段> --rerender（同指纹重渲，段签自查会比签名和声音）');
+  if (!o.viewOnly && acceptedCount) console.log('认了的段没真渲过：没抽到的帧没比。要补整段比对：anim --low-priority film <段> --rerender（同指纹重渲，段签自查会比签名和声音）');
   return notAcceptedCount ? 1 : 0;
 };
 
@@ -474,7 +488,7 @@ const groupBy = <T>(xs: readonly T[], key: (x: T) => string) => {
 export const fingerprintCommands: Record<string, Command> = {
   reuse: {
     usage: 'reuse <选择器…> --reason <…> [--sample <n>] [--fresh-source] [--accept-within-threshold] [--dry-run]',
-    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码实渲。旧代码在临时检出里重出同批无损 PNG。上次有旧源帧摘要、环境和帧序相同且旧检出复算完整指纹一致时先比摘要，任一不同就重出整批旧帧。--fresh-source 对本次要比的过期段强制重出旧帧。按四档判定：档 1（一样/像素同）和档 2（微差：逐像素最大差 ≤${MICRO_DIFF_MAX} 级且块平均差在 verify/阈值.toml「容差内」）自动放行并把差值记进段签；档 3（块差阈值内：超 ${MICRO_DIFF_MAX} 级但块平均差未判「变了」）默认不登记并给出最差帧差值与 anim still --vs 复查命令，确认后加 --accept-within-threshold 批量放行；档 4（块平均差判「变了」或解码出错）任何参数下一律拒认。找不到旧提交、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
+    note: `过期的段抽 n 帧（默认 ${DEFAULT_SAMPLE_COUNT}，含首尾；按输出帧），新代码实渲。旧代码在临时检出里重出同批无损 PNG。上次有旧源帧摘要、环境和帧序相同且旧检出复算完整指纹一致时先比摘要，任一不同就重出整批旧帧。--fresh-source 对本次要比的过期段强制重出旧帧。按四档判定：档 1（一样/像素同）和档 2（微差：逐像素最大差 ≤${MICRO_DIFF_MAX} 级且块平均差在 verify/阈值.toml「容差内」）自动放行并把差值记进段签；档 3（块差阈值内：超 ${MICRO_DIFF_MAX} 级但块平均差未判「变了」）默认不登记并给出最差帧差值与 anim still --vs 复查命令，确认后加 --accept-within-threshold 批量放行；档 4（块平均差判「变了」或解码出错）任何参数下一律拒认。找不到旧提交、提交不在仓库、旧代码出帧失败或算出的指纹不是旧切片那份，都不认、照常过期。认下的段声音照现在的代码重混，不沿用旧声音；画面自己挂音轨、混不了的，声音的输入变了就不认。只改了声音的段不用走这里，anim film 自己会沿用画面。只认视频档。--dry-run 只列要比什么、旧帧用哪个提交出`,
     跑: async (args, runRecord) => {
       const p = parseArgs(args, { value: ['--reason', '--sample'], toggles: ['--dry-run', '--fresh-source', '--accept-within-threshold'] });
       if (!p.位置.length) throw new UsageError('要给选择器（段键、段名、编号、场键、章）');
@@ -521,6 +535,7 @@ export const fingerprintCommands: Record<string, Command> = {
 const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boolean, estimateTiming: ReturnType<typeof timingEstimator>) => {
   let staleCount = 0;
   let masterMissingCount = 0;
+  let soundOnlyCount = 0;
   let estimatedSec = 0;
   let noRecordCount = 0;
   const addEstimate = (segKey: string) => {
@@ -538,7 +553,9 @@ const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boole
     const wasRendered = hasOutput || !!segStamp || fs.existsSync(fingerprintFile(s.key, fp.fingerprint));
     const rowLabel = `${(s.serial ?? '').padEnd(5)} ${s.key}  ${fp.fingerprint.slice(0, 16)}`;
     const reuseTierTag = segStamp?.reuse?.tier === '微差' || segStamp?.reuse?.tier === '阈值内' ? `·${segStamp.reuse.tier}` : '';
-    if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（认指纹${reuseTierTag}，没真渲过）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
+    const reuseHow = segStamp?.reuse && !segStamp.reuse.frame.length ? '只改了声音，画面没重渲' : `认指纹${reuseTierTag}，没真渲过`;
+    if (hasOutput) rememberPictureKey(fp);
+    if (hasOutput) console.log(`✓ ${rowLabel}${segStamp?.reuse ? `  沿用 ${segStamp.reuse.reusedFrom.slice(0, 16)}（${reuseHow}）` : ''}${segStampComplete(segStamp) ? '' : '  缺段签（verify、认指纹 用到时自动补）'}`);
     else if (wasRendered) {
       masterMissingCount++;
       const estimatedSec = addEstimate(s.key);
@@ -547,7 +564,10 @@ const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boole
     if (verbose) console.log(JSON.stringify(fp.items, null, 2).replace(/^/gm, '    '));
     if (wasRendered) continue;
     staleCount++;
-    addEstimate(s.key);
+    if (soundOnlyChange(r)) {
+      soundOnlyCount++;
+      console.log(`    只改了声音：anim film 会沿用 ${samePictureRecords(s.key, fp)[0]!.fingerprint.slice(0, 16)} 的画面、重混声音，不重渲`);
+    } else addEstimate(s.key);
     // 和同一档最近渲过的那份比；没有同档的（CRF1 时代的、别的输出帧率的）退到同一级别最近的画面记录
     const history = fingerprintHistory(s.key);
     const sameTierEntry = history.find((h) => sameTier(h, fp));
@@ -558,9 +578,9 @@ const listStale = async (segments: SegInfo[], level: RenderLevel, verbose: boole
       for (const d of fingerprintDiff(prevRecord, fp).slice(0, 20)) console.log(`    ${d}`);
     }
   }
-  const toRender = staleCount + masterMissingCount;
+  const toRender = staleCount - soundOnlyCount + masterMissingCount;
   console.log(
-    `\n${segments.length} 段，过期 ${staleCount} 段${masterMissingCount ? `，渲过但切片不在 ${masterMissingCount} 段` : ''}` +
+    `\n${segments.length} 段，过期 ${staleCount} 段${soundOnlyCount ? `（${soundOnlyCount} 段只改了声音，不用重渲）` : ''}${masterMissingCount ? `，渲过但切片不在 ${masterMissingCount} 段` : ''}` +
       `${toRender > noRecordCount ? `；按耗时表预计重渲约 ${Math.round(estimatedSec)} 秒` : ''}${noRecordCount ? `；${noRecordCount} 段耗时表里没有记录` : ''}`,
   );
   return { segCount: segments.length, staleCount };

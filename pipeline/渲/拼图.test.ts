@@ -40,6 +40,10 @@ describe('拼图', () => {
     expect(lastRow).not.toContain('grid-column:2');
     expect(lastRow).toContain(`src="${pathToFileURL('/图/c d.png').href}"`);
     expect(gridHtml({ tiles: tiles(1) })).not.toContain('class="t"');
+    // 连拍条：几张等宽横排当一格，标签还是一个
+    const strip = gridHtml({ tiles: [{ strip: ['/图/1.jpg', '/图/2.jpg', '/图/3.jpg'], name: '第 1 镜' }], cols: 1, smallLabels: true });
+    expect(strip.match(/<div class="s"[^>]*>(<img[^>]*>){3}<\/div>/g)).toHaveLength(1);
+    expect(strip.match(/class="l"/g)).toHaveLength(1);
   });
 
   it('清单：图相对清单目录，out 默认清单旁边同名 png；不认识的键、缺字段报错', () => {

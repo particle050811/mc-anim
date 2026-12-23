@@ -36,7 +36,8 @@ export const readDeliveryManifest = (dir: string): DeliveryManifest => {
 };
 
 export type SegVerdict = { key: string; delivered: string | null; current: string | null; state: '一致' | '认指纹沿用' | '过期' | '不在清单' | '没记指纹' };
-export type DeliveryCheck = { verdicts: SegVerdict[]; cut: { file: string; same: boolean | null } | null; problems: string[]; notes: string[] };
+/** assetIds：交付里各段用到的资产 id（指纹明细记的） */
+export type DeliveryCheck = { verdicts: SegVerdict[]; cut: { file: string; same: boolean | null } | null; problems: string[]; notes: string[]; assetIds?: string[] };
 
 /**
  * 纯判断：current 是段键 → 现算的画面指纹；reuseSources(段键, 指纹) 是这个指纹沿用自哪些指纹（链上全部）；cutNow 是剪辑表现在的原文（文件没了是 null）。
@@ -93,5 +94,5 @@ export const checkDeliveryAgainstCode = async (m: DeliveryManifest, codeDir: str
   const current = new Map(products.map((p) => [p.segment.key, p.pictureFingerprint.fingerprint]));
   const cutPath = m.cut ? path.join(codeDir, ...m.cut.file.split('/')) : null;
   const cutNow = cutPath && fs.existsSync(cutPath) ? fs.readFileSync(cutPath, 'utf8') : null;
-  return judgeDelivery(m, current, reuseChain(m.work), cutNow, filmProfile().name);
+  return { ...judgeDelivery(m, current, reuseChain(m.work), cutNow, filmProfile().name), assetIds: products.flatMap((p) => Object.keys(p.pictureFingerprint.detail.asset)) };
 };

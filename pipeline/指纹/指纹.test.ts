@@ -75,6 +75,10 @@ describe('段指纹', () => {
     expect(Object.keys(videoFingerprint.items.bundleRules).sort()).toEqual(['pipeline/资产/ogg解码.cjs', 'pipeline/资产/webpack.ts', 'pipeline/资产/媒体字面量.cjs', 'pipeline/资产/方块表编译.cjs', 'tsconfig']);
     expect(fingerprintDiff(videoFingerprint, previewRun).sort()).toEqual(['渲染设置 改了 imageFormat', '渲染设置 改了 inputProps', '渲染设置 改了 scale']);
     expect((await computeSegFingerprint(smokeSeg!, renderParams('视频'))).fingerprint).toBe(videoFingerprint.fingerprint);
+    // 画面钥匙：不进指纹的项；换了渲染设置就是另一把
+    expect(videoFingerprint.pictureKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(videoFingerprint.items).not.toHaveProperty('pictureKey');
+    expect(previewRun.pictureKey).not.toBe(videoFingerprint.pictureKey);
   });
 });
 
