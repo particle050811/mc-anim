@@ -66,11 +66,11 @@ export const herPoses = {
   sweepEnd: stance({ torso: { bend: 8, turn: -56, side: 4 }, hip: -28, hand: [-0.26, 0.42, 1.12], axis: [-0.82, 0.38, -0.1], slide: 0.62, hold: -0.17, elbow: [0.6, 0.2, -0.6], elbowL: [-0.8, -0.6, 0], legs: [22, 26, -12, 22] }),
   /** 抡圆了往下砸 */
   slamWind: stance({ torso: { bend: -14, turn: 40, side: -6 }, hip: 14, look: [4, 2], hand: [0.48, 0.0, 1.62], axis: [0.2, -0.5, 0.84], slide: 0.62, hold: -0.17, elbow: [1, -0.4, -0.2], elbowL: [-0.1, 0.8, -1], legs: [30, 48, -14, 30], limbs: limbsRaise }),
-  slamEnd: stance({ torso: { bend: 38, turn: -8 }, look: [0, -26], hand: [0.06, 0.52, 0.94], axis: [-0.04, 0.72, -0.66], slide: 0.62, hold: -0.17, elbow: [0.8, 0, -0.4], elbowL: [-0.8, 0, -0.4], legs: [34, 44, -22, 34], shift: [0, 0.1, -0.12], limbs: limbsRaise }),
+  slamEnd: stance({ torso: { bend: 40, turn: -10 }, hip: -6, look: [0, -10], hand: [0.05, 0.72, 1.0], axis: [-0.04, 0.94, -0.3], slide: 0.62, hold: -0.17, elbow: [0.8, 0, -0.4], elbowL: [-0.8, 0, -0.4], legs: [26, 40, -20, 42], tilt: [18, 0], shift: [0, 0.32, -0.12], limbs: limbsRaise }),
   /** 杖尾往前一戳 */
   butt: stance({ torso: { bend: 10, turn: -38 }, hip: -14, hand: [0.24, 0.42, 1.12], axis: [0.22, -0.95, 0.2], slide: -0.45, hold: -0.36, elbow: [0.8, -0.6, 0.1], legs: [24, 24, -18, 24], shift: [0, 0.12, 0] }),
   /** 左手往前一推，气浪出去 */
-  push: stance({ torso: { bend: 8, turn: 34 }, hip: 16, hand: [0.44, -0.1, 1.06], axis: [0.42, -0.2, 0.88], left: [-0.06, 0.5, 1.36], elbowL: [-1, 0, -0.4], legs: [-16, 22, 24, 24], shift: [0, 0.08, 0], limbs: limbsCoil }),
+  push: stance({ torso: { bend: 12, turn: 32 }, hip: 14, hand: [0.46, -0.14, 1.04], axis: [0.5, -0.3, 0.82], left: [-0.2, 0.62, 1.35], elbowL: [-1, 0, -0.5], legs: [-20, 26, 26, 22], tilt: [5, 0], shift: [0, 0.16, 0], limbs: limbsCoil }),
   /** 杖尾拄地，柱子从地里顶出来 */
   stomp: stance({ torso: { bend: 6, turn: -6 }, look: [0, -4], hand: [0.36, 0.3, 1.04], axis: [0.06, -0.02, 1], slide: -0.55, left: [-0.46, 0.26, 1.42], elbowL: [-0.8, -0.2, -0.8], limbs: limbsSpread }),
   /** 左手抬起来打个响指 */
@@ -78,7 +78,7 @@ export const herPoses = {
   /** 两手摊开 */
   spread: stance({ torso: { bend: -8 }, look: [0, 6], hand: [0.58, 0.14, 1.24], axis: [0.5, 0.2, 0.84], left: [-0.58, 0.14, 1.24], elbow: [0.2, -0.6, -1], elbowL: [-0.2, -0.6, -1], limbs: limbsSpread }),
   /** 掸掸肩膀上的灰 */
-  dust: stance({ torso: { turn: -10, side: 3 }, look: [26, -14, -5], hand: [0.4, 0.04, 1.0], axis: [0.4, 0.32, 0.86], left: [0.17, 0.2, 1.36], elbowL: [-0.5, 0.7, -0.9] }),
+  dust: stance({ torso: { turn: -8, side: 4 }, look: [24, -20, 8], hand: [0.42, 0.04, 1.0], axis: [0.5, 0.24, 0.84], left: [0.23, 0.2, 1.27], elbowL: [-0.3, 0.55, -1] }),
   /** 低头瞥一眼 */
   glance: { Head: { rot: [19, 6, 0] } },
   /** 冲对面勾勾手指 */

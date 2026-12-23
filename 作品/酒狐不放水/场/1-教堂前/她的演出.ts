@@ -3,7 +3,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { definePerformance } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { holdWandPose, type WandPose } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { herTrack, type HerPose } from '../../角色/亚波伦招式.ts';
-import { herFaceTrack } from '../../角色/亚波伦表情.ts';
+import { herFaceAt } from '../../角色/亚波伦表情.ts';
 import { limbTips, slideOf, toScene, type Finger, type Side } from '../../角色/亚波伦骨架.ts';
 import { wearMoves } from '../../角色/亚波伦着装.ts';
 import { actionSec, apollyonAt, apollyonCuts, apollyonYaw, casts, foxAt, herBars, herFaces, herMoves } from './全场.ts';
@@ -14,7 +14,7 @@ const perform = definePerformance({
   target: (t): V3 => { const p = foxAt(Math.min(t, slashAt)); return [p[0], p[1], p[2] + 1]; },
   lean: { perSpeed: 0.7, perAccel: 0.09, limit: 24, 窗: 0.12 }, dragSettings: { perSpeed: 1.5, perAccel: 0.12, limit: 34, jitterPerSpeed: 0.4, shakeMax: 5, shakeFreq: 5, 窗: 0.12 },
 });
-const faceAt = herFaceTrack(herFaces), moveAt = herTrack(herMoves);
+const faceAt = herFaceAt(herFaces), moveAt = herTrack(herMoves);
 /** 同一刻一帧里要问好几遍（画她、每一发法术的出手点、打中点），算过的留着 */
 const remember = <T,>(f: (t: number) => T) => { const seen = new Map<number, T>(); return (t: number): T => { let v = seen.get(t); if (v === undefined) seen.set(t, (v = f(t))); return v; }; };
 
