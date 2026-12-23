@@ -1,7 +1,7 @@
 // 分圈算法和排盘：每圈格数加起来正好 N、不超容量、不重不漏；最里一圈的开合和原版 GenericRadialMenu 一样。
 import { describe, expect, it } from 'vitest';
 import { radialWheelConst, cellAngle, WheelState } from '@库/界面/径向轮盘数.ts';
-import { spellTable } from '../法术/法术表.ts';
+import { spellTable } from '@库/法术/法术表.ts';
 import { splitRings, ringRadius, ringCapacity, RingState, ringRotation, openDoneTick, retractRingState, minRingCount, moveOutState, moveOutSlot, placeCells, fitScale, defaultOpenClose, defaultRingShape, type SplitMode } from './分圈.ts';
 import { schoolOrder, sortSpells, arrangeWheel, pickSpells } from './轮盘法术.ts';
 

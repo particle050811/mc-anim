@@ -7,3 +7,35 @@ id = "动画/角色/魔法酒狐"
 "source" = "提取:魔法酒狐动画@8c341567e57a"
 "license" = "CC-BY-NC-SA-4.0"
 "visibility" = "提取"
+
+[["asset"]]
+id = "动画/角色/娘化亚波伦/extra"
+"category" = "动画"
+"source" = "提取:娘化亚波伦动画@3799cdae87f6"
+"license" = "GPL-3.0-only"
+"visibility" = "提取"
+"note" = "YSM 包 animations/extra.animation.json：8 段表情动作（挥手、拍手、跳舞等）"
+
+[["asset"]]
+id = "动画/角色/娘化亚波伦/main"
+"category" = "动画"
+"source" = "提取:娘化亚波伦动画@3799cdae87f6"
+"license" = "GPL-3.0-only"
+"visibility" = "提取"
+"note" = "YSM 包 animations/main.animation.json：50 段主动作（idle、walk、run、jump、fly、sit、眨眼并行层等）"
+
+[["asset"]]
+id = "动画/法术/goety/EntangleVinesAnimations"
+"category" = "动画"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/法术/goety/EntangleVinesAnimations.json）"
+
+[["asset"]]
+id = "动画/法术/goety/QuickGrowingVineAnimations"
+"category" = "动画"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/动画/法术/goety/QuickGrowingVineAnimations.json）"

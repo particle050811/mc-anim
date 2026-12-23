@@ -11,7 +11,7 @@ import { boneGeometry } from '@engine/model/基岩模型.tsx';
 const { teleportTick, stevePos, yaBoLunPos, altarPoint, hoverHeight, afterAppear, steveRightHand, stillCheck, trappedLocal, openingTimeline, actionTable, localGroundHeight, actStart, actEnd, act2End, steveEye } = await import('./编排-开盘.ts');
 const openingTimes = await import('./开盘时刻.ts');
 const { calcDash, groundElevMax } = await import('../../物品/断曜流光冲刺.ts');
-const { openDoneTick } = await import('../../界面/分圈.ts');
+const { openDoneTick } = await import('@库/界面/分圈.ts');
 const { toWorldSec, toClipSec, slowRateAt } = await import('./开盘拍.ts');
 const { baseCells, soulFireCells } = await import('../../特效/安息仪式时序.ts');
 const timeline = (await import('./时间线.ts')).default;
@@ -207,7 +207,7 @@ describe('2-03 绕拍（用户 11-11「我要环绕 180 度」）', async () => 
     const { perform, wheelPlace, wheelRadius, act2WheelParams } = await import('./编排-开盘.ts');
     const { actTwoShotTable } = await import('../../段/2-开盘/机位.ts');
     const { pickShot } = await import('./台地机位.ts');
-    const { animSkeletonTable, GirlYaBoLunCreature } = await import('../../角色/娘化亚波伦.tsx');
+    const { animSkeletonTable, GirlYaBoLunCreature } = await import('@库/角色/亚波伦/娘化亚波伦.tsx');
     const { pictureSelfCheck } = await import('../../界面/指杖机位.ts');
     const { staffTipPlatePose } = await import('../../界面/杖尖盘位姿.ts');
     const model = GirlYaBoLunCreature.getModel();

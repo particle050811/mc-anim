@@ -1,18 +1,18 @@
 // 下界魔杖细做：本片自己做的下界魔杖，三个候选等用户挑（用户 11-10：原模型「没有什么辨识度」；上一版像素方盒的三个候选「像素颗粒感很重」，
 // 「我这个应该是偏向更真实、更细腻的风格」，rules/通用.toml「自制模型贴图风格」）。照 库/物品/拔刀剑.tsx 的路子：全部是顺滑的真几何
 // （车削、扫掠、管、环），纹样是真几何不是贴图，金属和黑亮的料靠杖自带的反射环境出高光（物品/杖材质.ts），芯自发光、外面一团只在杖头的柔光晕。
-// 三款都留着 Goety 原版 goety:nether_staff（物品/下界魔杖.tsx）的母题：黑杆、杖头的笼、发亮的黄橙芯、尖刺。
+// 三款都留着 Goety 原版 goety:nether_staff（库/物品/下界魔杖.tsx）的母题：黑杆、杖头的笼、发亮的黄橙芯、尖刺。
 //   甲 忠实细做：原版的结构按真器物重做。黑曜石车削的细杆（铁箍、缠丝握把），铁托上四根弯的圆铁条和两道箍围成笼，里面悬一颗熔融的晶体，四角各一片外张的锻刃
 //   乙 下界器物：黑杆镶金。握把是金丝菱格，上段有发光的熔岩裂纹，颈上两道金箍夹一圈烈焰柱；黑曜杯上六爪的金冠围着一颗熔核
 //   丙 权杖：最长。金球节上托一弯朝上开口的黑曜新月（金尖、金线、外沿带刺），月心悬一颗晶体，前后各一只金爪
 // 杖空间：单位是模型像素（16 像素 = 1 格），杖身的轴是 Y 轴，杖尾在原点、杖头朝 +Y。
 // 接口：<细做魔杖 款="甲" />      单位格的杖空间（杖尾在原点），核对图用
-//       <手持细做魔杖 款="甲" />  挂在手部定位骨上，握点落在原版握点的位置（同 物品/下界魔杖.tsx 的 手持下界魔杖）
-//       细做杖款('甲')            交给 角色/娘化亚波伦.tsx 的 杖 属性：她拿这根，持杖位姿 也按这根算
+//       <手持细做魔杖 款="甲" />  挂在手部定位骨上，握点落在原版握点的位置（同 库/物品/下界魔杖.tsx 的 手持下界魔杖）
+//       细做杖款('甲')            交给 库/角色/亚波伦/娘化亚波伦.tsx 的 杖 属性：她拿这根，持杖位姿 也按这根算
 import { useMemo, type FC, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { heldStaffMatrix } from './下界魔杖.tsx';
+import { heldStaffMatrix } from '@库/物品/下界魔杖.tsx';
 import { haloMaterial, buildStaffMaterials, crystalMaterial, moltenGlowMaterial, moltenCoreMaterial, type MaterialName } from './杖材质.ts';
 
 type P2 = readonly [number, number];

@@ -1,8 +1,8 @@
 // 多圈聚晶轮盘：亚波伦张开的大法术轮盘（用户 11-09 定「原版玩家法术轮盘只有一圈，我想改成多圈以容纳所有法术」）。
 // 照原版的：每圈的带子（底色、悬停色、格与格没有缝、第 0 格朝正上顺时针排）、16×16 图标、圆心画一个聚晶图标、背景贴图 focus_wheel.png、
-//   最里一圈的 2.5 刻线性弹开、弹完才出图标（都用 库/界面/径向轮盘画.ts 的原版画法；出图标 给 盘心移出 时图标改成从圆心散出去，见 分圈.ts 的 移出态）。
+//   最里一圈的 2.5 刻线性弹开、弹完才出图标（都用 库/界面/径向轮盘画.ts 的原版画法；出图标 给 盘心移出 时图标改成从圆心散出去，见 库/界面/分圈.ts 的 移出态）。
 // 圆心：原版画的是法杖上当前装的聚晶；本片固定画启示录的炼狱聚晶（用户 11-09 定「法术中间肯定有炼狱聚晶，以符合他下界之主的身份」），是 默认圆心。
-// 本片原创的：多圈和分圈（分圈.ts）、外圈一圈圈依次弹开、各圈慢转、不进齐放的图标压暗、学派分色（默认关，颜色是自己配的，Goety 的 SpellType 没有颜色）、背景贴图随外圈放大（默认不放大）。
+// 本片原创的：多圈和分圈（库/界面/分圈.ts）、外圈一圈圈依次弹开、各圈慢转、不进齐放的图标压暗、学派分色（默认关，颜色是自己配的，Goety 的 SpellType 没有颜色）、背景贴图随外圈放大（默认不放大）。
 // 屏幕上用 <多圈轮盘>；在世界里用 杖尖轮盘.tsx 的 <杖尖轮盘>（以下界魔杖的杖尖为圆心，用户 11-10 定；底下是 库/界面/径向轮盘世界.tsx 的 <轮盘世界面>）。
 import React from 'react';
 import { png, type Png } from '@engine/model/贴图.ts';
@@ -10,9 +10,9 @@ import { argbColor, iconTopLeft, radialWheelConst, cellRange } from '@库/界面
 import { WheelCanvas } from '@库/界面/径向轮盘.tsx';
 import { drawPixelImage, drawBackdrop, drawRingBands, type CanvasPos } from '@库/界面/径向轮盘画.ts';
 import focusWheelPng from 'asset:贴图/界面/聚晶轮盘';
-import { focusIcons } from '../物品/聚晶图标.ts';
-import { ringRadius, RingState, retractRingState, openDoneTick, moveOutSlot, defaultRingShape, defaultOpenClose } from './分圈.ts';
-import { arrangeWheel, type ArrangeOptions, type WheelItem } from './轮盘法术.ts';
+import { focusIcons } from '@库/物品/聚晶图标.ts';
+import { ringRadius, RingState, retractRingState, openDoneTick, moveOutSlot, defaultRingShape, defaultOpenClose } from '@库/界面/分圈.ts';
+import { arrangeWheel, type ArrangeOptions, type WheelItem } from '@库/界面/轮盘法术.ts';
 import { schoolColor, defaultCenter, type MultiRingParams } from './多圈轮盘参数.ts';
 import { chargeIcon } from './聚晶自发光.ts';
 
@@ -23,7 +23,7 @@ const itemImage = (focusKey: string): Png | null => {
   return url ? png(url) : null;
 };
 
-/** 排盘里图标对照表（物品/聚晶图标.ts）没有的聚晶键 */
+/** 排盘里图标对照表（库/物品/聚晶图标.ts）没有的聚晶键 */
 export const missingIcons = (options: ArrangeOptions = {}): string[] => arrangeWheel(options).items.flatMap((item) => (itemImage(item.key) ? [] : [item.key]));
 
 const withAlpha = (color: string, opacity: number) => `rgba(${parseInt(color.slice(1, 3), 16)},${parseInt(color.slice(3, 5), 16)},${parseInt(color.slice(5, 7), 16)},${opacity})`;

@@ -1,7 +1,7 @@
 // 炼狱（revelationfix:revelation_focus）的元数据。出处见 炼狱.tsx。
 import { defineSpellMeta } from '../接口.ts';
 
-/** 结界飞出：特效/炼狱结界演出状态.ts 的默认 1.5 秒 */
+/** 结界飞出：库/特效/炼狱结界演出状态.ts 的默认 1.5 秒 */
 export const revelationFlySec = 1.5;
 /** 罩住：片里的全片演法是罩住 67.5 秒，这里只留 1 秒（自己定的，法术核对只看结界成形、收缩） */
 export const revelationCoverSec = 1;

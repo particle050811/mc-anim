@@ -2583,7 +2583,7 @@
 "网格/雪怪洞窟/头" = "src/模型/场景/雪怪洞窟.网格.json"
 "网格/雪怪洞窟/顶点" = "src/模型/场景/雪怪洞窟.网格.bin"
 
-# ===== 作品 亚波伦不放水（用户 11-09 定：诡厄巫法 + 启示录、娘化亚波伦用 4911 的 YSM 版）。产物都登记在作品资产表：anim --work 亚波伦不放水 extract <名称> =====
+# ===== 作品 亚波伦不放水（用户 11-09 定：诡厄巫法 + 启示录、娘化亚波伦用 4911 的 YSM 版）。角色、教堂、法术、血条用到的产物在共用资产表，只有这部用的在作品资产表；产物有在作品那侧的配方写着 work：anim --work 亚波伦不放水 extract <名称> =====
 
 # 聚晶轮盘的背景：FocusRadialMenuScreen 画在屏幕正中的 256×256 齿轮纹（50% 透明是代码里设的，贴图本身不带）。
 [["sourcing"]]
@@ -2605,7 +2605,6 @@
 # call、troop、recall 三个有激活态图标（predicate active = 1），没取：轮盘上画的是物品默认态。
 [["sourcing"]]
 "displayName" = "诡厄巫法聚晶图标"
-"work" = "亚波伦不放水"
 "requires" = ["goety", "goety_revelation"]
 "publicVersion" = "提取"
 "source" = "诡厄巫法 Goety 2.5.60.6"
@@ -2636,7 +2635,6 @@
 # 启示录的 9 个聚晶：有实现的 4 个（revelation、heretic、wither_quietus、ice）和 5 个空壳（EmptySpell：dementor、dragon_nirvana、dragon_skyrocket、shadow_clone、nether_meteor）。
 [["sourcing"]]
 "displayName" = "启示录聚晶图标"
-"work" = "亚波伦不放水"
 "requires" = ["goety_revelation"]
 "publicVersion" = "提取"
 "source" = "诡厄巫法启示录 Goety: Revelation 2.3.6"
@@ -2672,7 +2670,6 @@
 # 没有 Forge 的 separate_transforms、没有 parent；display.thirdperson_righthand 只有平移 [0, -7, 1]。启示录没盖这个模型。
 [["sourcing"]]
 "displayName" = "下界魔杖"
-"work" = "亚波伦不放水"
 "requires" = ["goety"]
 "publicVersion" = "提取"
 "source" = "诡厄巫法 Goety 2.5.60.6"
@@ -2687,7 +2684,6 @@
 # 下界岩的方块贴图：封面草稿（核对-封面草稿）的地面先铺一张平的，没做地形。
 [["sourcing"]]
 "displayName" = "亚波伦下界岩"
-"work" = "亚波伦不放水"
 "requires" = ["client-1.20.1"]
 "publicVersion" = "提取"
 "source" = "原版 Minecraft 1.20.1"
@@ -2735,11 +2731,10 @@
 "贴图/界面/亚波伦血条/noise" = "src/模型/界面/亚波伦血条.贴图/noise.png"
 
 # 晋升之环（goety_revelation:ascension_halo，zh_cn「晋升之环」；用户 11-10 定史蒂夫戴它、娘化亚波伦头后的光环也换成它）戴在头后的那张贴图：
-# PlayerHaloLayer 把它贴在一张 16×16 的零厚度片上（PlayerHaloModel），画法见 作品/亚波伦不放水/特效/晋升之环形.ts 文件头。
+# PlayerHaloLayer 把它贴在一张 16×16 的零厚度片上（PlayerHaloModel），画法见 库/特效/晋升之环形.ts 文件头。
 # 同目录的 halo_second.png（getMeteoring() > 0 时换用）、broken_halo.png（破碎之环）、halo3.png（没有类引用）和物品图标 item/curio/halo.png 没取，本片用不到。
 [["sourcing"]]
 "displayName" = "晋升之环"
-"work" = "亚波伦不放水"
 "requires" = ["goety_revelation"]
 "publicVersion" = "提取"
 "source" = "诡厄巫法启示录 Goety: Revelation 2.3.6"
@@ -2862,7 +2857,6 @@
 #      cmd execute in minecraft:overworld run place template mcanim:church 0 200 0
 [["sourcing"]]
 "displayName" = "粉色教堂网格"
-"work" = "亚波伦不放水"
 "requires" = ["诡厄使徒整合包", "client-1.20.1", "goety", "cataclysm", "lootr", "youkaishomecoming", "alexscaves", "prefab", "bosses_of_mass_destruction", "celestial_core", "sophisticatedbackpacks", "quark", "twilightforest"]
 "needsGame" = true
 "publicVersion" = "不提取"  # 字节随 Release 发

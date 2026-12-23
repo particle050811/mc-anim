@@ -3,8 +3,8 @@
 // 史蒂夫在画面右边、她左手边地上仰面瘫着，摆成「大」字：两臂往两边平摊在地上、两腿叉开，头微抬冲着机位、偏向她，一直不动
 // （用户 11-11「史蒂夫瘫在地上，张开双手，不要把手举起来  摆成一个大字形」，取代原来两手朝天张成 V、随拍摆、隔一阵抬头看她）。
 // 用户 11-11「战败了 怎么还穿着装备把装备下了呀」：不穿装备，原版史蒂夫皮肤（他第 5 幕死时东西撒了一地）；盔甲、披风、剑去掉，头后的晋升之环也是饰品，一起去掉（Agent 取的）。
-// 用户 11-11「跳舞这里衣服穿模了」：她的腿叉开、提膝时从袍子下摆戳出来，袍摆按腿让开（角色/袍摆让腿.ts），舞的动作不改。
-// 用户 11-11「跳舞头动作有点僵硬」：头跟着上身慢半拍走（角色/动作/忘情牛肉面.ts 末尾「头」一节），身子不改。
+// 用户 11-11「跳舞这里衣服穿模了」：她的腿叉开、提膝时从袍子下摆戳出来，袍摆按腿让开（库/角色/亚波伦/袍摆让腿.ts），舞的动作不改。
+// 用户 11-11「跳舞头动作有点僵硬」：头跟着上身慢半拍走（库/角色/亚波伦/动作/忘情牛肉面.ts 末尾「头」一节），身子不改。
 // 他的姿势是 Agent 取的，用户没单独评过；机位和他躺的位置用户 11-19 定（见下面机位一节）。天空是纯色淡蓝（教堂所在空间的天没核实，同 核对/粉色教堂）。
 // 底部字幕「亚波伦结算动画」用户 11-10 说多余，去掉了。没做：结算面板（分镜默认不要）。
 import { ThreeCanvas } from '@remotion/three';
@@ -19,9 +19,9 @@ import type { V3 } from '@engine/model/parts.tsx';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
 import type { StevePose } from '@库/角色/史蒂夫.tsx';
-import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { dressedDance } from '../../角色/结算舞姿势.ts';
+import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { dressedDance } from '@库/角色/亚波伦/结算舞姿势.ts';
 import { EquippedSteve } from '../../角色/史蒂夫装备.tsx';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';

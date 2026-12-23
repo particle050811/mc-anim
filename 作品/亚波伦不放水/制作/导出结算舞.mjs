@@ -6,11 +6,11 @@ import { encode } from 'fast-png';
 import { build } from 'esbuild';
 import { esbuildAliasPlugin } from 'mc-anim/接入/esbuild';
 import { resolveAsset, readWorkAssetLock } from 'mc-anim/接入/资产锁';
-import { parseDanceRevision } from '../角色/动作/Blender舞轨.ts';
+import { parseDanceRevision } from 'mc-anim/库/角色/亚波伦/动作/Blender舞轨.ts';
 
 const work = path.resolve(import.meta.dirname, '..');
 const root = path.resolve(work, '../..');
-const revisionFile = path.join(work, '角色/动作/Blender修订.json');
+const revisionFile = path.join(root, '库/角色/亚波伦/动作/Blender修订.json');
 const usage = `node 作品/亚波伦不放水/制作/导出结算舞.mjs <bundle.json>
   --check <修订.json>   只校验
   --import <修订.json>  校验通过后替换正片的 Blender修订.json

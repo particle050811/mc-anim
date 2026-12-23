@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { blendLayers } from '@engine/anim/基岩动画.ts';
-import { animSkeletonTable } from '../../角色/娘化亚波伦.tsx';
-import { spellDuration } from '../../法术/演出/接口.ts';
-import { getSpellMeta } from '../../法术/演出/元表.ts';
-import { cagePerformanceStateAt } from '../../特效/炼狱结界演出状态.ts';
+import { animSkeletonTable } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { spellDuration } from '@库/法术/演出/接口.ts';
+import { getSpellMeta } from '@库/法术/演出/元表.ts';
+import { cagePerformanceStateAt } from '@库/特效/炼狱结界演出状态.ts';
 import { launchFrom, launchTarget, type Launch } from '../../场/1-台地/出手表.ts';
 import { cageSetup, castTable, sceneCtx, throwSec } from '../../场/1-台地/编排-齐放.ts';
 import { actStart, landSec, secAt, standStillSec, yaBoLunPos } from '../../场/1-台地/击败拍.ts';

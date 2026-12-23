@@ -4,9 +4,9 @@ import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, CheckGround, NeutralLights, ZUp } from '@engine/段/核对画面.tsx';
 import type { V3 } from '@engine/model/parts.tsx';
 import { useCurrentSec } from '@engine/段/时间.tsx';
-import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
-import { noodleDancePose, noodleDanceEnv } from '../../角色/动作/忘情牛肉面.ts';
-import { GirlYaBoLun, defineAct } from '../../角色/娘化亚波伦.tsx';
+import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
+import { noodleDancePose, noodleDanceEnv } from '@库/角色/亚波伦/动作/忘情牛肉面.ts';
+import { GirlYaBoLun, defineAct } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { chapelRig, halfSec, front, aspect } from './视图.ts';
 
 // idle 垫底（呼吸、眨眼、浮块自转照旧），舞的姿势盖在上面；头发、胸部的弹簧吃舞里的转身和起落速度

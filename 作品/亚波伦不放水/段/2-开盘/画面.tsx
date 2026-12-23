@@ -6,9 +6,9 @@
 import React from 'react';
 import { smoothstep01 } from '@engine/core/数学.ts';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
-import { guiScale, YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
+import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';
 import { summonPlans } from '../../特效/安息仪式时序.ts';
@@ -30,7 +30,7 @@ export default definePicture(seg, soundUrl, () => {
   const { sec: sec } = useSeg(seg);
   const w = toWorldSec(sec);
   const t = actStart + w;
-  // 飞的时候两腿一前一后错开（角色/动作/亚波伦演出.ts 的 飞行、升空、升指），腿从袍子里戳出来的地方袍摆让开（同 6-结算舞），袍子照惯性甩：场/1-台地/打斗袍子.ts
+  // 飞的时候两腿一前一后错开（库/角色/亚波伦/动作/亚波伦演出.ts 的 飞行、升空、升指），腿从袍子里戳出来的地方袍摆让开（同 6-结算舞），袍子照惯性甩：场/1-台地/打斗袍子.ts
   const yaBoLun = fightGirlAt(t);
   const { cameraRig } = actTwoShotAt(sec);
   const disc = act2WheelParams(t);

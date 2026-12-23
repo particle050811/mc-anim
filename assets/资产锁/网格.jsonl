@@ -200,6 +200,9 @@
 {"id":"网格/极光宫殿/顶点","lib":"store","sha256":"86458d260f659a553e8d2017e3adb61d8d2e16ddbae8ae55a692ebfcec8291bc","size":2432427,"suffix":".bin"}
 {"id":"网格/竖井4x/头","lib":"store","sha256":"4427c95bf7f7f15dec8f24911d29d508670b71245b86cc2e711931c0399989d8","size":886,"suffix":".json"}
 {"id":"网格/竖井4x/顶点","lib":"store","sha256":"d00ccc39e69eca712c6d6e4dbfc29ce3affb8e3041c3b49ecd5c5196e7bab414","size":156110,"suffix":".bin"}
+{"id":"网格/粉色教堂/图集","lib":"私有","sha256":"5836bc10d85b66b3263a4cd16a5755cfafe118392e84a62e52f20a1a1c1372c7","size":54657,"suffix":".png"}
+{"id":"网格/粉色教堂/头","lib":"私有","sha256":"80f8f71c4dae9a5942fc30f477da7e5d70bf1952be41c964374cacdc43903faa","size":25238,"suffix":".json"}
+{"id":"网格/粉色教堂/顶点","lib":"私有","sha256":"6788c1f557c6c66372ac2fd86c76ca5dd45ee0b26b091277ae1238156d4377c1","size":5167846,"suffix":".bin"}
 {"id":"网格/终焉高原城堡/图集","lib":"store","sha256":"fc248e2ae07eecfba565b00dd051d8d1018a33e015a722aaa1923633ddd8034f","size":107601,"suffix":".png"}
 {"id":"网格/终焉高原城堡/头","lib":"store","sha256":"0be9ee7e87bc5826a80de0ff15f95180183eb04d01d62edfbeba0d2e56ad1256","size":4050,"suffix":".json"}
 {"id":"网格/终焉高原城堡/顶点","lib":"store","sha256":"4c72a2f770b4ab59a1a2697ed5650e50ba8829e45e01916c4bb1021d524f393e","size":23306118,"suffix":".bin"}

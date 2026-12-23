@@ -19,9 +19,9 @@ import * as opened from './场/1-台地/编排-开盘.ts';
 import * as fired from './场/1-台地/编排-齐放.ts';
 import { toWorldSec } from './场/1-台地/开盘拍.ts';
 import { secAt as defeatTime } from './场/1-台地/击败拍.ts';
-import { animSkeletonTable, GirlYaBoLunCreature } from './角色/娘化亚波伦.tsx';
-import { castingSkirtProbe } from './角色/施法裙体检.ts';
-import { composeDanceLayers, dressedDance } from './角色/结算舞姿势.ts';
+import { animSkeletonTable, GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { castingSkirtProbe } from '@库/角色/亚波伦/施法裙体检.ts';
+import { composeDanceLayers, dressedDance } from '@库/角色/亚波伦/结算舞姿势.ts';
 import { defeatGirlAt, fightGirlAt } from './场/1-台地/打斗袍子.ts';
 
 const segments = [summon, opening, volley, defeat, dance];

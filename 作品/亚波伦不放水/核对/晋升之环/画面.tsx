@@ -5,8 +5,8 @@ import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, CheckGround, CheckLabel, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
 import { stevePose } from '@库/角色/史蒂夫.tsx';
 import { RingedSteve } from '../../角色/戴环史蒂夫.tsx';
-import { GirlYaBoLun, hover, stand } from '../../角色/娘化亚波伦.tsx';
-import { AscensionHalo } from '../../特效/晋升之环.tsx';
+import { GirlYaBoLun, hover, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { AscensionHalo } from '@库/特效/晋升之环.tsx';
 import { twoPeoplePos, singleView, sideBySide, aspect, views, type View } from './视图.ts';
 
 // 暗红底：背景、雾取封面草稿段的雾色，地面取暗的下界岩色

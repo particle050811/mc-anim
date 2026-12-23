@@ -1,8 +1,8 @@
 // 多圈轮盘的参数类型、学派分色、默认圆心和外半径：纯数，不带聚晶图标、背景贴图、react。
 // 编排摆盘、定缩放要外半径就从这里引，不用把 多圈轮盘.tsx（一 import 就是上百张聚晶图标）拖进闭包；多圈轮盘.tsx 原样转出。
-import type { SpellSchool } from '../法术/法术表.ts';
-import { ringRadius, defaultRingShape, type OpenClose } from './分圈.ts';
-import { arrangeWheel, type ArrangeOptions } from './轮盘法术.ts';
+import type { SpellSchool } from '@库/法术/法术表.ts';
+import { ringRadius, defaultRingShape, type OpenClose } from '@库/界面/分圈.ts';
+import { arrangeWheel, type ArrangeOptions } from '@库/界面/轮盘法术.ts';
 
 /** 学派分色用的颜色：自己配的（原创），只在 学派分色 打开时用 */
 export const schoolColor: Record<SpellSchool, string> = {
@@ -43,7 +43,7 @@ export type MultiRingParams = ArrangeOptions & {
   exitIcon?: '弹完' | '盘心移出';
   /** 弹开节奏和转速，没给的项用 默认开合 */
   openClose?: Partial<OpenClose>;
-  /** 收盘：开始收后第几刻（原创，第 5 幕；分圈.ts 的 收圈态）。不给 = 不收 */
+  /** 收盘：开始收后第几刻（原创，第 5 幕；库/界面/分圈.ts 的 收圈态）。不给 = 不收 */
   closeTick?: number;
   /** 蓄光：聚晶键 → 0～1，只提亮图标已有的不透明像素。 */
   flash?: Readonly<Record<string, number>>;

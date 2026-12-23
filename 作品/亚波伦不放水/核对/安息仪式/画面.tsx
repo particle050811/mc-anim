@@ -1,7 +1,7 @@
 // 安息仪式核对的画面：暗红底（下界的雾色）、一块下界岩色的地，结构摆在原点。视图表在 视图.ts。
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { RestRitualPerformance, RestRitualStructure, Offering } from '../../特效/安息仪式.tsx';
 import { summonStateAt, appearPos, offerings, offeringPos, transitionProgressTick } from '../../特效/安息仪式时序.ts';
 import { aspect, views, type View } from './视图.ts';

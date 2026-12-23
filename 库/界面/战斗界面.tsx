@@ -14,7 +14,7 @@ import { chatColors, PixelSprite, UiText } from '@库/界面/基础.tsx';
 import type { ChatLine } from '@库/界面/聊天栏.tsx';
 import bossBarPng from 'asset:贴图/界面/亚波伦血条/boss_bar';
 import bossBarSimplePng from 'asset:贴图/界面/亚波伦血条/boss_bar_simple';
-import { spellTable } from '../法术/法术表.ts';
+import { spellTable } from '@库/法术/法术表.ts';
 import { focusIcons } from '../物品/聚晶图标.ts';
 import { focusKey } from './轮盘法术.ts';
 
@@ -37,7 +37,7 @@ const TextureBlock: React.FC<{ image: Png; u: number; v: number; width: number; 
  *  写 8/3 不写 2.667：成片 3840×2160 是 1280×720 的页面 × 3，一格界面像素正好 8 个像素，血条贴图逐像素对齐；预览级（720p）一格是 2～3 个像素不等 */
 export const guiScale = 8 / 3;
 export const yaBoLunName = '亚波伦';
-/** title.goety.13（启示录 zh_cn；游戏里血量剩最后 1/14 才是它，本片开场就挂，分镜第 3 节） */
+/** title.goety.13（启示录 zh_cn；游戏里血量剩最后 1/14 才是它，本片开场就挂，作品/亚波伦不放水/分镜.md 第 3 节） */
 export const yaBoLunTitle = '末日终结';
 const nameColor = '#AA0000';
 
@@ -99,7 +99,7 @@ export const spellName = (key: string): string => {
   return spell ? spell.chineseName.replace(/聚晶$/, '') : key;
 };
 
-/** 名签留多久、怎么淡：共 0.8 秒（分镜第 3 节），头 0.08 秒淡入、尾 0.2 秒淡出；不在这段时间里返回 0 */
+/** 名签留多久、怎么淡：共 0.8 秒（作品/亚波伦不放水/分镜.md 第 3 节），头 0.08 秒淡入、尾 0.2 秒淡出；不在这段时间里返回 0 */
 export const nameTagDurSec = 0.8;
 export const nameTagAlpha = (nameTagAlpha: number): number => {
   if (nameTagAlpha < 0 || nameTagAlpha >= nameTagDurSec) return 0;
@@ -138,7 +138,7 @@ export const SpellCount: React.FC<{ n: number; grandTotal?: number; s: number; o
 // ── 死亡消息（聊天栏：<ChatOverlay lines={[死亡消息行(...)]} 刻 s />） ──
 /**
  * 聊天栏里的死亡消息一行。默认文字照原版 zh_cn 的 death.attack.mob「%1$s被%2$s杀死了」：史蒂夫到底死于哪种伤害来源没核
- * （炼狱结界的伤害来源在 DeathPerformance.damageSourcesFromForge 里是一串，分镜第 13 节），核实后改 模板 就行。原版死亡消息是白字的系统消息
+ * （炼狱结界的伤害来源在 DeathPerformance.damageSourcesFromForge 里是一串，作品/亚波伦不放水/分镜.md 第 13 节），核实后改 模板 就行。原版死亡消息是白字的系统消息
  */
 export const deathMessageLine = (startTick: number, { victim = 'Steve', killer = yaBoLunName, template = '%1$s被%2$s杀死了' }: { victim?: string; killer?: string; template?: string } = {}): ChatLine => ({
   text: template.replace('%1$s', victim).replace('%2$s', killer),

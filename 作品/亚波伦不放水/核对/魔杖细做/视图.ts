@@ -19,7 +19,7 @@ export type View = {
     | { type: '杖头'; variant: Variant }
     /** 杆和握把近看：杖横躺（杖头朝右），段 = 看哪一截 */
     | { type: '杆'; variant: Variant; segment: '握把' | '上段' }
-    /** 娘化亚波伦站着、默认斜举（角色/娘化亚波伦.tsx 的 斜举.站） */
+    /** 娘化亚波伦站着、默认斜举（库/角色/亚波伦/娘化亚波伦.tsx 的 斜举.站） */
     | { type: '持杖'; variant: Variant; cameraRig: '正面' | '斜侧' }
     /** 封面式中景：她在画面左上悬着，杖指向右下（用户 11-10 定的封面摆法），人占画面高约三分之一 */
     | { type: '中景'; variant: Variant };

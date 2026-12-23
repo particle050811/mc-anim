@@ -2,7 +2,7 @@
 // 坐标照场景约定（Z 朝上：x 东、y 北、z 上，单位格）。她在原点上空，目标（史蒂夫的位置，画成一根红柱）在东边地上。
 import { clamp01, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
-import type { PerformanceBar } from '../../角色/动作/亚波伦演出.ts';
+import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 
 export const aspect = { width: 1280, height: 720 } as const;
 export const guiScale = 3;

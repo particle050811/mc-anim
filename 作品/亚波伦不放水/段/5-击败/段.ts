@@ -1,5 +1,5 @@
 import { windowSeg } from '@engine/段/窗口段.ts';
-import { musicInSec } from '../../角色/动作/忘情牛肉面时长.ts';
+import { musicInSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 import { realNetherPack } from '../../地点/真下界位置.ts';
 import timeline from '../../场/1-台地/时间线.ts';
 import { shotStart, cursorMove, yaBoLunBeats, actDur, actStart, landSec } from '../../场/1-台地/击败时刻.ts';

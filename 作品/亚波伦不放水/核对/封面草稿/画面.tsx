@@ -1,5 +1,5 @@
 // 封面草稿的画面：下界荒地的样子（不是真地形）——中间一块平的下界岩地，几处熔岩池（池边一圈岩浆块），四周的下界岩一级级垒高成坡，
-// 暗红的雾和天；娘化亚波伦持下界魔杖悬空，多圈轮盘从杖尖张满（界面/杖尖轮盘.tsx），四稿及以前地上有史蒂夫仰视（五稿起不出镜，用户 11-10 定），有的方案加炼狱结界（本片的辉线，特效/炼狱结界辉线.tsx）。方案表在 视图.ts。
+// 暗红的雾和天；娘化亚波伦持下界魔杖悬空，多圈轮盘从杖尖张满（界面/杖尖轮盘.tsx），四稿及以前地上有史蒂夫仰视（五稿起不出镜，用户 11-10 定），有的方案加炼狱结界（本片的辉线，库/特效/炼狱结界辉线.tsx）。方案表在 视图.ts。
 // 光：一盏中性的环境光加正面偏上的白主光（头发贴图是中性灰 64,64,64，一稿用偏橙的环境光和主光把它照成了棕色），背后下方一盏弱的橙色轮廓光，熔岩池上各一盏橙色点光。
 // 八稿起镜头在她下方仰拍、被她的杖指着，机位由杖反算（界面/指杖机位.ts）。
 // 轮盘的时刻取完全张开（第 40 刻）。每个方案那一秒的前半（第 60i 帧）是干净的构图，后半（第 60i+30 帧）叠方案名和 4:3、3:4 裁切参考框。
@@ -20,10 +20,10 @@ import magmaBlockPng from 'asset:贴图/方块/岩浆块';
 import lavaPng from 'asset:贴图/方块/熔岩';
 import type { MultiRingParams } from '../../界面/多圈轮盘.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { AntiDark } from '../../角色/防暗.tsx';
-import { HeldNetherWand, staffHeadCore } from '../../物品/下界魔杖.tsx';
-import { RevelationCageGlow } from '../../特效/炼狱结界辉线.tsx';
+import { HeldNetherWand, staffHeadCore } from '@库/物品/下界魔杖.tsx';
+import { RevelationCageGlow } from '@库/特效/炼狱结界辉线.tsx';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { netherBrighter, RealNether } from '../../地点/真下界.tsx';
 import { plans, type Plan } from './视图.ts';
