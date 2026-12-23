@@ -26,4 +26,6 @@ export default defineSceneTimeline({
     end: { ...at(41), basis: '星空褪完' },
   },
   sound: sounds,
+  // 曲子到这儿不收尾，星空褪完那两拍淡出去，接结算的尖啸
+  gainAutomation: [{ target: { names: ['雨爱'] }, points: [{ ...at(39, 3), db: 0 }, { 在: { sec: beatGrid.firstBeat + barSec * 41 }, db: -Infinity, curve: 'equalPowerOut' }] }],
 });

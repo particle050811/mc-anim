@@ -25,8 +25,8 @@ const walls = () => {
   b.finish();
   return (built = buildMeshes({ grid: b }).parts.map(({ 种类: kind, geometry }) => new THREE.Mesh(geometry, baseMaterial(kind))));
 };
-export const Shaft: React.FC<{ eyeZ: number }> = ({ eyeZ }) => {
+export const Shaft: React.FC<{ open: boolean }> = ({ open }) => {
   const meshes = useMemo(() => walls(), []);
-  if (eyeZ >= groundY - 0.05) return null;
+  if (!open) return null;
   return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
 };

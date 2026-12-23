@@ -71,7 +71,7 @@ export const FieldSky: React.FC<{ dim?: number; turn?: number; sec?: number; sha
   material.uniforms.day!.value = day;
   material.uniforms.dim!.value = dim;
   material.uniforms.drift!.value = sec * 0.004 + turn * 3;
-  const light = (0.12 + 0.88 * day) * (1 - 0.94 * dim);
+  const light = (0.3 + 0.7 * day) * (1 - 0.94 * dim);
   const fog = fogColor.clone().lerp(new THREE.Color('#0c0d1c'), 1 - day).multiplyScalar(1 - 0.93 * dim);
   return (
     <>

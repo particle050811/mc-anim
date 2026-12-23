@@ -28,7 +28,7 @@ const opening: Cast[] = [
   land('fireball', b(1, 0.4), { off: [2.6, 0.5], options: fast }), land('fireball', b(1, 1), { options: fast }), land('fireball', b(1, 1.5), { off: [-2.5, 1.5], options: fast, loud: false }),
   ...row(3, (i) => land('ice_spike', b(1, 2) + i * 0.09, { off: [-1.5 + i * 1.8, 1.4 - i * 0.9], options: fast, loud: i === 0 })),
   ...row(3, (i) => land('sword', b(1, 2.8) + i * 0.1, { off: [1.6 - i * 2, 1.2], options: fast, loud: i === 0 })),
-  land('wither_skull', b(2, 0.2), { off: [-2.4, -1.4], options: fast }), land('wither_skull', b(2, 1), { options: fast, loud: false }), land('lavaball', b(2, 1.5), { off: [2.2, -2.2], options: fast }), land('fireball', b(2, 2.1), { off: [2.4, 1.5, -1], options: fast }),
+  land('fireball', b(2, 0.2), { off: [-2.4, -1.4], options: fast }), land('ice_spike', b(2, 1), { options: fast }), land('lavaball', b(2, 1.5), { off: [2.2, -2.2], options: fast }), land('fireball', b(2, 2.1), { off: [2.4, 1.5, -1], options: fast }),
 ];
 const melee: Cast[] = [
   land('razor_wind', b(3, 2.1), { off: [0.4, -0.4, 0.9], options: fast }), land('razor_wind', b(3, 2.3), { off: [-1.2, -1.6, 0.9], options: fast, loud: false }),
@@ -41,7 +41,7 @@ const rain: Cast[] = [
   ...row(5, (i) => land('lavaball', b(5, 0.9) + i * 0.38, { off: [i % 2 ? 2.8 : -2.4, 1.6, -1], options: fast, loud: i % 2 === 0 })),
 ];
 const cage: Cast[] = [
-  ...[0.8, 1.05, 1.9, 2.15, 2.9, 3.15].map((beat, i) => land(i % 2 ? 'wither_skull' : 'fireball', b(10, beat), { off: [i % 2 ? 1.2 : -1, 0.9, 0.8], options: fast, loud: i % 2 === 0, end: b(10, beat) + 0.34 })),
+  ...[0.8, 1.05, 1.9, 2.15, 2.9, 3.15].map((beat, i) => land(i % 2 ? 'ice_spike' : 'fireball', b(10, beat), { off: [i % 2 ? 1.2 : -1, 0.9, 0.8], options: fast, loud: i % 2 === 0, end: b(10, beat) + 0.34 })),
   ...row(4, (i) => land('ice_spike', b(11, 0) + i * 0.07, { off: [-1.6 + i * 1.1, 0.8, 0.6], options: fast, loud: i === 0 })),
   // 挨着砍照样放：不管打不打得着，慢悠悠一发接一发
   land('ice_spike', b(13, 1.6), { off: [1.4, -0.9, 0.6], options: fast }), land('razor_wind', b(13, 3.4), { off: [1.6, 1.2, 0.8], options: fast }), land('ice_spike', b(14, 1.4), { off: [-1.2, 1.5, 0.5], options: fast }), land('fireball', b(14, 2.6), { off: [1.8, -0.8, 0.6], options: fast }),

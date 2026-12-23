@@ -42,11 +42,11 @@ import sound36 from "asset:音效/item.trident.hit.3";
 import sound37 from "asset:音效/诡厄巫法/goety.apostle_cast_spell.1";
 import sound38 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
 import sound39 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
-import sound40 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
-import sound41 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
+import sound40 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
+import sound41 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.3";
 import sound42 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
 import sound43 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
-import sound44 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
+import sound44 from "asset:音效/诡厄巫法/goety.prepare_spell.1";
 import sound45 from "asset:音效/诡厄巫法/goety.wind.1";
 
 const soundUrl: SoundUrl = {
@@ -91,11 +91,11 @@ const soundUrl: SoundUrl = {
     "音效/诡厄巫法/goety.apostle_cast_spell.1": sound37,
     "音效/诡厄巫法/goety.apostle_teleport.1": sound38,
     "音效/诡厄巫法/goety.apostle_teleport.2": sound39,
-    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound40,
-    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound41,
+    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound40,
+    "音效/诡厄巫法/goety.frost_prepare_spell.3": sound41,
     "音效/诡厄巫法/goety.ice_spike_cast": sound42,
     "音效/诡厄巫法/goety.ice_spike_hit.1": sound43,
-    "音效/诡厄巫法/goety.prepare_spell.2": sound44,
+    "音效/诡厄巫法/goety.prepare_spell.1": sound44,
     "音效/诡厄巫法/goety.wind.1": sound45,
   },
   表: soundTable,

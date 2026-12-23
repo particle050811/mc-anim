@@ -42,21 +42,21 @@ export const shots: readonly Shot[] = [
     [0, cam([45.3, -33.2, 9.9], [43.6, -37, 9.3], 62)], [0.75, cam([44.6, -38, 10.6], [43.5, -60, 11.4], 60)], [1.35, cam([43.7, -62, 11.6], [43.5, -96, 10.4], 60)], [1.85, cam([43.9, -84, 11.4], [43.4, -108, 9.6], 58)],
     [2.3, cam([45, -98.6, 11], [42.4, -122, 8.6], 56)], [b(1) + 0.05, cam([46.4, -101.4, 10.9], [41, -132, 7.8], 54)],
   ]) },
-  { name: '1-02甲', from: b(1), cam: (t) => { const f = followed(foxAt, t, 0.22), her = apollyonAt(t), eye = behind(f, her, 4.4, 1.7, 1.05); return cam(eye, add(mix(f, her, 0.3), 0, 0, 1.2), 64, 3 * Math.sin(t * 5)); } },
+  { name: '1-02甲', from: b(1), cam: (t) => { const f = followed(foxAt, t, 0.18), her = apollyonAt(t); return cam(behind(f, her, 3.5, 1.5, 0.95), add(mix(f, her, 0.26), 0, 0, 1.15), 62, 3 * Math.sin(t * 5)); } },
   { name: '1-02乙', from: b(2), cam: (t) => { const f = followed(foxAt, t, 0.2), her = apollyonAt(t), [d, r] = axes(f, her), k = u(t, b(2), b(2, 2.2)); return cam([f[0] + d[0] * (3.9 - 0.7 * k) + r[0] * 1.5, f[1] + d[1] * (3.9 - 0.7 * k) + r[1] * 1.5, f[2] + 0.55], add(f, 0, 0, 1.15), 60, -5); } },
   { name: '1-02丙', from: b(2, 2.2), cam: (t) => { const her = followed(apollyonAt, t, 0.3), f = followed(foxAt, t, 0.16); return cam(behind(her, f, 3.4, -1.5, 1.5), add(mix(f, her, 0.06), 0, 0, 1.2), lerp(38, 46, u(t, b(2), b(3)))); } },
   { name: '1-03甲', from: b(3) - 0.16, cam: (t) => { const f = foxAt(b(3)), her = apollyonAt(b(3)), k = u(t, b(3), b(3, 2.4)), c = mix(mix(f, her, 0.5), mix(foxAt(t), apollyonAt(t), 0.5), smoothstep01(k)), [, r] = axes(f, her); return cam([c[0] - r[0] * 4.2 + 1.2, c[1] - r[1] * 4.2, c[2] + 0.9], add(c, 0, 0, 1.2), 46, -4); } },
   { name: '1-03乙', from: b(3, 2.4), cam: (t) => { const f = followed(foxAt, t, 0.12), her = followed(apollyonAt, t, 0.12), c = mix(f, her, 0.5); return cam([c[0] + 1.4, c[1] - 4.6, groundY + 0.5], add(c, 0, 0, 1.5), 52, 5); } },
-  { name: '1-03丙', from: b(4) - 0.05, cam: (t) => { const f = followed(foxAt, t, 0.3), her = apollyonAt(t), k = u(t, b(4), b(5)); return cam(mix([45.2, -119.4, groundY + 0.8], [51.2, -124.6, groundY + 0.9], easeOutCubic(k)), add(mix(f, her, 0.3 + 0.12 * k), 0, 0, 1.1 + 0.8 * k), 58, -4); } },
+  { name: '1-03丙', from: b(4) - 0.05, cam: (t) => { const f = followed(foxAt, t, 0.16), her = apollyonAt(t), k = u(t, b(4), b(5)); return cam(behind(f, her, 3.3 - 0.5 * k, 1.9 - 3 * smoothstep01(k), 0.75), add(mix(f, her, 0.24), 0, 0, 1.15 + 0.5 * k), 58, -5 + 8 * k); } },
   { name: '1-04甲', from: b(5), cam: (t) => { const f = followed(foxAt, t, 0.3), her = apollyonAt(t); return cam(behind(f, her, 5.4, -1.6, 0.35 - Math.max(0, f[2] - groundY) * 0.35), add(mix(f, her, 0.5), 0, 0, 1.6), 72, -5); } },
-  { name: '1-04乙', from: b(6), cam: (t) => { const f = followed(foxAt, t, 0.24), her = apollyonAt(t); return cam(add(mix(f, her, 0.5), 6.4, 5.5, 7.5 - 2 * u(t, b(6), b(7))), add(f, 0, 0, 0.8), 62, 6); } },
-  { name: '1-05甲', from: b(7) - 0.1, cam: (t) => { const f = followed(foxAt, t, 0.1); return cam([f[0] + 5.6, f[1] - 4.2, Math.max(groundY + 1, f[2] - 2.4)], add(f, 0, 0.5, 0.4), 64, 10); } },
-  { name: '1-05乙', from: b(7, 1.55), cam: (t) => { const k = easeOutCubic(u(t, b(7, 1.55), b(8))); return cam([47.4 + 1.2 * k, -117 - 0.8 * k, groundY + 0.6], [43.4, -112.8, groundY + 1.1], 56, -3); } },
+  { name: '1-04乙', from: b(6), cam: (t) => { const f = followed(foxAt, t, 0.2), her = apollyonAt(t), k = u(t, b(6), b(7)); return cam(add(mix(f, her, 0.4 - 0.3 * k), 4.2, 3.4, 4.6 - 3.4 * k), add(f, 0, 0, 0.9), 62, 6); } },
+  { name: '1-05甲', from: b(7) - 0.1, cam: (t) => { const f = followed(foxAt, t, 0.1); return cam([f[0] + 3.3, f[1] - 2.6, Math.max(groundY + 1, f[2] - 1.7)], add(f, 0, 0.4, 0.5), 66, 10); } },
+  { name: '1-05乙', from: b(7, 1.55), cam: (t) => { const k = easeOutCubic(u(t, b(7, 1.55), b(8))); return cam([46.5 + 0.7 * k, -115.9 - 0.4 * k, groundY + 0.6], [43.5, -112.8, groundY + 1.1], 56, -3); } },
   // ── 2 双刀 ──
   { name: '2-01', from: b(8), cam: (t) => { const f = foxAt(t), k = u(t, b(8), b(9)); return cam(behind(f, perch, 4.6 - 0.8 * k, 2, 1.9), add(mix(f, [px, py, perch[2] + groundY], 0.75), 0, 0, 1.3), 34 - 7 * easeOutCubic(k)); } },
   { name: '2-02', from: b(9), cam: (t) => { const f = foxAt(b(9)), k = easeOutCubic(u(t, b(9), b(10))), [d] = axes(f, perch), r = 2.1 + 3.3 * k, up = 1.5 * smoothstep01(u(t, b(9, 1.1), b(9, 2))); return cam([f[0] + d[0] * r, f[1] + d[1] * r, f[2] + 0.75 + 0.3 * k], [f[0], f[1], f[2] + 1.05 + up * 0.8], 50); } },
   { name: '2-03', from: b(10) - 0.06, cam: (t) => { const f = followed(foxAt, t, 0.28), her = apollyonAt(t); return cam(behind(f, her, 4.6, 2.4, 1.5), add(mix(f, her, 0.25), 0, 0, 1.1), 66, -6 + 4 * Math.sin(t * 3)); } },
-  { name: '2-04', from: b(11, 1.7), cam: (t) => { const k = u(t, b(11, 1.7), b(13)); return cam([px - 9.4 + 1.6 * k, py - 10.6 + 1.2 * k, groundY + 1.7 + 0.5 * k], [px, py + 0.4, groundY + 2.9], 58 - 5 * k); } },
+  { name: '2-04', from: b(11, 1.7), cam: (t) => { const k = u(t, b(11, 1.7), b(13)); return cam([px - 6.4 + 1.2 * k, py - 7.2 + 0.8 * k, groundY + 1.3 + 0.3 * k], [px, py + 0.3, groundY + 2.4], 60 - 5 * k); } },
   ...([[b(13) - 0.1, 3, 1.5, 258], [b(13, 1.7), 3.3, 0.5, 172], [b(13, 3.7), 3, 1.9, 262], [b(14, 1.7), 3.4, 0.6, 196]] as const).map(([from, r, up, deg], i): Shot => ({
     name: `2-05${'甲乙丙丁'[i]}`, from,
     cam: (t) => { const her = followed(apollyonAt, t, 0.3), a = ((deg + 14 * (t - from)) * Math.PI) / 180; return cam([her[0] + Math.cos(a) * r, her[1] + Math.sin(a) * r, her[2] + up], add(her, 0, 0, 1.25), 56, i % 2 ? 6 : -5); },
@@ -70,10 +70,10 @@ export const shots: readonly Shot[] = [
   { name: '4-01', from: b(20), cam: (t) => { const f = followed(foxAt, t, 0.4), her = apollyonAt(t), [d, r] = axes(f, her), k = u(t, b(20), b(21, 2)); return cam([f[0] - d[0] * 1.9 + r[0] * (1.7 - 0.3 * k), f[1] - d[1] * 1.9 + r[1] * (1.7 - 0.3 * k), f[2] + 1.35], add(mix(f, her, 0.3), r[0] * 1.8, r[1] * 1.8, 0.9), 68); } },
   { name: '4-03', from: b(24), cam: (t) => { const f = followed(foxAt, t, 0.34, b(24)), ahead = followed(foxAt, t + 0.35, 0.34, b(24)), [d, r] = axes(f, ahead), k = u(t, b(24), b(26)); return cam([f[0] + d[0] * (3.4 - 0.7 * k) + r[0] * 1.9, f[1] + d[1] * (3.4 - 0.7 * k) + r[1] * 1.9, f[2] + 0.8 + 0.3 * k], add(f, 0, 0, 1.15), 56, 3); } },
   // ── 5 拼刀 ──
-  { name: '5-01甲', from: b(26), cam: (t) => { const k = u(t, b(26), b(27, 2)), f = foxAt(b(27)); return cam([slashSpot[0] + 3.5 - 0.6 * k, py - 3.1 + 0.7 * k, groundY + 1.35], [lerp(f[0], forge.at[0], 0.55), py, groundY + 1.45], 52); } },
+  { name: '5-01甲', from: b(26, 1.7), cam: (t) => { const k = u(t, b(26, 1.7), b(27, 2)), f = foxAt(b(27)); return cam([slashSpot[0] + 3.3 - 0.5 * k, py - 2.9 + 0.6 * k, groundY + 1.35], [lerp(f[0], forge.at[0], 0.55), py, groundY + 1.45], 52); } },
   { name: '5-01乙', from: b(27, 2), cam: (t) => { const k = smoothstep01(u(t, b(27, 2), b(29))), x = lerp(forge.at[0] + forge.half + 0.35, forge.at[0] - forge.half + 0.3, k); return cam([x + 0.5, py - 0.86, forge.at[2] + 0.3], [x - 0.25, py, forge.at[2] - 0.02], 48, -8 + 5 * k); } },
   { name: '5-02', from: b(29), cam: (t) => { const k = easeInOutCubic(u(t, b(29), b(30))), z = easeOutCubic(u(t, b(30), b(30, 2))); return cam([slashSpot[0] + 2.9 + 0.9 * z, py - 2.5 - 0.7 * z, groundY + 0.6 + 0.2 * k], [lerp(forge.at[0], slashSpot[0] + 0.3, k), py, groundY + lerp(1.6, 1.7, k)], 58 + 4 * z, -3); } },
-  { name: '5-03甲', from: b(30, 2), cam: (t) => { const her = apollyonAt(t), k = u(t, b(30, 2), b(31, 1)); return cam([her[0] - 3.7 - 0.5 * k, her[1] - 1.6, her[2] + 0.7], add(her, 0.1, 0, 1.35), 50, 3); } },
+  { name: '5-03甲', from: b(30, 2), cam: (t) => { const her = apollyonAt(t), c = mix(apollyonAt(b(30, 2)), her, 0.62), k = u(t, b(30, 2), b(31, 1)); return cam([c[0] - 3.1, c[1] - 1.5, c[2] + 0.7], add(her, 0.1, 0, 1.35), 50 + 4 * k, 3); } },
   { name: '5-03乙', from: b(31, 1), cam: (t) => { const k = easeOutCubic(u(t, b(31, 1), b(32))); return cam([slashSpot[0] - 2.7 - 0.9 * k, py - 1.5, groundY + 0.6 + 0.15 * k], [slashSpot[0] + 12, py + 0.4, groundY + 4.2 + k], 72); } },
   { name: '5-04甲', from: b(32), cam: (t) => { const k = u(t, b(32), b(32, 2)); return cam([slashSpot[0] + 2.1 - 0.3 * k, py + 1.75 - 0.15 * k, groundY + 0.75], [slashSpot[0] + 0.15, py + 0.1, groundY + 0.85], 46, 3); } },
   { name: '5-04乙', from: b(32, 2), cam: (t) => { const k = u(t, b(32, 2), b(33)); return cam([slashSpot[0] + 1.75 - 0.2 * k, py + 0.3, groundY + 0.95], [slashSpot[0] + 0.4, py + 0.02, groundY + 1.12], 36); } },
@@ -83,9 +83,10 @@ export const shots: readonly Shot[] = [
   { name: '6-02乙', from: b(35), cam: spline([
     [b(35), cam([36, py - 0.8, 15], [54, py + 0.3, -3], 64)], [b(35, 2), cam([42.5, py - 0.4, 1.5], [53, py + 0.4, -6.4], 58)], [b(36), cam([46.8, py - 0.2, -3.6], [52.6, py + 0.6, -6.6], 50)],
   ]) },
-  { name: '6-03甲', from: b(35, 3.2), cam: (t) => { const her = apollyonAt(t), k = u(t, b(35, 3.2), b(36, 1.7)); return cam([her[0] - 3.9 - 0.3 * k, her[1] - 2.9, groundY + 1.1], [her[0] - 0.2, her[1] + 0.5, groundY + 1.3 - 0.5 * k], 52, 4); } },
+  { name: '6-03甲', from: b(35, 3), cam: (t) => { const her = apollyonAt(t), k = u(t, b(35, 3), b(36, 1.7)); return cam([her[0] - 3.1, her[1] - 2.4 - 0.2 * k, groundY + 0.9], [her[0] - 0.3, her[1] + 0.4, her[2] + lerp(1.2, 0.5, smoothstep01(k))], 58, 4); } },
   { name: '6-03乙', from: b(36, 1.7), cam: (t) => { const k = u(t, b(36, 1.7), b(37)); return cam([slashSpot[0] + 2.7 - 0.3 * k, py - 1.9, groundY + 1.05], [slashSpot[0], py + 0.1, groundY + 1.12], 50); } },
-  { name: '6-04', from: b(37), cam: (t) => { const k = u(t, b(37), b(41)); return cam([17.5 + 1.6 * k, py - 14.5 + 1.2 * k, groundY + 8.6], [42, py + 2.4, -2.4], 54); } },
+  { name: '6-04甲', from: b(37), cam: (t) => { const k = u(t, b(37), b(39)); return cam([17.5 + 0.8 * k, py - 14.5 + 0.6 * k, groundY + 8.6], [42, py + 2.4, -2.4], 54); } },
+  { name: '6-04乙', from: b(39), cam: (t) => { const k = u(t, b(39), b(41)); return cam([42.6 + 0.9 * k, py - 3.3, 4.8 - 0.4 * k], [53.6, py + 2.2, -4.4], 64); } },
 ];
 /** 拼刀的位置：刀平躺在半空，刀尖朝东；half 是半长 */
 export const forge = { at: [slashSpot[0] + 1.7, py, groundY + 1.75] as V3, half: 0.85 } as const;

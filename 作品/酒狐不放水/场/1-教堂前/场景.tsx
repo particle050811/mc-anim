@@ -49,6 +49,8 @@ import { apollyonAt, b, blows, foxAt, healthAt, slashSpot, vanishSec } from './�
 
 export const page = { width: 1280, height: 720 } as const;
 const slashAt = b(33, 0);
+/** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
+const sunk = groundY + 0.09;
 
 const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) => {
   const { camera, gl } = useThree();
@@ -134,7 +136,7 @@ const coverAt = (t: number) => 1 - smoothstep01(clamp01((t - b(39, 0)) / (b(40, 
 const cosmicClock = (t: number) => (t - slashAt) + 6 * turnAt(t);
 
 export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
-  const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < groundY - 0.05;
+  const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   const dim = dimAt(t), slash = t - slashAt, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t)), gear = foxGear(t);
   const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
@@ -163,7 +165,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <PinkChurch hide={doorHide} />
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <Shaft eyeZ={slash < 0 ? rig.pos[2] : 99} />
+          <Shaft open={underground && slash < 0} />
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
               <Monolith sec={monolithSec} split={split} />
@@ -171,7 +173,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
             </group>
           )}
           {t >= b(16) && slash < 2.4 && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[apollyonAt(t)[0], apollyonAt(t)[1], apollyonAt(t)[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : 0} />}
-          {underground && slash < 0 && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16} distance={13} decay={1.4} />}
+          {underground && slash < 0 && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           <Fox t={t} />
           <Apollyon t={t} />
           <Cage t={t} />
@@ -186,7 +188,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         </group>
       </ThreeCanvas>
       {t >= b(1) && (t < b(16, 2.3) || (t >= b(17) && t < b(17, 1.6))) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
-      {t >= b(33) && t < b(37) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} />}
+      {t >= b(33) && t < b(36, 1.7) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} />}
       {gear.hold === 'none' && <CraftingTerminal t={t} width={page.width} height={page.height} />}
       {t >= b(24) && t < b(26) && <CatalystSlot t={t} width={page.width} height={page.height} arrived={catalystCount(t)} merged={mergedFor(t)} />}
     </AbsoluteFill>

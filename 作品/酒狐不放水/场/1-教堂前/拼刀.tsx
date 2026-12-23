@@ -12,15 +12,15 @@ import { groundY } from '../../地点/教堂外/战场.ts';
 import { InfinityBlade, infinityBlade } from '../../物品/无尽拔刀剑.tsx';
 import { ItemCard } from '../../物品/物品片.tsx';
 import { foxBladeScale } from '../../物品/双刀/握刀.tsx';
+import { bornAt, catalysts, forging, grownAt, mergeAt, stepAt } from './时刻.ts';
 import { b, foxAt } from './走位.ts';
 import { forge } from './镜头.ts';
 
+const { steps, first, last } = forging;
+
 const frames = 9;
-const count = 44;
-const bornAt = (i: number) => b(24, 0.15) + ((b(25, 2.4) - b(24, 0.15)) * i) / (count - 1);
-const mergeAt = b(25, 3);
 /** 出来几颗了、并成锭几秒了（给界面那一格） */
-export const catalystCount = (t: number) => (t < bornAt(0) ? 0 : Math.min(count, 1 + Math.floor((t - bornAt(0)) / (bornAt(1) - bornAt(0)))));
+export const catalystCount = (t: number) => (t < bornAt(0) ? 0 : Math.min(catalysts, 1 + Math.floor((t - bornAt(0)) / (bornAt(1) - bornAt(0)))));
 export const mergedFor = (t: number) => Math.max(0, t - mergeAt);
 
 const ring = (t: number, i: number, n: number, r: number, h: number): V3 => {
@@ -31,12 +31,12 @@ export const Catalysts: React.FC<{ t: number }> = ({ t }) => {
   if (t < bornAt(0) || t >= b(26, 2.2)) return null;
   const items: React.ReactNode[] = [], gather = smoothstep01(clamp01((t - (mergeAt - 0.22)) / 0.22));
   if (t < mergeAt)
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < catalysts; i++) {
       const age = t - bornAt(i);
       if (age < 0) continue;
       const rand = mulberry32(i * 31 + 5), a = rand() * Math.PI * 2, near = foxAt(bornAt(i)), up = 3.4 + rand() * 1.6, r = 0.5 + rand() * 1.3;
       // 先从终端里弹起来，落到身边的圈上跟着跑
-      const hop: V3 = [near[0] + Math.cos(a) * r * age * 2, near[1] + Math.sin(a) * r * age * 2, near[2] + 1.2 + up * age * 1.5 - 9 * age * age], orbit = ring(t, i, count, 1.5 + (i % 3) * 0.35, 0.5 + (i % 5) * 0.36);
+      const hop: V3 = [near[0] + Math.cos(a) * r * age * 2, near[1] + Math.sin(a) * r * age * 2, near[2] + 1.2 + up * age * 1.5 - 9 * age * age], orbit = ring(t, i, catalysts, 1.5 + (i % 3) * 0.35, 0.5 + (i % 5) * 0.36);
       const k = smoothstep01(clamp01(age / 0.42)), g = foxAt(t), at: V3 = [0, 1, 2].map((j) => lerp(lerp(hop[j]!, orbit[j]!, k), g[j]! + (j === 2 ? 2.4 : 0), gather)) as unknown as V3;
       items.push(<ItemCard key={i} file={catalystPng} at={at} turn={t * 4 + i} size={0.34 * easeOutCubic(clamp01(age / 0.1))} frame={(t * 10 + i) % frames} />);
     }
@@ -45,14 +45,6 @@ export const Catalysts: React.FC<{ t: number }> = ({ t }) => {
   return <>{items}</>;
 };
 
-/** 刀身长到哪：一拍一格，共十二格；每格头 0.09 秒咬进去 */
-const steps = 12, first = b(26, 0), last = b(29, 0);
-const stepAt = (i: number) => lerp(first, last, i / steps);
-export const grownAt = (t: number) => {
-  if (t >= last) return 1;
-  const i = Math.floor(clamp01((t - first) / (last - first)) * steps + 1e-6);
-  return clamp01((i + clamp01((t - stepAt(i)) / 0.09) * 0.999) / steps);
-};
 /** 刀飞进手里：成刀以后立起来，(30,0) 落到右手 */
 export const forgePose = (t: number): { at: V3; turn: number; lift: number } => {
   const k = smoothstep01(clamp01((t - b(29, 1.4)) / (b(30, 0) - b(29, 1.4)))), hand = foxAt(b(30, 0));

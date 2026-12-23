@@ -11,7 +11,7 @@ import catalystPng from 'asset:贴图/物品/无尽/infinity_catalyst';
 import handheldPng from 'asset:贴图/界面/AE终端/wireless_crafting_terminal';
 import ingotPng from 'asset:贴图/物品/无尽/infinity_ingot';
 import { ItemPlate } from '../../物品/物品片.tsx';
-import { b } from './走位.ts';
+import { terminal } from './时刻.ts';
 
 const textColor = '#413f54';
 const Sheet: React.FC<{ file: string; w: number; h: number; s: number }> = ({ file, w, h, s }) => {
@@ -45,7 +45,7 @@ const Cursor: React.FC<{ x: number; y: number; s: number; down: boolean }> = ({ 
 );
 
 const query = '无尽催化剂';
-const opened = b(20, 0.4), typed = [b(20, 0.8), b(20, 1.8)] as const, picked = b(20, 2), amount = [b(20, 2.6), b(20, 3)] as const, next = b(20, 4), start = b(20, 5);
+const { opened, typed, picked, amount, next, start } = terminal;
 const closed = start + 0.24;
 const press = (t: number, at: number) => t >= at - 0.03 && t < at + 0.11;
 

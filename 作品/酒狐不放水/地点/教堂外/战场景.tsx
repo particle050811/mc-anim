@@ -49,6 +49,13 @@ export const ChurchField: React.FC<{ cut?: boolean }> = ({ cut = false }) => {
       {solids.map((m) => (
         <primitive key={m.name} object={m} />
       ))}
+      {cut && (
+        // 竖槽没有底：下界岩一直往下，最底下垫一片暗红，别露出天
+        <mesh position={[trench.x0 + farSize / 2, -trench.z, trench.bottom - 0.1]}>
+          <planeGeometry args={[farSize, trench.half * 2]} />
+          <meshBasicMaterial color="#4a1008" toneMapped={false} />
+        </mesh>
+      )}
       {farPlates(cut).map(({ position, size }, i) => (
         <mesh key={i} position={[...position]} receiveShadow>
           <planeGeometry args={[size[0], size[1]]} />

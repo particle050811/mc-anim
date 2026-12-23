@@ -46,34 +46,32 @@ import sound40 from "asset:音效/entity.player.attack.strong.2";
 import sound41 from "asset:音效/entity.player.attack.strong.3";
 import sound42 from "asset:音效/entity.player.attack.strong.5";
 import sound43 from "asset:音效/entity.player.attack.strong.6";
-import sound44 from "asset:音效/entity.wither.shoot";
-import sound45 from "asset:音效/epicfight.entity.hit.blade.2";
-import sound46 from "asset:音效/epicfight.entity.hit.blade.3";
-import sound47 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound48 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound49 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound50 from "asset:音效/epicfight.entity.hit.clash";
-import sound51 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
-import sound52 from "asset:音效/epicfight.sfx.entity_move";
-import sound53 from "asset:音效/epicfight.sfx.slam_light";
-import sound54 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
-import sound55 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
-import sound56 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
-import sound57 from "asset:音效/item.crossbow.loading_middle.5";
-import sound58 from "asset:音效/item.crossbow.loading_middle.7";
-import sound59 from "asset:音效/item.elytra.flying";
-import sound60 from "asset:音效/item.trident.hit.1";
-import sound61 from "asset:音效/item.trident.hit.2";
-import sound62 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
-import sound63 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
-import sound64 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
-import sound65 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
-import sound66 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
-import sound67 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.3";
-import sound68 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
-import sound69 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
-import sound70 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
-import sound71 from "asset:音效/诡厄巫法/goety.wind.1";
+import sound44 from "asset:音效/epicfight.entity.hit.blade.2";
+import sound45 from "asset:音效/epicfight.entity.hit.blade.3";
+import sound46 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound47 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound48 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound49 from "asset:音效/epicfight.entity.hit.clash";
+import sound50 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
+import sound51 from "asset:音效/epicfight.sfx.entity_move";
+import sound52 from "asset:音效/epicfight.sfx.slam_light";
+import sound53 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1";
+import sound54 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound55 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
+import sound56 from "asset:音效/item.crossbow.loading_middle.6";
+import sound57 from "asset:音效/item.crossbow.loading_middle.8";
+import sound58 from "asset:音效/item.elytra.flying";
+import sound59 from "asset:音效/item.trident.hit.1";
+import sound60 from "asset:音效/item.trident.hit.2";
+import sound61 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
+import sound62 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
+import sound63 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
+import sound64 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
+import sound65 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.3";
+import sound66 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
+import sound67 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
+import sound68 from "asset:音效/诡厄巫法/goety.prepare_spell.1";
+import sound69 from "asset:音效/诡厄巫法/goety.wind.1";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -121,34 +119,32 @@ const soundUrl: SoundUrl = {
     "音效/entity.player.attack.strong.3": sound41,
     "音效/entity.player.attack.strong.5": sound42,
     "音效/entity.player.attack.strong.6": sound43,
-    "音效/entity.wither.shoot": sound44,
-    "音效/epicfight.entity.hit.blade.2": sound45,
-    "音效/epicfight.entity.hit.blade.3": sound46,
-    "音效/epicfight.entity.hit.blunt.1": sound47,
-    "音效/epicfight.entity.hit.blunt.2": sound48,
-    "音效/epicfight.entity.hit.blunt.3": sound49,
-    "音效/epicfight.entity.hit.clash": sound50,
-    "音效/epicfight.entity.weapon.whoosh_sharp": sound51,
-    "音效/epicfight.sfx.entity_move": sound52,
-    "音效/epicfight.sfx.slam_light": sound53,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound54,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound55,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound56,
-    "音效/item.crossbow.loading_middle.5": sound57,
-    "音效/item.crossbow.loading_middle.7": sound58,
-    "音效/item.elytra.flying": sound59,
-    "音效/item.trident.hit.1": sound60,
-    "音效/item.trident.hit.2": sound61,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound62,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound63,
-    "音效/诡厄巫法/goety.apostle_teleport.1": sound64,
-    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound65,
-    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound66,
-    "音效/诡厄巫法/goety.frost_prepare_spell.3": sound67,
-    "音效/诡厄巫法/goety.ice_spike_cast": sound68,
-    "音效/诡厄巫法/goety.ice_spike_hit.1": sound69,
-    "音效/诡厄巫法/goety.prepare_spell.2": sound70,
-    "音效/诡厄巫法/goety.wind.1": sound71,
+    "音效/epicfight.entity.hit.blade.2": sound44,
+    "音效/epicfight.entity.hit.blade.3": sound45,
+    "音效/epicfight.entity.hit.blunt.1": sound46,
+    "音效/epicfight.entity.hit.blunt.2": sound47,
+    "音效/epicfight.entity.hit.blunt.3": sound48,
+    "音效/epicfight.entity.hit.clash": sound49,
+    "音效/epicfight.entity.weapon.whoosh_sharp": sound50,
+    "音效/epicfight.sfx.entity_move": sound51,
+    "音效/epicfight.sfx.slam_light": sound52,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": sound53,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound54,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound55,
+    "音效/item.crossbow.loading_middle.6": sound56,
+    "音效/item.crossbow.loading_middle.8": sound57,
+    "音效/item.elytra.flying": sound58,
+    "音效/item.trident.hit.1": sound59,
+    "音效/item.trident.hit.2": sound60,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound61,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound62,
+    "音效/诡厄巫法/goety.apostle_teleport.1": sound63,
+    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound64,
+    "音效/诡厄巫法/goety.frost_prepare_spell.3": sound65,
+    "音效/诡厄巫法/goety.ice_spike_cast": sound66,
+    "音效/诡厄巫法/goety.ice_spike_hit.1": sound67,
+    "音效/诡厄巫法/goety.prepare_spell.1": sound68,
+    "音效/诡厄巫法/goety.wind.1": sound69,
   },
   表: soundTable,
 };
