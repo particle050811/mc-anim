@@ -36,8 +36,7 @@ import sound30 from "asset:音效/entity.generic.big_fall";
 import sound31 from "asset:音效/entity.generic.explode.4";
 import sound32 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
 import sound33 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
-import sound34 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound35 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound34 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -75,8 +74,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.explode.4": sound31,
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound32,
     "音效/诡厄巫法/goety.thunder_strike_fast.1": sound33,
-    "音效/诡厄巫法/goety.wind_blast.1": sound34,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound35,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound34,
   },
   表: soundTable,
 };

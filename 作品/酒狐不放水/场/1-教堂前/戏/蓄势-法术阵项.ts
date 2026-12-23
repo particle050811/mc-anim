@@ -104,13 +104,13 @@ export const wall: readonly WallSpell[] = [
   fly('blossoming', onCanvas(0.75, 0.24, 16), 0.9, 2, 0.15),
   fly('bombardment', onCanvas(0.93, 0.44, 15), 0.5, 1.8, 0.05),
   fly('soul_bolt', onCanvas(0.5, 0.47, 13), 0.7, 2.2, 0.35),
-  // ── 南边天上：大全景的框外头，末了从她北边看全身剪影时垫在身后 ──
+  // ── 南边天上：大全景的框外头，末了从她左前方看全身剪影时垫在身后 ──
   fly('lavaball', near(-3.2, -12.5, 6.8), 0.75, 2, 0.12),
-  fly('electrocute', near(-7.5, -13, 3.2), 0.6, 1.7, 0.2),
+  fly('electrocute', near(-16, -7, 3.6), 0.6, 1.7, 0.1),
   fly('wither_skull', near(1.2, -14.5, 8.6), 0.9, 2.2, 0.15),
   fly('magic_bolt', near(-5.4, -11, 8.8), 0.65, 1.6, 0.2),
   fly('surging', near(-0.6, -15, 4.2), 0.85, 2, 0.2),
-  fly('soul_bolt', near(-8.8, -14, 7.4), 0.55, 2.2, 0.2),
+  fly('soul_bolt', near(-8.8, -14, 11.5), 0.55, 2.2, 0.2),
   slab(near(-6.6, -16, 11), 0.95, near(18, -12, 1), [0.5, 0.6, 0.4], 0.8, [0.5, 1.1, -0.4], 1.25),
   // ── 天上的 ──
   stand('teeth', onCanvas(0.34, 0.1, 10), 1.1, 2, { hang: 8, aura: '#8a1420' }),
@@ -118,7 +118,7 @@ export const wall: readonly WallSpell[] = [
   stand('meteor_shower', near(14, 6), 1),
   stand('arrow_rain', near(9, 7), 1, 1.3),
   // ── 地上的 ──
-  stand('biting', near(1.5, 0.4), 0.8, 1.15),
+  stand('biting', near(5, -4), 0.8, 1.15),
   stand('biting', near(3, 6), 0.8, 1.15),
   stand('shredding', near(0, -10), 0.9, 1.15),
   stand('quaking', near(7, 3), 0.42, 1.2),
@@ -142,6 +142,11 @@ export const wall: readonly WallSpell[] = [
   beam('wind_blast', onCanvas(0.42, 0.56, 16), 2.4, 0.4),
   beam('thunderbolt', onFloor(0.49, 30), 3.5, 0.2, 3, { grow: 0.05, from: onCanvas(0.47, -0.1, 30) }),
   beam('thunderbolt', onFloor(0.94, 26), 3.7, 0.18, 3, { grow: 0.05, from: onCanvas(0.99, -0.1, 28) }),
+  // ── 冲过了头、停在她西南边天上的：同样只为最后那一镜 ──
+  fly('fireball', near(-14, -10.5, 10.8), 0.6, 2.2, 0.1),
+  fly('ice_spike', near(-13.5, -6.5, 6.2), 0.8, 2, 0.1),
+  fly('poison_dart', near(-15, -9, 9), 0.7, 2, 0.1),
+  fly('stellar', near(-12.5, -13.5, 12), 0.75, 1.6, 0.1),
 ];
 
 /** 擦着她过去的流光：没冲准的那些，笔直射过来，从她身边掠过去砸在身后。launch 几时出手，at 掠过她身边的那一点。停拍时还在半路的也停住，切到特写就不画了，免得横在镜头前 */

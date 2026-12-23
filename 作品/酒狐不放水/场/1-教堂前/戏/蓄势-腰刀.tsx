@@ -42,8 +42,8 @@ const starlight = (m: THREE.Matrix4, t: number, leak: number, gap: number): Glow
     const a = (i / 26) * Math.PI * 2 + 0.25 * rand(), reach = (1.2 + 6 * rand() ** 3) * lerp(0.35, 1.7, open) * (0.85 + 0.15 * Math.sin(t * 9 + i * 1.7));
     out.push(new Glow(rim(a, 0.1), rim(a, 0.1 + reach), 0.0014 + 0.0016 * open, i % 3 ? cold : white, leak * (0.25 + 0.6 * rand()), 0.35, 0.03));
   }
-  // 推镡那一下，光从缝里横着射出去，拉成一整条线，再收细了亮着
-  if (t >= thumbAt) {
+  // 推镡那一下，光从缝里横着射出去，拉成一整条线，再收细了亮着；退回全身那一镜换成下面的星芒
+  if (t >= thumbAt && t < closeUps.figure) {
     const burst = Math.exp(-(t - thumbAt) / 0.09), reach = 26 * easeOutCubic(clamp01((t - thumbAt) / 0.05)) * lerp(0.55, 1, burst);
     for (const [k, w, tint, alpha, hot] of [[1, 0.0026 + 0.006 * burst, white, 0.9, 0.9], [0.62, 0.012 + 0.02 * burst, cold, 0.34, 0.2], [0.2, 0.03 + 0.03 * burst, cold, 0.3, 0.4]] as const) for (const s of [1, -1]) out.push(new Glow(rim((s * Math.PI) / 2, 0), rim((s * Math.PI) / 2, reach * k), w, tint, alpha * Math.min(1, 0.35 + leak), hot, 0.05));
   }

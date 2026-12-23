@@ -1120,12 +1120,6 @@ const soundTable: SoundTable = {
       "loudness": -18.7,
       "sha": "d8935fdbb170"
     },
-    "音效/epicfight.sfx.slam_light": {
-      "duration": 2.238617,
-      "peakDb": 1.9,
-      "loudness": -18.3,
-      "sha": "01ac7273dbd1"
-    },
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": {
       "duration": 0.761338,
       "peakDb": -0.4,

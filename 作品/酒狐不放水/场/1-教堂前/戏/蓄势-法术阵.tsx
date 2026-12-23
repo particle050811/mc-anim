@@ -118,7 +118,7 @@ const styles: Record<string, Style> = {
 };
 
 /** 弹体放大了，撒在后面的碎屑不跟着放大这么多：雪花、毒点、附魔字一大就盖住人 */
-const grains: Record<string, number> = { ice_spike: 0.4, poison_dart: 0.35, sword: 0.4, ice_storm: 0.7 };
+const grains: Record<string, number> = { ice_spike: 0.4, poison_dart: 0.35, sword: 0.18, ice_storm: 0.7 };
 
 const beamHues: Record<string, Hue> = { corruption: colors.arcane, water_jet: colors.water, leeching: colors.blood, sonic_boom: colors.soul, killing: colors.blood, shocking: colors.ice, fire_breath: colors.fire, frost_breath: colors.ice, wind_blast: colors.wind };
 const hueOf = (s: Flyer | Beam): Hue => (s.kind === 'beam' ? beamHues[s.id]! : styles[s.id]!.color);
@@ -242,17 +242,17 @@ const FlyingSlab: React.FC<{ spell: Slab; clock: number }> = ({ spell, clock }) 
 
 /** 拖尾沿途多粗（0 尾、1 头）：头上收一收，不在弹体后面留一截齐头的白杠 */
 const taper = (u: number) => (0.06 + 0.94 * u ** 0.85) * (1 - 0.8 * smoothstep01((u - 0.78) / 0.22));
-/** 弹体的拖尾和柔光 */
-const trailsOf = (spells: readonly WallSpell[], clock: number) => {
+/** 弹体的拖尾和柔光；halo 圆的那圈柔光留几成 */
+const trailsOf = (spells: readonly WallSpell[], clock: number, halo: number) => {
   const ribbons: Ribbon[] = [], glows: Glow[] = [];
   for (const spell of spells) {
     if (spell.kind === 'stand') {
       const k = clamp01((clock - b(31, spell.beat)) / 0.4);
-      if (spell.aura && k > 0) glows.push(new Glow(spell.at, undefined, 1.9 * spell.size, rgb(spell.aura), 0.75 * k));
+      if (spell.aura && k * halo > 0) glows.push(new Glow(spell.at, undefined, 1.9 * spell.size, rgb(spell.aura), 0.75 * k * halo));
     } else if (spell.kind === 'slab') {
       const { k, route, at } = slabAt(spell, clock);
       if (k <= 0) continue;
-      glows.push(new Glow(at, undefined, 1.7 * spell.size, colors.arcane.edge, 0.5));
+      if (halo > 0) glows.push(new Glow(at, undefined, 1.7 * spell.size, colors.arcane.edge, 0.5 * halo));
       ribbons.push({ path: Array.from({ length: 11 }, (_, i) => route.at(Math.max(0, k - 0.3 + 0.03 * i))), width: 0.42 * spell.size, look: 'comet', ...colors.arcane, core: colors.arcane.body, alpha: 0.7, seed: spell.seed });
     } else if (spell.kind === 'fly') {
       const f = flightOf(spell), look = styles[spell.id]!;
@@ -260,7 +260,7 @@ const trailsOf = (spells: readonly WallSpell[], clock: number) => {
         const head = bodyAt(f, j, clock);
         if (!head) return;
         const grown = swell(f, clock);
-        if (look.halo > 0) glows.push(new Glow(head, undefined, look.halo * spell.size * grown, look.color.body, 0.42 * grown, 0.25 * grown, 0));
+        if (look.halo * halo > 0) glows.push(new Glow(head, undefined, look.halo * spell.size * grown, look.color.body, 0.42 * grown * halo, 0.25 * grown, 0));
         const path: V3[] = [];
         for (let i = 12; i >= 0; i--) { const p = bodyAt(f, j, Math.max(f.launch, clock - (look.sec * i) / 12)); if (p) path.push(p); }
         if (path.length > 2) ribbons.push({ path, width: path.map((_, i) => look.width * spell.size * grown * taper(i / (path.length - 1))), look: look.look, ...look.color, alpha: 0.9, seed: spell.seed + j });
@@ -281,16 +281,18 @@ const straysOf = (clock: number) => {
     const burst = land < 1.7 ? ((k - land) * gap) / s.speed : -1;
     if (burst < 0 || burst > 0.26) continue;
     const at = vMad(wand, vSub(s.at, wand), land), rand = mulberry32(s.seed), left = 1 - burst / 0.26, reach = 1.5 * (1 - (1 - burst / 0.26) ** 3);
-    glows.push(new Glow(at, undefined, 0.55 + 0.9 * reach, look.body, 0.75 * left ** 2, 0.8 * left));
+    // 光团抬到离地大半个半径：贴着地的话下半边被地面齐齐切掉，露出一道直边
+    const wide = 0.5 + 0.6 * reach;
+    glows.push(new Glow([at[0], at[1], at[2] + 0.75 * wide], undefined, wide, look.body, 0.75 * left ** 2, 0.8 * left));
     for (let i = 0; i < 9; i++) { const a = rand() * Math.PI * 2, up = 0.25 + 0.9 * rand(), d: V3 = [Math.cos(a), Math.sin(a), up], far = reach * (0.5 + 0.7 * rand()); glows.push(new Glow(vMad(at, d, 0.45 * far), vMad(at, d, far), 0.03, i % 2 ? look.core : look.body, left, 0.6)); }
   }
   return { ribbons, glows };
 };
 
-/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定 */
-export const SpellWall: React.FC<{ t: number; side?: 1 | -1 }> = ({ t, side }) => {
+/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定；alive 给了就只画它点头的那些（世界斩劈开以后一发发灭掉）；halo 弹体外面那圈柔光留几成 */
+export const SpellWall: React.FC<{ t: number; side?: 1 | -1; alive?: (s: WallSpell) => boolean; halo?: number }> = ({ t, side, alive, halo = 1 }) => {
   if (t < b(31)) return null;
-  const clock = wallSec(t), spells = side ? wall.filter((s) => (s.at[1] >= slashSpot[1] ? 1 : -1) === side) : wall, { ribbons, glows } = trailsOf(spells, clock), passing = t < closeUps.nose ? straysOf(clock) : undefined;
+  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock, halo), passing = t < closeUps.nose ? straysOf(clock) : undefined;
   return (
     <>
       {spells.map((s) => (s.kind === 'fly' ? <FlyerSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'stand' ? <StanderSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'slab' ? <FlyingSlab key={s.seed} spell={s} clock={clock} /> : <BeamSpell key={s.seed} spell={s} clock={clock} t={t} />))}

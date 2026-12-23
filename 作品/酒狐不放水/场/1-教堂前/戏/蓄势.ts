@@ -5,8 +5,9 @@ import { clamp, easeInQuad, easeOutCubic, lerp, smoothstep01 } from '@engine/cor
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import { herPoses, stance } from '../../../角色/亚波伦招式.ts';
 import { foxFaces } from '../../../角色/酒狐表情.ts';
-import { foxPoses, type Arm, type FoxPose } from '../../../角色/酒狐姿势.ts';
+import { foxPoses, foxStand, type Arm, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { cutArc, hues } from '../../../特效/斩光.ts';
 import { moveTrack } from '../轨.ts';
 import { b, perch, starts, toBrace, toCut } from './交接.ts';
@@ -42,8 +43,8 @@ const noto: FoxPose = { ...foxPoses.noto, bend: 8, twist: 34, head: [-16, -24, 0
 /** 刀往右下一甩：预备、收势 */
 const flickWind: FoxPose = { ...foxPoses.guard, bend: -4, twist: 12, head: [2, -10, 0], armR: [-112, 24, 8, 58], armL: [16, 0, -18, 24], legR: [12, 12, 8], legL: [-14, 12, 8], aimR: [-0.34, 0.2, 0.92, 0.3, 0.9, 0] };
 const flick: FoxPose = { ...foxPoses.guard, pitch: -4, bend: 8, twist: -30, head: [4, 28, 0], armR: [-14, -8, 52, 4], armL: [20, 0, -24, 20], legR: [22, 20, 10], legL: [-24, 14, 10], aimR: [0.78, 0.3, -0.55, 0.3, -0.85, -0.2] };
-/** 居合的弓步：前腿深弯、后腿蹬直，两只脚都踩实，脸冲着正东；角度照骨骼正解解出来（脚底离地、手离柄都在一毫米里） */
-const lunge: FoxPose = { ...foxPoses.iai, pitch: -26, lift: 0.099, bend: 28, twist: 26, head: [55, -43, 0], armR: [-25.9, 72.5, -2, 74.6], armL: gripSheath, legR: [106, 86, 10], legL: [-29, 8, 8] };
+/** 居合的弓步：前腿深弯、后腿蹬直，脸冲着正东；右臂的四个角照骨骼正解解出来（手离柄在一毫米里） */
+const lunge: FoxPose = foxStand(13.3, [7.7, 0.7], [-13.7, 1.7], { ...foxPoses.iai, pitch: -26, bend: 28, twist: 26, head: [55, -43, 0], armR: [-25.9, 72.5, -2, 74.6], armL: gripSheath });
 /** 出刀前压到最低的那一下：拇指已经把镡顶开一截，右手跟着往前。世界斩从这个姿势甩出去 */
 export const coiled: FoxPose = { ...lunge, armR: [-34.6, 59.4, 1.1, 73.2] };
 
@@ -71,6 +72,8 @@ const herAt = moveTrack(lift([
   { t: toCut.t, p: toCut.her },
 ]));
 const foxAt = moveTrack(lift([{ t: toBrace.t, p: toBrace.fox }, { t: toCut.t, p: toCut.fox }]));
+/** 被掀得往后飞：两条胳膊往外甩开，不挡脸，蛛腿全炸开 */
+const flung = { ...stance({ torso: { bend: -16, turn: 8, side: 5 }, look: [0, 0], hand: [0.6, 0.16, 1.3], axis: [0.72, 0.3, 0.62], slide: 0.4, left: [-0.68, 0.02, 1.3], elbow: [0.4, -0.6, -0.8], elbowL: [-0.2, -0.8, -0.6], legs: [36, 30, 14, 44], tilt: [-8, 0] }), limbs: herPoses.startle.limbs };
 
 // ── 光 ──
 /** 法术的光从正面照着她：越近越亮，几种颜色抢着闪；一停就灭，只剩鞘口的冷光 */
@@ -93,6 +96,8 @@ const lights = (t: number): FxLight[] => {
     ] : []),
     // 她那边：一发一发出手的光抢着映在她身上
     ...(t > b(31, 0.5) && t < closeUps.nose ? muzzle(t) : []),
+    // 大全景定住以后，冷光从镜头这边勾着她：天那么大，得找得到人
+    ...(t >= stopAt && t < closeUps.nose ? ([[-1, -1.4, 1.5, '#cfe0ff', 24], [1.3, -0.9, 1.3, '#8ff0ea', 7]] as const).map(([e, n, up, color, intensity]) => ({ at: near(e, n, up), color, intensity: intensity * smoothstep01((t - stopAt - 0.04) / 0.2), distance: 3 })) : []),
     // 剑身上的青光映着她的脸；眼睛那一镜，符文环的光从下往上扫过去
     ...(t >= closeUps.nose && t < closeUps.ring ? [{ at: near(1, -0.35, 1.12), color: '#8ff0ea', intensity: 0.9, distance: 2.4 }] : []),
     ...(t >= closeUps.eyes && t < closeUps.thumb ? [{ at: near(1.05, lerp(0.95, -0.35, sweep), lerp(0.7, 1.25, sweep)), color: '#c6d6ff', intensity: 0.75 + 0.35 * Math.sin(Math.PI * sweep), distance: 2.2 }] : []),
@@ -107,12 +112,11 @@ const glows = (t: number): GlowItem[] => {
   return [new Glow(at, undefined, 2.7, [1, 0.36, 0.2], 0.55 * k, 0.15), new Glow(at, undefined, 1.35, [1, 0.8, 0.62], 0.5 * k, 0.3)];
 };
 
-/** 压过来的浪推着风走：先从正东迎面吹，头发拉直了飘在肩后；临停那一下贴着地卷到她北边往上掀，头发让开刀柄，尾巴炸起来。一停就没 */
-const wind = (t: number): V3 => {
-  if (t < b(31, 1) || t >= stopAt) return [0, 0, 0];
-  const front = lerp(3, 28, smoothstep01((t - b(31, 1.4)) / 0.6)), curl = smoothstep01((t - b(31, 3.05)) / 0.16);
-  return [-front * lerp(1, 0.18, curl), lerp(0.8 * Math.sin(t * 17), -9, curl), lerp(1, 18, curl)];
-};
+/** 压过来的浪推着风走，从正东迎面吹，花瓣拉成一道道；一停就没 */
+const front = (t: number) => (t < b(31, 1) ? 0 : lerp(3, 28, smoothstep01((t - b(31, 1.4)) / 0.6)));
+const wind = (t: number): V3 => (t >= stopAt ? [0, 0, 0] : [-front(t), 0.8 * Math.sin(t * 17), 1]);
+/** 她的头发、尾巴吃同一股风，往下沉的时候偏向她右肩那边：贴着背横飘的那一束会盖住腰上的刀柄。时间停住，头发和尾巴也就这么停在风里 */
+const hairWind = (t: number): V3 => { const aside = smoothstep01((t - b(31, 3.05)) / 0.16); return [-front(t), lerp(0.8 * Math.sin(t * 17), -9, aside), lerp(1, 7, aside)]; };
 
 // ── 声音 ──
 // 倾泻时一层叠一层往上堆，第 32 小节第一拍全断；抽空那一小节歌没有鼓，心跳顶在拍子上，另外只剩刀鸣、咬环和推镡。响度是 Agent 取的，都压在歌（−16 LUFS）底下，用户没听过。
@@ -127,9 +131,10 @@ const launches = [
 const sounds: readonly SceneSound[] = [
   one('entity.ender_dragon.flap.3', b(31, 0.28), -16, '她往后窜', { 速率: 1.25, ...cutOff }),
   ...launches.map(([asset, beat, db], i) => one(asset, b(31, beat), db, `出手${i}`, cutOff)),
-  one('诡厄巫法/goety.rumble.2', b(31, 0.8), -20, '轰响一', { 速率: 1.15, ...cutOff }), one('诡厄巫法/goety.rumble.3', b(31, 1.7), -19, '轰响二', cutOff), one('诡厄巫法/goety.rumble.1', b(31, 2.4), -17, '轰响三', { 速率: 0.85, ...cutOff }),
+  one('epicfight.sfx.slam_light', b(31, 2.05), -15, '砸', cutOff), one('诡厄巫法/goety.wind_blast.1', b(31, 2.85), -15, '推', cutOff),
+  one('诡厄巫法/goety.rumble.2', b(31, 0.8), -20, '轰响一', { 速率: 1.15, ...cutOff }), one('诡厄巫法/goety.rumble.3', b(31, 1.7), -19, '轰响二', cutOff), one('诡厄巫法/goety.rumble.1', b(31, 2.6), -15, '轰响三', { 速率: 0.85, ...cutOff }),
   // 越逼越近的风和一口憋上来的长音，正好在停拍那一刻到顶
-  one('诡厄巫法/goety.wind_blast.1', stopAt - 1.25, -17, '浪头的风', cutOff), one('entity.warden.sonic_charge.1', stopAt - 1.56, -20, '憋气', cutOff),
+  one('诡厄巫法/goety.wind_blast.1', stopAt - 1.25, -15, '浪头的风', cutOff), one('entity.warden.sonic_charge.1', stopAt - 1.56, -16, '憋气', cutOff),
   one('efn.whoosh_light_2', b(31, 1.15), -15, '甩刀'), one('efn.yamato_in', clickAt - 0.07, -10, '入鞘'),
   one('block.amethyst_block.hit.5', stopAt + 0.14, -24, '星芒', { 速率: 0.7 }), one('block.amethyst_block.hit.1', b(32, 0.5), -27, '刀鸣', { 速率: 0.5 }),
   ...[1, 2, 3].map((beat, i) => one(`entity.warden.heartbeat.${i + 1}`, b(32, beat), -19 + 1.5 * i, `心跳${beat}`, { 速率: 0.95, end: { sec: toCut.t }, fadeOutSec: 0.05 })),
@@ -153,17 +158,21 @@ export const brace: Act = {
     ],
     gear: (t) => (t < sheathFrom ? { hold: 'R', weapon: 'infinity', sheaths: true } : { hold: 'none', weapon: 'infinity', sheaths: false }),
     yaw: () => -90,
+    // 收刀时手要贴着柄走，不加惯性；往下沉那一下照常压过头再收住
+    inertia: (a) => 1 - smoothstep01(progress(a, b(31, 1.75), sheathFrom)) * (1 - smoothstep01(progress(a, clickAt, b(31, 3.2)))),
   },
   her: {
     at: herAt, bars: [], cuts: [herBack],
     moves: [
-      { t: b(31), pose: 'free' }, { t: b(31, 0.1), pose: 'free' }, { t: b(31, 0.34), pose: 'reel', ease: 'snap' }, { t: b(31, 0.52), pose: 'reel' },
+      { t: b(31), pose: 'free' }, { t: b(31, 0.1), pose: 'free' }, { t: b(31, 0.34), pose: flung, ease: 'snap' }, { t: b(31, 0.56), pose: flung },
       { t: b(31, 0.7), pose: 'spread', ease: 'snap' }, { t: b(31, 1.35), pose: 'spread' },
-      { t: b(31, 1.8), pose: 'slamWind' }, { t: b(31, 2.05), pose: 'slamEnd', ease: 'snap' }, { t: b(31, 2.5), pose: 'legCoil' }, { t: b(31, 2.9), pose: 'push', ease: 'snap' }, { t: toCut.t, pose: 'push' },
+      // 砸、推两下不写招式名：按名字自动配的声音有尾巴，会拖进停拍以后的安静里，换成下面自己收口的
+      { t: b(31, 1.8), pose: 'slamWind' }, { t: b(31, 2.05), pose: herPoses.slamEnd, ease: 'snap' }, { t: b(31, 2.5), pose: 'legCoil' }, { t: b(31, 2.9), pose: herPoses.push, ease: 'snap' }, { t: toCut.t, pose: herPoses.push },
     ],
-    faces: [{ t: b(31, 0.1), face: 'shock', sec: 0.06 }],
+    faces: [{ t: b(31), face: 'shock', sec: 0.05 }],
   },
   shots: [
+    // 头一帧和接刀最后那个机位分毫不差，她的脸不跳；人一窜出去，镜头跟着拉开
     { name: '6-01', from: b(31), cam: (t) => { const k = smoothstep01(progress(t, b(31, 0.3), b(31, 1))), [x, y, z] = herAt(t); return cam([lerp(x - 1.75, x - 3.25, k), y - lerp(0.55, 0.8, k), z + lerp(1.15, 0.7, k)], [x, y + 0.12 * k, z + lerp(1.42, 1.62, k)], lerp(40, 76, k), -3); } },
     { name: '6-02', from: b(31, 1), cam: (t) => { const k = progress(t, b(31, 1), sheathFrom); return cam(near(-6.6 + 0.8 * k, -1.7 + 0.15 * k, 0.4), near(8, 0.35, 3.3), 42, 2); } },
     { name: '6-03', from: sheathFrom, cam: (t) => { const k = easeOutCubic(progress(t, sheathFrom, sinkFrom)); return cam(near(lerp(-1.75, -1.5, k), lerp(1.3, 1.2, k), 0.92), near(3, 0.5, 1.6), 54); } },
@@ -173,7 +182,7 @@ export const brace: Act = {
     { name: '6-06', from: closeUps.ring, cam: (t) => { const k = progress(t, closeUps.ring, closeUps.eyes); return cam(near(lerp(-0.68, -0.54, k), lerp(0.71, 0.74, k), lerp(1.13, 1.05, k)), near(-0.05, 0.2, 0.75), 42); } },
     { name: '6-07', from: closeUps.eyes, cam: (t) => { const k = progress(t, closeUps.eyes, closeUps.thumb); return cam(near(1.25 - 0.05 * k, 0.62 - 0.02 * k, 1.1), near(0.56, 0.13, 1.03), 19); } },
     { name: '6-08', from: closeUps.thumb, cam: (t) => { const k = progress(t, closeUps.thumb, closeUps.figure); return cam(near(-0.32 + 0.02 * k, 0.98 - 0.05 * k, 0.96), near(-0.08, 0.19, 0.76), 30, 24); } },
-    { name: '6-09', from: closeUps.figure, cam: (t) => { const k = progress(t, closeUps.figure, toCut.t); return cam(near(0.35 - 0.1 * k, 3.3 + 0.12 * k, 0.24), near(0.1 - 0.05 * k, 0, 1.12), 48); } },
+    { name: '6-09', from: closeUps.figure, cam: (t) => { const k = progress(t, closeUps.figure, toCut.t); return cam(near(1.9 + 0.08 * k, 2.4 + 0.1 * k, 0.3), near(0.62, 0, 1), 50); } },
   ],
   // 倾泻时一下比一下晃得厉害，到停拍那一刻正好晃完，之后一丝不动
   impacts: [{ sec: b(31, 1), strength: 0.012, durationSec: 0.35 }, { sec: b(31, 2), strength: 0.018, durationSec: 0.3 }, { sec: waveFrom, strength: 0.03, durationSec: stopAt - waveFrom, freq: 26 }],
@@ -183,6 +192,7 @@ export const brace: Act = {
   glows,
   lights,
   wind,
+  hairWind,
   sounds,
 };
 
