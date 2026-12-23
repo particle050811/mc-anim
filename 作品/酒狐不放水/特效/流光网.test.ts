@@ -9,22 +9,24 @@ const ribbon = (path: readonly V3[], more: Partial<Ribbon> = {}): Ribbon => ({ p
 const lay = (path: readonly V3[], more?: Partial<Ribbon>, sec = 0): Strip => layStrip(ribbon(path, more), sec)!;
 const curve = (n: number, f: (u: number) => V3) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 const turn = Math.PI * 2;
+type Named = readonly (readonly [name: string, path: V3[]])[];
 /** 正片里会出现的几种路：斩线、急停掉头、绕着人卷、八字跑 */
-const smooth: Record<string, V3[]> = {
-  直的: [[-3, 0, 1], [3, 0.4, 1.2]],
-  掉头: [...curve(6, (u): V3 => [-4 + 4 * u, -0.3, 1]), ...curve(8, (u): V3 => [0.3 * Math.sin(Math.PI * u), -0.3 * Math.cos(Math.PI * u), 1]).slice(1), ...curve(6, (u): V3 => [-4 * u, 0.3, 1]).slice(1)],
-  螺旋: curve(48, (u) => [1.5 * Math.cos(2 * turn * u), 1.5 * Math.sin(2 * turn * u), 3 * u]),
-  八字: curve(40, (u) => [6 * Math.sin(turn * u), 2 * Math.sin(2 * turn * u), 1.2 + 0.6 * Math.sin(turn * u + 0.6)]),
-};
+const smooth: Named = [
+  ['直的', [[-3, 0, 1], [3, 0.4, 1.2]]],
+  ['掉头', [...curve(6, (u): V3 => [-4 + 4 * u, -0.3, 1]), ...curve(8, (u): V3 => [0.3 * Math.sin(Math.PI * u), -0.3 * Math.cos(Math.PI * u), 1]).slice(1), ...curve(6, (u): V3 => [-4 * u, 0.3, 1]).slice(1)]],
+  ['螺旋', curve(48, (u) => [1.5 * Math.cos(2 * turn * u), 1.5 * Math.sin(2 * turn * u), 3 * u])],
+  ['八字', curve(40, (u) => [6 * Math.sin(turn * u), 2 * Math.sin(2 * turn * u), 1.2 + 0.6 * Math.sin(turn * u + 0.6)])],
+];
+const uneven: V3[] = [[0, 0, 0], [0.01, 0, 0], [5, 0, 0.2], [5.01, 0.02, 0.2], [5.02, 3, 0.2]];
 /** 乱给的：重复的点、原路折回、点挤成一团、只差一丁点 */
-const messy: Record<string, V3[]> = {
-  重复的点: [[0, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, 0], [3, 1, 0]],
-  原路折回: [[0, 0, 1], [4, 0, 1], [0, 0, 1]],
-  挤成一团: curve(20, (u) => [0.001 * Math.sin(40 * u), 0.001 * u, 1]),
-  疏密不匀: [[0, 0, 0], [0.01, 0, 0], [5, 0, 0.2], [5.01, 0.02, 0.2], [5.02, 3, 0.2]],
-};
+const messy: Named = [
+  ['重复的点', [[0, 0, 0], [0, 0, 0], [1, 0, 0], [1, 0, 0], [3, 1, 0]]],
+  ['原路折回', [[0, 0, 1], [4, 0, 1], [0, 0, 1]]],
+  ['挤成一团', curve(20, (u) => [0.001 * Math.sin(40 * u), 0.001 * u, 1])],
+  ['疏密不匀', uneven],
+];
 const eyes: V3[] = [[0.5, -9, 3], [7, 5, 1.6], [-2, 1.5, 9]];
-const each = (paths: Record<string, V3[]>, check: (path: V3[], eye: V3, name: string) => void) => { for (const [name, path] of Object.entries(paths)) for (const eye of eyes) check(path, eye, `${name}，镜头在 ${eye.join('、')}`); };
+const each = (paths: Named, check: (path: V3[], eye: V3, name: string) => void) => { for (const [name, path] of paths) for (const eye of eyes) check(path, eye, `${name}，镜头在 ${eye.join('、')}`); };
 const write = (strips: readonly Strip[], eye: V3) => { const out = stripBuffers(vertexCount(strips)); return { out, used: writeStrips(strips, eye, out) }; };
 
 describe('摊开', () => {
@@ -59,7 +61,7 @@ describe('取匀', () => {
     for (const more of [{ alpha: 0 }, { burn: 1 }, { width: 0 }, { width: [0, 0] }] satisfies Partial<Ribbon>[]) expect(layStrip(ribbon(path, more), 0)).toBeNull();
   });
   it('点疏密不匀也匀着走，头尾不动，宽跟着原来的点', () => {
-    const path = messy['疏密不匀']!, s = lay(path, { width: [0, 0, 0.5, 0.5, 0] }), steps = s.points.slice(1).map((p, i) => vLen(vSub(p, s.points[i]!)));
+    const path = uneven, s = lay(path, { width: [0, 0, 0.5, 0.5, 0] }), steps = s.points.slice(1).map((p, i) => vLen(vSub(p, s.points[i]!)));
     expect(vLen(vSub(s.points[0]!, path[0]!))).toBeLessThan(1e-9);
     expect(vLen(vSub(s.points.at(-1)!, path.at(-1)!))).toBeLessThan(1e-9);
     expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(3);
@@ -79,7 +81,7 @@ describe('取匀', () => {
 });
 
 describe('写进顶点', () => {
-  it('怎么乱给都是有限的数，索引不越界', () => each({ ...smooth, ...messy }, (path, eye, name) => {
+  it('怎么乱给都是有限的数，索引不越界', () => each([...smooth, ...messy], (path, eye, name) => {
     const strips = (Object.keys(looks) as RibbonLook[]).flatMap((look) => [{}, { spread: [0, 0, 1] as V3, burn: 0.5 }, { width: path.map((_, i) => 0.3 * (i % 2)), veil: { at: [0, 0, 1] as V3, radius: 1 } }].flatMap((more) => layStrip(ribbon(path, { look, ...more }), 0.7) ?? []));
     expect(strips.length, name).toBeGreaterThan(0);
     const { out, used } = write(strips, eye), count = vertexCount(strips);
