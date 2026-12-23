@@ -1,31 +1,32 @@
-// 双刀那一段自己的画面。画布里：迎面来的骷髅群、甩出去的刀、两把刀上的焰和黑紫的电、在结界里身上烧着的火、她瞬移回来那一下。几时有、在哪由 双刀-特效.ts、双刀-走位.ts 定。
+// 双刀那一段自己的画面。画布里：迎面来的骷髅群、甩出去的刀、在结界里身上烧着的火、砍在亚波伦身上冒的灰烟、她瞬移回来那一下。几时有、在哪由 双刀-特效.ts、双刀-走位.ts 定；刀上的电在 场景.tsx。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, lerpV, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { serverSendParticles } from '@库/特效/原版粒子状态.ts';
-import { VanillaParticles } from '@库/特效/原版粒子.tsx';
+import { vanillaParticleAtlas, VanillaParticles } from '@库/特效/原版粒子.tsx';
+import { ParticleQuads, type Particle } from '@库/特效/粒子面片.tsx';
 import { unitOnSphere } from '@库/特效/拔刀剑剑技/共用.ts';
-import { vCross, vMad, vNorm, vSub } from '@库/特效/向量.ts';
+import { vMad, vNorm } from '@库/特效/向量.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
 import skullTexture from 'asset:贴图/法术/闹鬼骷髅头/skull';
-import { foxBladeAt } from '../../../角色/酒狐.tsx';
 import { DualBlade } from '../../../物品/双刀/双刀.tsx';
 import { foxBladeScale } from '../../../物品/双刀/握刀.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import { hues, type Hue } from '../../../特效/斩光.ts';
+import { bladeSpark } from '../刀上电.ts';
 import { actionSec, foxStateAt } from '../全场.ts';
 import { velocity } from '../轨.ts';
 import { b } from './交接.ts';
 import { skulls, thrown, type Skull } from './双刀-特效.ts';
 import { foxAt, foxSeen, herAt, returnSec } from './双刀-走位.ts';
 import { touches } from './双刀.ts';
-import { chest, groundY, row } from './小工具.ts';
+import { blue, chest, groundY, row } from './小工具.ts';
 
 const flame = { core: [1, 0.86, 0.42], body: [1, 0.36, 0.05], edge: [0.66, 0.05, 0.02] } as const satisfies Hue;
 
@@ -52,7 +53,10 @@ const skullGeometry = (() => {
 })();
 const Skulls: React.FC<{ t: number }> = ({ t }) => {
   const [bone, chip, cube] = useMemo(() => {
-    const image = png(skullTexture), map = new THREE.DataTexture(image.px, image.w, image.h, THREE.RGBAFormat);
+    // 原贴图的眼睛、鼻子、嘴是发亮的青色，染上火光就成了一张笑脸：换成原版骷髅那种黑窟窿，眼里另点两点红火
+    const image = png(skullTexture), px = new Uint8Array(image.px);
+    for (let i = 0; i < px.length; i += 4) if (px[i + 2]! - px[i]! > 24) px.set([30, 12, 14], i);
+    const map = new THREE.DataTexture(px, image.w, image.h, THREE.RGBAFormat);
     map.colorSpace = THREE.SRGBColorSpace;
     map.magFilter = map.minFilter = THREE.NearestFilter;
     map.needsUpdate = true;
@@ -93,49 +97,15 @@ const Skulls: React.FC<{ t: number }> = ({ t }) => {
 const Thrown: React.FC<{ t: number }> = ({ t }) => {
   if (t < thrown.from || t >= thrown.to) return null;
   const at = thrown.at(t), turn = thrown.turn(t), size = JIUHU.scale * foxBladeScale, long = 1.15;
+  const end = (k: 1 | -1): V3 => [at[0] + Math.cos(turn) * long * 0.5 * k, at[1] + Math.sin(turn) * long * 0.5 * k, at[2]];
   const tips = (k: 1 | -1) => row(9, (i): V3 => { const s = t - (1 - i / 8) * 0.085, p = thrown.at(Math.max(thrown.from, s)), a = thrown.turn(s); return [p[0] + Math.cos(a) * long * 0.62 * k, p[1] + Math.sin(a) * long * 0.62 * k, p[2] + 0.12 * Math.sin(a + 1)]; });
   return (
     <>
       {/* 刀身沿 +Z，先放倒再绕竖直轴转 */}
       <group position={at} rotation={[0, 0, turn]}><group rotation={[0, Math.PI / 2, 0]}><group scale={size} position={[0, 0, -long * 0.45]}><DualBlade which="vergil" glow={1} /></group></group></group>
-      <StreamRibbons items={[{ path: tips(1), width: 0.42, look: 'blade', ...hues.blue, alpha: 1, seed: 3 }, { path: tips(-1), width: 0.22, look: 'blade', ...hues.white, alpha: 0.85, seed: 4 }]} sec={t} />
+      <StreamRibbons items={[{ path: tips(1), width: 0.42, look: 'blade', ...hues.blue, alpha: 1, seed: 3 }, { path: tips(-1), width: 0.22, look: 'blade', ...hues.white, alpha: 0.85, seed: 4 }, ...bladeSpark(end(-1), end(1), t, blue, 0.7)]} sec={t} />
     </>
   );
-};
-
-// ── 两把刀上的焰和电 ──
-const violet = { core: [1, 0.93, 1], body: [0.9, 0.26, 0.92], edge: [0.55, 0.03, 0.8] } as const satisfies Hue;
-const dark = { core: [0.015, 0, 0.04], body: [0.52, 0.14, 1], edge: [0.34, 0.04, 0.95] } as const satisfies Hue;
-/** 刀上亮几成：拔出来先一层冷光，第二拍整个点着，近身时收一点，最后一下再点起来 */
-const auraAt = (t: number) => {
-  if (t < b(9, 1) || t > b(15, 2.6)) return 0;
-  const lit = 0.3 + 0.7 * smoothstep(b(9, 1.95), b(9, 2.15), t) + 0.7 * smoothstep(b(9, 1.95), b(9, 2.05), t) * (1 - smoothstep(b(9, 2.05), b(9, 2.8), t));
-  return lit * lerp(1, 0.55, smoothstep(b(12, 3.6), b(13), t) * (1 - smoothstep(b(15), b(15, 0.5), t))) * (1 - smoothstep(b(15, 1.6), b(15, 2.6), t));
-};
-const Aura: React.FC<{ t: number }> = ({ t }) => {
-  const k = auraAt(t);
-  if (k <= 0) return null;
-  const s = foxStateAt(actionSec(t)), out: Ribbon[] = [], wild = smoothstep(b(9, 1.95), b(9, 2.1), t) * (1 - smoothstep(b(10), b(10, 1), t));
-  for (const hand of ['R', 'L'] as const) {
-    if (hand === 'L' && t >= thrown.from && t < thrown.to) continue;
-    const { root, tip } = foxBladeAt(s.loc, s.yaw, s.pose, hand), d = vNorm(vSub(tip, root)), hue = hand === 'R' ? violet : hues.blue, seed = hand === 'R' ? 11 : 23, long = Math.hypot(...vSub(tip, root));
-    const e1 = vNorm(vCross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), e2 = vCross(d, e1);
-    out.push({ path: [vMad(root, d, -0.02), lerpV(root, tip, 0.5), vMad(tip, d, 0.1)], width: [0.05 * k, 0.055 * k, 0.008], look: 'beam', ...hue, alpha: Math.min(1, 0.9 * k), seed });
-    // 焰从护手往刀尖窜，梢头甩到刀尖外面
-    for (let i = 0; i < 3; i++) {
-      const off = (i - 1) * 0.05, reach = long * (1.12 + 0.2 * i + 0.1 * Math.sin(t * 23 + i * 2)), path = row(7, (j): V3 => { const u = 1 - j / 6, sway = 0.07 * u * Math.sin(t * 19 + i * 2.1 - u * 6); return vMad(vMad(vMad(root, d, reach * u), e1, off + sway), e2, sway * 0.6); });
-      out.push({ path, width: (0.12 + 0.03 * i) * k, look: 'fire', ...hue, alpha: 0.6 * Math.min(1, k), seed: seed + i * 5, flow: 14, glow: 0.8 });
-    }
-    // 黑紫的电：从刀身上炸出去的枝杈，每秒换二十四次形状
-    const beat = Math.floor(t * 24), rand = mulberry32(beat * 131 + seed), bolts = Math.round(lerp(2, 7, wild));
-    for (let i = 0; i < bolts; i++) {
-      let p = lerpV(root, tip, 0.1 + 0.9 * rand());
-      const side = vNorm(vMad(vMad(vMad([0, 0, 0], e1, rand() - 0.5), e2, rand() - 0.5), d, 0.5 * rand())), step = lerp(0.07, 0.17, wild) * (0.7 + 0.6 * rand()), path: V3[] = [p];
-      for (let j = 0; j < 5; j++) { p = vMad(vMad(vMad(p, side, step), d, step * (rand() - 0.2)), unitOnSphere(rand), step * 0.8); path.push(p); }
-      out.push({ path, width: row(path.length, (j) => lerp(0.035, 0.008, j / 5) * (0.8 + 0.9 * wild)), look: 'bolt', ...dark, alpha: 0.95, seed: i, glow: 1.2 });
-    }
-  }
-  return <StreamRibbons items={out} sec={t} renderOrder={28} />;
 };
 
 // ── 进了结界就挨烧：火舌从她身上往上窜，跑起来往后拖 ──
@@ -165,17 +135,28 @@ const arrivalGlow = (t: number): GlowItem[] => {
   return [{ a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.75 * fade, color: [0.55, 0.12, 1], alpha: 0.5 * fade }, { a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.16 * fade, color: [0.86, 0.6, 1], alpha: fade, hot: 0.8 }];
 };
 
-/** 砍在她身上冒的灰烟：原版的小灰点，一下七八粒，跟着软烟一起散 */
-const greySmoke = touches.flatMap((t, i) => { const her = herAt(t), fox = foxAt(t); return serverSendParticles('smoke', t * 20, [her[0] * 0.65 + fox[0] * 0.35, her[1] * 0.65 + fox[1] * 0.35, her[2] + 1.05], 9, [0.16, 0.16, 0.16], 0.05, 900 + i); });
+/** 砍在她身上冒的灰烟：一下十几粒小灰点，被刀带出去、往上一飘，不到半秒散完。贴图和换帧照原版的烟粒子；原版 smoke 近黑、poof 又大又白，都认不出是烟，所以颜色、大小、快慢自己定 */
+const ashes = touches.map((sec, i) => {
+  const rand = mulberry32(900 + i), her = herAt(sec), fox = foxAt(sec), away = vNorm([her[0] - fox[0], her[1] - fox[1], 0.4]), at: V3 = [her[0] * 0.7 + fox[0] * 0.3, her[1] * 0.7 + fox[1] * 0.3, her[2] + 1.05];
+  return { sec, dots: row(16, () => { const d = unitOnSphere(rand), speed = 1.2 + 3.4 * rand(); return { p: vMad(at, d, 0.12), v: vMad(vMad([0, 0, 0], d, speed), away, 1.6), life: 0.24 + 0.3 * rand(), half: 0.05 + 0.055 * rand(), shade: 0.4 + 0.24 * rand() }; }) };
+});
+const Ash: React.FC<{ t: number }> = ({ t }) => {
+  const items = ashes.flatMap(({ sec, dots }) => (t < sec || t > sec + 0.6 ? [] : dots.flatMap(({ p, v, life, half, shade }): Particle[] => {
+    const age = t - sec, k = age / life;
+    if (k >= 1) return [];
+    const q = vMad(p, v, (1 - Math.exp(-6 * age)) / 6);
+    return [{ p: [q[0], q[1], q[2] + 0.9 * age * age], half: half * (1 - 0.3 * k), uv: vanillaParticleAtlas.uv[`generic_${7 - Math.floor(8 * k)}`]!, color: [shade, shade * 0.97, shade], alpha: 1 }];
+  })));
+  return items.length ? <ParticleQuads tex={vanillaParticleAtlas.tex} items={items} /> : null;
+};
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(8) - 0.05 || t > b(16, 1) ? null : (
   <>
     <Skulls t={t} />
     <Thrown t={t} />
-    <Aura t={t} />
     <Burning t={t} />
     {t < b(9) && <VanillaParticles spawns={arrival.dots} sec={t} size={1.6} />}
-    <VanillaParticles spawns={greySmoke} sec={t} size={1.5} />
+    <Ash t={t} />
     <GlowQuads items={arrivalGlow(t)} />
   </>
 ));

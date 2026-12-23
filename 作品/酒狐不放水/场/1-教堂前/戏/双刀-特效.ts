@@ -70,7 +70,7 @@ const nearCuts: Cut[] = [
   ...row(8, (i) => nearCut(flurryAt(i), [12, 158, 74, -20, 46, 100, 200, 88][i]!, i % 2 ? hues.blue : hues.purple, [0.9, 1.1, 0.8, 1.35, 1, 1.4, 0.9, 1.2][i]!, 0.2)),
 ];
 const finale: Cut = {
-  t: finalSec, at: chest(herAt(finalSec), 1.1), life: 0.7, star: 1.3,
+  t: finalSec, at: chest(herAt(finalSec), 1.1), life: 0.7, star: 0.8,
   lines: [{ deg: 36, hue: hues.purple, reach: 18, width: 0.2 }, { deg: 144, hue: hues.blue, reach: 18, width: 0.2 }],
   arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: 160, sweep: -235, tip: [0.3, 0.5] }, { hue: hues.blue, r: 3.1, deg: 20, sweep: 235, tip: [-0.3, 0.6], late: 0.03 }],
 };
@@ -173,6 +173,12 @@ export const gusts: readonly Gust[] = [
 
 /** 跟着她走的光：旋风的青绿、流光的青白、两把刀的紫蓝 */
 export const lights = (t: number): FxLight[] => {
+  // 最后那一下的火光从烟里头往外透，一直亮到「看穿」接过去
+  const ember = t < finalSec ? 0 : 0.35 + 0.65 * Math.exp(-(t - finalSec) / 0.45);
+  if (ember > 0) return [{ at: near(-2.4, 1.6, 2.6), color: '#ff9a68', intensity: 90 * ember, distance: 13 }, ...trailing(t)];
+  return trailing(t);
+};
+const trailing = (t: number): FxLight[] => {
   if (t < b(9, 0.95) || t > b(15, 2.4)) return [];
   const p = foxSeen(t), out: FxLight[] = [];
   const wind = t < b(11) ? smoothstep01(clamp01((t - b(9, 0.95)) / 0.2)) : t < b(13) ? 0.7 : t > b(15, 0.2) ? 0.8 : 0;

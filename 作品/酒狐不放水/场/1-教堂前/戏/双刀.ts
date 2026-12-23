@@ -15,7 +15,7 @@ import { dualPoses, flipped, mirrored, turned } from './双刀-招式.ts';
 import { shots } from './双刀-镜头.ts';
 import { flurryAt, gusts, impacts, lights, marks, ribbons, rocks, shocks, starbursts, thrown, whirls } from './双刀-特效.ts';
 import { finalSec, foxAt, foxCuts, herAt, near, passes, pillars, plantSec, returnSec, stops } from './双刀-走位.ts';
-import { bladeColor, chest, cut, groundY, key, landing, mix, norm, progress, row, runner } from './小工具.ts';
+import { bladeColor, chest, cut, groundY, key, mix, norm, progress, row, runner } from './小工具.ts';
 import type { Act, Blow, Cast, SceneSound, Trail } from './类型.ts';
 
 type Pose = FoxPoseName | FoxPose | ((t: number) => FoxPose);
@@ -101,15 +101,14 @@ const moves: HerKey[] = [
 /** 懒得看她时脸朝镜头这边：流光那几下朝西，近身时朝西北 */
 const idle = (t: number) => lerp(112, 74, smoothstep01(progress(t, b(12, 3), b(13, 0.5))));
 
-const land = landing(herAt, foxAt, 240);
 const spell = (id: string, sec: number, target: V3, end?: number, loud = true): Cast => ({ id, sec, target, seed: Math.round(sec * 40), end, loud });
 const casts: Cast[] = [
   // 流光满场跑，雷、光束追着她刚才在的地方打
   spell('temblor_clap', b(8, 3.46), foxAt(b(8, 3.4))),
   spell('lightning', b(11, 0.72), foxAt(b(11, 0.42)), b(12)), spell('corruption', b(11, 1.32), chest(foxAt(b(11, 1.14)), 0.4), b(11, 2.2)), spell('thunderbolt', b(11, 3.55), chest(foxAt(b(11, 3.42)), 0.3)),
   // 挨着砍照样放，不看人
-  spell('flame_strike', b(13, 0.1), near(-0.2, 0, 0), b(15, 1)), land('feast', b(13, 1.55), { off: [0.3, 0.3, 0], end: b(13, 2.9) }),
-  spell('shocking', b(14, 2.2), near(-3, 9, 0.4), b(15)), spell('killing', b(14, 2.9), near(9, -7, 0.2), b(15)), spell('fire_breath', b(14, 2.5), near(4, 10, 0.6), b(15) - 0.05),
+  spell('flame_strike', b(13, 0.1), near(-0.2, 0, 0), b(15, 1)),
+  spell('shocking', b(14, 2.2), near(7, -9, 0.4), b(15)), spell('killing', b(14, 2.9), near(9, -7, 0.2), b(15)),
 ];
 /** 砍在她身上：没有伤害。一撮软的灰烟，很快散掉；原版那种小灰点在 双刀-画面.tsx 里跟着这张表画 */
 const smoke = (t: number, strength = 0.45): Blow => ({ t, who: 'her', kind: 'smoke', strength, plain: true });
@@ -124,8 +123,8 @@ const shroud = (() => {
     const a = rand() * 6.283, r = 4.2 * Math.sqrt(rand()), h = 0.2 + 3.4 * rand() ** 1.3, out = 3 + 7 * rand(), late = rand();
     return new Puff({
       sec: bang + 0.03 + 0.12 * late, p: near(r * 0.35 * Math.cos(a), r * 0.35 * Math.sin(a), h * 0.5), v: [out * Math.cos(a) - 2.5, out * Math.sin(a), 1.2 + 3.4 * rand()],
-      drag: 3.4, rise: 0.5, r0: 0.5 + 0.4 * rand(), r1: 1.5 + 1.1 * rand(), grow: 0.28, life: 1.5 + 1.1 * rand(), alpha: 0.6, fadeIn: 0.05, fadeOut: 0.5,
-      color: [0.62, 0.5, 0.54], colorEnd: [0.42, 0.32, 0.37], angle: rand() * 6.28, spin: (rand() - 0.5) * 0.9, tex: i % 4, floor: groundY, stretch: 0.12,
+      drag: 3.4, rise: 0.5, r0: 0.6 + 0.4 * rand(), r1: 1.7 + 1.1 * rand(), grow: 0.24, life: 1.7 + 1.1 * rand(), alpha: 0.85, fadeIn: 0.04, fadeOut: 0.45,
+      color: [0.82, 0.7, 0.72], colorEnd: [0.6, 0.47, 0.52], angle: rand() * 6.28, spin: (rand() - 0.5) * 0.9, tex: i % 4, floor: groundY, stretch: 0.12,
     });
   });
 })();
@@ -149,7 +148,7 @@ const swings: readonly Swing[] = [
   [b(10, 1), 'RL'], [b(10, 1.5), 'RL'], [b(10, 2), 'RL'], [b(10, 2.5), 'RL', 0.11], [b(10, 3), 'RL', 0.09], [b(10, 3.24), 'L', 0.08, 0],
   [b(11, 0), 'R', 0.1, 0.16], [b(11, 1), 'RL', 0.08, 0.14], [b(11, 2), 'RL', 0.1, 0.12], ...dicing.map((t, i): Swing => [t, i % 2 ? 'L' : 'R', 0.03, 0.03]), [b(12, 0), 'RL', 0.16, 0.18], [b(12, 1), 'RL', 0.1, 0.04], ...passes.map((p): Swing => [p.t, 'RL', 0.09, 0.09]),
   [b(13, 0), 'R', 0.09, 0.08], [b(13, 0.5), 'L', 0.09, 0.08], [b(13, 1), 'RL', 0.08, 0.05], [b(13, 2), 'RL', 0.1, 0.06], [b(13, 2.33), 'RL', 0.08, 0.06], [b(13, 2.67), 'RL', 0.08, 0.05], ...chops.map((t): Swing => [t, 'R', 0.05, 0.04]),
-  [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), 'RL', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.2],
+  [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), i === 7 ? 'RL' : i % 2 ? 'L' : 'R', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.2],
 ];
 const trails = swings.flatMap(([hit, hands, before = 0.1, after = 0.1]) => ([...hands] as ('R' | 'L')[]).map((hand): Trail => ({ hand, from: hit - before, to: hit + after, color: bladeColor[hand] })));
 const say = (asset: string, sec: number, peakDb: number, name: string, rate?: number): SceneSound => ({ asset, 在: { sec }, peakDb, name, 速率: rate });
