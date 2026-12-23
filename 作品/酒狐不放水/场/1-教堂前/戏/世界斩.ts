@@ -20,6 +20,8 @@ const [px, py] = perch, sx = slashSpot[0];
 // ── 时刻 ──
 /** 出刀的那一刻：重拍 */
 export const slashAt = toCut.t;
+/** 镜头切到出刀那一镜：比重拍早一帧 */
+const cutIn = slashAt - 0.02;
 /** 白线从天到地：重拍后第 3 帧，刀正撩过半路，一帧就全在 */
 export const lineAt = slashAt + 0.045;
 /** 世界裂开的那一下：第三拍。在这以前安静，响的都从这里起 */
@@ -131,8 +133,8 @@ const sucked = { end: { sec: outsideSpan[0] + 0.12 }, fadeOutSec: 0.25 } as cons
 
 const lights = (t: number): FxLight[] => {
   const out: FxLight[] = [], line = lineGlow(t);
-  // 出刀那两帧白线还没到，接着蓄势那盏灯，认得出脸
-  if (t < lineAt) out.push({ at: [sx + 1.6, py - 0.7, groundY + 1.2], color: '#cdbcff', intensity: 8, distance: 7, decay: 1.75 });
+  // 出刀那两帧白线还没到，接着蓄势那盏灯，认得出脸。各段的灯是整场一起算的，两头都要卡，不然前几段的酒狐也被它照亮
+  if (t >= cutIn && t < lineAt) out.push({ at: [sx + 1.6, py - 0.7, groundY + 1.2], color: '#cdbcff', intensity: 8, distance: 7, decay: 1.75 });
   // 白线照着人：出刀那一镜在她身后勾边，她那一镜从正面照着脸。衰减 1.75 是 天光.tsx 的 actorDecay：地不吃这几盏，不会有一圈光斑
   if (line > 0 && t < b(33, 1)) out.push({ at: [sx - 1.5, py - 0.5, groundY + 2.2], color: '#cfe0ff', intensity: 34 * line, distance: 8, decay: 1.75 }, { at: [sx + 2.4, py - 1.9, groundY + 1.7], color: '#e6ecff', intensity: 11 * line, distance: 7, decay: 1.75 }, { at: [sx - 0.4, py, groundY + 0.5], color: '#9fbcff', intensity: 3.5 * line, distance: 6 });
   if (line > 0 && t >= b(33, 1) && t < openAt) out.push({ at: [toCut.her[0] - 2.3, py - 0.6, groundY + toCut.her[2] + 1.6], color: '#dce8ff', intensity: 17 * line + 60 * engulfWidth(t), distance: 9, decay: 1.75 });
@@ -161,7 +163,7 @@ export const worldCut: Act = {
     faces: [{ t: slashAt, face: 'calm' }, { t: b(33, 1) + 0.03, face: 'shock', sec: 0.06 }], gone: [[swallowed, starts.end + 1]],
   },
   shots: [
-    { name: '7-01', from: b(33) - 0.02, cam: (t) => { const k = easeOutCubic(progress(t, b(33), b(33, 1))); return cam([sx + 3.0 + 0.3 * k, py - 1.0 - 0.1 * k, groundY + 0.82 + 0.06 * k], [sx + 0.2, py + 0.3, groundY + 1.68 + 0.1 * k], 50); } },
+    { name: '7-01', from: cutIn, cam: (t) => { const k = easeOutCubic(progress(t, b(33), b(33, 1))); return cam([sx + 3.0 + 0.3 * k, py - 1.0 - 0.1 * k, groundY + 0.82 + 0.06 * k], [sx + 0.2, py + 0.3, groundY + 1.68 + 0.1 * k], 50); } },
     { name: '7-02', from: b(33, 1), cam: (t) => { const k = progress(t, b(33, 1), openAt); return cam([toCut.her[0] - 4.2 + 0.45 * k, py, groundY + toCut.her[2] + 1.52], [toCut.her[0], py, groundY + toCut.her[2] + 1.86], 35); } },
     { name: '7-03', from: openAt, cam: behindCam },
     { name: '7-04', from: outsideSpan[0], cam: outsideCam },
