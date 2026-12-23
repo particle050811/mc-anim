@@ -23,6 +23,15 @@ import { outlineSprite, partSprite } from './部件图.ts';
 import { parts } from './部件表.ts';
 
 const skins = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
+/** 中性映射会把最暗的那一截再往下压。刚从二维接过来时先垫回去，颜色才和界面里一样；keep 是垫几成 */
+const keepDarks = (skin: THREE.MeshBasicMaterial) => {
+  const keep = (skin.userData.keep = { value: 1 });
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.keep = keep;
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float keep;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nfloat low=min(gl_FragColor.r,min(gl_FragColor.g,gl_FragColor.b));\ngl_FragColor.rgb+=keep*(low<.04?sqrt(low/6.25)-low:.04);');
+  };
+  skin.customProgramCacheKey = () => 'keepDarks';
+};
 /** 挤成一像素厚的物品片，不受光：亮度 1 时和二维界面里一个颜色。lit 是加色的（描边、扣上那一下的剪影） */
 const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; color: Rgb; lit?: boolean }> = ({ tex, pose, scale = 1, flip, color, lit = false }) => {
   const made = itemMesh([{ tex }]);
@@ -30,10 +39,11 @@ const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; co
     let base = skins.get(made.tex);
     if (!base) skins.set(made.tex, (base = new THREE.MeshBasicMaterial({ map: made.tex, alphaTest: 0.5, side: THREE.DoubleSide })));
     const own = base.clone();
-    if (lit) { own.transparent = true; own.blending = THREE.AdditiveBlending; own.depthWrite = false; }
+    if (lit) { own.transparent = true; own.blending = THREE.AdditiveBlending; own.depthWrite = false; } else keepDarks(own);
     return own;
   }, [made.tex, lit]);
   skin.color.setRGB(color[0], color[1], color[2]);
+  if (!lit) (skin.userData.keep as { value: number }).value = 1 - pose.loose;
   const s = pose.size * scale;
   return <mesh geometry={made.g} material={skin} position={pose.at} quaternion={pose.turn} scale={[flip ? -s : s, s, s * 1.4]} />;
 };
