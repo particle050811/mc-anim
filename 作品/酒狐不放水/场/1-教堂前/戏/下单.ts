@@ -85,14 +85,16 @@ export const order: Act = {
     ],
     gear: (t) => ({ hold: t < q(0.18) ? 'both' : 'R', weapon: 'dual', sheaths: true }),
     eyesOn: [[b(20), b(26)]],
+    // 掏出终端以后不加惯性：急停、落地会自动低头前倾，脸就埋进头发里了，这几拍要看得清脸和界面。头发、尾巴、衣摆自己跟着走位甩，不归这个管
+    inertia: (a) => 1 - smoothstep01(progress(a, q(0), terminal.opened)),
     trails: parryBeats.map((n) => swing(q(n) + 0.04)),
   },
   her: { at: herAt, bars: [bar(0.1, '连射', 0.16), bar(1.1, '指向', 0.2), bar(2, '开盘', 0.15), bar(3, '连射', 0.16), bar(4, '蓄势', 0.3), bar(4.8, '开盘', 0.15)] },
   shots: [
     { name: '4-01', from: b(20), cam: (t) => {
-      const f = followed(foxAt, t, 0.16), her = followed(herAt, t, 0.4), [d, r] = axes(f, her), k = progress(t, q(0), q(5)) ** 1.5, a = lerp(0.36, 1.2, k), far = lerp(1.95, 2.5, k);
+      const f = followed(foxAt, t, 0.16), her = followed(herAt, t, 0.4), [d, r] = axes(f, her), k = progress(t, q(0), q(5)) ** 1.5, a = lerp(0.36, 1.2, k), far = lerp(1.95, 2.5, k), aside = lerp(0.95, 0.7, k);
       const [ox, oy] = [d[0] * Math.cos(a) + r[0] * Math.sin(a), d[1] * Math.cos(a) + r[1] * Math.sin(a)], z = groundY + 0.85 * (f[2] - groundY);
-      return cam([f[0] + ox * far, f[1] + oy * far, z + lerp(1.5, 1.12, k)], [f[0] - oy * 0.7, f[1] + ox * 0.7, z + 1.24], 48, lerp(-2, 3, k));
+      return cam([f[0] + ox * far, f[1] + oy * far, z + lerp(1.5, 1.12, k)], [f[0] - oy * aside, f[1] + ox * aside, z + 1.24], 48, lerp(-2, 3, k));
     } },
   ],
   casts: [

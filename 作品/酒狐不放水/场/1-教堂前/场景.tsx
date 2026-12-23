@@ -64,6 +64,7 @@ import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as OrderExtra } from './戏/下单-画面.tsx';
+import { Extra as CatchExtra } from './戏/接刀-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
@@ -186,7 +187,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
+          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
           <FxLightPool lights={lights} />
         </group>
       </ThreeCanvas>
