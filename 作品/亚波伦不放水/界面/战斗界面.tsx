@@ -14,7 +14,7 @@ import { chatColors, PixelSprite, UiText } from '@库/界面/基础.tsx';
 import type { ChatLine } from '@库/界面/聊天栏.tsx';
 import bossBarPng from 'asset:贴图/界面/亚波伦血条/boss_bar';
 import bossBarSimplePng from 'asset:贴图/界面/亚波伦血条/boss_bar_simple';
-import { spellTable } from '../法术/法术表.ts';
+import { spellTable } from '@库/法术/法术表.ts';
 import { focusIcons } from '../物品/聚晶图标.ts';
 import { focusKey } from './轮盘法术.ts';
 

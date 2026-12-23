@@ -1,5 +1,5 @@
-// 多圈聚晶轮盘上放哪些法术、按什么顺序：从 法术/法术表.ts 选、排，再按 分圈.ts 落到各圈各格。纯模块（图标在 多圈轮盘.tsx 里按 聚晶键 取）。
-import { spellTable, type Spell, type SpellSchool } from '../法术/法术表.ts';
+// 多圈聚晶轮盘上放哪些法术、按什么顺序：从 库/法术/法术表.ts 选、排，再按 分圈.ts 落到各圈各格。纯模块（图标在 多圈轮盘.tsx 里按 聚晶键 取）。
+import { spellTable, type Spell, type SpellSchool } from '@库/法术/法术表.ts';
 import { splitRings, placeCells, type SplitMode, type RingShape } from './分圈.ts';
 
 /** 放哪些：有画面 = 只放进齐放的（法术表里判成有画面的）；全部 = 有实现的全放（去掉 5 个空壳），不进齐放的图标压暗 */

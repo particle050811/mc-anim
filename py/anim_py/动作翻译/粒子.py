@@ -1,5 +1,5 @@
 """粒子翻译：拿动作翻译的符号执行器跑粒子 Provider.createParticle（连带构造函数），再在造出来的粒子上跑 tick、getQuadSize，
-把 engine 那边 粒子类（作品/亚波伦不放水/法术/演出/零件/粒子.tsx）要的常量和式子导出来。
+把 engine 那边 粒子类（库/法术/演出/零件/粒子.tsx）要的常量和式子导出来。
 - 随机（RandomSource 的 nextFloat 这些、Math.random）每调一次给一个新输入「随机<n>:<方法>」，次序就是 Java 里调的次序
 - createParticle 的参数（x、y、z、xd0、yd0、zd0）是输入；level、粒子类型是不透明的
 - SpriteSet 的调用记下来定选帧：get(RandomSource) = pickSprite = 随机；get(int, int) = setSpriteFromAge = 按年龄

@@ -1,6 +1,6 @@
 import { revelationCageOpacity } from '@库/特效/炼狱结界线.ts';
-import { spellDuration } from '../../法术/演出/接口.ts';
-import { getSpellMeta } from '../../法术/演出/元表.ts';
+import { spellDuration } from '@库/法术/演出/接口.ts';
+import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { holdWandPose } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { launchFrom, launchTarget, type Launch } from '../../场/1-台地/出手表.ts';
 import { actStart } from '../../场/1-台地/击败拍.ts';

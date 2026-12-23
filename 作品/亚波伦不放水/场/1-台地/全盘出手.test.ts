@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { arrangeWheel } from '../../界面/轮盘法术.ts';
-import { getSpellPerformance } from '../../法术/演出/注册表.tsx';
+import { getSpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { castTable, cageSetup, throwSec } from './编排-齐放.ts';
 import { castStart, actStart, deathTime } from './齐放拍.ts';
 import { massCastSounds } from './齐放声.ts';
-import { castSounds } from '../../法术/施放声.ts';
+import { castSounds } from '@库/法术/施放声.ts';
 import { volleyLayers } from './齐放补演.ts';
 
 it('盘上每种聚晶都接到真实出手及已注册画面；炼狱由独立结界出手，不重复排', () => {

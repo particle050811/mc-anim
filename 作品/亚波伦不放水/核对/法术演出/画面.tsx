@@ -5,8 +5,8 @@ import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, CheckGround, checkGrey, NeutralLights, ZUp } from '@engine/段/核对画面.tsx';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { Steve, stevePose } from '@库/角色/史蒂夫.tsx';
-import { SpellPerformance } from '../../法术/演出/注册表.tsx';
-import { spellTable } from '../../法术/法术表.ts';
+import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
+import { spellTable } from '@库/法术/法术表.ts';
 import { slotSec, target, aspect, seed, viewAt, castFrom } from './视图.ts';
 
 const chineseNames = new Map(spellTable.map((spell) => [spell.registryName, spell.chineseName]));

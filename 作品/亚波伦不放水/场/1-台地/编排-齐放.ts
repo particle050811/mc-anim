@@ -11,7 +11,7 @@ import { leanBackEnvelope, type SteveState } from '../../角色/史蒂夫反应.
 import { defaultOpenClose } from '../../界面/分圈.ts';
 import type { MultiRingParams } from '../../界面/多圈轮盘参数.ts';
 import { STEVE, steveSize } from '@库/角色/史蒂夫姿势.ts';
-import { cagePerformanceDefaults, type CagePerformanceSetting } from '../../特效/炼狱结界演出状态.ts';
+import { cagePerformanceDefaults, type CagePerformanceSetting } from '@库/特效/炼狱结界演出状态.ts';
 import type { Launch, SceneCtx } from './出手表.ts';
 import { castCharge } from './聚晶蓄光.ts';
 import { act2EndSteveSec } from './开盘拍.ts';

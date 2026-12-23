@@ -5,8 +5,8 @@ import { CheckCamera, CheckCanvas, CheckGround, checkGrey, NeutralLights, ZUp } 
 import { png, type Png } from '@engine/model/贴图.ts';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { Steve, stevePose } from '@库/角色/史蒂夫.tsx';
-import { SpellPerformance } from '../../法术/演出/注册表.tsx';
-import { RecordingReplay, readRecording, type SpellRecording } from '../../法术/演出/零件/录制回放.tsx';
+import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
+import { RecordingReplay, readRecording, type SpellRecording } from '@库/法术/演出/零件/录制回放.tsx';
 import { panelSize, aspect, target, seed, viewAt, castFrom } from './视图.ts';
 import weakeningRecording from 'asset:录制/法术/goety/weakening';
 import frostNovaRecording from 'asset:录制/法术/goety/frost_nova';

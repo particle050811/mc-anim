@@ -9,9 +9,9 @@ import { steveDrops, steveDropCount, DeathDrop, deathDropTrack } from '../../角
 import { yaBoLunName, yaBoLunTitle, BattleUi, guiScale } from '../../界面/战斗界面.tsx';
 import { RestRitualPerformance } from '../../特效/安息仪式.tsx';
 import { summonPlans } from '../../特效/安息仪式时序.ts';
-import { RevelationCageGlow } from '../../特效/炼狱结界辉线.tsx';
+import { RevelationCageGlow } from '@库/特效/炼狱结界辉线.tsx';
 import { TotemParticles, totemParticleTable } from '../../特效/图腾粒子.tsx';
-import { nearFadeContext } from '../../法术/演出/零件/面片.tsx';
+import { nearFadeContext } from '@库/法术/演出/零件/面片.tsx';
 import { CastLaunches } from '../../场/1-台地/出手.tsx';
 import { altar } from '../../场/1-台地/布局.ts';
 import { TerraceCanvas, aspect } from '../../场/1-台地/台地场.tsx';

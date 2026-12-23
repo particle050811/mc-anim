@@ -11,7 +11,7 @@ import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { ringRadius } from '../../界面/分圈.ts';
 import type { DiscPlacement } from '../../界面/杖尖盘位姿.ts';
 import { arrangeWheel } from '../../界面/轮盘法术.ts';
-import type { CageGlowAppearance } from '../../特效/炼狱结界辉线.tsx';
+import type { CageGlowAppearance } from '@库/特效/炼狱结界辉线.tsx';
 
 export const aspect = { width: 1280, height: 720 } as const;
 
@@ -56,7 +56,7 @@ export type Plan = {
   };
   /** 不给就不出镜（五稿起，用户 11-10：「我什么时候让史蒂夫出镜了？」） */
   steve?: { 位: V3; /** 看哪（默认看她的头） */ 看?: V3 };
-  /** 炼狱结界：本片加粗发光的辉线（特效/炼狱结界辉线.tsx，用户 11-10 定「加粗 并且加一个发光特效」），外观不另给就用它的默认。中心、半径系数（原版 5.89，顶点离中心 = 系数 × 1.647 格）、转到第几秒的样子 */
+  /** 炼狱结界：本片加粗发光的辉线（库/特效/炼狱结界辉线.tsx，用户 11-10 定「加粗 并且加一个发光特效」），外观不另给就用它的默认。中心、半径系数（原版 5.89，顶点离中心 = 系数 × 1.647 格）、转到第几秒的样子 */
   cage?: { 心: V3; radiusFactor: number; sec: number; /** 只在这个方案里改辉线的外观（不给就是辉线的默认） */ appearance?: Partial<CageGlowAppearance> };
   /** 杖头加一团加色的光（封面的修饰，游戏里没有） */
   wandTipGlow?: boolean;

@@ -6,9 +6,9 @@ import { Steve, stevePose } from '@库/角色/史蒂夫.tsx';
 import { RevelationCageWire } from '@库/特效/炼狱结界.tsx';
 import { revelationCageOpacity } from '@库/特效/炼狱结界线.ts';
 import { GirlYaBoLun, hover } from '@库/角色/亚波伦/娘化亚波伦.tsx';
-import { RevelationCageGlow } from '../../特效/炼狱结界辉线.tsx';
-import { RevelationCagePerformance } from '../../特效/炼狱结界演出.tsx';
-import { cagePerformanceStateAt } from '../../特效/炼狱结界演出状态.ts';
+import { RevelationCageGlow } from '@库/特效/炼狱结界辉线.tsx';
+import { RevelationCagePerformance } from '@库/特效/炼狱结界演出.tsx';
+import { cagePerformanceStateAt } from '@库/特效/炼狱结界演出状态.ts';
 import { sideBySideCenters, yaBoLunPos, performanceSettings, aspect, views, type View } from './视图.ts';
 import { CheckCamera, CheckCanvas, CheckGround, CheckLabel, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
 
