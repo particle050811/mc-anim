@@ -1098,6 +1098,23 @@
 ["sourcing"."artifacts"]
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
 
+# 世界斩以后「过很久」那一镜里一闪而过的三种下界生物：僵尸猪灵、岩浆怪、炽足兽（作品/酒狐不放水/场/1-教堂前/劈开/过客.tsx）。LayerDefinitions 里 ZOMBIFIED_PIGLIN 是 PiglinModel.createMesh（膨胀 0）配 64×64：先调 PlayerModel.createMesh 再换掉头和身子，导出工具不认跨类调用，所以这里只导玩家那份，头照 PiglinModel.addHead 写在 过客.tsx。
+[["sourcing"]]
+"displayName" = "下界过客"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1", "client-1.20.1-srg"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1"
+"license" = "Mojang EULA"
+"steps" = [
+  ["导出实体模型", "{jar:client-1.20.1-srg,client-1.20.1}", "下界过客.模型.json", "僵尸猪灵身子=net.minecraft.client.model.PlayerModel:m_170825_(0,false)@64x64", "岩浆怪=net.minecraft.client.model.LavaSlimeModel:m_170704_", "炽足兽=net.minecraft.client.model.StriderModel:m_171012_", "--贴图", "僵尸猪灵=assets/minecraft/textures/entity/piglin/zombified_piglin.png", "岩浆怪=assets/minecraft/textures/entity/slime/magmacube.png", "炽足兽=assets/minecraft/textures/entity/strider/strider.png"],
+]
+["sourcing"."artifacts"]
+"模型/生物/下界过客" = "下界过客.模型.json"
+"贴图/生物/下界过客/僵尸猪灵" = "下界过客.模型.僵尸猪灵.png"
+"贴图/生物/下界过客/岩浆怪" = "下界过客.模型.岩浆怪.png"
+"贴图/生物/下界过客/炽足兽" = "下界过客.模型.炽足兽.png"
+
 [["sourcing"]]
 "displayName" = "AE终端界面"
 "work" = "酒狐不放水"

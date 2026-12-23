@@ -20,6 +20,9 @@
 {"id":"贴图/特效/无尽星空/cosmic_8","lib":"store","sha256":"856dc24cefc6e5846a623df93cb834aaeb044d2dba5dd79e62f85003a3d6b0a3","size":3003,"suffix":".png"}
 {"id":"贴图/特效/无尽星空/cosmic_9","lib":"store","sha256":"edd5af826d848f30bbbeb1dbf012842b3c6887b4301ac86cc04a7065ed3f302a","size":3357,"suffix":".png"}
 {"id":"贴图/特效/聚变堆芯","lib":"store","sha256":"4454d05fccd4cf6aa765efe4bcda48c22dfb8de94cdc977029f70b089514d7d4","size":366,"suffix":".png"}
+{"id":"贴图/生物/下界过客/僵尸猪灵","lib":"store","sha256":"04e811b83e80f2f7b3b420aaea6b5a8f32f10e88ea8f578806cd3c4f58470532","size":2935,"suffix":".png"}
+{"id":"贴图/生物/下界过客/岩浆怪","lib":"store","sha256":"08cda24dcf8b906d3435d5c7df2844233774be5182d9621aa0622a2f01928ae0","size":1571,"suffix":".png"}
+{"id":"贴图/生物/下界过客/炽足兽","lib":"store","sha256":"2d5deb79e63f97b6bc18df566013422e736d4251d5916868e429ba37b9a829a7","size":2361,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craft_amt","lib":"store","sha256":"ff43031e2b247d49f248cfe3256a2cad98c28da21b3f1ffdf97508344a679a40","size":1408,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craftingcpu","lib":"store","sha256":"f710610e4000161c4305b737e9b93d66a2b6f6a31c0a4e63c590b152ad7c2924","size":1036,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craftingreport","lib":"store","sha256":"b1607c5382841a32d77416b51f35ade4a3dd906ef572c4cf8babb482a6bbe758","size":1117,"suffix":".png"}
