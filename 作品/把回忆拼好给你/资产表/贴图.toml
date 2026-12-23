@@ -205,14 +205,6 @@ id = "贴图/物品/床/红"
 "note" = "client jar 的 entity/bed/red.png（64×64），原版红床；第 12 句卧室里你那张床"
 
 [["asset"]]
-id = "贴图/物品/女仆床"
-"category" = "贴图"
-"source" = "提取:卧室床@56b71336d2b4+e2e940fe7ca0+8c341567e57a"
-"license" = "CC-BY-NC-SA-4.0"
-"visibility" = "提取"
-"note" = "车万女仆 1.5.3 的 textures/bedrock/block/maid_bed/pink.png（128×128），粉色女仆床；第 12 句卧室里她那张床"
-
-[["asset"]]
 id = "贴图/环境/雨"
 "category" = "贴图"
 "source" = "提取:雷雨破云原版贴图@56b71336d2b4"

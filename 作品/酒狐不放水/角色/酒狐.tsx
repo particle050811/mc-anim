@@ -16,7 +16,8 @@ import { InfinityBlade, infinityBlade } from '../物品/无尽拔刀剑.tsx';
 import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, foxHandBone, type BladeAim, type FoxHand, type FoxStance } from '../物品/双刀/握刀.tsx';
 import type { Aim, FoxPose, Leg } from './酒狐姿势.ts';
 
-const model = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
+/** 九胡的模型带贴图，跳舞那段直接按骨骼摆也用它 */
+export const foxModelData = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
 /** 髋离脚底多高（格）：两腿骨骼的 pivot */
 const hipHeight = 18.9 * JIUHU.scale;
 /** 大腿、小腿各占一半：腿这么弯着，髋离脚底多高 */
@@ -99,7 +100,7 @@ export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold =
   return (
     <group position={[stance.loc[0]!, stance.loc[1]!, stance.loc[2]!]} rotation={[0, 0, rad(yaw)]}>
       <group rotation={[rad(pose.pitch), 0, 0]}>
-        <BedrockModelView model={model} scale={JIUHU.scale} pose={bones} attach={{ ...waist, ...inHand, ...attach }} />
+        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={bones} attach={{ ...waist, ...inHand, ...attach }} />
       </group>
     </group>
   );

@@ -22,7 +22,7 @@ import { beatGrid } from '../../配乐/网格.ts';
 import { palette } from '../../色板.ts';
 import * as params from '../../场/2-卧室/参数.ts';
 import { sitBedEdgeSkeleton, smoothSkeleton } from '../../场/2-卧室/姿势.ts';
-import { bedSurfaceHeight } from '../../物品/床尺寸.ts';
+import { bedSurfaceHeight } from '@库/物品/床尺寸.ts';
 import { mixColor } from '../../现实/像素图.ts';
 import { lerp, clamp01 } from '@engine/core/数学.ts';
 

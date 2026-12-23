@@ -94,3 +94,19 @@ export const bladeSpark = (root: V3, tip: V3, t: number, color: Rgb, strength: n
   }
   return out;
 };
+/** 抓住刀那一下：彩光一圈圈贴着地扫出去（唱到「彩虹」） */
+export const rainbow = (t: number): GlowItem[] => {
+  const age = t - b(30, 0);
+  if (age < 0 || age > 1) return [];
+  const out: GlowItem[] = [], n = 72;
+  for (let ring = 0; ring < 3; ring++) {
+    const a = age - ring * 0.09, r = 0.6 + 30 * a * (1 - 0.32 * a), k = clamp01(1 - a / 0.85);
+    if (a <= 0 || k <= 0) continue;
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2], hue = (i / n + age * 0.7 + ring * 0.2) % 1, c = (d: number) => clamp01(Math.abs(((hue + d) % 1) * 6 - 3) - 1);
+      const h = groundY + 0.25 + ring * 0.7;
+      out.push({ a: [slashSpot[0] + Math.cos(p) * r, slashSpot[1] + Math.sin(p) * r, h], b: [slashSpot[0] + Math.cos(q) * r, slashSpot[1] + Math.sin(q) * r, h], w: 0.05 + 0.02 * r * k, color: [c(0), c(2 / 3), c(1 / 3)], alpha: 0.75 * k ** 1.4, hot: 0.25 });
+    }
+  }
+  return out;
+};

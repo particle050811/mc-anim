@@ -10,7 +10,7 @@ import * as params from './场/2-卧室/参数.ts';
 import { sitBedEdgeSkeleton, smoothHandPose } from './场/2-卧室/姿势.ts';
 import { lightSpot, bedroomLitSurfaces, bedroomOpenings } from './场/2-卧室/光斑.ts';
 import { mainCutOriginalGain } from './配乐/正片.ts';
-import { bedSurfaceHeight } from './物品/床尺寸.ts';
+import { bedSurfaceHeight } from '@库/物品/床尺寸.ts';
 import { lyricLayoutTable, lyricBox } from './界面/歌词排版表.ts';
 import { mainCutLyricLine } from './界面/符文歌词数据.ts';
 import { charStates, runeLyricDefault } from './界面/符文排版.ts';

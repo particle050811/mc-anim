@@ -795,7 +795,7 @@
 
 # 把回忆拼好给你 第 12 句卧室的两张床（作品 物品/床.tsx、物品/女仆床.tsx）。原版床是方块实体：BedRenderer.createHeadLayer（m_173550_）、createFootLayer（m_173551_），
 # 各一块 16×16×6 的床身加两条 3×3×3 的腿，贴图 entity/bed/red.png（64×64，史蒂夫默认睡的红床）。
-# 女仆床是车万女仆的方块实体，基岩模型 models/bedrock/block/maid_bed/pink.json（TileEntityMaidBed 默认 PINK）。只有本作品用，产物登记在作品资产表：
+# 女仆床是车万女仆的方块实体，基岩模型 models/bedrock/block/maid_bed/pink.json（TileEntityMaidBed 默认 PINK）。女仆床《酒狐不放水》也用，产物登记在共用表；红床只有本作品用，登记在作品资产表：
 #   anim --work 把回忆拼好给你 extract 卧室床
 [["sourcing"]]
 "displayName" = "卧室床"

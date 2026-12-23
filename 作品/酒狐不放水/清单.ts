@@ -14,9 +14,11 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '2-双刀', 章: 2 },
   { key: '3-看穿', 章: 3 },
   { key: '4-下单', 章: 4 },
+  { key: '4-产线', 章: 4 },
   { key: '4-接料', 章: 4 },
   { key: '5-拼刀', 章: 5 },
   { key: '6-世界斩', 章: 6 },
+  { key: '7-结算', 章: 7 },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);

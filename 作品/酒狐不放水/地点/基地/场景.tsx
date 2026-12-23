@@ -2,24 +2,27 @@
 // 灯照段里的 <环境>；屋里的方块光亮度、自发光、最低天光用 light 给，不同镜头不一样。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { buildBase } from './基地.ts';
+import { buildBase, type Base } from './基地.ts';
 import { BaseWater } from './湖面.tsx';
 import { FusionCore } from './聚变芯.tsx';
 import { buildHills, hillMaterial } from './远山.ts';
 import { baseLight, baseMaterial, cutoutDepth } from './材质.ts';
 import { buildMeshes, type BaseMeshes } from './网格.ts';
 
+let base: Base | undefined;
+/** 搭好的基地（方块和线路），每页只搭一次 */
+export const baseData = () => (base ??= buildBase());
 const built = new Map<number, BaseMeshes>();
 export const baseMeshes = (cut = Infinity) => {
   let m = built.get(cut);
-  if (!m) built.set(cut, (m = buildMeshes(buildBase(), cut)));
+  if (!m) built.set(cut, (m = buildMeshes(baseData(), cut)));
   return m;
 };
 let hills: THREE.Mesh | null = null;
 const farHills = () => (hills ??= new THREE.Mesh(buildHills(), hillMaterial()));
 
 export type BaseLight = { /** 方块光 */ block?: number; /** 灯笼、屏幕这类满亮的面 */ glow?: number; /** 照不到天的地方最少留多少环境光 */ floor?: number };
-export const BaseScene: React.FC<{ sec?: number; light?: BaseLight; /** 湖面照倒影，看不见湖的镜头关掉 */ mirror?: boolean; /** 画网格外的远山 */ far?: boolean; /** 高过这一层的方块不画：掀开屋顶看里面 */ cut?: number }> = ({ sec = 0, light = {}, mirror = true, far = true, cut = Infinity }) => {
+export const BaseScene: React.FC<{ sec?: number; light?: BaseLight; /** 湖面照倒影，看不见湖的镜头关掉 */ mirror?: boolean; /** 画网格外的远山 */ far?: boolean; /** 高过这一层的方块不画：掀开屋顶看里面 */ cut?: number; /** 聚变堆开到几成 */ fusion?: number }> = ({ sec = 0, light = {}, mirror = true, far = true, cut = Infinity, fusion = 1 }) => {
   const meshes = useMemo(() => baseMeshes(cut), [cut]);
   const solids = useMemo(
     () =>
@@ -42,7 +45,7 @@ export const BaseScene: React.FC<{ sec?: number; light?: BaseLight; /** 湖面�
       {solids.map((m) => (
         <primitive key={m.name} object={m} />
       ))}
-      <FusionCore sec={sec} />
+      <FusionCore sec={sec} power={fusion} />
       {far && <primitive object={farHills()} />}
       <BaseWater meshes={meshes} sec={sec} mirror={mirror} />
     </>

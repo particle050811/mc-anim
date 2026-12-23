@@ -40,9 +40,9 @@ import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
 import { actionSec, bladeColor, foxGear, foxStateAt, trails } from './动作.ts';
 import { casts, spellSec } from './出手表.ts';
 import { girlAt, wandTipAt } from './演出.ts';
-import { arts, bladeSpark, blue, bursts, impacts, meteorBursts, purple, shocks, slashLines, whirl } from './特效表.ts';
+import { arts, bladeSpark, blue, bursts, impacts, meteorBursts, purple, rainbow, shocks, slashLines, whirl } from './特效表.ts';
 import { ForgedBlade, Catalysts, catalystCount, forgeGlows, mergedFor } from './拼刀.tsx';
-import { CatalystSlot, CraftingTerminal } from './终端.tsx';
+import { CatalystSlot, CraftingTerminal, HandTerminal } from './终端.tsx';
 import { Shaft } from './竖井.tsx';
 import { aspect, shotAt } from './镜头.ts';
 import { apollyonAt, b, blows, foxAt, healthAt, slashSpot, vanishSec } from './走位.ts';
@@ -60,6 +60,7 @@ const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) =
 };
 
 // ── 人 ──
+const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2));
   const fast = t < b(16);
@@ -69,7 +70,7 @@ const Fox: React.FC<{ t: number }> = ({ t }) => {
         <Afterimage sec={t} position={(x) => foxAt(actionSec(x))} minSpeed={24} fullSpeed={46} opacity={0.34} tint={t > b(9) ? '#7fe8ff' : '#d9b8ff'} tintMix={0.6}
           render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} />; }} />
       )}
-      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} tail={t * 1.4} runes={[t < b(33) ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - b(33)) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
+      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} attach={t >= b(20, 0.2) && t < b(21, 3) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < b(33) ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - b(33)) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
       {trails.map((tr, i) => {
         const weapon = tr.color === bladeColor.infinity ? 'infinity' : 'dual';
         return t < tr.from - 0.02 || t > tr.to + 0.3 ? null : <ColorTrail key={i} sec={t} from={tr.from} to={tr.to} color={tr.color} visibleSec={0.12} bladeAt={(x) => { const g = foxStateAt(actionSec(x)); return foxBladeAt(g.loc, g.yaw, g.pose, tr.hand, weapon) as { root: V3; tip: V3 }; }} />;
@@ -141,7 +142,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])), ...sword.lights,
     ...(t >= b(26) && t < b(30, 2) ? [{ at: [slashSpot[0] + 1.6, slashSpot[1] - 0.4, groundY + 2] as V3, color: '#c9a4ff', intensity: 9 + 40 * Math.exp(-Math.abs(t - b(30)) * 6), distance: 14 }] : []),
-    ...(t >= b(9, 1) && t < b(10) ? [{ at: [s.loc[0], s.loc[1], s.loc[2] + 1.4] as V3, color: '#5cffd8', intensity: 8 * Math.min(1, (t - b(9, 1)) * 6), distance: 12 }] : []),
+    ...(t >= b(9, 1) && t < b(10) ? [{ at: [s.loc[0], s.loc[1], groundY + 0.3] as V3, color: '#5cffd8', intensity: 7 * Math.min(1, (t - b(9, 1)) * 6), distance: 12 }] : []),
     ...(t >= b(32) && t < slashAt ? [{ at: [slashSpot[0] + 1.5, slashSpot[1] + 0.9, groundY + 1.1] as V3, color: '#cdbcff', intensity: 9, distance: 7 }] : []),
   ];
   // 结界的红光照着她：她一身黑，站在暗的基岩和树干前面不打光就认不出人
@@ -180,7 +181,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           {slash >= 0 && <WorldSlash sec={slash} cover={coverAt(t)} clock={cosmicClock(t)} />}
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={[...bursts, ...meteorBursts]} sec={t} cam={rig} /></ParticleNearFade.Provider>
-          <GlowQuads items={[...slashLines(t), ...whirl(t), ...spark, ...forgeGlows(t)]} />
+          <GlowQuads items={[...slashLines(t), ...whirl(t), ...spark, ...forgeGlows(t), ...rainbow(t)]} />
           <FxLightPool lights={lights} />
         </group>
       </ThreeCanvas>

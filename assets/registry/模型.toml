@@ -466,3 +466,11 @@ id = "模型/法术/goety/VolcanoModel"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/模型/法术/goety/VolcanoModel.json）"
+
+[["asset"]]
+id = "模型/物品/女仆床"
+"category" = "模型"
+"source" = "提取:卧室床@56b71336d2b4+e2e940fe7ca0+8c341567e57a"
+"license" = "CC-BY-NC-SA-4.0"
+"visibility" = "提取"
+"note" = "车万女仆 1.5.3 的 models/bedrock/block/maid_bed/pink.json（女仆床默认粉色）：床架、床头板、被子、枕头和蝴蝶结，贴图 128×128；第 12 句卧室里她那张床"

@@ -3,7 +3,7 @@
 import { legacyFrameSec } from '../../分镜/时间.ts';
 import type { SideFraming } from '../../地点/侧剖面.tsx';
 import { bedroom } from './小木屋卧室布局.ts';
-import { bedSurfaceHeight } from '../../物品/床尺寸.ts';
+import { bedSurfaceHeight } from '@库/物品/床尺寸.ts';
 
 /** 一格在成片（2560×1440）上几个像素 */
 export const cellPx = (N: number) => 16 * N;

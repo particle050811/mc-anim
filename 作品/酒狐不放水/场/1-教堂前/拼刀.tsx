@@ -4,46 +4,18 @@ import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
-import { png } from '@engine/model/贴图.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import catalystPng from 'asset:贴图/物品/无尽/infinity_catalyst';
 import ingotPng from 'asset:贴图/物品/无尽/infinity_ingot';
 import { groundY } from '../../地点/教堂外/战场.ts';
 import { InfinityBlade, infinityBlade } from '../../物品/无尽拔刀剑.tsx';
+import { ItemCard } from '../../物品/物品片.tsx';
 import { foxBladeScale } from '../../物品/双刀/握刀.tsx';
 import { b, foxAt } from './走位.ts';
 import { forge } from './镜头.ts';
 
 const frames = 9;
-/** 会动的物品贴图一帧一张材质 */
-const spriteMaterials = new Map<string, THREE.MeshBasicMaterial[]>();
-const spriteMaterial = (file: string, frame: number) => {
-  let list = spriteMaterials.get(file);
-  if (!list) {
-    const image = png(file), size = image.w;
-    list = Array.from({ length: image.h / size }, (_, i) => {
-      const px = new Uint8Array(size * size * 4);
-      for (let y = 0; y < size; y++) px.set(image.px.subarray((i * size + y) * size * 4, (i * size + y + 1) * size * 4), (size - 1 - y) * size * 4);
-      const map = new THREE.DataTexture(px, size, size, THREE.RGBAFormat);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.magFilter = map.minFilter = THREE.NearestFilter;
-      map.needsUpdate = true;
-      return new THREE.MeshBasicMaterial({ map, alphaTest: 0.1, side: THREE.DoubleSide, toneMapped: false });
-    });
-    spriteMaterials.set(file, list);
-  }
-  return list[Math.floor(frame) % list.length]!;
-};
-/** 掉落物那样立着慢转的物品片 */
-const ItemCard: React.FC<{ file: string; at: V3; turn: number; size: number; frame: number }> = ({ file, at, turn, size, frame }) => (
-  <group position={at} rotation={[0, 0, turn]} scale={size}>
-    {[-0.03, -0.015, 0, 0.015, 0.03].map((d) => (
-      <mesh key={d} position={[0, d, 0]} rotation={[Math.PI / 2, 0, 0]} material={spriteMaterial(file, frame)}><planeGeometry args={[1, 1]} /></mesh>
-    ))}
-  </group>
-);
-
 const count = 44;
 const bornAt = (i: number) => b(24, 0.15) + ((b(25, 2.4) - b(24, 0.15)) * i) / (count - 1);
 const mergeAt = b(25, 3);

@@ -8,7 +8,9 @@ import terminalPng from 'asset:贴图/界面/AE终端/terminal';
 import amountPng from 'asset:贴图/界面/AE终端/craft_amt';
 import reportPng from 'asset:贴图/界面/AE终端/craftingreport';
 import catalystPng from 'asset:贴图/物品/无尽/infinity_catalyst';
+import handheldPng from 'asset:贴图/界面/AE终端/wireless_crafting_terminal';
 import ingotPng from 'asset:贴图/物品/无尽/infinity_ingot';
+import { ItemPlate } from '../../物品/物品片.tsx';
 import { b } from './走位.ts';
 
 const textColor = '#413f54';
@@ -104,3 +106,6 @@ export const CatalystSlot: React.FC<{ t: number; width: number; height: number; 
     </div>
   );
 };
+
+/** 左手举着的无线终端：物品贴图立在手心，屏幕朝着她的脸。单位是模型像素 */
+export const HandTerminal: React.FC = () => <group position={[0, -1.5, -3.2]} rotation={[-0.5, 0, 0]}><ItemPlate file={handheldPng} size={9} /></group>;
