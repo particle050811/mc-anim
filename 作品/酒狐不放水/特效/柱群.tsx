@@ -115,7 +115,7 @@ const sparks = (p: Pillar, sec: number): GlowItem[] => {
   return out;
 };
 
-export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number }> = ({ items, sec, to, link = 1 }) => {
+export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number; /** 世界劈成两半以后，躺在那一点的碎块跟着哪半边走；不给就都不动 */ carry?: (at: V3) => THREE.Matrix4 | null }> = ({ items, sec, to, link = 1, carry }) => {
   const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
   // 挨过刀的排前面：裂纹那一遍只画到它们为止
   const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
@@ -136,7 +136,8 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
   const a = new THREE.Vector3(), normal = new THREE.Matrix3();
   for (const p of live) {
     chunks.forEach((c, i) => {
-      const m = pose(p, c, i, sec);
+      const m = pose(p, c, i, sec), away = carry?.(a.set((c.lo[0] + c.hi[0]) / 2, (c.lo[1] + c.hi[1]) / 2, (c.lo[2] + c.hi[2]) / 2).multiplyScalar(px).applyMatrix4(m).toArray() as V3);
+      if (away) m.premultiply(away);
       normal.setFromMatrix4(m);
       for (const f of shape[i]!)
         for (const k of [0, 1, 2, 0, 2, 3]) {

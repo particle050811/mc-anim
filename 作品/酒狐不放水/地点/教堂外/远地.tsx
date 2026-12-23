@@ -6,8 +6,10 @@ import { hellSkyGlsl, hellUniforms } from './地狱天.ts';
 import { bounds, groundY, trench } from './战场.ts';
 
 export const farSize = 2400;
-const plates = (cut: boolean) => {
+/** half：世界劈成两半时只画刀口北边或南边的那一半 */
+const plates = (cut: boolean, half?: 'north' | 'south') => {
   const [x0, , z0] = bounds.min, [x1, , z1] = bounds.max, [a, b] = [trench.z - trench.half, trench.z + trench.half];
+  if (half) return (half === 'north' ? [[x0 - farSize, z0 - farSize, x1 + farSize, z0], [x0 - farSize, z0, x0, trench.z], [x1, z0, x1 + farSize, trench.z]] : [[x0 - farSize, z1, x1 + farSize, z1 + farSize], [x0 - farSize, trench.z, x0, z1], [x1, trench.z, x1 + farSize, z1]]) as [number, number, number, number][];
   return [
     [x0 - farSize, z0 - farSize, x1 + farSize, z0],
     [x0 - farSize, z1, x1 + farSize, z1 + farSize],
@@ -15,9 +17,9 @@ const plates = (cut: boolean) => {
     ...(cut ? [[x1, z0, x1 + farSize, a], [x1, b, x1 + farSize, z1]] : [[x1, z0, x1 + farSize, z1]]),
   ] as [number, number, number, number][];
 };
-const geometryOf = (cut: boolean) => {
+const geometryOf = (cut: boolean, half?: 'north' | 'south') => {
   const g = new THREE.BufferGeometry(), y = groundY - 0.02;
-  g.setAttribute('position', new THREE.Float32BufferAttribute(plates(cut).flatMap(([x0, z0, x1, z1]) => [x0, -z1, y, x1, -z1, y, x1, -z0, y, x0, -z1, y, x1, -z0, y, x0, -z0, y]), 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(plates(cut, half).flatMap(([x0, z0, x1, z1]) => [x0, -z1, y, x1, -z1, y, x1, -z0, y, x0, -z1, y, x1, -z0, y, x0, -z0, y]), 3));
   return g;
 };
 
@@ -65,8 +67,8 @@ void main() {
   gl_FragColor = vec4( mix( c, hellHaze( normalize( vec3( ray.xy, 0.0 ) ) ) * vec3( 0.62, 0.50, 0.50 ), fog ), 1.0 );
 }`;
 
-export const FarPlain: React.FC<{ cut: boolean }> = ({ cut }) => {
-  const geometry = useMemo(() => geometryOf(cut), [cut]);
+export const FarPlain: React.FC<{ cut?: boolean; half?: 'north' | 'south' }> = ({ cut = false, half }) => {
+  const geometry = useMemo(() => geometryOf(cut, half), [cut, half]);
   const material = useMemo(() => new THREE.ShaderMaterial({ vertexShader, fragmentShader, fog: false, toneMapped: false, uniforms: { ...hellUniforms } }), []);
   return <mesh geometry={geometry} material={material} frustumCulled={false} />;
 };

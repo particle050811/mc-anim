@@ -1,74 +1,174 @@
-// 7 世界斩（第 33～41 小节）：重拍上出刀，整个维度从中间劈成两半往两边漂开，断面全是星空；她被裂口吞进去，生死不知（用户 12-23：不给倒地的镜头）；过很久星空褪掉，露出被劈开的方块。纯数据。
+// 7 世界斩（第 33～41 小节）：重拍上出刀，第 2 帧一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第 2 拍整个维度从中间劈成两半往两边漂，断面全是星空。
+// 之后酒狐收刀、往底下看一眼；过很久，星空一格格褪掉，露出被劈开的方块。裂口不合上。纯数据、纯函数；画面在 世界斩-画面.tsx 和 ../劈开/。
+// 几镜共用一根竖线：出刀时在她身后、穿过亚波伦时在正中、裂开时从它往两边张，镜头都放在刀口那个面上。
+import type { V3 } from '@engine/core/坐标.ts';
 import { easeInOutSine, easeOutCubic, clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
-import { groundQuake, swingWhoosh, wallSmash } from '@库/音效/打击音效.ts';
-import type { HalfPose } from '../../../地点/下界剖面/剖面.tsx';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import { carried, unmoved, type HalfPose } from '../../../地点/下界剖面/姿态.ts';
+import { foxPoses, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { moveTrack } from '../轨.ts';
 import { b, perch, slashSpot, starts, toCut } from './交接.ts';
-import { bladeColor, cam, groundY, key, lift, progress, spline, swing } from './小工具.ts';
+import { bladeColor, breathe, cam, groundY, key, lift, progress, spline } from './小工具.ts';
 import { coiled } from './蓄势.ts';
 import type { Act } from './类型.ts';
 
-const [, py] = perch, sx = slashSpot[0];
+const [px, py] = perch, sx = slashSpot[0];
+// ── 时刻 ──
 /** 出刀的那一刻：重拍 */
 export const slashAt = toCut.t;
-/** 世界裂开的那一下：第二拍 */
+/** 白线从天到地：重拍后第 2 帧，一帧就全在 */
+export const lineAt = slashAt + 0.03;
+/** 世界裂开的那一下：第二拍。在这以前安静，响的都从这里起 */
 export const openAt = b(33, 2);
-/** 她被裂口吞掉 */
-export const swallowed = slashAt + 0.48;
-
-const herAt = moveTrack(lift([{ t: slashAt, p: toCut.her }, { t: starts.end, p: toCut.her }]));
-const foxAt = moveTrack(lift([{ t: slashAt, p: toCut.fox }]));
-const bar = (bars: number, beat: number, pose: PoseName, sec = 0.28, ease?: '线性'): PerformanceBar => ({ start: b(bars, beat), dest: b(bars, beat) + sec, pose, ease });
-
-// ── 维度外面看的大全景 ──
+/** 光从线上漫出来把她盖住；她在光最宽的那一刻没了，光再收回成一条线 */
+const engulf = [b(33, 1) + 0.2, openAt - 0.11] as const;
+export const swallowed = engulf[1];
 /** 镜头在维度外面的那一段：天、灯、地都换成 劈开/大全景.tsx 自己的 */
 export const outsideSpan = [b(34), b(35, 1)] as const;
 export const outsideAt = (t: number) => t >= outsideSpan[0] && t < outsideSpan[1];
-/** 两半绕着东头往外翻，像翻开一本书：西头张得大，两片断面都朝着镜头；上沿再往外倒一点。南边那半往下沉 */
+/** 回到地底，藏着的那根柱子再裂一次：同一刻换个地方给一眼，从合着的样子重新来 */
+export const pillarSpan = [b(35, 1), b(36)] as const;
+export const pillarCut = pillarSpan[0] + 0.3;
+/** 世界是不是裂着（不算维度外那一镜）：场地换成两半的画法 */
+export const splitWorldAt = (t: number) => t >= openAt && !outsideAt(t);
+/** 裂开几秒了；地底那一镜按它自己重来的那一次算 */
+export const openSec = (t: number) => (t >= pillarSpan[0] && t < pillarSpan[1] ? t - pillarCut : t - openAt);
+
+// ── 两半世界 ──
+/** 维度外面看：两半绕着东头往外翻，像翻开一本书：西头张得大，两片断面都朝着镜头；上沿再往外倒一点。南边那半往下沉。镜头停下来以后还在慢慢漂 */
 export const outsidePose = (side: 'north' | 'south', t: number): HalfPose => {
-  const k = progress(t, openAt - 0.25, outsideSpan[1] + 0.9), open = 1 - (1 - k) ** 2.6, s = side === 'north' ? 1 : -1;
+  const k = progress(t, openAt - 0.25, outsideSpan[1] + 0.9), open = 1 - (1 - k) ** 2.6 + 0.045 * Math.max(0, t - outsideSpan[0]), s = side === 'north' ? 1 : -1;
   return { move: [0, s * 17 * open, side === 'north' ? 2.5 * open : -13 * open], roll: -s * 4.5 * open, pitch: side === 'north' ? 1.1 * open : -1.9 * open, yaw: -s * 17.5 * open, pivot: [224, py, -57] };
 };
+/** 站在场地里看：北半边不动，南半边往外漂。身后那一镜越往东张得越大，天边也裂开一大截；以后停在四十多格宽，还在慢慢漂 */
+export const southPose = (t: number): HalfPose => {
+  if (t < openAt) return unmoved;
+  if (t < outsideSpan[1]) {
+    const open = 1 - (1 - progress(t, openAt, openAt + 1.35)) ** 2.3;
+    return { move: [0, -0.35 - 15 * open, -5.5 * open], roll: 7 * open, pitch: 0, yaw: -23 * open, pivot: [-6, py, -57] };
+  }
+  if (t < pillarSpan[1]) {
+    const open = 1 - (1 - progress(t, pillarCut, pillarSpan[1] + 0.5)) ** 1.8;
+    return { move: [0, -0.12 - 6.4 * open, -0.7 * open], roll: 1.6 * open, pitch: 0, yaw: -3 * open, pivot: [px, py, -57] };
+  }
+  const drift = t - pillarSpan[1];
+  return { move: [0, -44 - 0.18 * drift, -7 - 0.05 * drift], roll: 3, pitch: -1, yaw: -5 - 0.04 * drift, pivot: [sx, py, -57] };
+};
+/** 断面上的星空还剩多少（1 盖满、0 褪完） */
+export const coverAt = (t: number) => 1 - smoothstep01(clamp01((t - b(39, 0.4)) / (b(40, 3.2) - b(39, 0.4))));
+/** 星空自己流动的钟；过很久的那一段流得快 */
+export const cosmicClock = (t: number) => t - slashAt + 2.6 * Math.max(0, Math.min(t, b(39)) - b(37));
+/** 过了多久（0～1）：花瓣堆厚、长出新的树和菌子都看它 */
+export const ageAt = (t: number) => clamp01((t - b(37, 0.8)) / (b(39) - 0.1 - b(37, 0.8)));
+/** 过很久那一镜一开头酒狐还站在断口边上，时间一快起来就不在了 */
+export const foxLeft = b(37, 0.9);
+/** 她头后的光环碎在哪、几时开始漂：柱子裂开那一镜从裂口正中往下落，收刀那一镜在她脚底下的深处慢慢转 */
+export const haloAt = (t: number): { at: V3; age: number } | null => {
+  if (t >= pillarCut + 0.12 && t < pillarSpan[1]) { const age = t - pillarCut - 0.12; return { at: [px - 1.6, py + southPose(t).move[1] * 0.5, -2.6 - 2.3 * age], age: 0.5 + age }; }
+  if (t >= b(36) && t < b(37)) { const age = t - b(36); return { at: [sx + 2.7, py - 3.1, groundY - 1.3 - 0.35 * age], age: 3 + age }; }
+  return null;
+};
+
+// ── 白线 ──
+/** 白线这一刻多亮；引着看的亮头沿线跑到哪（0 天上、1 地面） */
+export const lineGlow = (t: number) => (t < lineAt || t >= openAt + 0.5 ? 0 : t < openAt ? 0.78 + 0.5 * Math.exp(-(t - lineAt) * 14) + 0.06 * Math.sin(t * 61) : Math.exp(-(t - openAt) * 9));
+/** 盖住她的那道光多宽（格，半宽） */
+export const engulfWidth = (t: number) => {
+  if (t < engulf[0] || t >= openAt) return 0;
+  return t < engulf[1] ? 1.75 * progress(t, engulf[0], engulf[1]) ** 1.7 : 1.75 * (1 - progress(t, engulf[1], openAt - 0.02)) ** 1.5;
+};
+
+// ── 酒狐 ──
+/** 一刀撩到头顶：刀竖着指天，正在刀口那个面上，天上的白线像是从刀尖长出来的。腿还是蓄势那个弓步，身子跟着直起来 */
+const skyward: FoxPose = { ...coiled, pitch: -12, lift: 0.05, bend: 4, twist: -26, lean: 0, head: [16, 22, 0], armR: [-172, 0, 6, 4], armL: [50, 6, -8, 44], legR: [92, 76, 10], legL: [-34, 8, 8], aimR: [0.02, 0.1, 0.99, 0, -0.99, 0.1], ears: 0 };
+/** 路上两个样子：刀先平着往前抽出去，再往上撩。不写这两个，刀会从背后绕上去 */
+const drawn: FoxPose = { ...coiled, pitch: -21, bend: 15, twist: 4, head: [36, -6, 0], armR: [-84, 22, 0, 16], aimR: [0.12, 0.97, -0.2, 0, 0.2, 0.97] };
+const rising: FoxPose = { ...coiled, pitch: -16, lift: 0.07, bend: 8, twist: -14, head: [26, 10, 0], armR: [-128, 8, 4, 6], legR: [98, 81, 10], legL: [-32, 8, 8], aimR: [0.06, 0.74, 0.67, 0, -0.67, 0.74] };
+/** 劲往回弹一点，定住 */
+const poised: FoxPose = { ...skyward, bend: 0, twist: -20, armR: [-164, 0, 8, 10], aimR: [0.02, 0.2, 0.98, 0, -0.98, 0.2] };
+/** 站直，刀垂到身侧、刀尖朝外：天在她面前裂开，她不动 */
+const after: FoxPose = { ...foxPoses.stare, bend: 0, twist: -8, head: [8, 6, 0], armR: [-18, 0, 38, 6], armL: [10, 0, -18, 26], legR: [16, 12, 8], legL: [-16, 8, 8], aimR: [0.62, 0.34, -0.7, 0.2, -0.88, -0.4], ears: 0 };
+/** 收完刀往底下看 */
+const peer: FoxPose = { ...foxPoses.stare, pitch: -5, bend: 16, twist: 10, head: [-26, 8, 4], armR: [-10, 0, 14, 16], armL: [40, 12, -6, 70], legR: [12, 12, 8], legL: [-10, 6, 8], ears: 0.35 };
+/** 刀一出去人往北让半步，正好站在断口北沿上 */
+const edgeSpot: V3 = [sx + 0.35, py + 0.62, 0];
+const foxAt = moveTrack(lift([{ t: slashAt, p: toCut.fox }, { t: slashAt + 0.09, p: edgeSpot, ease: 'fling' }, { t: starts.end, p: edgeSpot }]));
+
+const herAt = moveTrack(lift([{ t: slashAt, p: toCut.her }, { t: starts.end, p: toCut.her }]));
+const bar = (bars: number, beat: number, pose: PoseName, sec = 0.28, ease?: '线性'): PerformanceBar => ({ start: b(bars, beat), dest: b(bars, beat) + sec, pose, ease });
+
+// ── 机位 ──
 /** 从裂口里倒退着冲出去，前快后慢，停下来以后还在慢慢往外漂 */
-export const outsideCam = (t: number) => {
+const outsideCam = (t: number) => {
   const k = progress(t, outsideSpan[0], outsideSpan[1] + 0.25), out = 1 - (1 - k) ** 3.1, rise = easeInOutSine(clamp01(k * 1.15));
   return cam([lerp(-64, -330, out), lerp(py, py - 9, rise), lerp(-46, 34, rise)], [lerp(100, 24, out), py - 1.5 * rise, lerp(-57, -50, rise)], lerp(68, 55, out), lerp(-3.5, 0, out));
+};
+/** 酒狐身后：裂口往两边张，镜头跟着往南让一点、往裂口正中转，左右对称着开 */
+const behindCam = (t: number) => {
+  const far = carried([224, py, groundY], southPose(t)), k = progress(t, openAt, outsideSpan[0]);
+  return cam([sx - 5.6 - 1.5 * k, py - 0.55 - 0.5 * k, groundY + 2.1 + 0.5 * k], [224, py + 0.46 * (far[1] - py), groundY + 24 + 14 * k], 56 + 4 * k);
+};
+const pillarCam = (t: number) => {
+  const p = southPose(t), k = progress(t, pillarSpan[0], pillarSpan[1]);
+  return cam([px - 8.2 + 0.7 * easeOutCubic(k), py + p.move[1] * 0.5, -5.8], [px, py + p.move[1] * 0.5, -6.35], 50);
+};
+/** 收刀、往下看：先贴着看她把刀送进鞘，再退到裂口上方往下压，露出她脚下的断口和深处漂着的光环 */
+const edgeCam = (t: number) => {
+  const k = progress(t, b(36), b(37)), out = easeInOutSine(progress(t, b(36, 1.5), b(37) - 0.05)), p = (x: V3, y: V3): V3 => [lerp(x[0], y[0], out), lerp(x[1], y[1], out), lerp(x[2], y[2], out)];
+  return cam(p([sx + 2.35 - 0.15 * k, py - 1.75, groundY + 1.18], [sx + 4.2, py - 4.4, groundY + 3.5]), p([sx + 0.35, py + 0.6, groundY + 1.12], [sx + 0.95, py + 0.05, groundY - 1.1]), lerp(42, 52, out));
+};
+
+const lights = (t: number): FxLight[] => {
+  const out: FxLight[] = [], line = lineGlow(t);
+  // 白线照着人：出刀那一镜在她身后勾边，她那一镜从正面照着脸。衰减 1.75 是 天光.tsx 的 actorDecay：地不吃这几盏，不会有一圈光斑
+  if (line > 0 && t < b(33, 1)) out.push({ at: [sx - 1.5, py - 0.5, groundY + 2.2], color: '#cfe0ff', intensity: 34 * line, distance: 8, decay: 1.75 }, { at: [sx + 2.4, py - 1.9, groundY + 1.7], color: '#e6ecff', intensity: 11 * line, distance: 7, decay: 1.75 }, { at: [sx - 0.4, py, groundY + 0.5], color: '#9fbcff', intensity: 3.5 * line, distance: 6 });
+  if (line > 0 && t >= b(33, 1) && t < openAt) out.push({ at: [toCut.her[0] - 2.3, py - 0.6, groundY + toCut.her[2] + 1.6], color: '#dce8ff', intensity: 17 * line + 60 * engulfWidth(t), distance: 9, decay: 1.75 });
+  // 收刀、往下看：裂口底下的星光从南边托上来
+  if (t >= b(36) && t < b(37, 1)) out.push({ at: [sx + 1.2, py - 2.6, groundY + 0.2], color: '#8fb4ff', intensity: 20, distance: 8 }, { at: [sx + 2.4, py + 1.6, groundY + 2.6], color: '#c8a8ff', intensity: 7, distance: 7 });
+  return out;
 };
 
 export const worldCut: Act = {
   name: '世界斩', from: starts.worldCut, to: starts.end,
   fox: {
     at: foxAt,
-    poses: [key(slashAt, coiled), key(slashAt + 0.07, 'worldEnd', 'snap'), key(b(36, 0), 'worldEnd'), key(b(36, 1), 'noto'), key(b(36, 2.4), 'noto'), key(b(37, 0), 'stare'), key(b(41), 'stare')],
-    faces: [{ t: b(33), face: 'fierce' }, { t: b(36), face: 'calm' }],
-    gear: (t) => ({ hold: t < b(36, 1.4) ? 'R' : 'none', weapon: 'infinity', sheaths: true }),
-    yaw: () => -90,
-    trails: [{ ...swing(slashAt, 'R', bladeColor.infinity), weapon: 'infinity' }],
+    poses: [
+      key(slashAt, coiled), key(slashAt + 0.018, drawn, 'in'), key(slashAt + 0.036, rising, 'linear'), key(slashAt + 0.058, skyward, 'linear'), key(slashAt + 0.14, poised, 'inOut'), key(b(33, 2.2), poised), key(b(33, 3.4), after),
+      key(b(35, 2), after), key(b(36, 1), 'noto'), key(b(36, 1.6), 'noto'), key(b(36, 2.6), peer), key(b(37, 0.5), peer), key(b(41), breathe('stare', 1)),
+    ],
+    faces: [{ t: b(33), face: 'fierce' }, { t: slashAt + 0.05, face: 'shout', sec: 0.04 }, { t: slashAt + 0.3, face: 'cold', sec: 0.16 }, { t: b(36), face: 'cold' }, { t: b(36, 2), face: 'puzzled', sec: 0.3 }],
+    gear: (t) => ({ hold: t < b(36, 1.5) ? 'R' : 'none', weapon: 'infinity', sheaths: true }),
+    yaw: (t) => lerp(-90, -128, smoothstep01(progress(t, b(35, 2), b(36)))) - 26 * smoothstep01(progress(t, b(36, 1.8), b(36, 2.6))),
+    // 出刀以后两拍一丝风都没有；世界一裂，风从裂口里灌出来
+    trails: [{ hand: 'R', from: slashAt + 0.012, to: slashAt + 0.062, color: bladeColor.infinity, weapon: 'infinity' }],
   },
-  her: { at: herAt, bars: [bar(33, 0.2, '后仰闪', 0.12, '线性')], gone: [[swallowed, starts.end + 1]] },
+  her: {
+    at: herAt, bars: [bar(33, 1, '开盘', 0.05)], moves: [{ t: b(33, 1) + 0.05, pose: 'free' }, { t: b(33, 1) + 0.13, pose: 'reel', ease: 'snap' }],
+    faces: [{ t: slashAt, face: 'calm' }, { t: b(33, 1) + 0.03, face: 'shock', sec: 0.06 }], gone: [[swallowed, starts.end + 1]],
+  },
   shots: [
-    { name: '7-01', from: b(33) - 0.02, cam: (t) => { const k = easeOutCubic(progress(t, b(33), b(34))); return cam([sx - 5.2 - 2.8 * k, py - 2.6, groundY + 1.4 + 1.6 * k], [sx + 30, py, groundY + 9 - 2 * k], 70); } },
+    { name: '7-01', from: b(33) - 0.02, cam: (t) => { const k = easeOutCubic(progress(t, b(33), b(33, 1))); return cam([sx + 3.0 + 0.3 * k, py - 1.0 - 0.1 * k, groundY + 0.82 + 0.06 * k], [sx + 0.2, py + 0.3, groundY + 1.68 + 0.1 * k], 50); } },
+    { name: '7-02', from: b(33, 1), cam: (t) => { const k = progress(t, b(33, 1), openAt); return cam([toCut.her[0] - 4.2 + 0.45 * k, py, groundY + toCut.her[2] + 1.52], [toCut.her[0], py, groundY + toCut.her[2] + 1.86], 35); } },
+    { name: '7-03', from: openAt, cam: behindCam },
     { name: '7-04', from: outsideSpan[0], cam: outsideCam },
-    { name: '7-05', from: outsideSpan[1], cam: spline([
-      [outsideSpan[1], cam([41, py - 0.8, 15], [54, py + 0.3, -3], 64)], [b(35, 2), cam([44.5, py - 0.4, 1.5], [53, py + 0.4, -6.4], 58)], [b(36), cam([46.8, py - 0.2, -3.6], [52.6, py + 0.6, -6.6], 50)],
-    ]) },
-    { name: '7-06', from: b(36), cam: (t) => { const k = progress(t, b(36), b(37)); return cam([sx + 2.7 - 0.3 * k, py - 1.9, groundY + 1.05], [sx, py + 0.1, groundY + 1.12], 50); } },
-    { name: '7-07', from: b(37), cam: (t) => { const k = progress(t, b(37), b(39)); return cam([sx - 6.7 + 0.8 * k, py - 14.5 + 0.6 * k, groundY + 8.6], [sx + 18, py + 2.4, -2.4], 54); } },
-    { name: '7-08', from: b(39), cam: (t) => { const k = progress(t, b(39), b(41)); return cam([42.6 + 0.9 * k, py - 3.3, 4.8 - 0.4 * k], [53.6, py + 2.2, -4.4], 64); } },
+    { name: '7-05', from: pillarSpan[0], cam: pillarCam },
+    { name: '7-06', from: b(36), cam: edgeCam },
+    { name: '7-07', from: b(37), cam: () => cam([30.6, py + 3.5, groundY + 2.5], [47, py - 21, -3], 60) },
+    { name: '7-08', from: b(39), cam: spline([[b(39), cam([107, py - 31, 13], [36, py - 1, -32], 62)], [b(40), cam([99, py - 28, 9], [40, py - 1, -27], 60)], [b(41) + 0.1, cam([82, py - 21, 1], [46, py - 1, -18], 56)]]) },
   ],
-  impacts: [{ sec: slashAt + 0.14, strength: 0.045, durationSec: 1.4 }],
-  // 重拍上先劈下去，地裂开的轰跟在后面；酒狐收刀一下
+  wind: (t) => (t < slashAt ? [0, 0, 0] : t < openAt ? [0, 0, 0] : t < b(36) ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
+  // 刀光：一大道立着的弧，从身前底下撩到头顶
+  arts: [{ kind: 'arc', arc: { sec: slashAt + 0.012, center: [sx + 0.45, py - 0.02, groundY + 1.25], from: [0.25, 0, -0.97], normal: [0, -1, 0], sweepDeg: 172, radius: 2.7, band: 0.3, sweepSec: 0.045, color: [0.80, 0.86, 1], intensity: 1.1, sparks: 10, seed: 71 } }],
+  impacts: [{ sec: openAt, strength: 0.07, durationSec: 1.5 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
+  lights,
+  // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开
   sounds: [
-    ...swingWhoosh(slashAt, { heavy: true, gainDb: 0 }), ...wallSmash(slashAt + 0.14, { gainDb: -2 }), ...groundQuake(b(33, 1), { gainDb: -2 }),
-    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: slashAt + 0.05 }, peakDb: -8, name: '劈' }, { asset: '音效/block.glass.break.1', 在: { sec: b(35, 1) }, peakDb: -10, name: '柱子裂', 速率: 0.7 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: b(35, 1) }, peakDb: -10, name: '柱子裂开' },
-    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: b(36, 2.4) }, peakDb: -15, name: '收刀', 速率: 1.6 },
+    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -11, name: '出鞘', 速率: 1.9 },
+    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -5, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.2', 在: { sec: openAt + 0.02 }, peakDb: -8, name: '裂开的低频', 速率: 0.55 },
+    { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, peakDb: -7, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -9, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -11, name: '石头裂2', 速率: 0.45 },
+    { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -12, name: '法术碎', 速率: 0.8 }, { asset: '音效/诡厄巫法/goety.rumble.1', 在: { sec: outsideSpan[0] }, peakDb: -13, name: '世界漂开', 速率: 0.7 },
+    { asset: '音效/block.glass.break.2', 在: { sec: pillarCut }, peakDb: -8, name: '柱子裂', 速率: 0.55 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: pillarCut + 0.02 }, peakDb: -10, name: '柱子裂开' }, { asset: '音效/诡厄巫法/goety.soul_explode.1', 在: { sec: pillarCut + 0.03 }, peakDb: -13, name: '紫线断' },
+    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: b(36, 1.5) }, peakDb: -15, name: '收刀', 速率: 1.6 },
   ],
 };
-
-/** 断面上的星空还剩多少（1 盖满、0 褪完） */
-export const coverAt = (t: number) => 1 - smoothstep01(clamp01((t - b(39, 0)) / (b(40, 2.4) - b(39, 0))));
-/** 星空自己流动的钟 */
-export const cosmicClock = (t: number) => t - slashAt;
-/** 藏在底下的柱子裂开几成 */
-export const splitAt = (t: number) => clamp01((t - b(35, 1)) / 0.7);

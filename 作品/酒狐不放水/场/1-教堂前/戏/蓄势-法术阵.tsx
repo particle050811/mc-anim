@@ -232,10 +232,10 @@ const trailsOf = (spells: readonly WallSpell[], clock: number) => {
   return { ribbons, glows };
 };
 
-/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定 */
-export const SpellWall: React.FC<{ t: number; side?: 1 | -1 }> = ({ t, side }) => {
+/** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定；alive 给了就只画它点头的那些（世界斩劈开以后一发发灭掉） */
+export const SpellWall: React.FC<{ t: number; side?: 1 | -1; alive?: (s: WallSpell) => boolean }> = ({ t, side, alive }) => {
   if (t < b(31)) return null;
-  const clock = wallSec(t), spells = side ? wall.filter((s) => (s.at[1] >= slashSpot[1] ? 1 : -1) === side) : wall, { ribbons, glows } = trailsOf(spells, clock);
+  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock);
   return (
     <>
       {spells.map((s) => (s.kind === 'fly' ? <FlyerSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'stand' ? <StanderSpell key={s.seed} spell={s} clock={clock} /> : <BeamSpell key={s.seed} spell={s} clock={clock} t={t} />))}

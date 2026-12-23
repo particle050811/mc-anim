@@ -46,14 +46,13 @@ import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
 import { actionSec, apollyonAt, apollyonGone, arts, bursts, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
 import { Cage } from './结界.tsx';
-import { b } from './戏/交接.ts';
+import { b, slashSpot } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
-import { cosmicClock, coverAt, outsideAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
+import { foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
@@ -64,6 +63,7 @@ import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画�
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
 import { Outside } from './劈开/大全景.tsx';
+import { southMatrix, SplitWorld } from './劈开/裂开的世界.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
@@ -130,7 +130,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
   const still = spellSec(t);
-  const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
+  const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
   const spark = electric > 0 ? (['R', 'L'] as const).flatMap((h) => { const e = foxBladeAt(s.loc, s.yaw, s.pose, h); return bladeSpark(e.root, e.tip, t, h === 'R' ? purple : blue, electric); }) : [];
@@ -139,11 +139,12 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
     ...sword.lights, ...lightsAt(t),
   ];
   const her = apollyonAt(t);
-  const inChurch = t < b(1), outside = outsideAt(t);
+  // 世界劈开以后，场地、天、柱子都按南北两半画
+  const inChurch = t < b(1), outside = outsideAt(t), torn = splitWorldAt(t), south = torn ? southMatrix(t) : null;
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
-        {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} />}
+        {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
@@ -151,29 +152,23 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
         {outside ? <Outside t={t} church={<PinkChurch hide={doorHide} />} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
+          {buried ? <Underground sec={t} /> : torn ? <SplitWorld t={t} eye={rig.pos} church={<PinkChurch hide={doorHide} />} /> : <><ChurchField /><PinkChurch hide={doorHide} /></>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
           <PetalField sec={still} gusts={stillGusts} />
-          {(underground || slash > 0) && (
-            <group position={[pillar.x, -pillar.z, pillar.y]}>
-              <Monolith sec={t} split={splitAt(t)} />
-              {!buried && <pointLight position={[-1.4, -1.2, 2.2]} color="#a45cff" intensity={40} distance={16} decay={1.6} />}
-            </group>
-          )}
+          {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[her[0], her[1], her[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
-          <Fox t={t} />
+          {t < foxLeft && <Fox t={t} />}
           <Apollyon t={t} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           <Cage t={t} />
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
-          {slash >= 0 && <WorldSlash sec={slash} cover={coverAt(t)} clock={cosmicClock(t)} />}
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={south ? (at) => (at[1] < slashSpot[1] ? south : null) : undefined} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={ribbonsAt(t)} sec={still} />

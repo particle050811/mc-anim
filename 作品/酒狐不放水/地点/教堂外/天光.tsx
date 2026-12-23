@@ -52,7 +52,8 @@ export type FieldLight = {
 const flicker = (t: number) => 1 + 0.035 * Math.sin(t * 5.1) + 0.022 * Math.sin(t * 11.7 + 1.3) + 0.03 * Math.sin(t * 1.9 + 4);
 
 /** sec 场里的秒；air 空气里的东西飘到第几秒（抽空那一小节几乎停住），不给就用 sec */
-export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shadowFar?: number }> = ({ dim = 0, ember = 0.3, star = 0, sec = 0, air = sec, shadowFar = 260 }) => {
+/** dome：世界劈开以后天也裂成两半，由 场/1-教堂前/劈开/天壳.tsx 画，这里只留灯和雾 */
+export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shadowFar?: number; dome?: boolean }> = ({ dim = 0, ember = 0.3, star = 0, sec = 0, air = sec, shadowFar = 260, dome: whole = true }) => {
   const dome = useMemo(
     () => new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, uniforms: { ...hellUniforms }, userData: { rasterDepth: true } }),
     [],
@@ -69,9 +70,9 @@ export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shado
       <DirFogLayer opts={{ sunDir: [...fireFrom], color: mixColor('#5c2014', '#7c2412', hot), strength: 0.75 * (1 - 0.9 * dim) * (1 - star) }} />
       <group rotation={[-Math.PI / 2, 0, 0]}>
         {/* 天最后画：前面挡住的地方不用算 */}
-        <mesh material={dome} frustumCulled={false} renderOrder={90}>
+        {whole && <mesh material={dome} frustumCulled={false} renderOrder={90}>
           <sphereGeometry args={[1, 64, 40]} />
-        </mesh>
+        </mesh>}
         <ShadowMainLight lightDir={[...key.dir] as V3} normalize 色={key.color} strength={key.strength} shadowFar={shadowFar} splitDist={300} />
         <hemisphereLight args={[mixColor('#7a72c8', '#a9bcff', star), mixColor('#8c3a30', '#4a5aa8', star), lerp(0.78, 0.6, hot) * light + 0.55 * star]} position={[0, 0, 1]} />
         <ambientLight color={mixColor('#8a5c8c', '#8fa2e6', star)} intensity={0.24 * light + 0.22 * star} />
