@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, lerp, lerpV, smoothstep } from '@engine/core/数学.ts';
 import { vAdd, vCross, vDot, vLen, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
-import type { Ribbon, RibbonLook } from './流光项.ts';
+import type { Ribbon, RibbonLook, Veil } from './流光项.ts';
 
 /** 各质感在着色器里的号；笔触图横着铺一张多长（格）；默认流速（格/秒）；只给一个宽时沿带子（0 尾、1 头）怎么收 */
 export const looks: Record<RibbonLook, { id: number; tile: number; flow: number; shape: (u: number) => number }> = {
@@ -120,7 +120,7 @@ export const stripBuffers = (vertices: number): StripBuffers => ({
 });
 
 /** 对着那个人：透明度乘几成（挡在前面的淡）、颜色乘几成（绕到后面的暗）、柔光乘几成（正对着他的不加：柔光没有深度，后面的光会盖到脸上） */
-const veiled = (p: V3, eye: V3, { at, radius, keep = 0.25, back = 1 }: NonNullable<Ribbon['veil']>): readonly [alpha: number, shade: number, glow: number] => {
+const veiled = (p: V3, eye: V3, { at, radius, keep = 0.25, back = 1 }: Veil): readonly [alpha: number, shade: number, glow: number] => {
   const to = vSub(at, eye), far = vLen(to), axis = vScale(to, 1 / (far || 1)), v = vSub(p, eye), depth = vDot(v, axis), nearer = (far - depth) / radius;
   const off = depth < 0.05 ? 0 : vLen(vMad(vScale(v, far / depth), axis, -far));
   const over = 1 - smoothstep(0.55, 1.05, off / radius);
@@ -128,12 +128,12 @@ const veiled = (p: V3, eye: V3, { at, radius, keep = 0.25, back = 1 }: NonNullab
 };
 /** 把带子写进顶点数组，远的先写。eye 是镜头在哪（场景坐标）。返回用了几个索引 */
 export const writeStrips = (strips: readonly Strip[], eye: V3, out: StripBuffers): number => {
-  const sorted = strips.map((s, i) => ({ s, i, far: vLen(vSub(s.points[s.points.length >> 1]!, eye)) })).sort((a, b) => b.far - a.far || a.i - b.i);
+  const sorted = strips.map((s, i) => ({ s, i, far: vLen(vSub(s.points[s.points.length >> 1]!, eye)) - (s.ribbon.lift ?? 0) })).sort((a, b) => b.far - a.far || a.i - b.i);
   let v = 0, m = 0;
   for (const { s } of sorted) {
-    const r = s.ribbon, { side, left, right, lean } = unfold(s, eye), seed = fract((r.seed ?? 0) * 0.754877);
+    const r = s.ribbon, veils = r.veil ? [r.veil].flat() as Veil[] : [], { side, left, right, lean } = unfold(s, eye), seed = fract((r.seed ?? 0) * 0.754877);
     s.points.forEach((p, i) => {
-      const wide = s.half[i]! * margin, [clear, shade, halo] = r.veil ? veiled(p, eye, r.veil) : [1, 1, 1];
+      const wide = s.half[i]! * margin, [clear, shade, halo] = veils.reduce(([a, b, c], one) => { const [x, y, z] = veiled(p, eye, one); return [a * x, b * y, c * z]; }, [1, 1, 1]);
       columns.forEach((across, c) => {
         out.position.set(p, 3 * v);
         out.aOff.set(vScale(side[i]!, across < 0 ? -Math.min(wide, left[i]!) : Math.min(wide, right[i]!)), 3 * v);
