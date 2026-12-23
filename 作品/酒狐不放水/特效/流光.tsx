@@ -123,7 +123,8 @@ void main() {
     float warp = texture2D(map, vec2(f.x, f.y * 0.6) + 0.13).b - 0.5;
     float lick = texture2D(map, vec2(f.x + warp * 0.05, f.y + warp * 0.16)).b * 0.55 + texture2D(map, vec2(f.x * 2.0 + 0.4, f.y * 2.2 + warp * 0.25)).b * 0.45;
     heat = pow(e, 0.8) * 0.85 - pow(rr, 1.5) * 0.85 + 0.12 + (lick - 0.5) * 2.1 + n * 0.8;
-    heat *= smoothstep(1.35, 1.0, rr);
+    // 头是圆的，不是平切的一刀
+    heat *= smoothstep(1.35, 1.0, rr) * mix(1.0, 1.0 - smoothstep(0.62, 1.0, rr), smoothstep(0.0, 0.4, cap));
     ink = 0.6 * smoothstep(0.0, 0.2, heat);
     cool = 0.42 * (1.0 - e) + 0.3 * smoothstep(0.45, 1.1, rr) - 0.1;
     glow = bell(rr, 0.8) * e * 0.12;
