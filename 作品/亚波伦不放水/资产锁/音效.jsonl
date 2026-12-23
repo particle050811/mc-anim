@@ -6,7 +6,6 @@
 {"id":"音效/诡厄巫法/goety.apostle_ambient.2","duration":2.5,"lib":"store","loudness":-15.6,"peakDb":-0.7,"sha256":"d828aedca4db21407354aba8877ef5e3c538b5492cd5b10cba41663416ec9e43","size":52611,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_ambient.3","duration":3.495578,"lib":"store","loudness":-21.7,"peakDb":-1.5,"sha256":"f4687fe68ff9599efe6ae94afffd89d814e47c8ce494d626b989d9e85bb68516","size":66975,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_ambient.4","duration":2.991678,"lib":"store","loudness":-15.6,"peakDb":-0.3,"sha256":"73c4d2f4c587bea6f9fbf4666ad129f254768dd240dc0fc9729c920ea1c721fa","size":52792,"suffix":".ogg"}
-{"id":"音效/诡厄巫法/goety.apostle_cast_spell.1","duration":1.691995,"lib":"store","loudness":-11.9,"peakDb":0.1,"sha256":"497795f7a0acf1e28094547b3880491db6d045838cbda4f9cc0155f30aa1aa02","size":25370,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_cast_spell.2","duration":2,"lib":"store","loudness":-10.5,"peakDb":0.2,"sha256":"cb1e9d2badb3ee5c8194f6661c7b81151b317740710c423bb018939dfc07d928","size":32699,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_death","duration":4.5,"lib":"store","loudness":-15.1,"peakDb":0.1,"sha256":"33d0b7798ed16d5c17da49c0afb5e9c90558abb25d00e0d2fdb398706daaab09","size":89855,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_hurt.1","duration":2.05034,"lib":"store","loudness":-16.2,"peakDb":0.1,"sha256":"b87584fe6a0213354b61465375cbde5990232b154a6e3a7c9af1241d5462f050","size":37913,"suffix":".ogg"}
@@ -18,8 +17,6 @@
 {"id":"音效/诡厄巫法/goety.apostle_prepare_summon","duration":3.871746,"lib":"store","loudness":-20,"peakDb":-8.1,"sha256":"cbec4e2c549f68dde9b38c1565ee1df4d83a27957c1c8be3fd04f925a022e16e","size":83865,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_shade","duration":134,"lib":"store","loudness":-25.3,"peakDb":0.2,"sha256":"f23a81867da6fd11e6161113fd6121ff9e27bbf7cc77f0db86e0d9ec9a9791da","size":1094483,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_shoot","duration":0.426553,"lib":"store","loudness":-16.4,"peakDb":-2.5,"sha256":"6fe5ffa4f0efd6969886de97eaf68a8df46a2a6e06c7f812615dbea21712c74c","size":10454,"suffix":".ogg"}
-{"id":"音效/诡厄巫法/goety.apostle_teleport.1","duration":0.915714,"lib":"store","loudness":-21.7,"peakDb":-0.1,"sha256":"22ea617abb6797d10040baaa64bc4d6e7debc7f08840f1f21e55b5b69c555bbb","size":10010,"suffix":".ogg"}
-{"id":"音效/诡厄巫法/goety.apostle_teleport.2","duration":0.523265,"lib":"store","loudness":-13.3,"peakDb":0.5,"sha256":"af6d05f3202d0ae1292b8c12600244a4b1da07ae6f757ab719ed6a8f1bed9244","size":7442,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_theme","duration":161.42,"lib":"store","loudness":-14.3,"peakDb":-2.8,"sha256":"c9d73053eb65415f21ec95ba11c9deaaecfc278541abb2a0525cd052894a2828","size":3827715,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_theme_disc","duration":171.675283,"lib":"store","loudness":-19.4,"peakDb":-4.1,"sha256":"50bf19f9f6223d6d19391dc0953abb4bb721523f14c2531e642e1a754f073b64","size":1927131,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_theme_post","duration":14.592766,"lib":"store","loudness":-10.4,"peakDb":-0.4,"sha256":"8b9d4c782bf2b7d9af3e47d6f97e5a97b68ed58ef4e790ebc6e115d09bf02cc8","size":153131,"suffix":".ogg"}

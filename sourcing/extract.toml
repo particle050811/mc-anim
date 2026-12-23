@@ -795,7 +795,7 @@
 
 # 把回忆拼好给你 第 12 句卧室的两张床（作品 物品/床.tsx、物品/女仆床.tsx）。原版床是方块实体：BedRenderer.createHeadLayer（m_173550_）、createFootLayer（m_173551_），
 # 各一块 16×16×6 的床身加两条 3×3×3 的腿，贴图 entity/bed/red.png（64×64，史蒂夫默认睡的红床）。
-# 女仆床是车万女仆的方块实体，基岩模型 models/bedrock/block/maid_bed/pink.json（TileEntityMaidBed 默认 PINK）。只有本作品用，产物登记在作品资产表：
+# 女仆床是车万女仆的方块实体，基岩模型 models/bedrock/block/maid_bed/pink.json（TileEntityMaidBed 默认 PINK）。女仆床《酒狐不放水》也用，产物登记在共用表；红床只有本作品用，登记在作品资产表：
 #   anim --work 把回忆拼好给你 extract 卧室床
 [["sourcing"]]
 "displayName" = "卧室床"
@@ -1068,6 +1068,63 @@
 ]
 ["sourcing"."artifacts"]
 "贴图/特效/聚变堆芯" = "聚变堆芯.png"
+
+# 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里；
+# AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）和无尽物品那层流动星空用的十张小图（着色器 cosmic.fsh 照抄在 作品/酒狐不放水/特效/星空.ts）。
+[["sourcing"]]
+"displayName" = "无尽拔刀剑"
+"work" = "酒狐不放水"
+"requires" = ["endless_sword"]
+"publicVersion" = "提取"
+"source" = "无尽拔刀剑 Endless Sword 1.20.1-b5"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:endless_sword}", "无尽拔刀剑.模型.json", "assets/endless_sword/model/infinity_sb.obj", "assets/endless_sword/model/infinity_sb.png"],
+]
+["sourcing"."artifacts"]
+"模型/物品/无尽拔刀剑" = "无尽拔刀剑.模型.json"
+"贴图/物品/无尽拔刀剑" = "无尽拔刀剑.模型.png"
+
+[["sourcing"]]
+"displayName" = "黑曜石巨柱"
+"work" = "酒狐不放水"
+"requires" = ["goety"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法 Goety 2.5.60.6"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:goety}", "黑曜石巨柱.贴图", "assets/goety/textures/entity/monolith/obsidian_monolith*.png"],
+]
+["sourcing"."artifacts"]
+"贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
+
+[["sourcing"]]
+"displayName" = "AE终端界面"
+"work" = "酒狐不放水"
+"requires" = ["ae2"]
+"publicVersion" = "提取"
+"source" = "应用能源 2 Applied Energistics 2 15.3.4"
+"license" = "CC-BY-NC-SA-3.0"
+"steps" = [
+  ["导出模型", "{jar:ae2}", "AE终端.贴图", "terminal=assets/ae2/textures/guis/terminal.png", "craft_amt=assets/ae2/textures/guis/craft_amt.png", "craftingreport=assets/ae2/textures/guis/craftingreport.png", "craftingcpu=assets/ae2/textures/guis/craftingcpu.png", "states=assets/ae2/textures/guis/states.png", "wireless_crafting_terminal=assets/ae2/textures/item/wireless_crafting_terminal.png"],
+]
+["sourcing"."artifacts"]
+"贴图/界面/AE终端/*" = "AE终端.贴图/*.png"
+
+[["sourcing"]]
+"displayName" = "无尽催化剂和星空"
+"work" = "酒狐不放水"
+"requires" = ["avaritia"]
+"publicVersion" = "提取"
+"source" = "无尽贪婪 Re:Avaritia 1.4.5"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:avaritia}", "无尽.贴图", "infinity_catalyst=assets/avaritia/textures/item/resource/infinity/infinity_catalyst.png", "infinity_ingot=assets/avaritia/textures/item/resource/infinity/infinity_ingot.png"],
+  ["导出模型", "{jar:avaritia}", "星空.贴图", "assets/avaritia/textures/misc/cosmic/cosmic_*.png"],
+]
+["sourcing"."artifacts"]
+"贴图/物品/无尽/*" = "无尽.贴图/*.png"
+"贴图/特效/无尽星空/*" = "星空.贴图/*.png"
 
 # 粉色教堂地上结构 → 体素方块列表（坐标、状态串），核对-体素教堂 用 方块拼搭 照附加方块表一格一格拼。输入是结构模板（配方「粉色教堂结构」在分支 亚波伦-教堂）
 [["sourcing"]]

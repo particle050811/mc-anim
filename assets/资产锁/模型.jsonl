@@ -25,6 +25,7 @@
 {"id":"模型/物品/动力压路机","lib":"store","sha256":"ba2523a4c0cb40b763de991f5fa5f7cb6ac7a507e8a29ce09d38f98664f5c2dc","size":11837,"suffix":".json"}
 {"id":"模型/物品/动力钻头","lib":"store","sha256":"aea38f3d45b324b147efd09786b253396b28876c99e4d86e7a108eba760fdaea","size":8524,"suffix":".json"}
 {"id":"模型/物品/匠师之杖","lib":"store","sha256":"37c31a8d338cdcb69af9fa58a3ba038a2157254d0b318c3a777fe3a09633579c","size":4433,"suffix":".json"}
+{"id":"模型/物品/女仆床","lib":"store","sha256":"80b985912fbdfe85ea831757ce63722cec20bf26b2982299770f31c73e631c29","size":4254,"suffix":".json"}
 {"id":"模型/物品/扫帚","lib":"store","sha256":"9eb15a0a5ad9a1144af09991084f43bbd5f25bbc29c04a75b195d229a97027a1","size":2490,"suffix":".json"}
 {"id":"模型/物品/望远镜","lib":"store","sha256":"6be014ac017580f187c27b366034e12d8fc621fb5d72281853890caf97ab2502","size":1825,"suffix":".json"}
 {"id":"模型/物品/火把","lib":"store","sha256":"6bd43156ed27c2a8a61000345afb608390fdcd800e360b163421a0baa7bf7074","size":1876,"suffix":".json"}

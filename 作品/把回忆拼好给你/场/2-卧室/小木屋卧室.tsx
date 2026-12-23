@@ -10,7 +10,7 @@
 import type React from 'react';
 import { BlockAssembly, type PlacedBlock } from '@engine/model/方块拼搭.tsx';
 import { Bed } from '../../物品/床.tsx';
-import { MaidBed } from '../../物品/女仆床.tsx';
+import { MaidBed } from '@库/物品/女仆床.tsx';
 import { bedroom, bedroomWalls, gridOrigin } from './小木屋卧室布局.ts';
 import { entranceBrightness } from '../../地点/门口小木屋.tsx';
 

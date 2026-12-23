@@ -282,6 +282,7 @@
 {"id":"贴图/物品/匠师之杖","lib":"store","sha256":"ec0daba9f43a11fa82057ad192587d62e88ea9d7704386a15f1b217825cdda37","size":609,"suffix":".png"}
 {"id":"贴图/物品/喷溅药水/bottle","lib":"store","sha256":"87ddef885d56d06b9268b6a2a445409206a8875e471a35d1864acd6ec4cd13b3","size":196,"suffix":".png"}
 {"id":"贴图/物品/喷溅药水/overlay","lib":"store","sha256":"f6a0ed030392ae52984a8cfc9c8fdf963f4471cc74b46fea5fdf0cf4b4b1b2b6","size":200,"suffix":".png"}
+{"id":"贴图/物品/女仆床","lib":"store","sha256":"c3b3e801c9600b3f77720d59c7e576d85dd5bcc8bc5a23b3c4983f3c2daa4447","size":2307,"suffix":".png"}
 {"id":"贴图/物品/巫妖权杖","lib":"store","sha256":"e9a2533bd5802eb175c1ecaad4ea1244428c06954762748656e354656ed73969","size":284,"suffix":".png"}
 {"id":"贴图/物品/弓/弓","lib":"store","sha256":"fbc4a361cd12697a9b3df1d90f304a57ea270054ee5b130b5ad33388db1c607d","size":252,"suffix":".png"}
 {"id":"贴图/物品/弓/弓拉0","lib":"store","sha256":"35e9e86c7df71234acf839123fd630096cedfa61aa13afdd9fa02de0a2e7c1f2","size":318,"suffix":".png"}

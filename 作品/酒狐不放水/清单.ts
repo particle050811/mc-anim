@@ -8,6 +8,17 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-起步', 章: '核对' },
   { key: '核对-基地', 章: '核对' },
   { key: '核对-双刀', 章: '核对' },
+  { key: '核对-战场', 章: '核对' },
+  { key: '核对-酒狐动作', 章: '核对' },
+  { key: '1-交手', 章: 1 },
+  { key: '2-双刀', 章: 2 },
+  { key: '3-看穿', 章: 3 },
+  { key: '4-下单', 章: 4 },
+  { key: '4-产线', 章: 4 },
+  { key: '4-接料', 章: 4 },
+  { key: '5-拼刀', 章: 5 },
+  { key: '6-世界斩', 章: 6 },
+  { key: '7-结算', 章: 7 },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);

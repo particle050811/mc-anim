@@ -16,3 +16,211 @@ id = "贴图/特效/聚变堆芯"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（聚变堆芯.png）"
+
+[["asset"]]
+id = "贴图/物品/无尽拔刀剑"
+"category" = "贴图"
+"source" = "提取:无尽拔刀剑@29ae9c1dc670"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（无尽拔刀剑.模型.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_chain"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_chain.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_crack_1"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_crack_1.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_crack_2"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_crack_2.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_crack_3.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_glow"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_glow.png）"
+
+[["asset"]]
+id = "贴图/法术/黑曜石巨柱/obsidian_monolith_shield"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/obsidian_monolith_shield.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/craft_amt"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/craft_amt.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/craftingcpu"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/craftingcpu.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/craftingreport"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/craftingreport.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/states"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/states.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/terminal"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/terminal.png）"
+
+[["asset"]]
+id = "贴图/界面/AE终端/wireless_crafting_terminal"
+"category" = "贴图"
+"source" = "提取:AE终端界面@906bfc38d6c9"
+"license" = "CC-BY-NC-SA-3.0"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（AE终端.贴图/wireless_crafting_terminal.png）"
+
+[["asset"]]
+id = "贴图/物品/无尽/infinity_catalyst"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（无尽.贴图/infinity_catalyst.png）"
+
+[["asset"]]
+id = "贴图/物品/无尽/infinity_ingot"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（无尽.贴图/infinity_ingot.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_0"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_0.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_1"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_1.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_2"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_2.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_3"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_3.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_4"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_4.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_5"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_5.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_6"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_6.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_7"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_7.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_8"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_8.png）"
+
+[["asset"]]
+id = "贴图/特效/无尽星空/cosmic_9"
+"category" = "贴图"
+"source" = "提取:无尽催化剂和星空@cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"

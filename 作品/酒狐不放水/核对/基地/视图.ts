@@ -1,8 +1,8 @@
 // 核对-基地 的机位：一秒一个。坐标照游戏（x 东、y 上、z 南），画面里换成场景坐标。白天、傍晚、屋里三种光。
 import type { Vec3 } from '@engine/段/核对段.ts';
+import type { Mood } from '../../地点/基地/光景.tsx';
 
 export const aspect = { width: 1920, height: 1080 } as const;
-export type Mood = 'day' | 'dusk' | 'indoor' | 'plan' | 'night';
 /** 标注：指着哪个点（游戏坐标），字摆在它旁边多远（1920×1080 画面的像素） */
 export type Mark = readonly [text: string, at: Vec3, dx: number, dy: number];
 export type View = { name: string; eye: Vec3; at: Vec3; fov: number; mood: Mood; marks?: readonly Mark[]; /** 高过这一层的方块不画 */ cut?: number };
