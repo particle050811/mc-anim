@@ -30,7 +30,13 @@ export const flashAt = b(30, 0);
 export const panelsOffAt = b(30, 1.5);
 
 // ── 回教堂前 ──
-/** 画面换回教堂前，刀还在同一个地方、同一个角度 */
-export const backAt = b(30, 1.7);
+/** 从刀心荡开一圈彩虹，圈里换成教堂前，刀还在同一个地方、同一个角度；wipeSec 秒荡出画面 */
+export const backAt = b(30, 1.5), wipeSec = 0.13;
+/** 刀往她手里飞 */
+export const flyAt = backAt + 0.04;
 /** 手抓住刀 */
 export const catchAt = b(30, 2);
+/** 顺势一挥，刀正扫过身前 */
+export const swingAt = b(30, 2.5);
+/** 甩出去的彩光冲到亚波伦脚下 */
+export const waveHitsAt = b(30, 3);

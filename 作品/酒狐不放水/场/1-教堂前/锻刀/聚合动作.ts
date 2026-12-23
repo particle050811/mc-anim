@@ -21,14 +21,14 @@ export const axis = new THREE.Vector3(Math.sin(lean), Math.cos(lean), 0), sheath
 export const bladeScale = 4.55 / 26.45, middlePx = 10.8;
 /** 刀面朝镜头，刃口朝右下 */
 const facing = (dir: THREE.Vector3) => { const x = new THREE.Vector3(0, 0, -1), y = new THREE.Vector3().crossVectors(dir, x); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, dir)); };
-export const bladeFacing = facing(axis);
+const bladeFacing = facing(axis);
 /** 鞘在模型里和刀差十四度（鞘口到鞘尾是下面这个方向），先扳正再指向左上 */
-export const sheathFacing = facing(sheathAxis).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-0.099, -0.243, 0.965).normalize(), new THREE.Vector3(0, 0, 1)));
+const sheathFacing = facing(sheathAxis).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(-0.099, -0.243, 0.965).normalize(), new THREE.Vector3(0, 0, 1)));
 /** 鞘的正中（模型像素），摆在两条轴的交点上 */
-export const sheathMiddle = new THREE.Vector3(0.46, 0.46, 10.7);
+const sheathMiddle = new THREE.Vector3(0.46, 0.46, 10.7);
 /** 刀（鞘）轴上第几像素的那一点，back 往后退多少 */
 export const along = (dir: THREE.Vector3, px: number, back = 0): V3 => { const p = dir.clone().multiplyScalar((px - middlePx) * bladeScale); return [p.x, p.y, p.z - back]; };
-export const sheathBack = 0.34;
+const sheathBack = 0.34;
 /** 闪开以前刀是由部件一件件接起来的，九件均匀排在轴上，头尾相接，比真刀长一点；闪开那一下换成真刀 */
 const chain = (4.55 * 1.14) / 9;
 /** 第几件排在哪：刀九件从柄头到刀尖；鞘八件从鞘口到鞘尾，和刀交叉的那格空着，下绪挂在鞘口旁边 */
@@ -82,7 +82,7 @@ const path: readonly Key[] = [
   [flashAt, 0, 0, 7.15, 36],
   [b(30, 2), 0, 0, 6.9, 36],
 ];
-/** 成刀以后那台相机的视角和离刀多远，回教堂前接刀照它算 */
+/** 成刀以后那台相机的视角，回教堂前头一镜照它 */
 export const heroFov = 36;
 export const viewAt = (t: number) => {
   let i = 0;
@@ -95,5 +95,10 @@ export const viewAt = (t: number) => {
   const around = rad(value(1)), up = rad(value(2)), d = value(3), e = onDisc(Math.cos(up) * d, Math.PI / 2 - around, Math.sin(up) * d);
   return { eye: [e[0] + shake * Math.sin(t * 97), e[1] + shake * Math.sin(t * 113 + 1), e[2]] as V3, fov: value(4) };
 };
-/** 成刀绕自己的轴转过来一点，光从刀根滑到刀尖 */
-export const heroRoll = (t: number) => lerp(0.5, 0, easeOutCubic((t - flashAt) / 0.6));
+const upright = new THREE.Vector3(0, 0, 1), place = (at: V3, turn: THREE.Quaternion) => new THREE.Matrix4().compose(new THREE.Vector3(...at), turn, new THREE.Vector3(bladeScale, bladeScale, bladeScale));
+/** 成刀摆在哪（模型 → 舞台）：绕自己的轴转过来一点，光从刀根滑到刀尖。回教堂前那一下也从这里接 */
+export const heroBlade = (t: number) => place(along(axis, 0), bladeFacing.clone().multiply(new THREE.Quaternion().setFromAxisAngle(upright, lerp(0.5, 0, easeOutCubic((t - flashAt) / 0.6)))));
+/** 刀上那几圈符文转到几弧度 */
+export const heroRunes = (t: number) => t * 2.4;
+/** 成刀的鞘：正中落在两条轴的交点上，退在刀后面 */
+export const heroSheath = (() => { const p = sheathMiddle.clone().multiplyScalar(-bladeScale).applyQuaternion(sheathFacing); return place([p.x, p.y, p.z - sheathBack], sheathFacing); })();

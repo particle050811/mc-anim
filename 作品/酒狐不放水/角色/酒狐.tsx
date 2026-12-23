@@ -71,10 +71,12 @@ const sheathAt = (which: DualBladeKey, side: 1 | -1, drawn: boolean, glow: numbe
   </group>
 );
 
+/** 无尽拔刀剑的鞘挂在左腰哪儿：上身骨骼的坐标（模型像素）、绕竖轴转几度、鞘口往上抬几度 */
+export const infinitySheathSeat = { at: [-4.6, -1.2, -2.6], turn: -10, tilt: 24 } as const;
 /** 无尽拔刀剑带鞘挂在左腰（居合、收刀）：鞘口朝前上 */
 const infinitySheath = (drawn: boolean, runes: number, turn: number) => (
-  <group position={[-4.6, -1.2, -2.6]} rotation={[0, rad(-10), 0]}>
-    <group rotation={[rad(24), 0, 0]} scale={foxBladeScale}>
+  <group position={infinitySheathSeat.at} rotation={[0, rad(infinitySheathSeat.turn), 0]}>
+    <group rotation={[rad(infinitySheathSeat.tilt), 0, 0]} scale={foxBladeScale}>
       <InfinityBlade sheath blade={!drawn} runes={drawn ? 0 : runes} runeTurn={turn} />
     </group>
   </group>

@@ -15,9 +15,10 @@ import type { Rgb } from '@库/特效/命中火花状态.ts';
 import { InfinityBlade } from '../../../物品/无尽拔刀剑.tsx';
 import { barAt as b } from '../../../配乐/雨爱.ts';
 import { burst, inkAt, latches, trails } from './聚合光.ts';
-import { along, axis, bladeFacing, bladeScale, heroRoll, lean, partAt, sheathBack, sheathFacing, sheathMiddle, startFov, viewAt, type Pose } from './聚合动作.ts';
+import { heroBlade, heroRunes, heroSheath, lean, partAt, startFov, viewAt, type Pose } from './聚合动作.ts';
 import { collapseAt, detachAt, flashAt, latchAt } from './时刻.ts';
 import { DeepSky, Galaxy, RuneRing } from './星河.tsx';
+import { spectrumGlsl } from './彩虹.ts';
 import { outlineSprite, partSprite } from './部件图.ts';
 import { parts } from './部件表.ts';
 
@@ -58,7 +59,7 @@ const haloVertex = /* glsl */ `varying vec2 at; void main(){ at=position.xy; gl_
 const haloPixel = /* glsl */ `
 varying vec2 at;
 uniform float radius, width, power;
-vec3 spectrum(float x){ return clamp(vec3(1.5-abs(4.*x-3.2),1.5-abs(4.*x-2.05),1.5-abs(4.*x-.95)),0.,1.)+vec3(.35,0.,.55)*(1.-smoothstep(0.,.16,x)); }
+${spectrumGlsl}
 void main(){
   float x=(length(at)-radius)/width+.5;
   if(x<-.2||x>1.2) discard;
@@ -98,20 +99,15 @@ const Rig: React.FC<{ t: number }> = ({ t }) => {
   return null;
 };
 
-const upright = new THREE.Vector3(0, 0, 1);
 const Weapon: React.FC<{ t: number }> = ({ t }) => {
   const age = t - flashAt;
   if (age < 0) return null;
   // 头两三帧整把刀是白的，随后露出成刀
-  const white = 40 * Math.exp(-age * 60), middle = sheathMiddle.clone().multiplyScalar(bladeScale).applyQuaternion(sheathFacing);
+  const white = 40 * Math.exp(-age * 60);
   return (
     <>
-      <group position={along(axis, 0)} quaternion={bladeFacing.clone().multiply(new THREE.Quaternion().setFromAxisAngle(upright, heroRoll(t)))} scale={bladeScale}>
-        <InfinityBlade runeTurn={t * 2.4} glow={1.1 + white} />
-      </group>
-      <group position={[-middle.x, -middle.y, -middle.z - sheathBack]} quaternion={sheathFacing} scale={bladeScale}>
-        <InfinityBlade blade={false} sheath runes={0} glow={0.6 + 0.4 * white} />
-      </group>
+      <group matrix={heroBlade(t)} matrixAutoUpdate={false}><InfinityBlade runeTurn={heroRunes(t)} glow={1.1 + white} /></group>
+      <group matrix={heroSheath} matrixAutoUpdate={false}><InfinityBlade blade={false} sheath runes={0} glow={0.6 + 0.4 * white} /></group>
     </>
   );
 };

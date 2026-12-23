@@ -6,8 +6,9 @@ import { handoverColor } from '../交料.ts';
 import { ChurchFight } from '../场景.tsx';
 import { ForgeTable } from './工具台.tsx';
 import { Gathering } from './聚合.tsx';
+import { spectrum } from './彩虹.ts';
 import { Panels } from './面板.tsx';
-import { backAt, detachAt, openAt, resultAt } from './时刻.ts';
+import { backAt, detachAt, openAt, resultAt, wipeSec } from './时刻.ts';
 import { Smithy } from './锻冶场.tsx';
 
 const Forge: React.FC<{ t: number }> = ({ t }) => (
@@ -21,9 +22,22 @@ const Forge: React.FC<{ t: number }> = ({ t }) => (
   </AbsoluteFill>
 );
 
+/** 从刀心荡开的一圈彩虹：圈外还是星空，圈里已经是教堂前 */
+const Wipe: React.FC<{ t: number }> = ({ t }) => {
+  const k = (t - backAt) / wipeSec, r = 40 + 760 * k ** 1.25, hole = `radial-gradient(circle at 50% 50%, transparent ${r - 6}px, #000 ${r + 10}px)`;
+  const band = [0.02, 0.18, 0.36, 0.54, 0.72, 0.9].map((x, i) => `rgba(${spectrum(x, 235).map((c) => Math.round(Math.min(255, c))).join(',')},${0.85 - 0.1 * i}) ${r + 14 + i * 15}px`).join(', ');
+  return (
+    <>
+      <AbsoluteFill style={{ maskImage: hole, WebkitMaskImage: hole }}><Gathering t={t} /></AbsoluteFill>
+      <AbsoluteFill style={{ mixBlendMode: 'screen', background: `radial-gradient(circle at 50% 50%, transparent ${r - 26}px, rgba(150,215,255,0.35) ${r - 6}px, #fff ${r + 2}px, ${band}, transparent ${r + 112}px)` }} />
+    </>
+  );
+};
+
 export const BladeForge: React.FC<{ t: number }> = ({ t }) => (
   <AbsoluteFill>
     {t < detachAt ? <Forge t={t} /> : t < backAt ? <Gathering t={t} /> : <ChurchFight t={t} />}
+    {t >= backAt && t < backAt + wipeSec && <Wipe t={t} />}
     <Panels t={t} />
   </AbsoluteFill>
 );
