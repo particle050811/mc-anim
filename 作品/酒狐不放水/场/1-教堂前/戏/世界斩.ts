@@ -126,6 +126,9 @@ const sheathCam = (t: number) => { const k = progress(t, b(36), lookSpan[0]); re
 /** 往下看一眼：镜头在裂口里头，隔着碎成两半的光环仰看她探出头来。断口的棱挡在她脚前，看不到裙底 */
 const belowCam = (t: number) => { const k = easeOutCubic(progress(t, lookSpan[0], lookSpan[1])); return cam([sx + 0.95, py - 6.4 + 0.25 * k, groundY - 5.1 + 0.15 * k], [sx + 0.45, py + 0.25, groundY + 0.42], 26 - 1.5 * k); };
 
+/** 镜头退到维度外面，响着的四分之一秒里抽干净 */
+const sucked = { end: { sec: outsideSpan[0] + 0.12 }, fadeOutSec: 0.25 } as const;
+
 const lights = (t: number): FxLight[] => {
   const out: FxLight[] = [], line = lineGlow(t);
   // 出刀那两帧白线还没到，接着蓄势那盏灯，认得出脸
@@ -172,13 +175,17 @@ export const worldCut: Act = {
   ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0455, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 128, radius: 1.95, width: 0.3, hue: hues.blue, tail: hues.white, swing: 0.045, linger: 0.3, seed: 71 }, t)),
   impacts: [{ sec: openAt, strength: 0.07, durationSec: 1.5 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
   lights,
-  // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开
+  // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开；镜头一退到维度外面，响的全抽走，只剩歌。
+  // 第二拍上叠了六样，各自的峰值是照混出来的总峰值定的：合起来约 −1 dBFS，再加就削波
   sounds: [
-    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -11, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.03, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -11 }),
-    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -5, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.2', 在: { sec: openAt + 0.02 }, end: { sec: pillarSpan[0] }, fadeOutSec: 1.6, peakDb: -8, name: '裂开的低频', 速率: 0.55 },
-    { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, peakDb: -7, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -9, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -11, name: '石头裂2', 速率: 0.45 },
-    { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -12, name: '法术碎', 速率: 0.8 }, { asset: '音效/诡厄巫法/goety.rumble.1', 在: { sec: outsideSpan[0] }, peakDb: -13, name: '世界漂开', 速率: 0.7 },
-    { asset: '音效/block.glass.break.2', 在: { sec: pillarCut }, peakDb: -8, name: '柱子裂', 速率: 0.55 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: pillarCut + 0.02 }, peakDb: -10, name: '柱子裂开' }, { asset: '音效/诡厄巫法/goety.soul_explode.1', 在: { sec: pillarCut + 0.03 }, peakDb: -13, name: '紫线断' },
-    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: b(36, 1.5) }, peakDb: -15, name: '收刀', 速率: 1.6 },
+    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -8, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.03, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -7 }),
+    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, ...sucked, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, ...sucked, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
+    { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, ...sucked, peakDb: -11, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -12, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -12, name: '石头裂2', 速率: 0.45 },
+    { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -14, name: '法术碎', 速率: 0.8 },
+    { asset: '音效/block.glass.break.2', 在: { sec: pillarCut }, peakDb: -8, name: '柱子裂', 速率: 0.55 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: pillarCut + 0.02 }, peakDb: -10, name: '柱子裂开' },
+    { asset: '音效/诡厄巫法/goety.soul_explode.1', 在: { sec: pillarCut + 0.03 }, end: { sec: pillarSpan[1] }, fadeOutSec: 0.7, peakDb: -16, name: '紫线断' }, { asset: '音效/block.respawn_anchor.deplete.1', 在: { sec: pillarCut + 0.05 }, end: { sec: pillarSpan[1] + 0.3 }, fadeOutSec: 0.5, peakDb: -12, name: '紫线熄' },
+    { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: b(36, 1.5) }, peakDb: -9, name: '收刀', 速率: 1.6 },
+    // 歌淡出去，底下的岩浆才听得见
+    { asset: '音效/block.lava.ambient', 在: { sec: b(39, 1) }, end: { sec: b(41) }, fadeOutSec: 0.6, peakDb: -20, name: '断口底下的岩浆' },
   ],
 };

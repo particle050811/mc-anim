@@ -400,6 +400,12 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
+    "音效/block.respawn_anchor.deplete.1": {
+      "duration": 2.537125,
+      "peakDb": -3.7,
+      "loudness": -23.6,
+      "sha": "0aac8fd2d1c8"
+    },
     "音效/block.stone.break.1": {
       "duration": 0.5,
       "peakDb": -4.1,
@@ -868,11 +874,11 @@ const soundTable: SoundTable = {
       "loudness": -12.6,
       "sha": "ec6fe52205a8"
     },
-    "音效/entity.lightning_bolt.thunder.2": {
-      "duration": 7.25,
-      "peakDb": -0.4,
-      "loudness": -22.4,
-      "sha": "c6618caf8747"
+    "音效/entity.lightning_bolt.thunder.3": {
+      "duration": 8,
+      "peakDb": 0.2,
+      "loudness": -20.9,
+      "sha": "236cf94a6582"
     },
     "音效/entity.player.attack.knockback.1": {
       "duration": 0.538667,
