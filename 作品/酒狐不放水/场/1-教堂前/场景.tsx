@@ -60,6 +60,7 @@ import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画�
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
+import { Extra as OrderExtra } from './戏/下单-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
@@ -127,7 +128,8 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
-export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
+/** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
+export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
   const still = spellSec(t);
@@ -145,7 +147,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const inChurch = t < b(1), outside = outsideAt(t), torn = splitWorldAt(t);
   return (
     <AbsoluteFill>
-      <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
+      <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
@@ -177,7 +179,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
+          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
           <FxLightPool lights={lights} />
         </group>}
       </ThreeCanvas>

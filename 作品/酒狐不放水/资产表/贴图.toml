@@ -248,3 +248,931 @@ id = "贴图/生物/下界过客/炽足兽"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（下界过客.模型.炽足兽.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/amethyst_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/amethyst_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/amethyst_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/amethyst_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/amethyst_shard"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/amethyst_shard.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/apple"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/apple.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/bamboo"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/bamboo.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/beef"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/beef.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/beetroot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/beetroot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/brown_mushroom"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/brown_mushroom.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/carrot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/carrot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/chicken"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/chicken.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/chorus_fruit"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/chorus_fruit.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/cocoa_beans"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/cocoa_beans.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/cod"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/cod.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/copper_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/copper_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/copper_ingot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/copper_ingot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/copper_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/copper_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/cosmic_meatballs"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/cosmic_meatballs.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/crimson_fungus"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/crimson_fungus.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/crystal_matrix_ingot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/crystal_matrix_ingot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/diamond"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/diamond.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/diamond_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/diamond_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/diamond_lattice"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/diamond_lattice.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/diamond_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/diamond_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/egg"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/egg.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/emerald"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/emerald.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/emerald_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/emerald_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/emerald_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/emerald_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/ender_pearl"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/ender_pearl.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/endest_pearl"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/endest_pearl.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/eternal_singularity"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/eternal_singularity.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/eternal_singularity2"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/eternal_singularity2.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/glistering_melon_slice"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/glistering_melon_slice.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/gold_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/gold_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/gold_ingot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/gold_ingot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/gold_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/gold_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/golden_apple"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/golden_apple.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/golden_carrot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/golden_carrot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/honey_bottle"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/honey_bottle.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/iron_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/iron_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/iron_ingot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/iron_ingot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/iron_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/iron_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/kelp"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/kelp.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/lapis_lazuli"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/lapis_lazuli.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/lapis_lazuli_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/lapis_lazuli_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/lapis_lazuli_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/lapis_lazuli_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/melon_slice"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/melon_slice.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/music_disc_mellohi"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/music_disc_mellohi.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/mutton"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/mutton.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/nether_star"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/nether_star.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/nether_wart"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/nether_wart.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/netherite_scrap"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/netherite_scrap.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/neutron_ingot"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/neutron_ingot.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/neutron_nugget"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/neutron_nugget.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/neutron_pile"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/neutron_pile.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/pitcher_pod"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/pitcher_pod.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/poisonous_potato"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/poisonous_potato.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/porkchop"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/porkchop.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/potato"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/potato.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/pufferfish"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/pufferfish.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/rabbit"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/rabbit.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/record_fragment"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/record_fragment.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/red_mushroom"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/red_mushroom.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/redstone"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/redstone.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/redstone_essence"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/redstone_essence.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/redstone_seeds"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/redstone_seeds.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/rotten_flesh"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/rotten_flesh.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/salmon"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/salmon.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/sea_pickle"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/sea_pickle.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/singularity"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/singularity.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/singularity_overlay"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/singularity_overlay.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/spider_eye"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/spider_eye.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/stew_overlay"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/stew_overlay.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/sugar_cane"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/sugar_cane.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/sweet_berries"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/sweet_berries.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/tropical_fish"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/tropical_fish.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/ultimate_stew"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/ultimate_stew.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/warped_fungus"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/warped_fungus.png）"
+
+[["asset"]]
+id = "贴图/物品/催化剂配料/wheat"
+"category" = "贴图"
+"source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（配料.贴图/wheat.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/amethyst_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/amethyst_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/bedrock"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/bedrock.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/beetroots_stage3"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/beetroots_stage3.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/cactus_side"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/cactus_side.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/cactus_top"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/cactus_top.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/carrots_stage3"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/carrots_stage3.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/collector_front"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/collector_front.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/copper_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/copper_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/crystal_matrix"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/crystal_matrix.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/diamond_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/diamond_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/dirt"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/dirt.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/emerald_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/emerald_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/end_stone"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/end_stone.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/farmland_moist"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/farmland_moist.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/gold_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/gold_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/hay_block_side"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/hay_block_side.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/insolator"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/insolator.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/iron_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/iron_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/lapis_block"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/lapis_block.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/lapis_lazuli_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/lapis_lazuli_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/magma"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/magma.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_0"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_0.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_1"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_1.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_2"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_2.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_3"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_3.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_4"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_4.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_5"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_5.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_6"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_6.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/mystical_resource_crop_7"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/mystical_resource_crop_7.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/nether_wart_block"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/nether_wart_block.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/note_block"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/note_block.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/potatoes_stage3"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/potatoes_stage3.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/pumpkin_side"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/pumpkin_side.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/pumpkin_top"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/pumpkin_top.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/redstone_flower"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/redstone_flower.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/transporter"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/transporter.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/transporter_vertical"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/transporter_vertical.png）"
+
+[["asset"]]
+id = "贴图/方块/催化剂产线/wheat_stage7"
+"category" = "贴图"
+"source" = "提取:催化剂产线@cef03b769f9b+72a80be67ac4+c10f1ad221cb+5ad0efe29f32+56b71336d2b4"
+"license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（产线.贴图/wheat_stage7.png）"

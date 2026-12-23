@@ -1,7 +1,7 @@
 // 用流光带拼的几样现成的（纯函数）：长直的斩线、大圆弧刀光、跑成一道流光。给场里的秒，返回这一刻的带子，直接放进 ribbons。
 // 照参考片（可灵那条 26～30 秒）砍中那几帧：一条直线穿过整个画面，一道大圆弧扫过去，边上跟着几缕细的，烧掉的时候从尾巴往头散。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeInQuad, easeOutCubic, lerp, mulberry32 } from '@engine/core/数学.ts';
+import { clamp01, easeInQuad, easeOutCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
 import { vBasis, vCross, vMad, vNorm } from '@库/特效/向量.ts';
 import type { Ribbon } from './流光项.ts';
@@ -111,13 +111,16 @@ export const dashStream = ({ at, lag = 0.3, width = 0.62, height = 1, hue = hues
   const spine = times.map((s): V3 => { const p = at(s); return [p[0], p[1], p[2] + height]; });
   const across = spine.map((p, i): V3 => { const a = spine[Math.max(0, i - 1)]!, b = spine[Math.min(steps, i + 1)]!; return vNorm(vCross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [0, 0, 1]), [1, 0, 0]); });
   const beside = (side: number, up: number, tight: number) => spine.map((p, i): V3 => { const k = 1 - tight * (i / steps) ** 3; return vMad([p[0], p[1], p[2] + up * k], across[i]!, side * k); });
+  /** 旁边跟着的几缕两头都收尖：头平切着断在半路，像贴上去的纸条 */
+  const thin = (path: readonly V3[], w: number) => path.map((_, i) => { const u = i / (path.length - 1); return w * (0.1 + 0.9 * u ** 0.85) * (1 - 0.92 * smoothstep(0.72, 1, u)); });
+  const strand = (path: readonly V3[], w: number) => ({ path, width: thin(path, w), look: 'comet' as const });
   // 头上那团罩着人，挡在她前面的淡掉，人还认得出
   const veil = { at: spine[steps]!, radius: 1.1, keep: 0.4 };
   return [
     { path: spine, width, look: 'comet', ...hue, alpha, seed, veil },
-    { path: beside(width * 0.95, 0.12, 0.35), width: width * 0.3, look: 'comet', ...right, alpha: alpha * 0.9, seed: seed + 1, flow: 22 },
-    { path: beside(-width * 0.95, -0.1, 0.35), width: width * 0.26, look: 'comet', ...left, alpha: alpha * 0.9, seed: seed + 2, flow: 22 },
-    { path: beside(width * 1.3, -0.35, 0.5).slice(4, -3), width: width * 0.1, look: 'comet', ...right, core: right.body, alpha: alpha * 0.8, seed: seed + 3, flow: 26 },
-    { path: beside(-width * 1.25, 0.4, 0.5).slice(6, -4), width: width * 0.09, look: 'comet', ...hue, core: hue.body, alpha: alpha * 0.8, seed: seed + 4, flow: 26 },
+    { ...strand(beside(width * 0.95, 0.12, 0.35), width * 0.34), ...right, alpha: alpha * 0.9, seed: seed + 1, flow: 22 },
+    { ...strand(beside(-width * 0.95, -0.1, 0.35), width * 0.3), ...left, alpha: alpha * 0.9, seed: seed + 2, flow: 22 },
+    { ...strand(beside(width * 1.3, -0.35, 0.5).slice(4, -3), width * 0.12), ...right, core: right.body, alpha: alpha * 0.8, seed: seed + 3, flow: 26 },
+    { ...strand(beside(-width * 1.25, 0.4, 0.5).slice(6, -4), width * 0.11), ...hue, core: hue.body, alpha: alpha * 0.8, seed: seed + 4, flow: 26 },
   ];
 };
