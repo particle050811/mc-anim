@@ -28,6 +28,9 @@ export const moves = {
   /** 燕返：刀还没停，翻腕从右上折回来往左下斩 */
   returnHit: foxPose({ pitch: -18, bend: 12, twist: 10, head: [20, -8, 0], armR: [-82, 14, 0, 8], armL: [40, 0, -44, 20], legR: [40, 50, 12], legL: [-20, 40, 12], aimR: [-0.04, 0.99, -0.06, -0.8, -0.05, -0.6] }),
   returnEnd: foxPose({ pitch: -16, bend: 22, twist: 60, head: [24, -50, 0], armR: [-48, 60, -26, 30], armL: [42, 0, -62, 10], legR: [58, 60, 14], legL: [-46, 24, 14], aimR: [-0.9, 0.06, -0.42, -0.1, -0.9, 0.2] }),
+  /** 平突：弓步，手臂、刀、肩膀一条直线扎出去 */
+  pokeWind: foxPose({ pitch: -14, bend: 14, twist: -40, head: [14, 36, 0], armR: [20, 20, 24, 104], armL: [-70, -20, -20, 20], legR: [-18, 40, 14], legL: [50, 60, 14], aimR: [-0.06, 0.98, 0.16, 0.9, 0, 0.4] }),
+  pokeHit: foxPose({ pitch: -26, bend: 6, twist: 34, head: [26, -30, 0], armR: [-92, 24, 0, 0], armL: [46, 0, -52, 10], legR: [78, 80, 12], legL: [-54, 8, 12], aimR: [0.02, 0.99, 0.1, 0.9, 0, 0.4], ears: 0.4 }),
   /** 仰身让过杖尾 */
   leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [-60, 0, -50, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
   // ── 连格蛛腿：四下四个架法 ──
@@ -54,9 +57,9 @@ export const moves = {
   chopHit: foxPose({ ground: 0, pitch: -14, bend: 14, twist: 0, head: [6, 0, 0], armR: [-106, 2, -2, 8], armL: [-104, -8, 6, 14], legR: [52, 84, 10], legL: [10, 74, 10], aimR: [0, 0.98, 0.18, 0, 0.18, -0.98] }),
   /** 刀被弹回来，整条手臂震麻 */
   recoil: foxPose({ ground: 0, pitch: 16, bend: -12, twist: -30, head: [-2, 26, 0], armR: [-150, -10, 40, 20], armL: [-40, 0, -58, 20], legR: [44, 50, 12], legL: [22, 60, 12], aimR: [0.62, -0.3, 0.72, 0.3, 0.9, 0.1], ears: 0.6 }),
-  /** 顺着紫线往旁边看，看懂了，压低身子要走 */
-  realizeLook: foxPose({ pitch: -12, bend: 14, twist: -10, head: [8, 12, 4], armR: [-20, 0, 30, 20], armL: [-10, 0, -26, 30], legR: [36, 58, 14], legL: [-6, 50, 14], aimR: [0.4, 0.7, -0.6, 0.2, -0.6, -0.75], ears: 0 }),
-  realizeTurn: foxPose({ pitch: -20, bend: 22, twist: 30, head: [16, 40, 8], armR: [-40, 40, -10, 40], armL: [20, 0, -44, 16], legR: [56, 84, 14], legL: [-10, 60, 14], aimR: [-0.6, 0.2, -0.76, 0, -0.9, -0.3], ears: 0.2 }),
+  /** 顺着紫线往右后方看，看懂了，压低身子要走 */
+  realizeLook: foxPose({ pitch: -12, bend: 14, twist: 10, head: [8, -14, -4], armR: [-20, 0, 30, 20], armL: [-10, 0, -26, 30], legR: [-6, 50, 14], legL: [36, 58, 14], aimR: [0.4, 0.7, -0.6, 0.2, -0.6, -0.75], ears: 0 }),
+  realizeTurn: foxPose({ pitch: -18, bend: 20, twist: -30, head: [14, -40, -8], armR: [20, 0, 44, 16], armL: [-46, 0, -26, 50], legR: [-10, 60, 14], legL: [56, 84, 14], aimR: [0.5, -0.7, -0.5, 0, -0.6, 0.8], ears: 0.2 }),
   // ── 三根柱子三种碎法 ──
   /** 一闪：贴着地冲过去，横着一刀，人停在柱子后头 */
   dashWind: foxPose({ pitch: -34, bend: 22, twist: 54, head: [44, -46, 0], armR: [-60, 58, -26, 34], armL: [40, 0, -60, 14], legR: [76, 76, 10], legL: [-52, 18, 10], aimR: [-0.9, -0.36, -0.1, 0.3, -0.9, 0], ears: 0.6 }),

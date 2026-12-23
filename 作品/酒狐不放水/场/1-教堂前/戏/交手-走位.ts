@@ -1,136 +1,153 @@
 // 交手这一段谁几时在哪：节拍点和两个人的走位（纯数据、纯函数）。姿势、机位、特效都从这里取时刻和位置，不各写各的。
-// 站位的规矩：前半场镜头在西边往东看，酒狐一直在画面右边、亚波伦在左边；翻过头顶以后酒狐落在东边，镜头换到南边往北看，左右还是这样，教堂在背后。
+// 打着跑、跑着打：她往西退着放法术，酒狐一路追；贴身以后她把酒狐往东压回来；挨一掌飞回西边；最后踩着流星一路往东，打回场中央。
+// 镜头大多在南边往北看：翻过她头顶以前酒狐在画面右边，以后在左边。
 import type { V3 } from '@engine/core/坐标.ts';
 import { moveTrack, type MoveKey } from '../轨.ts';
 import { b, perch, toDual } from './交接.ts';
-import { lift } from './小工具.ts';
+import { groundY, lift } from './小工具.ts';
 
 /** 节拍点：招式、打中、柱子都踩在这些时刻上（场里的秒） */
 export const cue = {
   /** 火球出手、被一刀两半 */
   fire: b(0, 2.2), split: b(1, 0),
-  /** 飞剑拨开两把、骷髅头抽回去、炸在亚波伦身前 */
-  flickA: b(1, 0.75), flickB: b(1, 1.2), bat: b(1, 2.5), skullBack: b(2, 0),
-  /** 黑光束扫过来、滑铲、居合、燕返、杖尾戳 */
-  beam: b(2, 0.55), slide: b(2, 0.7), iai: b(2, 2), swallow: b(2, 2.8), jab: b(2, 3.4),
+  /** 拨开两把飞剑、躲开一道雷、骷髅头抽回去、炸在亚波伦身前 */
+  flickA: b(1, 1), flickB: b(1, 1.5), bolt: b(1, 2), bat: b(1, 2.5), skullBack: b(2, 0),
+  /** 黑光束扫过来、滑铲；居合、燕返、平突；杖尾戳 */
+  beam: b(2, 0.5), slide: b(2, 0.7), iai: b(2, 2), swallow: b(2, 2.5), poke: b(2, 3), jab: b(2, 3.5),
   /** 蛛腿四下 */
   stabs: [b(3, 0), b(3, 0.33), b(3, 0.66), b(3, 1)] as const,
   /** 杖抡过来、从头顶翻过去、背后那一刀 */
-  sweep: b(3, 1.5), over: b(3, 1.85), backCut: b(3, 3),
+  sweep: b(3, 1.5), over: b(3, 2), backCut: b(3, 3),
   /** 一掌推飞、拄杖、柱子从脚底下顶起来、跳劈没用 */
-  blast: b(4, 0), stomp: b(4, 1), launch: b(4, 1.5), clang: b(4, 2.6),
-  /** 看懂了；三根柱子 */
-  realize: b(4, 3.1), pillarA: b(5, 0), pillarB: b(5, 1), pillarC: b(5, 2),
+  blast: b(4, 0), stomp: b(4, 1), launch: b(4, 1.5), clang: b(4, 2.5),
+  /** 看懂了；三根柱子，打第三根的两道刀气几时出手 */
+  realize: b(4, 3), pillarA: b(5, 0), pillarB: b(5, 1), waves: [b(5, 1.5), b(5, 1.85)] as const, pillarC: b(5, 2.5),
   /** 她升空、雨下来；起跳、踩四颗流星、到顶 */
-  ascend: b(5, 2.2), leap: b(6, 0), steps: [b(6, 0.5), b(6, 1), b(6, 1.5), b(6, 2)] as const, apex: b(6, 3.4),
+  ascend: b(5, 3.1), leap: b(6, 0), steps: [b(6, 0.5), b(6, 1), b(6, 1.5), b(6, 2)] as const, apex: b(6, 3.3),
   /** 天上那一刀、砸地、她没了、砍空 */
   skyCut: b(7, 0), crash: b(7, 1.5), vanish: b(7, 2.6), hollow: b(7, 3),
 } as const;
 
-/** 三根柱子立在哪（离地 0）：A 在她南边、B 在西边、C 就在酒狐刹停的脚底下 */
-export const pillarSpots = { a: [46.4, -119.6, 0] as V3, b: [35.6, -116.2, 0] as V3, c: [53.6, -112.8, 0] as V3 } as const;
+/** 三根柱子立在哪（离地 0）：A 在她西南边，B 就在酒狐刹停的脚底下，C 在她正背后 */
+export const pillarSpots = { a: [6.6, -126.4, 0] as V3, b: [1.6, -118, 0] as V3, c: [26.6, -118.7, 0] as V3 } as const;
 /** 踩着往上的四颗流星（离地几格） */
-export const stepSpots: readonly V3[] = [[36.5, -121.5, 5.2], [43.5, -123, 10], [49.4, -117.4, 14.6], [47.6, -110.8, 19]];
+export const stepSpots: readonly V3[] = [[22, -118.4, 5.2], [29.2, -119.6, 9.8], [35.8, -117.6, 14.4], [40.8, -113.6, 18.8]];
 
 const herKeys: MoveKey[] = [
   { t: 0, p: [43.5, -101.6, 2.1] },
   { t: cue.fire - 0.3, p: [43.5, -101.6, 2.2], ease: 'smooth' },
-  { t: cue.split, p: [44.6, -103.8, 1.9], ease: 'smooth' },
-  { t: b(1, 1.6), p: [47.6, -106.4, 1.5], ease: 'smooth' },
-  { t: b(1, 3.2), p: [43.6, -109.4, 1.3], ease: 'smooth' },
-  { t: cue.skullBack, p: [43.5, -109.6, 1.2], ease: 'linear' },
-  { t: cue.skullBack + 0.16, p: [43.2, -108.2, 0.9], ease: 'fling' },
-  { t: cue.iai - 0.12, p: [43.2, -110.9, 0.35], ease: 'smooth' },
-  { t: cue.iai, p: [43.2, -111, 0.3], ease: 'linear' },
-  { t: cue.iai + 0.3, p: [42.6, -109.7, 0.15], ease: 'fling' },
-  { t: cue.swallow, p: [43.5, -109.9, 0.2], ease: 'smooth' },
-  { t: cue.jab, p: [42.9, -110.9, 0.25], ease: 'smooth' },
-  { t: cue.stabs[3], p: [42.3, -112.4, 0.3], ease: 'linear' },
-  { t: cue.sweep, p: [42.4, -112.5, 0.2], ease: 'smooth' },
-  { t: cue.backCut, p: [42.3, -112.4, 0.15], ease: 'linear' },
-  { t: cue.backCut + 0.2, p: [40.9, -113.2, 0.25], ease: 'fling' },
-  { t: cue.blast - 0.05, p: [42.4, -112.4, 0.3], ease: 'smooth' },
-  { t: cue.stomp - 0.15, p: [42.6, -112.3, 0.7], ease: 'smooth' },
-  { t: cue.stomp, p: [42.6, -112.3, 0], ease: 'drop' },
-  { t: cue.realize, p: [42.6, -112.3, 0] },
-  { t: cue.pillarA, p: [43, -111.6, 0.7], ease: 'smooth' },
-  { t: cue.pillarB, p: [43.6, -110.4, 1.2], ease: 'smooth' },
-  { t: cue.pillarC, p: [44.2, -110.2, 1.4], ease: 'smooth' },
-  { t: cue.pillarC + 0.12, p: [43.9, -109.6, 1.6], ease: 'fling' },
-  { t: cue.leap, p: [43.5, -112, 15], ease: 'fling' },
-  { t: b(6, 1.4), p: [42.6, -112.8, 16.4], ease: 'smooth' },
-  { t: cue.steps[3], p: [43.6, -112.4, 16.6], ease: 'smooth' },
-  { t: cue.skyCut - 0.04, p: [43.5, -112.4, 16.2], ease: 'smooth' },
-  { t: cue.skyCut, p: [43.5, -112.4, 16.1], ease: 'linear' },
-  { t: cue.skyCut + 0.08, p: [43.5, -112.4, 15.4], ease: 'linear' },
-  { t: cue.crash, p: [43.5, -112.6, 0.05], ease: 'linear' },
-  { t: cue.vanish, p: [43.5, -112.6, 0.05] },
+  { t: cue.split, p: [45.6, -107.6, 2.1], ease: 'smooth' },
+  // 迎着扑下来，看见酒狐冲过来了，折向西边退着放
+  { t: cue.flickA, p: [44.4, -117.4, 1.8], ease: 'linear' },
+  { t: cue.flickB, p: [40.8, -120.6, 1.6], ease: 'linear' },
+  { t: cue.bat, p: [31.4, -121.2, 1.4], ease: 'linear' },
+  { t: cue.skullBack, p: [18.4, -120.6, 1.1], ease: 'linear' },
+  { t: cue.skullBack + 0.17, p: [15.4, -120.4, 0.9], ease: 'fling' },
+  { t: cue.iai - 0.1, p: [9, -120, 0.3], ease: 'smooth' },
+  { t: cue.iai, p: [8.5, -120, 0.25], ease: 'linear' },
+  { t: cue.swallow, p: [5.5, -119.8, 0.15], ease: 'fling' },
+  { t: cue.poke, p: [3.7, -119.6, 0.15], ease: 'smooth' },
+  { t: cue.jab, p: [3.5, -119.5, 0.2], ease: 'smooth' },
+  // 反过来压着酒狐往东打
+  { t: cue.stabs[0], p: [5, -119.4, 0.25], ease: 'smooth' },
+  { t: cue.stabs[3], p: [11.4, -119, 0.3], ease: 'linear' },
+  { t: cue.sweep, p: [12.8, -118.8, 0.2], ease: 'smooth' },
+  { t: cue.backCut, p: [13.6, -118.6, 0.15], ease: 'smooth' },
+  { t: cue.backCut + 0.2, p: [15.8, -118.4, 0.25], ease: 'fling' },
+  { t: cue.blast - 0.05, p: [15.4, -118.4, 0.3], ease: 'smooth' },
+  { t: cue.stomp - 0.15, p: [16.2, -118.2, 0.8], ease: 'smooth' },
+  { t: cue.stomp, p: [16.2, -118.2, 0], ease: 'drop' },
+  { t: cue.pillarC - 0.2, p: [16.2, -118.2, 0] },
+  // 刀气擦着身边过去，她往旁边让了半步
+  { t: cue.pillarC - 0.08, p: [16.1, -119, 0.1], ease: 'smooth' },
+  { t: cue.ascend, p: [16.3, -119, 0.15], ease: 'smooth' },
+  { t: cue.ascend + 0.24, p: [25.6, -116.4, 12.6], ease: 'fling' },
+  { t: cue.leap, p: [29, -115, 14.8], ease: 'linear' },
+  { t: cue.steps[2], p: [38, -112.6, 16.2], ease: 'smooth' },
+  { t: b(6, 2.8), p: [43.6, -113.2, 16.4], ease: 'smooth' },
+  { t: cue.skyCut, p: [43.5, -113.5, 16.1], ease: 'smooth' },
+  { t: cue.skyCut + 0.08, p: [43.5, -113.5, 15.4], ease: 'linear' },
+  { t: cue.crash, p: [43.5, -113.7, 0.05], ease: 'linear' },
+  { t: cue.vanish, p: [43.5, -113.7, 0.05] },
   { t: cue.vanish + 0.02, p: perch, cut: true },
 ];
+export const herAt = moveTrack(lift(herKeys));
+/** 贴身的时候按她站的地方算：往东、往北几格，离地几格 */
+const beside = (t: number, east: number, north: number, up = 0): V3 => { const p = herAt(t); return [p[0] + east, p[1] + north, up]; };
+
 const foxKeys: MoveKey[] = [
-  { t: 0, p: [40, -171, 0] },
-  { t: b(0, 1.2), p: [40, -171, 0] },
-  { t: cue.split, p: [42.6, -147, 0], ease: 'linear', bow: 1 },
-  { t: cue.flickB, p: [41.4, -134.4, 0], ease: 'linear', bow: -0.8 },
-  { t: cue.bat - 0.05, p: [36.6, -127.2, 0], ease: 'linear', bow: 1.2 },
-  { t: cue.bat + 0.14, p: [36.9, -126, 0], ease: 'linear' },
-  { t: b(1, 3.6), p: [43.5, -125.4, 0], ease: 'dash', bow: 1.6 },
-  { t: cue.slide, p: [45.6, -121.6, 0], ease: 'linear', bow: -0.6 },
-  { t: cue.iai - 0.1, p: [43.5, -113.2, 0], ease: 'linear' },
-  { t: cue.iai, p: [43.4, -112.7, 0], ease: 'linear' },
-  { t: cue.iai + 0.14, p: [43.1, -112, 0], ease: 'fling' },
-  { t: cue.swallow, p: [42.9, -111.4, 0], ease: 'smooth' },
-  { t: cue.swallow + 0.12, p: [42.2, -111.4, 0], ease: 'fling' },
-  { t: cue.jab, p: [41.9, -112.4, 0], ease: 'smooth' },
-  { t: cue.stabs[0], p: [41.3, -112.9, 0], ease: 'fling' },
-  { t: cue.stabs[1], p: [41.1, -113.4, 0], ease: 'fling' },
-  { t: cue.stabs[2], p: [40.8, -113.8, 0], ease: 'fling' },
-  { t: cue.stabs[3], p: [40.6, -114.1, 0], ease: 'fling' },
-  { t: cue.sweep - 0.06, p: [41, -113.8, 0.2], ease: 'smooth' },
-  { t: cue.over, p: [42.6, -112.3, 2.7], ease: 'fling' },
-  { t: b(3, 2.45), p: [44.6, -111, 0], ease: 'drop' },
-  { t: cue.backCut - 0.02, p: [44, -111.5, 0], ease: 'smooth' },
-  { t: cue.backCut + 0.16, p: [43.4, -111.8, 0], ease: 'fling' },
-  { t: cue.blast - 0.04, p: [43.8, -112, 0], ease: 'smooth' },
-  { t: cue.blast, p: [44, -112.1, 0.1], ease: 'linear' },
-  { t: cue.blast + 0.28, p: [51.6, -112.6, 0.4], ease: 'fling', hop: 1.1 },
-  { t: cue.launch - 0.04, p: [pillarSpots.c[0], pillarSpots.c[1], 0], ease: 'fling' },
-  { t: cue.launch + 0.02, p: [53.6, -112.8, 0.3], ease: 'linear' },
-  { t: cue.launch + 0.22, p: [52.6, -112.8, 8.4], ease: 'fling' },
-  { t: cue.clang, p: [44, -112.2, 1.1], ease: 'drop' },
-  { t: cue.clang + 0.2, p: [44.9, -112.2, 0.9], ease: 'fling' },
-  { t: cue.realize, p: [45.1, -112.3, 0], ease: 'drop' },
-  { t: cue.realize + 0.2, p: [45.2, -112.5, 0], ease: 'smooth' },
-  { t: cue.pillarA, p: [46.1, -118.9, 0], ease: 'drop' },
-  { t: cue.pillarA + 0.14, p: [46.8, -122.6, 0], ease: 'fling' },
-  { t: cue.pillarA + 0.27, p: [45.7, -121, 1.7], ease: 'smooth' },
-  { t: cue.pillarB, p: [36, -116.4, 1.1], ease: 'drop' },
-  { t: cue.pillarB + 0.16, p: [30.9, -114.2, 0], ease: 'fling' },
-  { t: cue.pillarC - 0.2, p: [30.4, -114, 0] },
-  { t: cue.pillarC, p: [31.4, -114, 0], ease: 'smooth' },
-  { t: b(5, 3), p: [32.6, -115.4, 0], ease: 'smooth' },
-  { t: cue.leap - 0.08, p: [33.4, -117.6, 0], ease: 'smooth' },
-  { t: cue.leap, p: [33.6, -118, 0], ease: 'linear' },
-  { t: cue.steps[0], p: stepSpots[0]!, ease: 'smooth', hop: 0.8 },
-  { t: cue.steps[1], p: stepSpots[1]!, ease: 'smooth', hop: 1.1 },
-  { t: cue.steps[2], p: stepSpots[2]!, ease: 'smooth', hop: 1.1 },
-  { t: cue.steps[3], p: stepSpots[3]!, ease: 'smooth', hop: 1.1 },
-  { t: cue.apex, p: [43.6, -113, 27], ease: 'fling' },
-  { t: b(6, 3.65), p: [43.6, -113, 27.2], ease: 'smooth' },
-  { t: cue.skyCut, p: [43.5, -113, 17.3], ease: 'drop' },
-  { t: cue.skyCut + 0.08, p: [43.5, -113, 16.6], ease: 'linear' },
-  { t: cue.crash, p: [43.5, -113.1, 0.6], ease: 'linear' },
-  { t: cue.crash + 0.12, p: [43.5, -113.3, 0], ease: 'smooth' },
-  { t: cue.vanish, p: [43.5, -113.5, 0], ease: 'smooth' },
-  { t: cue.hollow, p: [43.4, -113, 0], ease: 'fling' },
+  { t: 0, p: [66, -171, 0] },
+  { t: b(0, 0.9), p: [66, -171, 0] },
+  { t: cue.split, p: [57, -144, 0], ease: 'linear', bow: 1 },
+  { t: cue.flickA, p: [52.4, -132.4, 0], ease: 'linear', bow: -0.6 },
+  { t: cue.flickB, p: [48.6, -127.6, 0], ease: 'linear', bow: 0.3 },
+  // 往南一闪躲开落雷，再折回来
+  { t: cue.bolt, p: [44.6, -125.8, 0], ease: 'linear', bow: 0.6 },
+  { t: cue.bat - 0.04, p: [41.2, -123.4, 0], ease: 'linear', bow: -0.5 },
+  { t: cue.bat + 0.1, p: [39.8, -122.9, 0], ease: 'linear' },
+  { t: cue.skullBack, p: [28.4, -121.9, 0], ease: 'dash', bow: 0.8 },
+  { t: cue.slide, p: [20.8, -121.6, 0], ease: 'linear', bow: -0.4 },
+  { t: cue.iai - 0.1, p: beside(cue.iai - 0.1, 1.95, -0.55), ease: 'linear' },
+  { t: cue.iai, p: beside(cue.iai, 1.55, -0.3), ease: 'linear' },
+  { t: cue.swallow, p: beside(cue.swallow, 1.5, -0.1), ease: 'fling' },
+  { t: cue.poke, p: beside(cue.poke, 1.75, -0.1), ease: 'smooth' },
+  { t: cue.jab, p: beside(cue.jab, 2, -0.1), ease: 'smooth' },
+  // 蛛腿一下一下顶过来，每格一下退两格多
+  { t: cue.stabs[0], p: beside(cue.stabs[0], 2.35, -0.1), ease: 'fling' },
+  { t: cue.stabs[1], p: beside(cue.stabs[1], 2.35, -0.3), ease: 'fling' },
+  { t: cue.stabs[2], p: beside(cue.stabs[2], 2.35, 0.2), ease: 'fling' },
+  { t: cue.stabs[3], p: beside(cue.stabs[3], 2.35, -0.1), ease: 'fling' },
+  { t: cue.sweep - 0.05, p: beside(cue.sweep, 1.9, -0.1, 0.25), ease: 'smooth' },
+  { t: cue.over, p: beside(cue.over, 0.1, 0, 2.7), ease: 'fling' },
+  { t: b(3, 2.5), p: beside(b(3, 2.5), -2, -0.1), ease: 'drop' },
+  { t: cue.backCut, p: beside(cue.backCut, -1.5, -0.1), ease: 'smooth' },
+  { t: cue.backCut + 0.18, p: beside(cue.backCut + 0.18, -1.9, -0.1), ease: 'fling' },
+  { t: cue.blast, p: beside(cue.blast, -1.5, -0.1, 0.1), ease: 'smooth' },
+  // 一掌飞出去十来格，刀钉在地上拖着刹停，正停在 B 柱要冒出来的地方
+  { t: cue.blast + 0.25, p: [4.4, -118.2, 0.2], ease: 'linear', hop: 1.1 },
+  { t: cue.launch - 0.03, p: [pillarSpots.b[0], pillarSpots.b[1], 0], ease: 'fling' },
+  { t: cue.launch + 0.02, p: [1.6, -118, 0.3], ease: 'linear' },
+  { t: cue.launch + 0.2, p: [3.6, -118, 7.6], ease: 'fling' },
+  { t: cue.clang, p: beside(cue.clang, -1.55, -0.05, 1.1), ease: 'drop' },
+  { t: cue.clang + 0.15, p: beside(cue.clang, -2.9, -0.2, 0.9), ease: 'fling' },
+  { t: cue.realize + 0.03, p: beside(cue.clang, -3.4, -0.3), ease: 'drop' },
+  { t: cue.pillarA - 0.2, p: beside(cue.clang, -3.5, -0.7), ease: 'smooth' },
+  { t: cue.pillarA, p: [7.8, -125.6, 0], ease: 'drop' },
+  { t: cue.pillarA + 0.12, p: [5.8, -130.2, 0], ease: 'fling' },
+  { t: cue.pillarA + 0.22, p: [6.2, -128, 1.8], ease: 'smooth' },
+  { t: cue.pillarB, p: [1.7, -118.3, 1.1], ease: 'linear' },
+  { t: cue.pillarB + 0.14, p: [-1.4, -113.6, 0], ease: 'fling' },
+  { t: b(5, 2), p: [-1, -113.8, 0], ease: 'smooth' },
+  { t: cue.pillarC, p: [-0.4, -114.2, 0], ease: 'smooth' },
+  { t: cue.leap - 0.07, p: [14.6, -117, 0], ease: 'linear', bow: -1.2 },
+  { t: cue.leap, p: [15.6, -117.2, 0], ease: 'linear' },
+  { t: cue.steps[0], p: stepSpots[0]!, ease: 'linear', hop: 0.7 },
+  { t: cue.steps[1], p: stepSpots[1]!, ease: 'linear', hop: 0.8 },
+  { t: cue.steps[2], p: stepSpots[2]!, ease: 'linear', hop: 0.8 },
+  { t: cue.steps[3], p: stepSpots[3]!, ease: 'linear', hop: 0.8 },
+  // 从她头顶上翻过去，到她北边转过身来往下劈
+  { t: cue.apex, p: [43.6, -112.4, 25.6], ease: 'fling' },
+  { t: b(6, 3.6), p: [43.6, -112.3, 25.8], ease: 'smooth' },
+  { t: cue.skyCut, p: [43.5, -112.4, 17.2], ease: 'drop' },
+  { t: cue.skyCut + 0.08, p: [43.5, -112.5, 16.5], ease: 'linear' },
+  { t: cue.crash, p: [43.5, -112.8, 0.6], ease: 'linear' },
+  { t: cue.crash + 0.12, p: [43.5, -112.7, 0], ease: 'smooth' },
+  { t: cue.vanish, p: [43.5, -112.4, 0], ease: 'smooth' },
+  { t: cue.hollow, p: [43.4, -112.9, 0], ease: 'fling' },
   { t: toDual.t, p: toDual.fox, ease: 'smooth' },
 ];
-export const herAt = moveTrack(lift(herKeys));
 export const foxAt = moveTrack(lift(foxKeys));
 
-/** 开场那颗大火球的球心：从杖尖出手，直奔酒狐，在她刀口上裂开 */
-export const fireFrom: V3 = [44.9, -102.4, 10.9], fireTo: V3 = [42.6, -145.8, 8.35];
+/** 开场那颗大火球的球心：从杖尖出手，直奔酒狐，在她刀口上裂开；裂开以后还照原来的方向往前冲 */
+export const fireFrom: V3 = [43.2, -103, 10.7], fireTo: V3 = [56.4, -142.7, groundY + 1.35];
 export const fireAt = (t: number): V3 => {
-  const k = (t - cue.fire) / (cue.split - cue.fire);
-  return [fireFrom[0] + (fireTo[0] - fireFrom[0]) * k, fireFrom[1] + (fireTo[1] - fireFrom[1]) * k, fireFrom[2] + (fireTo[2] - fireFrom[2]) * k + 1.6 * 4 * Math.min(1, k) * (1 - Math.min(1, k))];
+  const k = (t - cue.fire) / (cue.split - cue.fire), up = Math.min(1, k);
+  return [fireFrom[0] + (fireTo[0] - fireFrom[0]) * k, fireFrom[1] + (fireTo[1] - fireFrom[1]) * k, fireFrom[2] + (fireTo[2] - fireFrom[2]) * Math.min(1.1, k) + 5.6 * up * (1 - up)];
+};
+/** 骷髅头：从杖尖飞过来，在酒狐刀背上挨一下，原路回去炸在她合拢的蛛腿上 */
+export const skullFrom = cue.bat - 0.3;
+export const skullAt = (t: number): V3 => {
+  const meet = foxAt(cue.bat), away = herAt(skullFrom), home = herAt(cue.skullBack), at: V3 = [meet[0] - 1.35, meet[1] + 0.25, meet[2] + 1.2];
+  const [from, to, k] = t < cue.bat ? [[away[0] + 0.9, away[1] - 0.5, away[2] + 1.7] as V3, at, (t - skullFrom) / (cue.bat - skullFrom)] : [at, [home[0] + 0.85, home[1] - 0.1, home[2] + 1] as V3, (t - cue.bat) / (cue.skullBack - cue.bat)], x = Math.min(1, Math.max(0, k));
+  return [from[0] + (to[0] - from[0]) * x, from[1] + (to[1] - from[1]) * x, from[2] + (to[2] - from[2]) * x + (t < cue.bat ? 0 : 0.9 * 4 * x * (1 - x))];
 };
