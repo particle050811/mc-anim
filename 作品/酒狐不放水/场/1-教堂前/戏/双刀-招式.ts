@@ -1,6 +1,6 @@
 // 双刀这一段酒狐自己的姿势（纯数据、纯函数）：觉醒、平飞、两把刀的各种招。预备（Wind）和收势（End）成对写，出手那几帧从一个直接插到另一个。
 // 角度的约定同 酒狐姿势.ts。刀尖、刃口往哪指在这里一律按「她面朝的水平方向」写（右 +X、前 +Y、上 +Z），身子前后倒多少由 posed 换算掉，不用自己心算。
-// 人侧翻（roll）、自转（drill）、翻跟头的时候刀跟着人走，用 turned、flipped 换。
+// 人侧翻（roll）、自转（drill）、翻跟头（flipped）的时候刀跟着身子走，aim 一律写身子没翻时的方向。
 import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
 import { foxPose, type Aim, type FoxPose } from '../../../角色/酒狐姿势.ts';
@@ -11,12 +11,8 @@ const posed = (p: Partial<FoxPose>): FoxPose => {
   const q = foxPose(p), c = Math.cos(rad(q.pitch)), s = Math.sin(rad(q.pitch)), level = (v: V3): V3 => [v[0], v[1] * c + v[2] * s, v[2] * c - v[1] * s];
   return { ...q, aimR: eachVec(q.aimR, level), aimL: eachVec(q.aimL, level) };
 };
-/** 整个人侧翻 roll 度（正 = 往左倒）、绕自己转 drill 度，两把刀跟着人一起转 */
-export const turned = (p: FoxPose, roll: number, drill = 0): FoxPose => {
-  const [c, s, cr, sr] = [Math.cos(rad(drill)), Math.sin(rad(drill)), Math.cos(rad(roll)), Math.sin(rad(roll))];
-  const turn = (v: V3): V3 => { const x = v[0] * c + v[1] * s; return [x * cr - v[2] * sr, v[1] * c - v[0] * s, x * sr + v[2] * cr]; };
-  return { ...p, roll, drill, aimR: eachVec(p.aimR, turn), aimL: eachVec(p.aimL, turn) };
-};
+/** 整个人侧翻 roll 度（正 = 往左倒）、绕自己转 drill 度，两把刀跟着身子走 */
+export const turned = (p: FoxPose, roll: number, drill = 0): FoxPose => ({ ...p, roll, drill });
 /** 再往前翻 deg 度的跟头（负 = 往前），刀跟着人走 */
 export const flipped = (p: FoxPose, deg: number): FoxPose => ({ ...p, pitch: p.pitch + deg });
 /** 左右对调：右手的招换成左手来 */
@@ -63,7 +59,7 @@ export const dualPoses = {
   top: posed({ pitch: -14, bend: 14, head: [14, 0, 0], armR: [-64, 0, 80, 4], armL: [48, 0, -84, 4], legR: [66, 104, 14], legL: [6, 34, 34], aimR: [0.93, 0.34, -0.1, -0.34, 0.93, 0], aimL: [-0.93, -0.34, -0.1, 0.34, -0.93, 0] }),
   /** 风车：人摊成大字侧着转，两把刀接在手臂外头画一个竖着的大圆；转用 turned */
   wheel: posed({ ground: 0, bend: 0, head: [6, 0, 0], armR: [-6, 0, 90, 2], armL: [-6, 0, -90, 2], legR: [16, 24, 22], legL: [-16, 24, 22], aimR: [1, 0.05, 0, 0, 0, 1], aimL: [-1, 0.05, 0, 0, 0, -1] }),
-  /** 钻：两把刀并在头顶，人和刀拧成一根锥子；转用 turned，所以刀按身体写（头顶 = 上） */
+  /** 钻：两把刀并在头顶，人和刀拧成一根锥子；人整个放平了，所以刀按身体写（头顶 = 上） */
   lance: foxPose({ ground: 0, pitch: -88, bend: 0, head: [16, 0, 0], ...both([-174, 0, 8, 6], [-0.1, 0.02, 1, 1, 0, 0.1]), legR: [-2, 8, 2], legL: [-8, 14, 2], ears: 1 }),
   /** 天上砸下来：两把刀并着举到背后，整个人弓成一张弓 */
   axeWind: posed({ ground: 0, pitch: 16, bend: -30, head: [-20, 0, 0], ...both([-178, 0, 10, 52], [0.1, -0.9, 0.36, 0, 0.36, 0.9]), legR: [20, 104, 8], legL: [2, 92, 8] }),

@@ -7,17 +7,16 @@ import { clamp, clamp01, deg, lerp, smoothstep01 } from '@engine/core/数学.ts'
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { type Puff, dustColumn, dustJet, dustRing, fireBurst } from '@库/特效/烟尘计划.ts';
-import { dashWhoosh, jumpLanding, swingWhoosh } from '@库/音效/打击音效.ts';
 import { dualRunHands, foxPoses, mixPose, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
 import { facing, headingOf, velocity } from '../轨.ts';
 import { b, perch, starts, toReveal } from './交接.ts';
 import { dualPoses, flipped, mirrored, turned } from './双刀-招式.ts';
 import { shots } from './双刀-镜头.ts';
-import { cuts as lightCuts, flurryAt, gusts, impacts, lights, marks, ribbons, rocks, shocks, starbursts, thrown, whirls } from './双刀-特效.ts';
+import { flurryAt, gusts, impacts, lights, marks, ribbons, rocks, shocks, starbursts, thrown, whirls } from './双刀-特效.ts';
 import { finalSec, foxAt, foxCuts, herAt, near, passes, pillars, plantSec, returnSec, stops } from './双刀-走位.ts';
 import { bladeColor, chest, cut, groundY, key, landing, mix, norm, progress, row, runner } from './小工具.ts';
-import type { Act, Blow, Cast, SceneSound } from './类型.ts';
+import type { Act, Blow, Cast, SceneSound, Trail } from './类型.ts';
 
 type Pose = FoxPoseName | FoxPose | ((t: number) => FoxPose);
 const at = (p: Pose, t: number): FoxPose => (typeof p === 'string' ? foxPoses[p] : typeof p === 'function' ? p(t) : p);
@@ -132,6 +131,16 @@ const bursts = [planHitBurst({ kind: 'clash', at: chest(herAt(bang), 1.1), sec: 
 const cage = (t: number) => (t < b(8, 2.2) ? 0.8 : t < b(9) ? 0.3 : t < b(11) - 0.05 ? 0.5 : t < b(12, 1.5) ? 0.38 : t < b(13) - 0.09 ? 0.2 : t < b(15, 1) ? 0.12 : 0.3);
 /** 柱子连着她的紫线：远景里亮着，凑近了压暗 */
 const links = (t: number) => (t < b(8, 2.15) ? 1 : lerp(1, 0.2, smoothstep01(progress(t, b(8, 2.15), b(8, 2.45)))) + (t >= b(9) ? 0.6 : 0));
+/** 每一下出刀：几时、哪只手、前后各留多长的刀迹。挥刀的破风声也跟着它自动出 */
+type Swing = readonly [hit: number, hands: 'R' | 'L' | 'RL', before?: number, after?: number];
+const swings: readonly Swing[] = [
+  [b(8, 2.5), 'R'], [b(8, 3), 'R'], [b(9, 1), 'RL', 0.03, 0.17], [b(9, 3), 'RL', 0.17, 0.16],
+  [b(10, 1), 'RL'], [b(10, 1.5), 'RL'], [b(10, 2), 'RL'], [b(10, 2.5), 'RL', 0.11], [b(10, 3), 'RL', 0.09], [b(10, 3.24), 'L', 0.08, 0],
+  [b(11, 0), 'R', 0.1, 0.16], [b(11, 1), 'RL', 0.08, 0.14], [b(11, 2), 'RL', 0.1, 0.12], ...dicing.map((t, i): Swing => [t, i % 2 ? 'L' : 'R', 0.03, 0.03]), [b(12, 0), 'RL', 0.16, 0.18], [b(12, 1), 'RL', 0.1, 0.04], ...passes.map((p): Swing => [p.t, 'RL', 0.09, 0.09]),
+  [b(13, 0), 'R', 0.09, 0.08], [b(13, 0.5), 'L', 0.09, 0.08], [b(13, 1), 'RL', 0.08, 0.05], [b(13, 2), 'RL', 0.1, 0.06], [b(13, 2.33), 'RL', 0.08, 0.06], [b(13, 2.67), 'RL', 0.08, 0.05], ...chops.map((t): Swing => [t, 'R', 0.05, 0.04]),
+  [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), 'RL', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.2],
+];
+const trails = swings.flatMap(([hit, hands, before = 0.1, after = 0.1]) => ([...hands] as ('R' | 'L')[]).map((hand): Trail => ({ hand, from: hit - before, to: hit + after, color: bladeColor[hand] })));
 const say = (asset: string, sec: number, peakDb: number, name: string, rate?: number): SceneSound => ({ asset, 在: { sec }, peakDb, name, 速率: rate });
 
 export const dual: Act = {
@@ -145,11 +154,7 @@ export const dual: Act = {
     // 左手那把甩出去的那一小会儿，手里只有右手刀
     gear: (t) => ({ hold: t < b(9, 0.98) || (t >= thrown.from && t < thrown.to) ? 'R' : 'both', weapon: 'dual', sheaths: true }),
     spin: (a) => spins.reduce((sum, [p, q, n]) => sum + 360 * n * smoothstep01(clamp01((a - p) / (q - p))), 0),
-    trails: [
-      { hand: 'R', from: b(8, 2.2), to: b(8, 3.2), color: bladeColor.R }, { hand: 'R', from: b(9, 0.95), to: b(9, 1.4), color: bladeColor.R }, { hand: 'L', from: b(9, 0.95), to: b(9, 1.4), color: bladeColor.L }, { hand: 'R', from: b(9, 2.6), to: b(11), color: bladeColor.R }, { hand: 'L', from: b(9, 2.6), to: thrown.from, color: bladeColor.L },
-      { hand: 'R', from: b(11), to: b(13), color: bladeColor.R }, { hand: 'L', from: b(11), to: b(13), color: bladeColor.L }, { hand: 'R', from: b(13), to: b(15), color: bladeColor.R }, { hand: 'L', from: b(13), to: b(15), color: bladeColor.L },
-      { hand: 'R', from: b(15, 0.7), to: b(15, 1.6), color: bladeColor.R }, { hand: 'L', from: b(15, 0.7), to: b(15, 1.6), color: bladeColor.L },
-    ],
+    trails,
     ghosts: [{ span: [b(8), b(8, 2.5)], tint: '#d9b8ff' }, { span: [b(14, 1.9), b(15, 0.1)], tint: '#9a8cff' }, { span: [b(15, 0.8), b(15, 2)], tint: '#7fe8ff' }],
   },
   her: {
@@ -160,12 +165,12 @@ export const dual: Act = {
     lazy: (t) => smoothstep01(progress(t, b(12, 1.2), b(12, 2))) * (1 - smoothstep01(progress(t, b(15, 2), b(15, 3.8)))),
   },
   shots, casts, blows, stops, pillars, bursts, shocks, impacts, puffs, gusts, starbursts, whirls, rocks, marks, ribbons, lights, cage, links,
+  // 觉醒那一阵风从脚底下打着旋往上顶，头发、尾巴跟着飘起来
+  wind: (t) => (t > b(9, 0.9) && t < b(9, 3.7) ? [2.6 * Math.cos(t * 7), 2.6 * Math.sin(t * 7), 4.5] : [-0.8, 0.5 + 0.3 * Math.sin(t * 0.7), 0]),
   sounds: [
     say('音效/诡厄巫法/goety.apostle_teleport.2', returnSec, -12, '瞬移回'), say('音效/诡厄巫法/goety.apostle_cast_spell.1', plantSec, -10, '结界'), say('音效/诡厄巫法/goety.wall_erupt.1', plantSec, -13, '结界炸开', 0.7),
-    ...dashWhoosh(b(8, 3.5), { gainDb: -5, prefix: '推飞' }), ...jumpLanding(b(9, 0.1), { gainDb: -8, prefix: '滑住' }),
-    ...dashWhoosh(b(9, 1), { gainDb: -3, prefix: '觉醒' }), ...swingWhoosh(b(9, 1), { heavy: true, gainDb: -4, prefix: '拔刀' }), ...dashWhoosh(b(9, 3.75), { gainDb: -3, prefix: '冲出去' }),
-    ...lightCuts.flatMap((c, i) => swingWhoosh(c.t, { gainDb: (c.star ?? 0) > 1 ? -6 : -10, heavy: (c.star ?? 0) > 1, prefix: `出刀${i}` })),
-    ...jumpLanding(b(12, 1) + 0.02, { gainDb: -5, prefix: '砸地' }),
+    // 拔刀那一下：刀出鞘的清响叠一声低吼；第二拍两把刀点着
+    say('音效/efn.yamato_in', b(9, 1), -9, '第二把出鞘', 0.8), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 1), -13, '觉醒', 0.75), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 2), -13, '点着', 1.3),
   ],
 };
 if (Math.hypot(foxAt(toReveal.t)[0] - toReveal.fox[0], foxAt(toReveal.t)[1] - toReveal.fox[1], herAt(toReveal.t)[0] - perch[0], herAt(toReveal.t)[1] - perch[1]) > 0.05) throw new Error('双刀的结尾没落在交接点上');
