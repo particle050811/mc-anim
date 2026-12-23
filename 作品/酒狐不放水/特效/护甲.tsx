@@ -50,9 +50,16 @@ uniform vec4 uCut; // 断面的朝向、离原点几格
 uniform vec2 uPeel; // 断口亮起来以后几秒（负数 = 没断）、剥落了几成
 const vec2 weave = vec2(${weaveSize[0]}.0, ${weaveSize[1]}.0);
 // 格子里头是平的，只在格边留一个屏幕像素宽的过渡；一个屏幕像素盖住好几格的地方（侧着看的面）由 mipmap 抹匀，动起来不闪
+vec3 cellAt(vec2 p, vec2 wide, vec2 dx, vec2 dy) {
+  vec2 seam = floor(p + 0.5);
+  return textureGrad(map, (seam + clamp((p - seam) / wide, -0.5, 0.5)) / weave, dx, dy).rgb;
+}
 vec3 weaveAt(vec2 rest, float size) {
-  vec2 p = (rest / size + uScroll) * weave, seam = floor(p + 0.5), wide = max(fwidth(rest) * weave / size, vec2(1e-5));
-  return textureGrad(map, (seam + clamp((p - seam) / wide, -0.5, 0.5)) / weave, dFdx(rest) / size, dFdy(rest) / size).rgb;
+  vec2 p = (rest / size + uScroll) * weave, wide = max(fwidth(rest) * weave / size, vec2(1e-5)), dx = dFdx(rest) / size, dy = dFdy(rest) / size;
+  if (size < 1.5) return cellAt(p, wide, dx, dy);
+  // 放粗的纹把线削掉三成：远处袍面窄，线占满了黑袍就成了紫袍
+  vec2 e = vec2(0.15, -0.15);
+  return min(min(cellAt(p + e.xx, wide, dx, dy), cellAt(p + e.xy, wide, dx, dy)), min(cellAt(p + e.yx, wide, dx, dy), cellAt(p + e.yy, wide, dx, dy)));
 }
 float bump(float x) { return exp(-x * x); }`;
 
@@ -174,7 +181,7 @@ export const Armor: React.FC<{ look: ArmorLook | null; body: Pick<GirlYaBoLunPro
   // 一格纹不到两个半像素就换粗一倍的，刚过线的一小段两档混着换
   const texel = unit * perBlock, coarse = Math.max(0, Math.log2(2.5 / texel)), step = Math.floor(coarse), size = 2 ** step;
   // 远了线细，提亮一点才看得见
-  const far = 1 + 0.4 * clamp01(Math.log2(432 / (height * perBlock)) / 2);
+  const far = 1 + 0.2 * clamp01(Math.log2(432 / (height * perBlock)) / 2);
   u.uLevel.value.set(size, size * 2, smoothstep01((coarse - step) / 0.3));
   u.uHaze.value = 0.16 * clamp01((texel - 3) / 5);
   u.uScroll.value.set(look.scroll[0] % 1, look.scroll[1] % 1);
