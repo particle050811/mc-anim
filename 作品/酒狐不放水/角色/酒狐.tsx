@@ -1,7 +1,7 @@
 // 打斗里的酒狐：库里的九胡模型，照 酒狐姿势.ts 摆，两只手都能拿刀，腰左挂鞘。坐标同九胡：脚底中心、朝向 yaw（0 朝 +Y，正 = 往左转）。
 // 身子前后倒绕髋转（九胡.tsx 的 <Jiuhu> 绕脚底，跳起来、扑出去会甩出去一大截）。刀根、刀尖用 foxBlades 算，喂给刀光。
 import React, { useMemo } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { rad } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { type BedrockModel, BedrockModelView, type BonePose } from '@engine/model/基岩模型.tsx';
@@ -12,7 +12,8 @@ import foxModel from 'asset:模型/角色/九胡';
 import foxSkin from 'asset:贴图/角色/九胡';
 import { DualSheath } from '../物品/双刀/双刀.tsx';
 import type { DualBladeKey } from '../物品/双刀/刀位.ts';
-import { foxAttach, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, type BladeAim, type FoxHand, type FoxStance } from '../物品/双刀/握刀.tsx';
+import { InfinityBlade, infinityBlade } from '../物品/无尽拔刀剑.tsx';
+import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, foxHandBone, type BladeAim, type FoxHand, type FoxStance } from '../物品/双刀/握刀.tsx';
 import type { Aim, FoxPose, Leg } from './酒狐姿势.ts';
 
 const model = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
@@ -55,10 +56,16 @@ export type FoxHold = 'none' | 'R' | 'both';
 const handsOf = (hold: FoxHold): readonly FoxHand[] => (hold === 'both' ? ['R', 'L'] : hold === 'R' ? ['R'] : []);
 const mountsOf = (hold: FoxHold, p: FoxPose, bones: Record<string, BonePose>) =>
   Object.fromEntries(handsOf(hold).map((h) => [h, foxBladeMount(h, { aim: bladeAim(h === 'R' ? p.aimR : p.aimL), bones })])) as Partial<Record<FoxHand, THREE.Matrix4>>;
+/** 用的是双刀还是无尽拔刀剑 */
+export type FoxWeapon = 'dual' | 'infinity';
 /** 这一刻刀根、刀尖在场景里的位置 */
-export const foxBladeAt = (loc: V3, yaw: number, p: FoxPose, hand: FoxHand) => {
-  const bones = foxBones(p), mount = foxBladeMount(hand, { aim: bladeAim(hand === 'R' ? p.aimR : p.aimL), bones });
-  const { root, tip } = foxBladePoints(foxStance(loc, yaw, p), bones, hand, mount);
+export const foxBladeAt = (loc: V3, yaw: number, p: FoxPose, hand: FoxHand, weapon: FoxWeapon = 'dual'): { root: V3; tip: V3 } => {
+  const bones = foxBones(p), mount = foxBladeMount(hand, { aim: bladeAim(hand === 'R' ? p.aimR : p.aimL), bones }), stance = foxStance(loc, yaw, p);
+  if (weapon === 'infinity') {
+    const m = foxBladeMatrix(stance, bones, hand, mount), put = (z: number) => new THREE.Vector3(0, 0, z).applyMatrix4(m).toArray() as V3;
+    return { root: put(infinityBlade.root + 4), tip: put(infinityBlade.tip) };
+  }
+  const { root, tip } = foxBladePoints(stance, bones, hand, mount);
   return { root, tip };
 };
 
@@ -71,17 +78,28 @@ const sheathAt = (which: DualBladeKey, side: 1 | -1, drawn: boolean, glow: numbe
   </group>
 );
 
-export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
-export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', tail = 0, glow = 1, sheaths = true, attach }) => {
+/** 无尽拔刀剑带鞘挂在左腰（居合、收刀）：鞘口朝前上 */
+const infinitySheath = (drawn: boolean, runes: number, turn: number) => (
+  <group position={[-4.6, -1.2, -2.6]} rotation={[0, rad(-10), 0]}>
+    <group rotation={[rad(24), 0, 0]} scale={foxBladeScale}>
+      <InfinityBlade sheath blade={!drawn} runes={drawn ? 0 : runes} runeTurn={turn} />
+    </group>
+  </group>
+);
+
+export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; weapon?: FoxWeapon; /** 无尽拔刀剑的符文环：亮多少、转到几弧度 */ runes?: readonly [number, number]; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
+export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, attach }) => {
   const bones = foxBones(pose, tail), stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
+  const [lit, turn] = runes;
   const waist = useMemo(
-    () => (sheaths ? { UpperBody: <>{sheathAt(foxHandBlade.R, 1, hold !== 'none', glow)}{sheathAt(foxHandBlade.L, -1, hold === 'both', glow)}</> } : {}),
-    [sheaths, hold, glow],
+    () => (weapon === 'infinity' ? (sheaths ? { UpperBody: infinitySheath(hold !== 'none', lit, turn) } : {}) : sheaths ? { UpperBody: <>{sheathAt(foxHandBlade.R, 1, hold !== 'none', glow)}{sheathAt(foxHandBlade.L, -1, hold === 'both', glow)}</> } : {}),
+    [sheaths, hold, glow, weapon, lit, turn],
   );
+  const inHand = weapon === 'dual' ? foxAttach(mounts, { glow }) : mounts.R ? { [foxHandBone.R]: <group matrix={mounts.R} matrixAutoUpdate={false}><InfinityBlade runes={lit} runeTurn={turn} /></group> } : {};
   return (
     <group position={[stance.loc[0]!, stance.loc[1]!, stance.loc[2]!]} rotation={[0, 0, rad(yaw)]}>
       <group rotation={[rad(pose.pitch), 0, 0]}>
-        <BedrockModelView model={model} scale={JIUHU.scale} pose={bones} attach={{ ...waist, ...foxAttach(mounts, { glow }), ...attach }} />
+        <BedrockModelView model={model} scale={JIUHU.scale} pose={bones} attach={{ ...waist, ...inHand, ...attach }} />
       </group>
     </group>
   );
