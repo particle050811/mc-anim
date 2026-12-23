@@ -45,7 +45,7 @@ export const smoke = (() => {
 /** 3-04 观察者视角：从她脸前落到脚边，扎进基岩，顺着紫线掉进洞里，往后甩开看清全貌，再扑到柱子上那张鬼脸跟前 */
 const shaft: V3 = [px - 1.15, py - 1.5, 0];
 /** 鬼脸硬切到她的脸：两边构图一样，两眼隔画面宽的 matchGap，高在画面中线往上半个画面高的 matchUp。鬼脸的眼照发光贴图量（两眼隔 6 像素、离顶 4.5 像素），她的照静帧量 */
-const matchGap = 0.148, matchUp = 0.1;
+const matchGap = 0.155, matchUp = 0.1;
 /** 正对着一双眼睛的机位：eyes 是两眼正中，gap 两眼隔几格，from 是从眼睛往镜头去的水平方向 */
 const facingEyes = (eyes: V3, gap: number, from: V3, fov: number, far = 1): Cam => {
   const half = gap / matchGap / 2 / aspect, d = (half / Math.tan((fov * Math.PI) / 360)) * far, z = eyes[2] - matchUp * half * far;
@@ -59,9 +59,10 @@ const dive = spline([
   [b(18, 1.7), cam([shaft[0], shaft[1], 3.4], [px, py, 0.6], 70)],
   [b(18, 2.6), cam([shaft[0] - 0.6, shaft[1] - 0.6, -1.4], [px, py, -6.4], 74)],
   [b(19, 0), cam([px - 8.2, py - 8.8, -3.4], [px, py, pillar.y - 0.6], 66)],
-  [b(19, 0.7), cam([px - 4.6, py - 7.4, -4.8], [px, py, pillar.y + 1.4], 56)],
-  [b(19, 1.4), facingEyes(ghostEyes, ghostGap, [0, -1, 0], 40, 1.07)],
-  [caught + 0.05, facingEyes(ghostEyes, ghostGap, [0, -1, 0], 40)],
+  [b(19, 0.5), cam([px - 4.6, py - 7.4, -4.8], [px, py, pillar.y + 1.4], 56)],
+  [b(19, 1.15), facingEyes(ghostEyes, ghostGap, [0, -1, 0], 40, 1.4)],
+  [b(19, 1.4), facingEyes(ghostEyes, ghostGap, [0, -1, 0], 40, 1.1)],
+  [caught, facingEyes(ghostEyes, ghostGap, [0, -1, 0], 40)],
 ]);
 /** 镜头落到她脚边时，脚底下那条紫线露出来：几成 */
 export const footLink = (t: number) => (t < starts.order ? smoothstep01(clamp01((t - b(18, 0)) / 0.2)) : 0);
