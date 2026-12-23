@@ -1,5 +1,6 @@
 // 2D 那一镜里八样料共用的底子（纯函数）：身后一面方块墙，正中一个圆，外面一圈八个格子。做好一样，冲击波扫过去，墙上的方块一块块翻成下一种，格子亮一格，正中到格子拉起一道光。
 // 八道光拉满就是催化剂图标的样子。u 是拍，第 k 样在 u = 6 + k 做好。
+// 一拍一下，整屏跟着亮就会闪得难受（一秒不能超过三次，anim verify flash 会报）：每一下只让正中的东西、圆环和格子亮，墙、底光几乎不跳，最亮的留给催化剂诞生。
 import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { flash, pop, rush, settle, span, thud } from './缓动.ts';
@@ -42,7 +43,7 @@ export const paintWall = (g: Brush, u: number) => {
     if (k < 0) continue;
     const flip = clamp01(age / 0.13), old = k > 0 ? dishes[k - 1]! : undefined, now = dishes[Math.min(7, k)]!, back = flip < 0.5;
     if (back && !old) continue;
-    const s = back ? old! : now, wide = Math.abs(1 - 2 * flip), wave = 1.5 * flash(age - 0.04, 9) * (back ? 0 : 1), light = (0.86 - 0.56 * clamp01(d / 760) + wave) * (1 - gone);
+    const s = back ? old! : now, wide = Math.abs(1 - 2 * flip), wave = 0.4 * flash(age - 0.04, 9) * (back ? 0 : 1), light = (0.86 - 0.56 * clamp01(d / 760) + wave) * (1 - gone);
     if (flip < 1) g.box(x - tile / 2, y - tile / 2, x + tile / 2 + 0.5, y + tile / 2 + 0.5, lerpV(now.deep, now.color, 0.25 * flash(age, 9)), { a: old ? 1 : flip });
     const c: Rgb = [s.wallTint[0] * light, s.wallTint[1] * light, s.wallTint[2] * light], frame = s.wall === 'magma' ? u * 3 : s.wall === 'collector_front' ? u * 10 + i + j : 0;
     g.icon(s.wall, x, y, tile * 1.006, { sx: wide, tint: c, frame, flat: 0.12 });
@@ -57,9 +58,9 @@ export const paintBadge = (g: Brush, u: number) => {
   if (r <= 0) return;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 + u * 0.35, long = lerp(620, 900, (i % 3) / 2);
-    g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, i % 2 ? 90 : 170, d.color, (0.2 + 0.4 * flash(x, 5)) * (1 - drain(u)), 1, 0);
+    g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, i % 2 ? 90 : 170, d.color, (0.2 + 0.1 * flash(x, 5)) * (1 - drain(u)), 1, 0);
   }
-  g.glow(cx, cy, r * 2.2, d.color, 0.55 + 0.4 * flash(x, 5));
+  g.glow(cx, cy, r * 2.2, d.color, 0.5 + 0.1 * flash(x, 5));
   g.disc(cx, cy, r + 26, lerpV(d.deep, [0, 0, 0], 0.55), 10);
   g.disc(cx, cy, r + 13, old && x < 0.1 ? old.color : d.color, 10, { gain: 1.15 + 0.8 * flash(x, 6) });
   g.disc(cx, cy, r, old?.deep ?? hex('#02030c'), 10);
@@ -118,7 +119,7 @@ export const paintSlam = (g: Brush, u: number, k: number, x: number, standing: b
   const out = settle(span(x, 0, 0.5), 2.4);
   if (x < 0.5) {
     g.ring(cx, cy, 170 + 760 * out, 0.93, lerpV(d.color, white, 0.5), 14, { a: 0.95 * (1 - span(x, 0.06, 0.5)), add: 0.7, gain: 1.2 });
-    if (w > 1.3) g.ring(cx, cy, 120 + 560 * out, 0.86, white, 18, { a: 0.7 * (1 - span(x, 0.02, 0.36)), add: 1 });
+    if (w > 1.3) g.ring(cx, cy, 120 + 560 * out, 0.86, white, 18, { a: 0.45 * (1 - span(x, 0.02, 0.36)), add: 1 });
   }
   if (x < 0.62) for (const b of bits) {
     const t = x / 0.62, far = 150 + 430 * b.far * Math.sqrt(w) * settle(t, 2.6), p = list[Math.floor(b.pick * list.length)]!;
@@ -126,5 +127,5 @@ export const paintSlam = (g: Brush, u: number, k: number, x: number, standing: b
   }
   // 头一样是从那个点里张开的，后面几样都是砸到位
   const size = k === 0 ? lerp(0.08, 1.12, pop(span(x, 0, 0.24), 2.6)) : 1.12 + 0.42 * flash(x, 12) + 0.05 * thud(x - 0.1, 3.4, 9);
-  if (standing) g.icon(d.icon, cx, cy, coreSize * size, { frame: iconFrame(k, u), rot: k === 0 ? -2.4 * (1 - settle(span(x, 0, 0.4), 2)) : 0, flat: k === 0 ? 0 : 0.5 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.3 * flash(x, 14) });
+  if (standing) g.icon(d.icon, cx, cy, coreSize * size, { frame: iconFrame(k, u), rot: k === 0 ? -2.4 * (1 - settle(span(x, 0, 0.4), 2)) : 0, flat: k === 0 ? 0 : (0.5 / Math.sqrt(w)) * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.3 * flash(x, 14) });
 };
