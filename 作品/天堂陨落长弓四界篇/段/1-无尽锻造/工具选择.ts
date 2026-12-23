@@ -1,6 +1,7 @@
 // 匠魂 2.13.0.183 的 GuiButtonsToolStation 与 GuiSideButtons。按收获、近战、远程的登记顺序逐行排。
 // 金属台保留匠魂的工具顺序，另接十件原色工具。末行第三格仍是本片的长弓，使用成弓相同的动图帧。
 import { png, type Png } from '@engine/model/贴图.ts';
+import { buttonRack, drawButtonRack, drawRepairIcon, pngCanvas } from '@库/界面/匠魂工具台.ts';
 import { bowAt } from '../../场/1-天陨/无尽动图.ts';
 import { drawModLayers, modTools } from './模组工具.ts';
 import station from 'asset:贴图/天陨/装配台';
@@ -101,15 +102,13 @@ type Options = {
   x: number;
   y: number;
   sec: number;
-  surface: (texture: Png) => CanvasImageSource;
   selected?: ToolKey;
   hover?: ToolKey;
   beam?: boolean;
 };
 
 const columns = 5;
-const pitch = 22;
-const edge = 18;
+const { pitch, edge } = buttonRack;
 const width = pitch * (columns - 1) + edge;
 const repair: Button = { key: 'repair', name: '修复&强化', layers: [] };
 const heaven: Button = { key: 'heaven', name: '天堂陨落长弓', layers: [] };
@@ -154,46 +153,28 @@ function tinted(url: string, colour: number): Png {
 
 // x、y 是第一颗按钮左上角。横梁向左右各伸出 2 像素、向上伸出 9 像素，传 (2,9) 可贴齐画布。
 export function drawToolSelection(ctx: CanvasRenderingContext2D, {
-  kind, x, y, sec, surface, selected='heaven', hover, beam=true,
+  kind, x, y, sec, selected='heaven', hover, beam=true,
 }: Options) {
   const { buttons } = toolSelections[kind];
-  const atlas = surface(png(icons));
-  const body = surface(png(station));
-  const metal = kind==='forge';
-  const buttonV = metal ? 198 : 180;
-  const decorationU = metal ? 36 : 18;
-  const beamV = metal ? 187 : 180;
   ctx.save();
-  ctx.translate(x,y);
   ctx.imageSmoothingEnabled = false;
-  if (beam) {
-    ctx.drawImage(body,0,beamV,2,7,-2,-9,2,7);
-    ctx.drawImage(body,2,beamV,129,7,0,-9,width,7);
-    ctx.drawImage(body,131,beamV,2,7,width,-9,2,7);
-  }
-  for (const [i,item] of buttons.entries()) {
-    ctx.save();
-    ctx.translate(item.x,item.y);
-    if (beam || i>=columns) ctx.drawImage(body,decorationU,176,18,2,0,-2,18,2);
-    if (i+columns<buttons.length) ctx.drawImage(body,decorationU,174,18,2,0,18,18,2);
-    const buttonU = item.key===selected ? 144 : item.key===hover ? 216 : 180;
-    ctx.drawImage(atlas,buttonU,buttonV,edge,edge,0,0,edge,edge);
+  drawButtonRack(ctx,png(station),png(icons),{ x, y, count: buttons.length, columns, metal: kind==='forge', beam },i => buttons[i]!.key===selected ? 'selected' : buttons[i]!.key===hover ? 'hover' : 'idle',i => {
+    const item = buttons[i]!;
     if (item.key==='repair') {
-      ctx.drawImage(atlas,54,0,18,18,0,0,18,18);
+      drawRepairIcon(ctx,png(icons));
     } else if (item.key==='heaven') {
-      ctx.drawImage(surface(bowAt(sec)),1,1,16,16);
+      ctx.drawImage(pngCanvas(bowAt(sec)),1,1,16,16);
     } else if (item.animation) {
-      drawModLayers(ctx, surface, item.layers, item.animation, sec);
+      drawModLayers(ctx, pngCanvas, item.layers, item.animation, sec);
     } else {
       // rapier.tcon.json 的 GUI 绕 Z 轴转 90°。画布的 Y 轴向下。
       if (item.key==='rapier') ctx.transform(0,-1,1,0,0,18);
       const bow = item.key==='shortbow' || item.key==='longbow' || item.key==='crossbow';
       for (const [layer,url] of item.layers.entries()) {
         const colour = bow ? (layer===item.layers.length-1 ? 0xffffff : bowPalette[layer]) : palette[layer];
-        ctx.drawImage(surface(tinted(url,colour)),1,1,16,16);
+        ctx.drawImage(pngCanvas(tinted(url,colour)),1,1,16,16);
       }
     }
-    ctx.restore();
-  }
+  });
   ctx.restore();
 }
