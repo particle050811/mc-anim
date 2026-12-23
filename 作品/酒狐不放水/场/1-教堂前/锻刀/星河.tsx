@@ -121,8 +121,8 @@ void main(){
   vec3 c=vec3(.0022,.0031,.0105)+mix(vec3(.018,.05,.16),vec3(.11,.028,.17),smoothstep(.38,.66,m))*veil*1.15;
   c+=vec3(.02,.11,.17)*pow(max(0.,1.-abs(d.y*.8+d.x*.45+(n-.5)*1.1)),7.)*m*calm;
   c+=(vec3(.8,.92,1.)*points(d,64.,.11)+vec3(1.,.82,.7)*points(d.zxy,37.,.075)*1.4+vec3(.55,.75,1.)*points(d.yzx,118.,.16)*.6);
-  // 底色和二维那边一样，天幕从它里面亮起来
-  gl_FragColor=vec4(mix(vec3(.0021,.0012,.0048),c*max(reveal,1.),min(reveal,1.)),1.);
+  // 底色和二维那边一样（先垫上中性映射要压掉的那一截），天幕从它里面亮起来
+  gl_FragColor=vec4(mix(vec3(.0148,.0139,.0175),c*max(reveal,1.),min(reveal,1.)),1.);
 }`;
 
 const ringVertex = /* glsl */ `varying vec2 at; void main(){ at=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;

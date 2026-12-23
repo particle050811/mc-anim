@@ -226,7 +226,8 @@ const ingotAt = (i: number, t: number) => {
 const drawParts = (ctx: Ctx, t: number) => {
   ctx.setTransform(3, 0, 0, 3, 0, 0);
   ctx.clearRect(0, 0, 1280, 720);
-  const last = placeAt.length - 1;
+  // 换成三维以前，余下的火星、光、成品格里那把刀都收干净
+  const last = placeAt.length - 1, left = clamp01((detachAt - t) / 0.08);
   parts.forEach((p, i) => {
     const at = placeAt[i]!, c = toScreen(cellCenter(p)), size = partSize(p);
     if (t < at - drop) return;
@@ -248,6 +249,7 @@ const drawParts = (ctx: Ctx, t: number) => {
     drawSprite(ctx, ingotSprite(t), q.x, q.y, q.size * (1 + 0.3 * Math.exp(-Math.max(0, landed) * 18) * (landed >= 0 ? Math.cos(landed * 40) : 0)), { white: landed >= 0 ? 0.9 * Math.exp(-landed * 16) : 0 });
   }
   ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = left;
   for (let i = 0; i < 4; i++) {
     const { from, to } = ingotFlight[i]!, cell = toScreen(cellCenter(parts.find((p) => p.ingot === i)!));
     if (t > from && t < to + 0.12) for (let j = 1; j <= 14; j++) { const s = t - j * 0.007; if (s > from && s < to) { const q = ingotAt(i, s); glow(ctx, q.x, q.y, q.size * 0.62, [190, 226, 255], 0.13 * (1 - j / 15)); } }
@@ -258,7 +260,7 @@ const drawParts = (ctx: Ctx, t: number) => {
   const q = toScreen({ x: resultAtCell.x + 13, y: resultAtCell.y + 13 });
   drawImpact(ctx, q.x, q.y, done, [150, 220, 255], 1.7, 300);
   ctx.globalCompositeOperation = 'source-over';
-  if (done >= 0) drawSprite(ctx, bladeIcon(bladeIcons - 1), q.x, q.y, 18 * gui.scale * (1 + 0.7 * Math.exp(-done * 15)), { alpha: clamp01((detachAt - t) / 0.08), white: Math.exp(-done * 14) });
+  if (done >= 0) drawSprite(ctx, bladeIcon(bladeIcons - 1), q.x, q.y, 18 * gui.scale * (1 + 0.7 * Math.exp(-done * 15)), { alpha: left, white: Math.exp(-done * 14) });
 };
 
 /** 界面从弹开到退掉有多实 */
