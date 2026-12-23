@@ -16,6 +16,18 @@ const soundTable: SoundTable = {
       "loudness": -24.6,
       "sha": "022d077e9e15"
     },
+    "音效/block.chain.hit.2": {
+      "duration": 0.484375,
+      "peakDb": -2.4,
+      "loudness": -24.8,
+      "sha": "307e0de8e074"
+    },
+    "音效/block.chain.hit.5": {
+      "duration": 0.562521,
+      "peakDb": -6.3,
+      "loudness": -26.4,
+      "sha": "474991543aa8"
+    },
     "音效/block.deepslate.fall.2": {
       "duration": 0.913375,
       "peakDb": -7.1,
@@ -117,6 +129,12 @@ const soundTable: SoundTable = {
       "peakDb": -2.4,
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
+    },
+    "音效/block.portal.trigger": {
+      "duration": 4,
+      "peakDb": -1.5,
+      "loudness": -17.7,
+      "sha": "58ec8b9d6c81"
     },
     "音效/block.stone.break.1": {
       "duration": 0.5,
@@ -345,6 +363,30 @@ const soundTable: SoundTable = {
       "peakDb": 1.1,
       "loudness": -70,
       "sha": "cd09c71ae431"
+    },
+    "音效/entity.warden.heartbeat.1": {
+      "duration": 1.26225,
+      "peakDb": -1.2,
+      "loudness": -20.9,
+      "sha": "f920fe98e871"
+    },
+    "音效/entity.warden.heartbeat.2": {
+      "duration": 1.381146,
+      "peakDb": -2.1,
+      "loudness": -20.1,
+      "sha": "90d28738336c"
+    },
+    "音效/entity.warden.heartbeat.3": {
+      "duration": 1.271417,
+      "peakDb": -1.1,
+      "loudness": -19.9,
+      "sha": "ef4f0afb84ae"
+    },
+    "音效/entity.warden.heartbeat.4": {
+      "duration": 1.099167,
+      "peakDb": -1.2,
+      "loudness": -19.8,
+      "sha": "0b4e5b512905"
     },
     "音效/epicfight.entity.hit.blade.2": {
       "duration": 0.484603,

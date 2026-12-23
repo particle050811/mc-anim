@@ -5,6 +5,7 @@ import { faceTrack } from '../../角色/酒狐表情.ts';
 import type { FoxMoment } from '../../角色/酒狐飘动.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
+import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
 import { clash } from './戏/交手.ts';
 import { dual } from './戏/双刀.ts';
@@ -72,6 +73,9 @@ export const herMoves = all((a) => a.her.moves);
 export const herFaces = all((a) => a.her.faces);
 export const casts = [...all((a) => a.casts)].sort((x, y) => x.sec - y.sec);
 export const wandNear = wandNearOf(apollyonAt, foxAt);
+// ── 地面上的黑曜石柱：升起、碎掉的震、灯、烟、掀花瓣都跟着来 ──
+export const pillars = all((a) => a.pillars);
+
 // ── 打中 ──
 export const blows = all((a) => a.blows);
 /** 挨打闪红：只有真掉血的那几下闪 */
@@ -92,19 +96,18 @@ export const bursts = [
   }),
 ];
 export const shocks = [...bursts.flatMap((p) => p.shocks), ...all((a) => a.shocks)];
-export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts)];
+export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars)];
 export const arts = all((a) => a.arts);
-export const puffs = all((a) => a.puffs);
-export const gusts = all((a) => a.gusts);
+export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars)];
+export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars)];
 export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
 export const marks = all((a) => a.marks);
-export const pillars = all((a) => a.pillars);
 /** 每一刻现算的特效：各段自己决定几时有，所以全问一遍（一段的余波可以拖进下一段） */
 export const ribbonsAt = (t: number) => acts.flatMap((a) => a.ribbons?.(t) ?? []);
 export const glowsAt = (t: number) => acts.flatMap((a) => a.glows?.(t) ?? []);
-export const lightsAt = (t: number) => acts.flatMap((a) => a.lights?.(t) ?? []);
+export const lightsAt = (t: number) => [...acts.flatMap((a) => a.lights?.(t) ?? []), ...pillarLights(pillars, t)];
 export const actSounds = all((a) => a.sounds);
 
 // ── 镜头 ──
