@@ -1,15 +1,16 @@
 // 战场的几条硬要求：场子里站人的高度哪儿都一样、什么都不立着；石灯不落在世界斩的竖槽里；花瓣边上厚、中间稀。
 import { describe, expect, it } from 'vitest';
 import { petalDensity, scatterPetals } from './落花.ts';
-import { arena, buildField, groundY, stoneLamps, trench } from './战场.ts';
+import { arena, arenaGap, buildField, groundY, stoneLamps, trench } from './战场.ts';
 
 const field = buildField();
 describe('教堂外的战场', () => {
-  it('场子里地面平整，上头空着（正门那条路两边的一对石灯除外）', () => {
+  it('场子里地面平整、中间全是基岩，上头空着（正门那条路两边的一对石灯除外）', () => {
     const wrong: string[] = [];
     for (let z = arena.z0; z < arena.z1; z++) for (let x = arena.x0; x < arena.x1; x++) {
       if (stoneLamps.some(([a, c]) => a === x && c === z)) continue;
-      if (!field.get(x, groundY - 1, z)) wrong.push(`(${x}, ${z}) 是空的`);
+      const floor = field.get(x, groundY - 1, z);
+      if (!floor || (arenaGap(x, z) < -10 && floor !== 'minecraft:bedrock')) wrong.push(`(${x}, ${z}) 脚下是「${floor}」`);
       for (let y = groundY; y < groundY + 4; y++) if (field.get(x, y, z)) wrong.push(`(${x}, ${y}, ${z}) ${field.get(x, y, z)}`);
     }
     expect(wrong).toEqual([]);

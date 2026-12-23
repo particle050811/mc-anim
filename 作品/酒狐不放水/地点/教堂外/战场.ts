@@ -92,7 +92,7 @@ export const buildField = (cut = false): Builder => {
       if (!inPlot(x, z) && gap > 2 && gap < 13 && heap > 0.36 && !nearLamp(x, z, 1)) b.put(x, groundY, z, hash(x, 6, z, 99) < 0.62 ? `${stone.startsWith('minecraft:basalt') ? 'minecraft:blackstone' : stone}_slab[type=bottom,waterlogged=false]` : stone, 'ground');
       if (!inPlot(x, z) && !grassy(x, z)) {
         // 基岩边上嵌着碎石，隔好远有一块还烫着
-        if (heap * 0.9 + 0.6 * smoothstep(-9, 3, gap) > 0.62) b.put(x, groundY - 1, z, hash(x, 7, z, 100) < 0.05 ? 'minecraft:magma_block' : stone, 'ground', true);
+        if (gap > -9 && heap * 0.9 + 0.6 * smoothstep(-9, 3, gap) > 0.62) b.put(x, groundY - 1, z, hash(x, 7, z, 100) < 0.05 ? 'minecraft:magma_block' : stone, 'ground', true);
       } else if (grassy(x, z) && hash(x, 4, z, 95) < 0.85 * smoothstep(8, 1.5, burnt)) {
         // 烧秃了，露出焦土，剩几丛枯枝
         b.put(x, groundY - 1, z, r < 0.55 ? 'minecraft:coarse_dirt' : r < 0.8 ? 'minecraft:soul_soil' : 'minecraft:blackstone', 'ground', true);

@@ -120,11 +120,11 @@ const scorchGrass = /* glsl */ `
     bedGlow = step( 0.986, hellHash( floor( vAt.xy * 16.0 ) + 23.5 ) ) * smoothstep( 0.5, 0.95, burnt ) * vec3( 0.8, 0.17, 0.025 ) * mix( 0.5, 1.0, hellMood.y ) * ( 1.0 - 0.72 * hellMood.x );
   }`;
 
-/** 树冠顶上那一圈叶子映着后头天边的火光（哪几条边由 战场景.tsx 记在 tint 的第四位里） */
+/** 树冠顶上那一圈叶子映着后头天边的火光（哪几条边由 战场景.tsx 记在 tint 的第四位里）；从高处往下看，背后不是天，就没有 */
 const crownRim = /* glsl */ `
   if ( vCrown > 0.01 ) {
     vec3 look = fieldLook();
-    bedGlow += pow( hellHaze( normalize( vec3( look.xy, 0.05 ) ) ), vec3( 2.2 ) ) * ( 0.10 + 1.5 * diffuseColor.rgb ) * vCrown * vCrown * 1.15;
+    bedGlow += pow( hellHaze( normalize( vec3( look.xy, 0.05 ) ) ), vec3( 2.2 ) ) * ( 0.10 + 1.5 * diffuseColor.rgb ) * vCrown * vCrown * 1.15 * smoothstep( 0.42, 0.08, - look.z );
   }`;
 
 const insert = (code: string, at: string, more: string) => {
