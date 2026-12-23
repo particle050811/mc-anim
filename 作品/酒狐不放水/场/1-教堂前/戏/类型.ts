@@ -19,6 +19,7 @@ import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
+import type { CageBurn } from '../../../特效/炼狱火项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
@@ -58,6 +59,8 @@ export type FoxPart = {
   /** 在朝向、位置上再加的：原地转圈（度）、离地（格） */
   spin?: (a: number) => number;
   lift?: (a: number) => number;
+  /** 惯性、提前量用几成（酒狐惯性.ts，照走位和姿势自动加的）：0 = 照编排原样，不写 = 1 */
+  inertia?: (a: number) => number;
   trails?: readonly Trail[];
   /** 拖残影的几段和残影的颜色 */
   ghosts?: readonly { span: Span; tint: string }[];
@@ -105,5 +108,7 @@ export type Act = {
   ribbons?: (t: number) => readonly Ribbon[];
   glows?: (t: number) => readonly GlowItem[];
   lights?: (t: number) => readonly FxLight[];
+  /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
+  burns?: readonly CageBurn[];
   sounds?: readonly SceneSound[];
 };

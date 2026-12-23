@@ -42,6 +42,7 @@ varying vec4 vFlow;
 varying vec3 vCore;
 varying vec3 vBody;
 varying vec3 vEdge;
+varying float vPx;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vec3 off = (modelViewMatrix * vec4(aOff, 0.0)).xyz;
@@ -49,10 +50,11 @@ void main() {
   // 细到一两个像素的按一个多像素画、亮度折掉，远处不断也不闪
   float px = length(off.xy) * projectionMatrix[1][1] * uHalfHeight / depth;
   float grow = px < 1.6 ? 1.6 / max(px, 0.04) : 1.0;
+  vPx = px;
   vRib = aRib;
   vLook = aLook;
-  // 火离得近了是一片糊的色块，早一点淡
-  float close = depth - 0.9 * aLook.z, early = abs(aLook.x - ${looks.fire.id.toFixed(1)}) < 0.5 ? 1.7 : 1.0;
+  // 宽的火离得近了是一片糊的色块，早一点淡；细的火苗不用
+  float close = depth - 0.9 * aLook.z, early = abs(aLook.x - ${looks.fire.id.toFixed(1)}) < 0.5 ? mix(1.0, 1.7, smoothstep(0.16, 0.45, aLook.z)) : 1.0;
   vLook.y *= smoothstep(uNear.x * early, uNear.y * early, close) / mix(1.0, grow, 0.8);
   vFlow = aFlow;
   vCore = aCore;
@@ -74,6 +76,7 @@ varying vec4 vFlow;
 varying vec3 vCore;
 varying vec3 vBody;
 varying vec3 vEdge;
+varying float vPx; // 半宽在画面上几像素
 float bell(float x, float w) { x /= w; return exp(-x * x); }
 void main() {
   #include <logdepthbuf_fragment>
@@ -90,7 +93,8 @@ void main() {
   float n = (strand * 0.66 + brush * 0.34 - 0.42) * 2.0;
   // 离尾巴几成（烧掉的从 0 算起），每一缕烧到的地方不一样
   float e = clamp((vRib.y - burn * 1.15 + burn * n * 0.25) / max(1.0 - burn, 0.05), 0.0, 1.0);
-  float cap = d < wide ? 1.0 - d / wide : 0.0, rr = sqrt(r * r + cap * cap);
+  // 拖尾、火的头是圆的，不是平切的一刀
+  float cap = d < wide ? 1.0 - d / wide : 0.0, rr = sqrt(r * r + cap * cap), blunt = mix(1.0, 1.0 - smoothstep(0.62, 1.0, rr), smoothstep(0.0, 0.4, cap));
   float heat = 0.0, glow = 0.0, ink = 0.0, cool = 0.0;
   if (look == 0 || look == 4) {
     // 刀光：h 是离锋利那条边多远（0 刃、1 里边），里边和尾巴散成一缕缕，边外头还跟着几缕细的。直的那种（和斩线）两边一样
@@ -108,14 +112,15 @@ void main() {
     float ends = smoothstep(0.0, 0.4, e) * smoothstep(1.0, 0.66, vRib.y);
     float m = (brush * 0.62 + strand * 0.38 - 0.42) * 2.1;
     heat = 0.5 - 0.7 * smoothstep(0.2, 1.15, r) + 0.34 * bell(r - 0.12, 0.2) - (1.0 - ends) * 0.7 + m * 0.85;
-    ink = 0.92 * smoothstep(-0.02, 0.1, heat);
+    // 细丝不带暗边：窄过一个像素会断成一串黑点
+    ink = 0.92 * smoothstep(-0.02, 0.1, heat) * smoothstep(3.0, 12.0, vPx);
     glow = bell(r, 0.9) * ends * 0.08;
   } else if (look == 2) {
     // 拖尾：头是一团白热，往后散成一缕缕平行的
     float k = pow(e, 0.7);
     // 头上那一圈丝收短，不然头是一排毛边
     heat = 1.05 * bell(rr, 0.32) + 0.52 * bell(rr, 0.9) - 0.55 * smoothstep(0.75, 1.3, rr) - (1.0 - k) * 0.72 + n * (0.55 + 0.45 * smoothstep(0.0, 0.6, rr)) * (1.0 - 0.75 * cap);
-    heat *= smoothstep(1.25, 0.8, rr);
+    heat *= smoothstep(1.25, 0.8, rr) * blunt * smoothstep(0.0, 0.1, e);
     glow = bell(rr, 0.9) * k * 0.22;
   } else if (look == 3) {
     // 火：打着卷、顺着流拉长的噪声从尾巴和两边往里蚀，剩下的一条条火舌按热度上色
@@ -123,7 +128,7 @@ void main() {
     float warp = texture2D(map, vec2(f.x, f.y * 0.6) + 0.13).b - 0.5;
     float lick = texture2D(map, vec2(f.x + warp * 0.05, f.y + warp * 0.16)).b * 0.55 + texture2D(map, vec2(f.x * 2.0 + 0.4, f.y * 2.2 + warp * 0.25)).b * 0.45;
     heat = pow(e, 0.8) * 0.85 - pow(rr, 1.5) * 0.85 + 0.12 + (lick - 0.5) * 2.1 + n * 0.8;
-    heat *= smoothstep(1.35, 1.0, rr);
+    heat *= smoothstep(1.35, 1.0, rr) * blunt;
     ink = 0.6 * smoothstep(0.0, 0.2, heat);
     cool = 0.42 * (1.0 - e) + 0.3 * smoothstep(0.45, 1.1, rr) - 0.1;
     glow = bell(rr, 0.8) * e * 0.12;
