@@ -1116,7 +1116,7 @@
 ["sourcing"."artifacts"]
 "贴图/特效/聚变堆芯" = "聚变堆芯.png"
 
-# 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里；
+# 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里，apostle_aura 是连着它的人身上那层护甲纹；
 # AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）和无尽物品那层流动星空用的十张小图（着色器 cosmic.fsh 照抄在 作品/酒狐不放水/特效/星空.ts）。
 [["sourcing"]]
 "displayName" = "无尽拔刀剑"
@@ -1140,7 +1140,7 @@
 "source" = "诡厄巫法 Goety 2.5.60.6"
 "license" = "MIT"
 "steps" = [
-  ["导出模型", "{jar:goety}", "黑曜石巨柱.贴图", "assets/goety/textures/entity/monolith/obsidian_monolith*.png"],
+  ["导出模型", "{jar:goety}", "黑曜石巨柱.贴图", "assets/goety/textures/entity/monolith/obsidian_monolith*.png", "assets/goety/textures/entity/cultist/apostle_aura.png"],
 ]
 ["sourcing"."artifacts"]
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
@@ -1161,6 +1161,34 @@
 "贴图/生物/下界过客/僵尸猪灵" = "下界过客.模型.僵尸猪灵.png"
 "贴图/生物/下界过客/岩浆怪" = "下界过客.模型.岩浆怪.png"
 "贴图/生物/下界过客/炽足兽" = "下界过客.模型.炽足兽.png"
+
+# 亚波伦的「机枪箭」：手里换成天启长弓（goety_revelation:bow_of_revelation），射死亡之箭（DeathArrow，画法同原版箭，只换贴图）。
+# 弓只取拉弦的两张和满弦烧起来的那张，都是 24×24、一层；没拉的那张贴图上没有弦，没取。手持多大、朝哪由 作品/酒狐不放水/物品/天启长弓.tsx 定。
+[["sourcing"]]
+"displayName" = "天启长弓"
+"work" = "酒狐不放水"
+"requires" = ["goety_revelation"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法启示录 Goety: Revelation 2.3.6"
+"license" = "All Rights Reserved"
+"steps" = [
+  ["导出模型", "{jar:goety_revelation}", "天启长弓.贴图", "pulling_1=assets/goety_revelation/textures/item/combat/bow_of_revelation_pulling_1.png", "pulling_2=assets/goety_revelation/textures/item/combat/bow_of_revelation_pulling_2.png", "full=assets/goety_revelation/textures/item/combat/bow_of_revelation_full.png"],
+]
+["sourcing"."artifacts"]
+"贴图/物品/天启长弓/*" = "天启长弓.贴图/*.png"
+
+[["sourcing"]]
+"displayName" = "死亡之箭"
+"work" = "酒狐不放水"
+"requires" = ["goety"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法 Goety 2.5.60.6"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:goety}", "死亡之箭.png", "death_arrow=assets/goety/textures/entity/projectiles/death_arrow.png"],
+]
+["sourcing"."artifacts"]
+"贴图/法术/死亡之箭" = "死亡之箭.png"
 
 # 战场上飘的、铺在地上的花瓣：原版 cherry_leaves 粒子的 12 张贴图（particles/cherry_leaves.json，每张 3×3）。
 [["sourcing"]]

@@ -1,4 +1,4 @@
-// 亚波伦的招式：亚波伦骨架.ts 里照抄的轴心、转角和正片模型对得上，杖、手、蛛腿的位置算得准，对准场景里一点的蛛腿、杖尖、左手真落在那一点上，杖不穿过身体、帽子、脸和裙子。
+// 亚波伦的招式：亚波伦骨架.ts 里照抄的轴心、转角和正片模型对得上，杖、手、蛛腿的位置算得准，对准场景里一点的蛛腿、杖尖、左手、弓真落在那一点上，杖不穿过身体、帽子、脸和裙子。
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { mulMat3Vec, type Mat3 } from '@engine/anim/BVH.ts';
@@ -7,6 +7,9 @@ import type { BedrockBone, BonePose } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { GirlYaBoLunCreature, holdWandPose, raisedPose, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { boneMatrix, fingers, limbBones, limbTips, slideOf, toPixel, toScene, torsoOf, wandLine, type Bones, type Finger, type Side } from './亚波伦骨架.ts';
+import { puffsAt } from '@库/特效/烟尘计划.ts';
+import { bowFire, herVolley, swapSmoke } from './亚波伦机枪箭.ts';
+import { bowLine, bowReach, heldBy } from './亚波伦拉弓.ts';
 import { gestureSec, herGesture, herPin, type HerGestureName } from './亚波伦小动作.ts';
 import { faceCell, mouthArt, mouthCenter, toonEye } from './亚波伦脸型.ts';
 import { grabAt, herPoses, herTrack, plantAt, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
@@ -29,7 +32,7 @@ const depthAt = (p: V3, bones: Bones, r: number) => {
   const k = (23 - d[1]) / 16.7, skirt = k > 0 && k < 1 ? 1 - Math.hypot(d[0] / (2.9 + 3.2 * k + r), d[2] / (1.5 + 3.2 * k + r)) : 0;
   return Math.max(0, head * 4, Math.abs(h[1] - 40.6) < 0.35 + r ? 7 - rim : 0, h[1] > 40.6 && h[1] < 44.6 ? 4.4 + r - rim : 0, t[1] > 21 && t[1] < 31.5 ? Math.min(3.2 + r - Math.abs(t[0]), 1.9 + r - Math.abs(t[2] + 0.2)) : 0, skirt * (1.5 + 3.2 * k));
 };
-const wandDepth = (bones: Bones) => { const w = wandLine(bones); return Math.max(...Array.from({ length: 31 }, (_, i) => { const k = i / 30; return depthAt(toPixel([0, 1, 2].map((j) => w.tail[j]! + (w.tip[j]! - w.tail[j]!) * k) as V3), bones, k > 0.86 ? 2.2 : 0.5); })); };
+const wandDepth = (bones: Bones) => { if (heldBy(bones) !== 'wand') return 0; const w = wandLine(bones); return Math.max(...Array.from({ length: 31 }, (_, i) => { const k = i / 30; return depthAt(toPixel([0, 1, 2].map((j) => w.tail[j]! + (w.tip[j]! - w.tail[j]!) * k) as V3), bones, k > 0.86 ? 2.2 : 0.5); })); };
 const deepest = (keys: readonly HerKey[], from: number, to: number) => { const at = herTrack(keys); return Math.max(...Array.from({ length: 25 }, (_, i) => wandDepth(at(from + ((to - from) * i) / 24, raisedPose.站)))); };
 
 describe('亚波伦的招式', () => {
@@ -112,6 +115,30 @@ describe('亚波伦的招式', () => {
       const end = name.replace('Wind', 'End') as HerPoseName;
       if (name.endsWith('Wind') && end in herPoses) expect(deepest([{ t: 0, pose: name }, { t: 1, pose: end }], 0, 1), `${name} → ${end}`).toBeLessThan(2.2);
     }
+  });
+
+  it('拉弓：目标在哪箭就冲着哪，左右六十度、上下三十度，身子怎么斜都准；左手握着弓，右手捏着弦', () => {
+    for (const lean of [[0, 0, 0], [9, 0, -6], [-14, 0, 10]]) for (const side of [-60, -25, 0, 35, 60]) for (const rise of [-30, 0, 30]) for (const t of [0.9, 1.021]) {
+      const a = ((side - place.yaw) * Math.PI) / 180, b = (rise * Math.PI) / 180, target: V3 = [place.loc[0] + 9 * Math.sin(a) * Math.cos(b), place.loc[1] + 9 * Math.cos(a) * Math.cos(b), place.loc[2] + 1.3 + 9 * Math.sin(b)];
+      const bones = herTrack([{ t: 0, pose: bowFire({ target, from: 1, to: 2 }) }])(t, { ...raisedPose.站, MAllBody: { rot: lean } }, place), line = bowLine(bones), [grip, mouth] = [line.grip, line.mouth].map((p) => new THREE.Vector3(...toScene(p, bones, place))) as [THREE.Vector3, THREE.Vector3];
+      const off = mouth.clone().sub(grip).angleTo(new THREE.Vector3(...target).sub(grip)), at = `往右 ${side} 往上 ${rise} 斜 ${lean} 第 ${t} 秒`, draw = bones.string!.pos![0]!, { hand } = wandLine(bones), behind = [0, 1, 2].map((i) => line.grip[i]! - line.dir[i]! * (draw > 0.5 ? bowReach.drawn : bowReach.loose)) as V3;
+      expect((off * 180) / Math.PI, at).toBeLessThan(0.6);
+      expect(apart(hand, behind), `${at} 右手离搭箭的地方`).toBeLessThan(0.14);
+    }
+  });
+
+  it('机枪箭一整套：连射时弓一直在手上，换家伙那一刻最多空手两帧，烟正裹着两只手；松弦的时刻弦真的松开', () => {
+    const feet = (t: number): V3 => [place.loc[0] + 4 * t, place.loc[1], place.loc[2]], target: V3 = [place.loc[0] - 6, place.loc[1] + 6, place.loc[2] + 1], v = herVolley({ target, feet, from: 1, to: 1.5 }), track = herTrack(v.moves), frames = Array.from({ length: 80 }, (_, i) => 0.7 + i / 60);
+    const what = (t: number) => heldBy(track(t, raisedPose.站, { loc: feet(t), yaw: 0 }));
+    expect(what(0.7)).toBe('wand');
+    expect(what(v.until)).toBe('wand');
+    for (const t of frames.filter((x) => x > 0.95 && x < 1.6)) expect(what(t), `第 ${t} 秒`).toBe('bow');
+    expect(frames.filter((t) => what(t) === 'nothing').length).toBeLessThanOrEqual(4);
+    for (const r of v.releases) { const draw = (t: number) => track(t, raisedPose.站, { loc: feet(t), yaw: 0 }).string!.pos![0]!; expect(draw(r), `第 ${r} 秒`).toBeGreaterThan(0.95); expect(draw(r + 1 / 60), `第 ${r} 秒后一帧`).toBeLessThan(0.3); }
+    expect(v.releases).toHaveLength(5);
+    // 手的四周（半径一拃）至少叠着六团烟
+    for (const at of [0.85, 1.71]) { const bones = track(at, raisedPose.站, { loc: feet(at), yaw: 0 }), { hand, left } = wandLine(bones), smoke = puffsAt(v.puffs, at); for (const p of [hand, left]) { const q = toScene(p, bones, { loc: feet(at), yaw: 0 }); expect(smoke.filter((s) => apart(s.p, q) < s.r + 0.2).length, `第 ${at} 秒`).toBeGreaterThanOrEqual(6); } }
+    expect(puffsAt(swapSmoke({ at: 1, feet, toward: target }), 1.65)).toHaveLength(0);
   });
 
   it('小动作：关键点照时间排好，起止都交还给演出系统，给了总长就整套匀着变；杖不穿身', () => {
