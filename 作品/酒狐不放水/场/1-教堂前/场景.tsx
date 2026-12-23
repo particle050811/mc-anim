@@ -87,8 +87,10 @@ const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) =
 
 // ── 人 ──
 const heldTerminal = { LeftHandLocator: <HandTerminal /> };
-/** 头发、尾巴、飘带那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住 */
-const flowAt = (t: number) => foxFlow((x) => foxStateAt(actionSec(x)), t < slashAt ? spellSec(t) : t, hairWindAt);
+/** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
+const foxMoment = (x: number) => foxStateAt(actionSec(x));
+/** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住 */
+const flowAt = (t: number) => foxFlow(foxMoment, t < slashAt ? spellSec(t) : t, hairWindAt);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (

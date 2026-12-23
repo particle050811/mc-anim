@@ -102,7 +102,7 @@ export type Act = {
   gusts?: readonly Gust[];
   /** 刮的风（格/秒，场景坐标）：头发、尾巴、花瓣都跟着；不给就是平常的微风 */
   wind?: (t: number) => V3;
-  /** 只吹酒狐头发、尾巴的风，不给就同 wind：贴着她身子卷的，或者停拍以后还把头发撑在半空的 */
+  /** 只吹酒狐头发、尾巴、袖子、裙子的风，不给就同 wind：贴着她身子卷的，或者停拍以后还把头发撑在半空的 */
   hairWind?: (t: number) => V3;
   starbursts?: readonly Starburst[];
   whirls?: readonly Whirl[];
