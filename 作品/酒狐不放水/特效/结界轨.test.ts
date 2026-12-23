@@ -4,7 +4,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { revelationCageVanilla } from '@库/特效/炼狱结界线.ts';
 import { vDot, vLen, vSub } from '@库/特效/向量.ts';
 import { cageRise } from './炼狱火项.ts';
-import { cageBeats, cageCorners, cageEdges, cageFaces, cageInner, cageSize, cageTrack, cageTurn, caughtSec, type CageAnchors, type CageMove, type CageState } from './结界轨.ts';
+import { cageBeats, cageCorners, cageEdges, cageFaces, cageInner, cageSize, cageTrack, cageTurn, caughtSec, throwToLand, type CageAnchors, type CageMove, type CageState } from './结界轨.ts';
 
 /** 她站着不动，杖尖在身前慢慢往上抬；落点在她北边十二格 */
 const anchors: CageAnchors = { her: () => [0, 0, 7], wand: (t) => [0.6, 1.4, 9 + 0.2 * t] };
@@ -53,6 +53,14 @@ describe('甩', () => {
     fly.slice(1).forEach((s, i) => { expect(s.size).toBeGreaterThan(fly[i]!.size); expect(way(s)).toBeGreaterThan(way(fly[i]!)); });
     expect(at(4).center).toEqual([target[0], target[1], target[2] + cageRise]);
     expect(at(4).size).toBeCloseTo(cageSize, 3);
+  });
+  it('照罩严的时刻倒推出手：落地那一下正好在拍头上', () => {
+    for (const sec of [undefined, 0.5]) {
+      const go: readonly CageMove[] = [{ t: 0, act: 'wear' }, { t: 1, act: 'gather' }, throwToLand(3, { to: target, sec })], land = cageBeats(go, anchors).find((x) => x.kind === 'land')!;
+      expect(land.sec).toBeCloseTo(3);
+      expect(cageTrack(go, anchors)(2.99)!.stage).toBe('fly');
+      expect(cageTrack(go, anchors)(3.01)!.stage).toBe('cover');
+    }
   });
   it('罩住以后底下一截埋在地里', () => {
     const s = at(4), { turn } = cageTurn(s.spinSec), low = Math.min(...cageCorners.map((p) => s.center[2] + s.factor * turn(p)[2]));

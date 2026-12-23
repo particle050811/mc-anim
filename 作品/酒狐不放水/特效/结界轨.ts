@@ -16,6 +16,8 @@ import { cageRise } from './炼狱火项.ts';
 export const cageSize = 5.6;
 /** 收在杖尖上时缩成多大一点 */
 const beadSize = 0.34;
+/** 甩出去飞几秒 */
+const flySec = 0.34;
 
 type Step =
   /** 套在她身上，跟着她走。size 顶点离中心几格（默认 5.6），sec 撑开用几秒（默认 0.5）。给了 from 就是从那么大一圈「啪」地收紧到 size（sec 默认 0.16） */
@@ -32,6 +34,8 @@ type Step =
   | { act: 'dim'; bright: number; sec?: number };
 /** 从 t（场里的秒）起结界做什么，做完就保持那个样子，到下一条为止。bright 这一步以后线多亮（0～1），不给就沿用上一步的，一开始是 0.7 */
 export type CageMove = { t: number; bright?: number } & Step;
+/** 落点卡在拍头用这个：land 是罩严的那一刻（砸地、震屏都在这一下），倒推出几时出手 */
+export const throwToLand = (land: number, move: Omit<Extract<Step, { act: 'throw' }>, 'act'> & { bright?: number }): CageMove => ({ t: land - (move.sec ?? flySec), act: 'throw', ...move });
 
 /** 结界的形状：中心、半径系数（同 炼狱结界辉线）、转动的钟。alive 火还旺着几成，灭的时候跟着线一起小下去，默认 1 */
 export type CageShape = { center: V3; factor: number; spinSec: number; alive?: number };
@@ -79,7 +83,7 @@ export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors
         return shape(lerpV(base.center, wand(t), pull ** 0.75), lerp(base.size * puff, beadSize * held, pull), base.spinSec + 5 * pull + (u < 1 ? 0 : 6 * (age - (m.sec ?? 0.36))), lerp(bright, 2.2, pull), 'gather');
       }
       case 'throw': {
-        const sec = m.sec ?? 0.34, size = m.size ?? cageSize, from = wand(m.t), start = beadSize / cageSphereRadius, full = size / cageSphereRadius;
+        const sec = m.sec ?? flySec, size = m.size ?? cageSize, from = wand(m.t), start = beadSize / cageSphereRadius, full = size / cageSphereRadius;
         const s = cagePerformanceStateAt(age, { ...cagePerformanceDefaults, from, target: middle(m.to), flyOutSec: sec, coverSec: 1e6, shrinkBurnSec: 0, startRadiusFactor: start, fullRadiusFactor: full });
         const u = (s.radiusFactor - start) / (full - start), after = age - sec, spin = (at(i - 1, m.t)?.spinSec ?? m.t) + age + 1.5 * u;
         return shape([s.center[0], s.center[1], s.center[2] + 4 * (m.arc ?? 1.6) * u * (1 - u)], s.circumRadius * (after < 0 ? 1 : settle(after, 0.07)), spin, after < 0 ? lerp(2.2, Math.max(1.1, bright), u ** 0.6) : lerp(bright, 1.9, Math.exp(-8 * after)), after < 0 ? 'fly' : 'cover');
@@ -132,7 +136,7 @@ export const cageBeats = (moves: readonly CageMove[], anchors: CageAnchors): Cag
   return moves.flatMap((m): CageBeat[] => {
     if (m.act === 'wear') { const size = m.size ?? cageSize, sec = m.t + (m.from ? (m.sec ?? 0.16) : 0); return [{ kind: m.from ? 'snap' : 'open', sec, at: middle(anchors.her(sec)), size }]; }
     if (m.act === 'gather') return [{ kind: 'gather', sec: m.t, at: anchors.wand(m.t + (m.sec ?? 0.36)), size: m.sec ?? 0.36 }];
-    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir }, { kind: 'land', sec: m.t + (m.sec ?? 0.34), at: m.to, size: m.size ?? cageSize, dir }]; }
+    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
     const s = m.act === 'split' ? track(m.t) : null;
     return s ? [{ kind: 'split', sec: m.t, at: m.act === 'split' && m.at ? m.at : s.center, size: s.size }] : [];
   });

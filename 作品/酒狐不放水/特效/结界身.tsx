@@ -56,16 +56,16 @@ const bead = (s: CageState, sec: number): { ribbons: Ribbon[]; streaks: Streak[]
     streaks: [{ a: s.center, b: s.center, w: 1.15 * k, heat: 0.45, alpha: 0.75 * k, color: ember, round: true }, { a: s.center, b: s.center, w: 0.42 * k, heat: 1, alpha: k, color: ember, round: true }],
   };
 };
-/** 出手那一闪：十来根刺、一团白光，一把火星顺着甩的方向喷 */
+/** 出手那一闪：十来根刺、一团白光，一把火星顺着甩的方向喷。大远景里也要一眼看出结界是从杖尖出去的 */
 const flash = ({ sec: from, at, dir = [0, 0, 1] }: CageBeat, sec: number): { ribbons: Ribbon[]; streaks: Streak[] } => {
-  const age = sec - from, k = 1 - age / 0.15, streaks: Streak[] = [];
+  const age = sec - from, k = 1 - age / 0.19, streaks: Streak[] = [];
   if (age < 0 || age > 0.6) return { ribbons: [], streaks };
-  if (k > 0) streaks.push({ a: at, b: at, w: 2.3 * (0.7 + 0.3 * k), heat: 0.55, alpha: 0.8 * k, color: ember, round: true }, { a: at, b: at, w: 0.95 * k ** 0.5, heat: 1, alpha: k ** 0.6, color: ember, round: true });
+  if (k > 0) streaks.push({ a: at, b: at, w: 3.3 * (0.7 + 0.3 * k), heat: 0.6, alpha: 0.85 * k, color: ember, round: true }, { a: at, b: at, w: 1.4 * k ** 0.5, heat: 1, alpha: k ** 0.6, color: ember, round: true });
   for (let i = 0; i < 60; i++) {
     const rand = mulberry32(i * 71 + 19), life = lerp(0.16, 0.5, rand()), u = age / life, v = vMad(vScale(dir, lerp(4, 26, rand())), unitOnSphere(rand), lerp(1, 7, rand())), go = (x: number) => vMad(at, v, (1 - Math.exp(-5 * x)) / 5);
     if (u < 1) streaks.push({ a: go(Math.max(0, age - 0.035)), b: go(age), w: lerp(0.014, 0.034, rand()), heat: 1 - 0.8 * u, alpha: (1 - u) ** 0.6, color: ember });
   }
-  const ribbons = k <= 0 ? [] : row(11, (i): Ribbon => { const rand = mulberry32(i * 37 + 5), d = vNorm(vMad(unitOnSphere(rand), dir, 0.35)), reach = lerp(0.8, 2.7, rand() ** 1.5) * easeOutCubic(age / 0.05 + 0.4); return { path: [vMad(at, d, 0.1), vMad(at, d, reach)], width: [0.085 * k, 0.015], look: 'beam', ...blaze, core: [1, 0.97, 0.9], alpha: k ** 0.5, seed: i }; });
+  const ribbons = k <= 0 ? [] : row(13, (i): Ribbon => { const rand = mulberry32(i * 37 + 5), d = vNorm(vMad(unitOnSphere(rand), dir, 0.35)), reach = lerp(1.1, 3.8, rand() ** 1.5) * easeOutCubic(age / 0.05 + 0.4); return { path: [vMad(at, d, 0.1), vMad(at, d, reach)], width: [0.12 * k, 0.02], look: 'beam', ...blaze, core: [1, 0.97, 0.9], alpha: k ** 0.5, seed: i }; });
   return { ribbons, streaks };
 };
 /** 罩下来砸到地上：沿着地上那一圈往外喷一道火，溅一圈火星 */
