@@ -162,7 +162,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
       {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {
         // 断了以后线头往她那边抽回去
-        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * risenAt(p, sec)];
+        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
         return gone >= 1 ? null : <MonolithLink key={i} from={lerpV(top, to, gone)} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 + gone)} />;
       })}
       <GlowQuads items={live.flatMap((p) => sparks(p, sec))} />
