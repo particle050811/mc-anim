@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blendLayers } from '@engine/anim/基岩动画.ts';
-import { animSkeletonTable } from '../../角色/娘化亚波伦.tsx';
+import { animSkeletonTable } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { spellDuration } from '../../法术/演出/接口.ts';
 import { getSpellMeta } from '../../法术/演出/元表.ts';
 import { cagePerformanceStateAt } from '../../特效/炼狱结界演出状态.ts';

@@ -2,9 +2,9 @@
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, CheckGround, CheckLabel, checkGrey, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
-import { rightHandCenter, GirlYaBoLun, packCreature as SourceActor, defineAct, hover, raisedPose, stand, type YaBoLunAct } from '../../角色/娘化亚波伦.tsx';
+import { rightHandCenter, GirlYaBoLun, packCreature as SourceActor, defineAct, hover, raisedPose, stand, type YaBoLunAct } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { ItemDisplay } from '@engine/model/物品贴图.tsx';
-import { NetherWand, netherWandDisplay } from '../../物品/下界魔杖.tsx';
+import { NetherWand, netherWandDisplay } from '@库/物品/下界魔杖.tsx';
 import { aspect, views, type View } from './视图.ts';
 
 // 受击：attacked 是整身的动作，顶掉 idle 播一遍（YSM 里受伤时主动画怎么让位没核实，这里当成整段换）

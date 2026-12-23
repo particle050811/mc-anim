@@ -3,7 +3,7 @@ import { png } from '@engine/model/贴图.ts';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { DeathScreen, deathButtonDelayTicks, deathButtonAt, uiSize, type DeathButtonState } from '@库/界面/死亡界面.tsx';
 import { deathPoof, VanillaParticles } from '@库/特效/原版粒子.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { steveDrops, steveDropCount, DeathDrop, deathDropTrack } from '../../角色/史蒂夫掉落.tsx';
 import { yaBoLunName, yaBoLunTitle, BattleUi, guiScale } from '../../界面/战斗界面.tsx';

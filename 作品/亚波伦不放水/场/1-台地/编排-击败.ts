@@ -1,4 +1,4 @@
-import { definePerformance, type TiltSettings, type PerformanceBar } from '../../角色/动作/亚波伦演出.ts';
+import { definePerformance, type TiltSettings, type PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { actStart, v6Start, landSec, positionAtElapsed, performanceClock, shotStart, yaBoLunBeats } from './击败拍.ts';
 import { absorbLanding } from './击败着地.ts';
 import { steveEye, steveFoot } from './齐放拍.ts';

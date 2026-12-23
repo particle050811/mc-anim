@@ -1,7 +1,7 @@
 // 晋升之环核对的视图表（纯数据，段.ts 也读）：一秒一个视图，第 i 个在第 60i 帧。坐标照场景约定（Z 朝上：x 东、y 北、z 上，单位格），
 // 人站在原点附近、面朝南（yaw 180），正面机位在南边。
 import type { V3 } from '@engine/model/parts.tsx';
-import type { CandidateName, RingVariant } from '../../特效/晋升之环形.ts';
+import type { CandidateName, RingVariant } from '@库/特效/晋升之环形.ts';
 
 export const aspect = { width: 1280, height: 720 } as const;
 

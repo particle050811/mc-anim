@@ -1,8 +1,8 @@
 import React from 'react';
 import { useCurrentSec } from '@engine/段/时间.tsx';
 import { smoothstep01 } from '@engine/core/数学.ts';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { withCastingHem } from '../../角色/空中施法袍摆.ts';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { withCastingHem } from '@库/角色/亚波伦/空中施法袍摆.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { YaBoLunHealthBar } from '../../界面/战斗界面.tsx';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';

@@ -1,6 +1,6 @@
 // 2-教堂 的场时间线：本场的事件（秒，或接在别的事件后面），本场各段按 [起事件, 止事件) 取窗口（engine/段/窗口段.ts）。纯模块。
 import { defineSceneTimeline } from '@engine/段/窗口段.ts';
-import { danceEndSec } from '../../角色/动作/忘情牛肉面时长.ts';
+import { danceEndSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 
 export default defineSceneTimeline({
   scene: '2-教堂',

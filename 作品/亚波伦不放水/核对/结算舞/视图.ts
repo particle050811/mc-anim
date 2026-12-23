@@ -1,6 +1,6 @@
 // 结算舞核对的机位（纯数据，段.ts 也读）。坐标照场景约定（Z 朝上：x 东、y 北、z 上，单位格），角色面朝南（yaw 180），机位在南边。机位都是 Agent 暂定的。
 import type { V3 } from '@engine/model/parts.tsx';
-import { danceEndSec } from '../../角色/动作/忘情牛肉面时长.ts';
+import { danceEndSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 import { segFps } from '@engine/段/段定义.ts';
 
 /** 竖构图，和参考视频 08（1080×1920）同比例 */

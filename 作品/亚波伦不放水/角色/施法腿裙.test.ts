@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { blendLayers } from '@engine/anim/基岩动画.ts';
-import { castingSkirtProbe } from './施法裙体检.ts';
+import { castingSkirtProbe } from '@库/角色/亚波伦/施法裙体检.ts';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { actDur as openingDuration, toWorldSec } from '../场/1-台地/开盘拍.ts';
 import { actStart, perform as opening } from '../场/1-台地/编排-开盘.ts';
 import { actDur as volleyDuration, perform as volley, secAt } from '../场/1-台地/编排-齐放.ts';
-import { animSkeletonTable, GirlYaBoLunCreature } from './娘化亚波伦.tsx';
-import { withCastingHem } from './空中施法袍摆.ts';
+import { animSkeletonTable, GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { withCastingHem } from '@库/角色/亚波伦/空中施法袍摆.ts';
 
 const model = GirlYaBoLunCreature.getModel();
 const measure = castingSkirtProbe();

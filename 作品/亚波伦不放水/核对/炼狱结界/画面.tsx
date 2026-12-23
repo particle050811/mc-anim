@@ -5,7 +5,7 @@ import { AbsoluteFill } from 'remotion';
 import { Steve, stevePose } from '@库/角色/史蒂夫.tsx';
 import { RevelationCageWire } from '@库/特效/炼狱结界.tsx';
 import { revelationCageOpacity } from '@库/特效/炼狱结界线.ts';
-import { GirlYaBoLun, hover } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun, hover } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { RevelationCageGlow } from '../../特效/炼狱结界辉线.tsx';
 import { RevelationCagePerformance } from '../../特效/炼狱结界演出.tsx';
 import { cagePerformanceStateAt } from '../../特效/炼狱结界演出状态.ts';

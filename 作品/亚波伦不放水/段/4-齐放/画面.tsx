@@ -15,7 +15,7 @@ import { png } from '@engine/model/贴图.ts';
 import { definePicture, useSeg } from '@engine/段/段画面.tsx';
 import { FirstPersonCanvas, FirstPersonHand, viewAngles } from '@库/角色/第一人称.tsx';
 import { ItemActivate } from '@库/界面/物品激活.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { fightGirlAt } from '../../场/1-台地/打斗袍子.ts';
 import { ReactingSteve } from '../../角色/反应史蒂夫.tsx';
 import { ascensionHaloIcon } from '../../角色/史蒂夫掉落.tsx';

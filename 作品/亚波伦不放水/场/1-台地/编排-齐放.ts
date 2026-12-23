@@ -6,7 +6,7 @@
 // 都是 Agent 取的，用户没看过。
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
-import { definePerformance, type TiltSettings, type PerformanceBar } from '../../角色/动作/亚波伦演出.ts';
+import { definePerformance, type TiltSettings, type PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { leanBackEnvelope, type SteveState } from '../../角色/史蒂夫反应.ts';
 import { defaultOpenClose } from '../../界面/分圈.ts';
 import type { MultiRingParams } from '../../界面/多圈轮盘参数.ts';

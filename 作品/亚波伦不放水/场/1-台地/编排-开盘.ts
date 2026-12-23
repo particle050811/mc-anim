@@ -7,7 +7,7 @@
 import { lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { STEVE, steveSize } from '@库/角色/史蒂夫姿势.ts';
-import { definePerformance, transitionAt, type TiltSettings, type DragSettings, type PerformanceBar } from '../../角色/动作/亚波伦演出.ts';
+import { definePerformance, transitionAt, type TiltSettings, type DragSettings, type PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { swordMoveLength, type MoveName } from '../../角色/剑招.ts';
 import type { RightHandItem, SteveState } from '../../角色/史蒂夫反应.ts';
 import { defineWalk } from '../../角色/史蒂夫走位.ts';

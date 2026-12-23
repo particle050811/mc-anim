@@ -15,7 +15,7 @@
 // 另用只画正面的材质画（描边片），挂回各自的骨骼上。
 // 身边的 8 个浮块（ysmGlowbone54～61，default 贴图上 7 彩 1 黑的芯，外面同样一圈黑描边片）：用户 11-10 定不留，芯和描边片都不画。
 // 头后的眼形大光环是 ysmGlowbone24（19 张零厚度片，挂在 aaabody 下，不跟头转；模型像素 x ±31、y 42.7～68、z 9.2，只有 default 贴图上有像素）。
-// 用户 11-10 定换成晋升之环（特效/晋升之环.tsx，同样挂在 aaabody 上、不跟头转）；候选还没挑，所以先做成属性 头后环：不给时画面不变，给了就藏掉眼形光环换上。
+// 用户 11-10 定换成晋升之环（库/特效/晋升之环.tsx，同样挂在 aaabody 上、不跟头转）；候选还没挑，所以先做成属性 头后环：不给时画面不变，给了就藏掉眼形光环换上。
 import { useMemo, type FC, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { MolangEnv } from '@engine/anim/Molang.ts';
@@ -28,9 +28,9 @@ import type { BedrockBone, BedrockCube, BedrockModel, BonePose } from '@engine/m
 import type { EntityLighting } from '@engine/model/实体材质.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import { mergeEnv, defineCreature } from '@库/生物/定义生物.ts';
-import { HeldNetherWand, heldStaffMatrix, wandTip, staffTail, staffHeadCore, gripPoint } from '../物品/下界魔杖.tsx';
-import { yaBoLunHeadRing } from '../特效/晋升之环.tsx';
-import type { RingVariant } from '../特效/晋升之环形.ts';
+import { HeldNetherWand, heldStaffMatrix, wandTip, staffTail, staffHeadCore, gripPoint } from '../../物品/下界魔杖.tsx';
+import { yaBoLunHeadRing } from '../../特效/晋升之环.tsx';
+import type { RingVariant } from '../../特效/晋升之环形.ts';
 import expressionAnimJson from 'asset:动画/角色/娘化亚波伦/extra';
 import mainAnimJson from 'asset:动画/角色/娘化亚波伦/main';
 import girlYaBoLunModel from 'asset:模型/角色/娘化亚波伦';
@@ -246,7 +246,7 @@ export type GirlYaBoLunProps = {
   hurt?: number;
   lighting?: EntityLighting;
   opacity?: number;
-  /** 头后换成晋升之环的哪一款（特效/晋升之环形.ts）：给了就藏掉包里的眼形大光环（ysmGlowbone24），在头后挂晋升之环（挂 aaabody）；不给照旧画眼形大光环。
+  /** 头后换成晋升之环的哪一款（库/特效/晋升之环形.ts）：给了就藏掉包里的眼形大光环（ysmGlowbone24），在头后挂晋升之环（挂 aaabody）；不给照旧画眼形大光环。
    *  用户 11-10 定要换，候选没挑，挑定后再把默认改过来 */
   headRing?: RingVariant;
   /** 晋升之环转到第几秒的样子，不给用 秒 */
@@ -255,9 +255,9 @@ export type GirlYaBoLunProps = {
   holdWand?: boolean;
   /** 持杖 时握点沿杖身往杖尾挪几格（物品空间的格，见 握杖修正）；默认 0 = 握杖身正中。只有封面草稿八稿用（握近杖尾，伸到身前的那一截更长），正片没用过 */
   gripOffset?: number;
-  /** 持杖 时跟着杖走的东西，物品空间（杖头的芯在 物品/下界魔杖.tsx 的 杖头芯） */
+  /** 持杖 时跟着杖走的东西，物品空间（杖头的芯在 库/物品/下界魔杖.tsx 的 杖头芯） */
   wandOverlay?: ReactNode;
-  /** 持杖时拿哪一根：不给就是原版的下界魔杖。细做的候选（物品/下界魔杖细做.tsx 的 细做杖款）；握点和原版落在同一处，握杖修正照用 */
+  /** 持杖时拿哪一根：不给就是原版的下界魔杖。细做的候选（作品/亚波伦不放水/物品/下界魔杖细做.tsx 的 细做杖款）；握点和原版落在同一处，握杖修正照用 */
   杖?: HeldStaff;
   attach?: Record<string, ReactNode>;
 };
@@ -338,7 +338,7 @@ export type WandPose = {
 
 /**
  * 她右手里的下界魔杖这一刻在场景里的位置和朝向：不渲染，按同一张姿势表（动画 + 手摆的姿势）做骨骼正解算出来。
- * 给轮盘定圆心（界面/杖尖轮盘.tsx）、给法术定出手点用；属性和 <娘化亚波伦> 的同名项一个意思，不给 姿势 就是持杖的默认摆法（表演的 持杖姿势），不给 杖 就是原版的下界魔杖。
+ * 给轮盘定圆心（作品/亚波伦不放水/界面/杖尖轮盘.tsx）、给法术定出手点用；属性和 <娘化亚波伦> 的同名项一个意思，不给 姿势 就是持杖的默认摆法（表演的 持杖姿势），不给 杖 就是原版的下界魔杖。
  * 旧握法：不做握杖修正，杖照定位骨原样挂（<手持下界魔杖> 直接挂 RightHandLocator）；只给封面草稿五稿及以前的旧案留着，不改它们的画面
  */
 export const holdWandPose = ({ pose, sec: sec, act = stand, bonePose, 杖: staff, gripOffset, oldGrip }: Pick<GirlYaBoLunProps, 'pose' | 'sec' | 'act' | 'bonePose' | '杖' | 'gripOffset'> & { oldGrip?: boolean }): WandPose =>

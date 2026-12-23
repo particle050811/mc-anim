@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import segment from '../../段/6-结算舞/段.ts';
-import { animSkeletonTable, GirlYaBoLunCreature } from '../娘化亚波伦.tsx';
-import { bindFrontBands } from '../前襟让裙摆.ts';
-import { bindDanceEyeRing } from '../舞时眼形环.ts';
-import { hemYieldLeg } from '../袍摆让腿.ts';
-import { composeDanceLayers, settlementAct, settlementRig } from '../结算舞姿势.ts';
-import { noodleDancePose } from './忘情牛肉面.ts';
-import { danceFormat, parseDanceRevision, sampleDanceRevision } from './Blender舞轨.ts';
+import { animSkeletonTable, GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { bindFrontBands } from '@库/角色/亚波伦/前襟让裙摆.ts';
+import { bindDanceEyeRing } from '@库/角色/亚波伦/舞时眼形环.ts';
+import { hemYieldLeg } from '@库/角色/亚波伦/袍摆让腿.ts';
+import { composeDanceLayers, settlementAct, settlementRig } from '@库/角色/亚波伦/结算舞姿势.ts';
+import { noodleDancePose } from '@库/角色/亚波伦/动作/忘情牛肉面.ts';
+import { danceFormat, parseDanceRevision, sampleDanceRevision } from '@库/角色/亚波伦/动作/Blender舞轨.ts';
 
-vi.mock('./Blender修订.json', () => ({ default: { version: 1, fps: 60, frameCount: 846, bones: {
+vi.mock('@库/角色/亚波伦/动作/Blender修订.json', () => ({ default: { version: 1, fps: 60, frameCount: 846, bones: {
   RightArm: { rot: [[0, 0, 0, 170], [20, 0, 0, -170]] }, Head: { rot: [[0, -20, 8, 15]] },
 } } }));
 

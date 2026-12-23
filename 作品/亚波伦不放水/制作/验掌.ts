@@ -1,7 +1,7 @@
 import { DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { boneGeometry, type BonePose } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
-import { GirlYaBoLunCreature } from '../角色/娘化亚波伦.tsx';
+import { GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 
 const model = GirlYaBoLunCreature.getModel();
 const material = new MeshBasicMaterial({ side: DoubleSide });
