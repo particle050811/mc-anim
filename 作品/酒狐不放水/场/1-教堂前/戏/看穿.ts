@@ -45,7 +45,7 @@ export const smoke = (() => {
 /** 3-04 观察者视角：从她脸前落到脚边，扎进基岩，顺着紫线掉进洞里，往后甩开看清全貌，再扑到柱子上那张鬼脸跟前 */
 const shaft: V3 = [px - 1.15, py - 1.5, 0];
 /** 鬼脸硬切到她的脸：两边构图一样，两眼隔画面宽的 matchGap，高在画面中线往上半个画面高的 matchUp。鬼脸的眼照发光贴图量（两眼隔 6 像素、离顶 4.5 像素），她的照静帧量 */
-const matchGap = 0.155, matchUp = 0.1;
+const matchGap = 0.16, matchUp = 0.1;
 /** 正对着一双眼睛的机位：eyes 是两眼正中，gap 两眼隔几格，from 是从眼睛往镜头去的水平方向 */
 const facingEyes = (eyes: V3, gap: number, from: V3, fov: number, far = 1): Cam => {
   const half = gap / matchGap / 2 / aspect, d = (half / Math.tan((fov * Math.PI) / 360)) * far, z = eyes[2] - matchUp * half * far;
@@ -104,7 +104,8 @@ export const reveal: Act = {
     eyesOn: [[b(16), b(20)]],
   },
   her: {
-    at: herAt, bars: [bar(16, 0, '悬停', 0.1)],
+    // 20:0 起伏放开，位置跳一下：打个断点，身子倾斜不拿跳前跳后的位置算速度
+    at: herAt, cuts: [starts.order], bars: [bar(16, 0, '悬停', 0.1)],
     moves: [...yawning.moves, ...grinning.moves], faces: [...yawning.faces, { t: b(17, 0.6), face: 'bored', sec: 0.2 }, ...grinning.faces],
   },
   shots: [

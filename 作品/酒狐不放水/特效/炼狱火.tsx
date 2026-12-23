@@ -2,26 +2,24 @@
 // 一次闯入：碰到的那一点炸开，火沿着骨架线往四周窜；着了火的线上甩出一条条火舌，贴着面溜过来，离开面卷到他身上，绕着他烧；弹出去以后火顺着他飞过的路追一小段，身上的慢慢灭，剩几缕烟。
 // 火只长在线上、甩向人，不铺成一整片，不然看着又成了罩子。挡在镜头和两个人之间的淡掉，脸看得见。
 import React from 'react';
-import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp, clamp01, easeOutCubic, lerp, lerpV, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { nearFadeContext } from '@库/法术/演出/零件/面片.tsx';
 import { unitOnSphere } from '@库/特效/拔刀剑剑技/共用.ts';
-import { cageEdgeTable, cagePentagon, revelationCageVanilla } from '@库/特效/炼狱结界线.ts';
 import { vAdd, vCross, vDot, vLen, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
 import { groundY } from '../地点/教堂外/战场.ts';
 import { Streaks, type Streak } from './火星条.tsx';
 import { StreamRibbons } from './流光.tsx';
+import { grounded } from './流光网.ts';
 import type { Ribbon } from './流光项.ts';
 import type { CageBurn } from './炼狱火项.ts';
+import { ember, hues, lamps } from './颜色.ts';
+import { cageCorners, cageEdges, cageFaces, cageInner, cageTurn, type CageShape } from './结界轨.ts';
 
-/** 结界这一刻在哪、多大（同 炼狱结界辉线 的半径系数）、转动的钟走到几秒 */
-export type CageShape = { center: V3; factor: number; spinSec: number };
+export type { CageShape };
 
-const flame = { core: [1, 0.86, 0.42], body: [1, 0.34, 0.04], edge: [0.66, 0.03, 0.02] } as const;
-const soot = { core: [0.1, 0.05, 0.05], body: [0.06, 0.03, 0.04], edge: [0.02, 0.01, 0.02] } as const;
-const ember = [1, 0.5, 0.12] as const;
+const { fire: flame, soot } = hues;
 /** 火沿着骨架线窜开多快（弧度/秒），最远窜到离入口多少弧度 */
 const spread = 5.6, farthest = 2.9;
 /** 位置一下跳开这么多格就是换了镜头，拖着的火不连过去 */
@@ -29,32 +27,16 @@ const jump = 6;
 const emberFade = [1.1, 2.6] as const, bodyFade = [0.4, 1.3] as const;
 const row = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 
-// ── 结界的形状：半径系数 1、没转的坐标 ──
-const { 顶点: corners, edges } = cageEdgeTable();
-const faces = corners.reduce<V3[]>((list, v, i) => {
-  const around = edges.flatMap(([a, b]) => (a === i ? [corners[b]!] : b === i ? [corners[a]!] : []));
-  for (let k = 0; k < 3; k++) {
-    const n = vNorm(vCross(vSub(around[k]!, v), vSub(around[(k + 1) % 3]!, v))), out = vDot(n, v) < 0 ? vScale(n, -1) : n;
-    if (!list.some((m) => vDot(m, out) > 0.99)) list.push(out);
-  }
-  return list;
-}, []);
-/** 火从哪儿长出来：骨架线上匀着取的点，朝哪个方向 */
-const seats: readonly V3[] = edges.flatMap(([a, b]) => row(6, (i) => vNorm(lerpV(corners[a]!, corners[b]!, (i + 0.5) / 6))));
+/** 火从哪儿长出来：骨架线上匀着取的点，朝哪个方向（结界自己的坐标） */
+const seats: readonly V3[] = cageEdges.flatMap(([a, b]) => row(6, (i) => vNorm(lerpV(cageCorners[a]!, cageCorners[b]!, (i + 0.5) / 6))));
 
 type Frame = { center: V3; radius: number; ground: number; faces: readonly V3[]; turn: (v: V3) => V3; back: (v: V3) => V3 };
-/** 和 炼狱结界辉线.tsx 同一套转法：外层把 Z 朝上转成 Y 朝上，里层绕三根轴转同一个角度 */
 const frameOf = ({ center, factor, spinSec }: CageShape, ground: number): Frame => {
-  const a = (spinSec * revelationCageVanilla.spinDegPerSec * Math.PI) / 180, e = new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a, a, a))).elements;
-  const [x, y, z]: V3[] = [[e[0]!, e[1]!, e[2]!], [e[4]!, e[5]!, e[6]!], [e[8]!, e[9]!, e[10]!]], turn = (v: V3) => vMad(vMad(vScale(x!, v[0]), y!, v[1]), z!, v[2]);
-  return { center, radius: cagePentagon.centerDist * factor, ground: ground + 0.02, faces: faces.map(turn), turn, back: (v) => [vDot(v, x!), vDot(v, y!), vDot(v, z!)] };
+  const { turn, back } = cageTurn(spinSec);
+  return { center, radius: cageInner * factor, ground: ground + 0.02, faces: cageFaces.map(turn), turn, back };
 };
 /** 从中心朝 dir 看，碰到面的那一点，再往里收 inset 格 */
 const wall = (f: Frame, dir: V3, inset = 0): V3 => vMad(f.center, dir, (f.radius - inset) / Math.max(...f.faces.map((n) => vDot(n, dir))));
-/** 火不往地底下伸：埋下去的一截收成零宽。柔光那一遍不认地面，留着会透出一层虚影 */
-const grounded = (f: Frame, path: readonly V3[], width: (k: number) => number): Pick<Ribbon, 'path' | 'width'> => ({
-  path: path.map((p): V3 => [p[0], p[1], Math.max(f.ground, p[2])]), width: path.map((p, k) => width(k) * smoothstep(-0.35, 0, p[2] - f.ground)),
-});
 /** 面和地面相交的那一圈：朝水平方向 a 看过去的那一点 */
 const rim = (f: Frame, a: number): V3 => {
   const u: V3 = [Math.cos(a), Math.sin(a), 0], drop = f.ground - f.center[2], far = Math.min(...f.faces.flatMap((n) => { const k = vDot(n, u); return k > 0.05 ? [(f.radius - n[2] * drop) / k] : []; }));
@@ -66,16 +48,17 @@ const leaf = (k: number, root = 0.2) => Math.min(1, 0.06 + 1.3 * k ** 0.9) * ler
 const between = (a: V3, b: V3, k: number): V3 => vNorm(lerpV(a, b, k), a);
 
 /** 一次闯入在这一刻的样子，各种火都从这里取 */
-type Moment = { burn: CageBurn; sec: number; f: Frame; power: number; seed: number; chase: number; entry: V3; foot: V3; chest: V3; aim: V3; surge: number; body: number; veil: NonNullable<Ribbon['veil']> };
-const momentOf = (burn: CageBurn, shapeAt: (sec: number) => CageShape, sec: number, ground: number): Moment | null => {
-  const chase = burn.chase ?? 0.5;
-  if (sec < burn.sec || sec > burn.out + chase + 0.6) return null;
-  const f = frameOf(shapeAt(sec), ground), was = frameOf(shapeAt(burn.sec), ground), foot = burn.who(sec), chest: V3 = [foot[0], foot[1], foot[2] + 1], first = burn.who(burn.sec);
+type Moment = { burn: CageBurn; sec: number; f: Frame; power: number; /** 人没了以后罩子自己在烧：0 还没到这一步，1 全是 */ alone: number; seed: number; chase: number; entry: V3; foot: V3; chest: V3; aim: V3; surge: number; body: number; veil: NonNullable<Ribbon['veil']> };
+const momentOf = (burn: CageBurn, shapeAt: (sec: number) => CageShape | null, sec: number, ground: number): Moment | null => {
+  const { lingers } = burn, chase = lingers === undefined ? (burn.chase ?? 0.5) : 0.12, shape = shapeAt(sec);
+  if (!shape || sec < burn.sec || sec > burn.out + Math.max(chase + 0.6, lingers ?? 0)) return null;
+  // 人没了就留在他最后站的地方，不跟着他跑
+  const f = frameOf(shape, ground), was = frameOf(shapeAt(burn.sec) ?? shape, ground), foot = burn.who(lingers === undefined ? sec : Math.min(sec, burn.out - 1 / 120)), alone = lingers === undefined ? 0 : smoothstep(0.02, 0.5, sec - burn.out), chest: V3 = [foot[0], foot[1], foot[2] + 1], first = burn.who(burn.sec);
   const entry = was.back(vNorm(vSub(burn.from ?? [first[0], first[1], first[2] + 1], was.center), [0, 1, 0])), off = vSub(chest, f.center);
   return {
-    burn, sec, f, chase, power: burn.power ?? 1, seed: burn.seed ?? 1, entry, foot, chest,
-    // 人贴着中心时方向不好说，沿用进来的方向
-    aim: between(f.turn(entry), vNorm(off, f.turn(entry)), smoothstep(0.3, 1.2, vLen(off))),
+    burn, sec, f, chase, alone, power: (burn.power ?? 1) * (shape.alive ?? 1), seed: burn.seed ?? 1, entry, foot, chest,
+    // 人贴着中心时方向不好说，沿用进来的方向；里头没人了火就往上窜
+    aim: between(between(f.turn(entry), vNorm(off, f.turn(entry)), smoothstep(0.3, 1.2, vLen(off))), [0, 0, 1], 0.8 * alone),
     surge: (burn.surges ?? []).reduce((sum, s) => sum + (sec >= s ? Math.exp(-7 * (sec - s)) : 0), 0), body: smoothstep(0.02, 0.2, sec - burn.sec) * (1 - smoothstep(0.3, 1, (sec - burn.out) / chase)),
     // 他的脸整个让出来，身上只淡一半：火得看得见是在他身上烧
     veil: [{ at: [foot[0], foot[1], foot[2] + 1.6], radius: 0.6, keep: 0.05 }, { at: [foot[0], foot[1], foot[2] + 0.75], radius: 0.8, keep: 0.5 }, { at: [f.center[0], f.center[1], f.center[2] + 0.4], radius: 1, keep: 0.1 }],
@@ -87,7 +70,9 @@ const gapOf = (m: Moment, seat: V3) => Math.acos(clamp(vDot(seat, m.entry), -1, 
 /** 离入口 gap 弧度的地方这一刻烧得多旺：火窜到了才着，离得远的弱，人出去以后从远处先灭 */
 const heatAt = (m: Moment, gap: number): number => {
   const near = 1 - smoothstep(0.25, farthest, gap);
-  return near <= 0 ? 0 : m.power * (1 + 0.7 * m.surge) * (0.25 + 0.75 * near ** 0.7) * smoothstep(0, 0.12, m.sec - litSec(m, gap)) * (1 - smoothstep(0.04, 0.2 + 0.35 * near, m.sec - m.burn.out));
+  // 罩着空地自己烧的，离入口远近不再有分别，整圈烧得一样
+  const after = m.sec - m.burn.out, ebb = m.burn.lingers === undefined ? 1 - smoothstep(0.04, 0.2 + 0.35 * near, after) : lerp(1, 0.62, m.alone) * (1 - smoothstep(m.burn.lingers - 0.7, m.burn.lingers, after));
+  return near <= 0 ? 0 : m.power * (1 + 0.7 * m.surge) * lerp(0.25 + 0.75 * near ** 0.7, 0.8, m.alone) * smoothstep(0, 0.12, m.sec - litSec(m, gap)) * ebb;
 };
 /** 地上那一圈贴着地烧的火底：火苗从它上头长出来，不是一根根立在地上 */
 const beds = (m: Moment): Ribbon[] => row(24, (i): Ribbon[] => {
@@ -112,14 +97,16 @@ const wallFlames = (m: Moment): Ribbon[] => [...seats.map((seat) => m.f.turn(sea
     return [p[0], p[1], p[2] + (low ? 0.8 * u : 0.22 * u * u) * long];
   });
   const wide = lerp(low ? 0.08 : 0.1, low ? 0.17 : 0.26, fixed()) * (0.5 + 0.5 * heat);
-  return [{ ...grounded(m.f, path, (k) => wide * leaf(k / steps, 0.5)), look: 'fire', ...flame, alpha: smoothstep(0.03, 0.4, heat), seed: m.seed + i, flow: lerp(6, 10, fixed()), veil: m.veil, glow: 0.7 }];
+  return [{ ...grounded(m.f.ground, path, (k) => wide * leaf(k / steps, 0.5)), look: 'fire', ...flame, alpha: smoothstep(0.03, 0.4, heat), seed: m.seed + i, flow: lerp(6, 10, fixed()), veil: m.veil, glow: 0.7 }];
 });
 
+/** 人一没，火往他刚才站的地方一合：这几条同时出手 */
+const clap = 26;
 /** 甩向人的火舌：从已经着了火的线上脱开，贴着面溜过来，离开面往他身上扑，绕他半圈烧进去。人被弹飞了它还追 */
-const lashes = (m: Moment): Ribbon[] => row(Math.round(14 + 34 * m.power), (j): Ribbon[] => {
-  const fixed = mulberry32(m.seed * 577 + j * 101), life = lerp(0.26, 0.42, fixed()), every = life + lerp(0.02, 0.16, fixed()), offset = every * fixed() ** 1.4, round = Math.floor((m.sec - m.burn.sec - offset) / every);
-  const born = m.burn.sec + offset + round * every, u = (m.sec - born) / life, rand = mulberry32(m.seed * 577 + j * 101 + (round + 1) * 7919);
-  if (round < 0 || born > m.burn.out + 0.08 || u >= 1) return [];
+const lashes = (m: Moment): Ribbon[] => row(Math.round(14 + 34 * m.power) + (m.burn.lingers === undefined ? 0 : clap), (j): Ribbon[] => {
+  const together = j >= Math.round(14 + 34 * m.power), fixed = mulberry32(m.seed * 577 + (together ? 9000 + j - Math.round(14 + 34 * m.power) : j) * 101), life = together ? lerp(0.2, 0.3, fixed()) : lerp(0.26, 0.42, fixed()), every = life + lerp(0.02, 0.16, fixed()), offset = every * fixed() ** 1.4, round = together ? 0 : Math.floor((m.sec - m.burn.sec - offset) / every);
+  const born = together ? m.burn.out - 0.1 + 0.07 * fixed() : m.burn.sec + offset + round * every, u = (m.sec - born) / life, rand = mulberry32(m.seed * 577 + j * 101 + (round + 1) * 7919);
+  if (round < 0 || u < 0 || born > m.burn.out + (m.burn.lingers === undefined ? 0.08 : 0) || u >= 1) return [];
   const seat = row(8, () => seats[Math.floor(rand() * seats.length)]!).find((s) => { const gap = gapOf(m, s); return gap < 2.3 && litSec(m, gap) < born + 0.05 && wall(m.f, m.f.turn(s))[2] > m.f.ground; });
   if (!seat) return [];
   const from = m.f.turn(seat), start = wall(m.f, from), way = rand() < 0.5 ? 1 : -1, a0 = Math.atan2(start[1] - m.foot[1], start[0] - m.foot[0]) + (rand() - 0.5) * 1.2, low = lerp(0.2, 1.1, rand()), rise = lerp(-0.3, 0.6, rand()), sag = lerp(0.15, 0.7, rand());
@@ -129,7 +116,7 @@ const lashes = (m: Moment): Ribbon[] => row(Math.round(14 + 34 * m.power), (j): 
     return lerpV(skin, [m.foot[0] + r * Math.cos(a), m.foot[1] + r * Math.sin(a), m.foot[2] + low + rise * x], smoothstep(0.3, 0.88, x));
   };
   const head = u ** 1.15, tail = Math.max(0, head - lerp(0.3, 0.5, rand())), wide = lerp(0.1, 0.27, rand() ** 1.4) * (0.6 + 0.4 * m.power) * (1 + 0.3 * m.surge), steps = 14;
-  return [{ ...grounded(m.f, row(steps + 1, (k) => place(lerp(tail, head, k / steps))), (k) => wide * 1.15 * leaf(k / steps)), look: 'fire', ...flame, alpha: smoothstep(0, 0.1, u) * (1 - smoothstep(0.84, 1, u)), seed: m.seed * 3 + j + round, flow: 13, veil: m.veil, glow: 0.45 }];
+  return [{ ...grounded(m.f.ground, row(steps + 1, (k) => place(lerp(tail, head, k / steps))), (k) => wide * 1.15 * leaf(k / steps)), look: 'fire', ...flame, alpha: smoothstep(0, 0.1, u) * (1 - smoothstep(0.84, 1, u)), seed: m.seed * 3 + j + round, flow: 13, veil: m.veil, glow: 0.45 }];
 }).flat();
 
 /** 过去 back 秒他从哪儿飞过来，相对现在；跳开的那一下以前不算 */
@@ -177,7 +164,7 @@ const splash = (m: Moment): Ribbon[] => {
     const rand = mulberry32(m.seed * 43 + i * 29), a = rand() * 6.2832, far = lerp(0.12, 0.95, rand() ** 1.7) * (0.5 + 0.5 * m.power), bend = (rand() - 0.5) * 2.6, late = 0.05 * rand(), wide = lerp(0.05, 0.2, rand() ** 1.5), dive = lerp(0.2, 1.5, rand()), steps = 10;
     const out = easeOutCubic(Math.max(0, age - late) / 0.18), tail = 0.85 * smoothstep(0.03 + late, 0.26 + late, age);
     const path = row(steps + 1, (k): V3 => { const u = lerp(tail, 1, k / steps) * out, b = a + bend * u * u, reach = far * u + 0.02; return wall(m.f, vNorm(vMad(vMad(from, e1, reach * Math.cos(b)), e2, reach * Math.sin(b))), 0.05 + dive * far * u * u); });
-    return { ...grounded(m.f, path, (k) => wide * leaf(k / steps)), look: 'fire', ...flame, core: [1, 0.95, 0.72], alpha: 1 - smoothstep(0.15, 0.3, age), seed: m.seed * 5 + i, flow: 12, veil: m.veil };
+    return { ...grounded(m.f.ground, path, (k) => wide * leaf(k / steps)), look: 'fire', ...flame, core: [1, 0.95, 0.72], alpha: 1 - smoothstep(0.15, 0.3, age), seed: m.seed * 5 + i, flow: 12, veil: m.veil };
   });
 };
 
@@ -206,18 +193,18 @@ const embers = (m: Moment): { cage: Streak[]; body: Streak[] } => {
 
 /** 火照在人身上的光：一盏在他迎着火的那侧，一盏贴着地；碰到的那一点先亮一下 */
 export const burnLights = (burns: readonly CageBurn[], sec: number): FxLight[] => burns.flatMap((burn): FxLight[] => {
-  const chase = burn.chase ?? 0.5, power = burn.power ?? 1, first = burn.who(burn.sec), p = burn.who(sec), side = vNorm(vSub(burn.who(burn.sec), burn.who(burn.sec + 0.12)), [0, 1, 0]), age = sec - burn.sec;
+  const chase = burn.lingers ?? burn.chase ?? 0.5, power = (burn.power ?? 1) * (burn.lingers !== undefined && sec > burn.out ? 0.6 : 1), first = burn.who(burn.sec), p = burn.who(burn.lingers === undefined ? sec : Math.min(sec, burn.out - 1 / 120)), side = vNorm(vSub(burn.who(burn.sec), burn.who(burn.sec + 0.12)), [0, 1, 0]), age = sec - burn.sec;
   if (age < 0 || sec > burn.out + chase) return [];
   const body = power * smoothstep(0, 0.12, age) * (1 - smoothstep(0.3, 1, (sec - burn.out) / chase)), flicker = 0.85 + 0.2 * Math.sin(sec * 43) + 0.12 * Math.sin(sec * 71);
   return [
-    { at: [p[0] + 1.6 * side[0] - 1.2 * side[1], p[1] + 1.6 * side[1] + 1.2 * side[0], p[2] + 0.5], color: '#ff6a24', intensity: 5 * body * flicker, distance: 7 },
+    { at: [p[0] + 1.6 * side[0] - 1.2 * side[1], p[1] + 1.6 * side[1] + 1.2 * side[0], p[2] + 0.5], color: lamps.fire, intensity: 5 * body * flicker, distance: 7 },
     { at: [p[0] - 1.1 * side[0] + 1.3 * side[1], p[1] - 1.1 * side[1] - 1.3 * side[0], p[2] + 1.4], color: '#ff4a18', intensity: 5 * body * flicker, distance: 6 },
-    { at: [first[0] + 0.8 * side[0], first[1] + 0.8 * side[1], first[2] + 0.8], color: '#ff9a4a', intensity: 14 * power * Math.exp(-age * 9), distance: 9 },
+    { at: [first[0] + 1.8 * side[0], first[1] + 1.8 * side[1], first[2] + 1.6], color: '#ff8a3a', intensity: 6 * power * Math.exp(-age * 9), distance: 9 },
   ];
 });
 
 /** ground 地面高，不给是战场的基岩顶面 */
-export const CageFire: React.FC<{ burns: readonly CageBurn[]; shapeAt: (sec: number) => CageShape; sec: number; ground?: number }> = ({ burns, shapeAt, sec, ground = groundY }) => {
+export const CageFire: React.FC<{ burns: readonly CageBurn[]; shapeAt: (sec: number) => CageShape | null; sec: number; ground?: number }> = ({ burns, shapeAt, sec, ground = groundY }) => {
   const live = burns.flatMap((x) => momentOf(x, shapeAt, sec, ground) ?? []);
   if (!live.length) return null;
   const sparks = live.map(embers);
