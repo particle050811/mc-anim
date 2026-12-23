@@ -12,7 +12,7 @@ import { faceTrack, foxFaces } from './酒狐表情.ts';
 import { foxFlow, type FoxMoment } from './酒狐飘动.ts';
 import { foxPoses, foxRun, type FoxPose } from './酒狐姿势.ts';
 
-const spread = (a: ReturnType<typeof foxFlow>, b: ReturnType<typeof foxFlow>, bones = Object.keys(a)) => Math.max(...bones.flatMap((n) => a[n]!.rot!.map((v, i) => Math.abs((((v - b[n]!.rot![i]! + 540) % 360) + 360) % 360 - 180))));
+const spread = (a: ReturnType<typeof foxFlow>, b: ReturnType<typeof foxFlow>, bones = Object.keys(a).filter((n) => a[n]!.rot)) => Math.max(...bones.flatMap((n) => a[n]!.rot!.map((v, i) => Math.abs((((v - b[n]!.rot![i]! + 540) % 360) + 360) % 360 - 180))));
 const hairAndTail = ['LongHair', 'LongHair2', 'Tail', 'Tail2', 'Tail3', 'Bangs'];
 const standing = (loc: V3 = [0, 0, 0], yaw = 0): FoxMoment => ({ loc, yaw, pose: foxPoses.guard });
 
@@ -22,7 +22,7 @@ describe('酒狐飘动', () => {
       const t = d.from + 0.4, once = foxFlow(d.at, t);
       foxFlow(d.at, t + 0.3);
       expect(foxFlow(d.at, t)).toEqual(once);
-      for (const b of Object.values(once)) for (const v of b.rot!) expect(Number.isFinite(v)).toBe(true);
+      for (const b of Object.values(once)) for (const v of [...(b.rot ?? []), ...(b.pos ?? [])]) expect(Number.isFinite(v)).toBe(true);
     }
   });
   it('跑、停、挨打都连得上：长发、尾巴一帧转不过 45 度', () => {
