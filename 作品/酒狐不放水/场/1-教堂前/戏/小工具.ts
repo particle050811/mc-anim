@@ -9,6 +9,7 @@ import { vCross } from '@库/特效/拔刀剑剑技/共用.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { groundY } from '../../../地点/教堂外/战场.ts';
 import { foxPoses, foxRun, type Ease, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
+import { foxCadence } from '../../../角色/酒狐步态.ts';
 import { velocity, type MoveKey, type PosAt } from '../轨.ts';
 import { onGround } from './交接.ts';
 import type { Cast, Stop, Trail } from './类型.ts';
@@ -77,10 +78,10 @@ export const breathe = (name: FoxPoseName, amp: number) => (t: number): FoxPose 
 export const runner = (at: PosAt, from: number, to: number, hands?: Parameters<typeof foxRun>[2]) => {
   const rate = 120, phases = new Float32Array(Math.ceil((to - from) * rate) + 2);
   const speedAt = (t: number) => { const v = velocity(at, t); return Math.min(40, Math.hypot(v[0], v[1])); };
-  for (let i = 1; i < phases.length; i++) phases[i] = phases[i - 1]! + Math.min(4.6, 1.4 + speedAt(from + i / rate) * 0.1) / rate;
+  for (let i = 1; i < phases.length; i++) phases[i] = phases[i - 1]! + foxCadence(speedAt(from + i / rate)) / rate;
   return (t: number): FoxPose => {
     const x = clamp01((t - from) / (to - from)) * (phases.length - 2), i = Math.min(phases.length - 2, Math.floor(x));
-    return foxRun(lerp(phases[i]!, phases[i + 1]!, x - i), Math.min(32, speedAt(t)), hands);
+    return foxRun(lerp(phases[i]!, phases[i + 1]!, x - i), speedAt(t), hands);
   };
 };
 /** 一刀的刀迹：打中前后各一小段 */

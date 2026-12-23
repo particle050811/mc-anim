@@ -1,6 +1,6 @@
 // 去掉模块里的声音定义，剩下的才影响画面。指纹照旧（声音、画面同一个，决策/0015），这里另算一把只看画面的钥匙（指纹.ts 的 pictureKey）：
 // 钥匙没变就沿用旧画面、只重混声音（验收/沿用画面.ts）。起因：改声音要把画面整段重渲，用户 10-15 起嫌过几次，12-22 改一声雷的淡出又白渲了 12 分钟。
-// 去掉的：场时间线、段定义的实参对象里只管声音的字段，和只被它们用到的顶层声明、import（段的闭包都是纯模块，没有副作用）；anim cues 生成的两份文件整个当空的。
+// 去掉的：场时间线、段定义的实参对象里只管声音的字段，和只被它们用到的顶层声明、import（段的闭包都是纯模块，没有副作用）；anim cues 生成的文件整个当空的。
 // 认不出的写法原样留着，钥匙跟着变、照常重渲。画面代码自己读声音的，readsSound 认出来，整段不给钥匙。
 import path from 'node:path';
 import ts from 'typescript';
@@ -8,6 +8,7 @@ import { continueOldSeg } from '../../engine/段/老段接续.ts';
 import { defineSeg } from '../../engine/段/段定义.ts';
 import type { SoundUrl } from '../../engine/段/段画面.tsx';
 import { defineSceneTimeline, windowSeg } from '../../engine/段/窗口段.ts';
+import { sceneSoundListFile } from '../段框架/场声音清单.ts';
 import { soundTableFile, soundUrlFile } from '../段框架/生成.ts';
 
 type FieldsOf<T> = Partial<Record<keyof T, true>>;
@@ -17,8 +18,8 @@ const soundFields = new Set([...Object.keys(sceneFields), ...Object.keys(segFiel
 /** 收声音定义的工厂。名字从函数上取，改名时跟着走 */
 const factoryNames = new Set([defineSceneTimeline, continueOldSeg, windowSeg, defineSeg].map((f) => f.name));
 
-const generatedNames = new Set([soundTableFile, soundUrlFile]);
-/** anim cues 生成的声音表、声音地址 */
+const generatedNames = new Set([soundTableFile, soundUrlFile, sceneSoundListFile]);
+/** anim cues 生成的声音表、声音地址、场的声音清单 */
 export const isGeneratedSoundFile = (file: string) => generatedNames.has(path.basename(file));
 
 const parse = (text: string) => ts.createSourceFile('模块.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);

@@ -1,10 +1,12 @@
 // 亚波伦这一场的骨骼动作：全场.ts 里的站位和动作安排交给共用的演出系统，得出每一刻的姿势，再盖上近身的招式和表情，算出杖尖、蛛腿尖在哪。要用角色组件，所以和纯数据分开放。
 import type { V3 } from '@engine/core/坐标.ts';
+import { lerpV } from '@engine/core/数学.ts';
 import { definePerformance } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { holdWandPose, type WandPose } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { vNorm, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
 import { herTrack, type HerPose } from '../../角色/亚波伦招式.ts';
 import { herFaceAt } from '../../角色/亚波伦表情.ts';
-import { limbTips, slideOf, toScene, type Finger, type Side } from '../../角色/亚波伦骨架.ts';
+import { limbTips, slideOf, toScene, wandLine, type Finger, type Side } from '../../角色/亚波伦骨架.ts';
 import { wearMoves } from '../../角色/亚波伦着装.ts';
 import { actionSec, apollyonAt, apollyonCuts, apollyonYaw, casts, foxAt, herBars, herFaces, herMoves } from './全场.ts';
 import { slashAt } from './戏/世界斩.ts';
@@ -25,8 +27,14 @@ const posedAt = remember((a: number) => {
 });
 /** 这一刻她的样子，摊给 <GirlYaBoLun holdWand /> */
 export const girlAt = remember((t: number) => { const posed = posedAt(actionSec(t)); return wearMoves(posed, posed.bonePose, faceAt(t)); });
-/** 杖这一刻在场景里：杖尖、杖头的芯、杖尾、从尾到尖的方向 */
-export const wandAt = remember((t: number): WandPose => holdWandPose(posedAt(actionSec(t))));
+/** 杖这一刻在场景里：杖尖、杖头的芯、杖尾、从尾到尖的方向。交给蛛腿拿着时按蛛腿捏着的地方算 */
+export const wandAt = remember((t: number): WandPose => {
+  const posed = posedAt(actionSec(t)), bones: HerPose = posed.bonePose;
+  if (!((bones.carry?.pos?.[6] ?? 0) > 0)) return holdWandPose(posed);
+  const line = wandLine(bones), [tip, tail] = [toScene(line.tip, bones, posed.pose), toScene(line.tail, bones, posed.pose)];
+  // 杖头的芯在杖尾到杖尖这条线的 27.5 / 31 处（库/物品/下界魔杖.tsx）
+  return { tip, tail, core: lerpV(tail, tip, 27.5 / 31), axis: vNorm(vSub(tip, tail)) };
+});
 export const wandTipAt = (t: number): V3 => wandAt(t).tip;
 /** 六根爪的尖这一刻在场景里哪儿：limbTipsAt(t).R.outer。L、R 是她的左右手边 */
 export const limbTipsAt = (t: number): Record<Side, Record<Finger, V3>> => {

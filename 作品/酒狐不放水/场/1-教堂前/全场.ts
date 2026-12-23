@@ -2,7 +2,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
-import type { FoxMoment } from '../../角色/酒狐飘动.ts';
+import { withInertia } from '../../角色/酒狐惯性.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
@@ -48,12 +48,11 @@ export const apollyonGone = all((a) => a.her.gone);
 // ── 酒狐的动作 ──
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
 export const actionSec = stopClock(all((a) => a.stops));
-const poseTrack = foxTrack(all((a) => a.fox.poses));
-/** 这一刻的酒狐：a 是动作的钟（actionSec 换过的） */
-export const foxStateAt = (a: number): FoxMoment => {
-  const act = actAt(a), p = foxAt(a);
-  return { loc: [p[0], p[1], p[2] + (act.fox.lift?.(a) ?? 0)], yaw: foxYaw(a) + (act.fox.spin?.(a) ?? 0), pose: poseTrack(a) };
-};
+const foxFeet: PosAt = (a) => { const p = foxAt(a); return [p[0], p[1], p[2] + (actAt(a).fox.lift?.(a) ?? 0)]; };
+/** 打中的时刻：刀要碰在排好的地方，前后这几帧不加惯性 */
+const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) => x.t), ...all((a) => a.fox.trails).filter((x) => x.to - x.from < 0.3).map((x) => (x.from + x.to) / 2)];
+/** 这一刻的酒狐：a 是动作的钟（actionSec 换过的）。排好的走位和姿势上再补惯性、提前量（酒狐惯性.ts） */
+export const foxStateAt = withInertia(foxFeet, (a) => foxYaw(a) + (actAt(a).fox.spin?.(a) ?? 0), foxTrack(all((a) => a.fox.poses)), { cuts: foxCuts, exact: contacts, amount: (a) => actAt(a).fox.inertia?.(a) ?? 1, leftArm: (a) => (actAt(a).fox.gear(a).hold === 'R' ? 1 : 0) });
 export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
 export const foxGear = (t: number) => actAt(t).fox.gear(t);
 export const trails = all((a) => a.fox.trails);
