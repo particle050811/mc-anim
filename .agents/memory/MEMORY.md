@@ -4,7 +4,7 @@
 
 ## 协作
 - [给用户看东西](协作/review-folder-preference.md) — 大视频先压 AV1、复用上传、短窗审看与局部直拷
-- [发布夹](协作/release-folder.md) — 本机发布、封面、文案与 GitHub 留存
+- [发布夹](协作/release-folder.md) — 本机发布、三张封面（4:3 最要紧）、文案与 GitHub 留存
 - [出片流程要快](协作/pipeline-speed-preference.md) — 查重复渲染，优先交付
 - [并行子任务](协作/parallel-subagent-worktrees.md) — 派活、隔离与合并核查
 - [参考资料当场记](协作/reference-intake.md)
