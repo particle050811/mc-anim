@@ -2,9 +2,9 @@
 // 近景和 核对-法术演出 不同：这两个法术以施法者为中心，近景对着起点（施法者）拍，不对着史蒂夫。
 // 一帧三格并排，同一机位、同一时刻：左 手写演出，中 录制回放（照录下的轨迹），右 录制回放（位置由录下的出生字段按 particlePath 重算）。
 // 法术第 t 秒的全景帧 = i × 120 + round(t ÷ 长秒 × 60)，近景再 + 60。
-import { spellDuration, type SpellMeta } from '../../法术/演出/接口.ts';
-import { spellMetas } from '../../法术/演出/元表.ts';
-import type { Vec3 } from '../../法术/演出/接口.ts';
+import { spellDuration, type SpellMeta } from '@库/法术/演出/接口.ts';
+import { spellMetas } from '@库/法术/演出/元表.ts';
+import type { Vec3 } from '@库/法术/演出/接口.ts';
 
 // 场地、种子、槽长、全景机位照抄 核对-法术演出/视图.ts（核对段之间不许互引），那边改了这里跟着改
 export const castFrom: Vec3 = [-10, 0, 7];

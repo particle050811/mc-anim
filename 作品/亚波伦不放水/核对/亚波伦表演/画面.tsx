@@ -7,11 +7,11 @@ import { CheckCamera, CheckCanvas, CheckGround, checkGrey, NeutralLights, useChe
 import type { CheckShot } from '@engine/段/核对段.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import { ChatOverlay } from '@库/界面/聊天栏.tsx';
-import { GirlYaBoLun } from '../../角色/娘化亚波伦.tsx';
-import { definePerformance } from '../../角色/动作/亚波伦演出.ts';
-import { openDoneTick, defaultOpenClose } from '../../界面/分圈.ts';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { definePerformance } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
+import { openDoneTick, defaultOpenClose } from '@库/界面/分圈.ts';
 import { WandTipWheel } from '../../界面/杖尖轮盘.tsx';
-import { BattleUi, deathMessageLine } from '../../界面/战斗界面.tsx';
+import { BattleUi, deathMessageLine } from '@库/界面/战斗界面.tsx';
 import { guiScale, openingSec, closingSec, aspect, target, demoPos, demoCast, demoTimeline, views, type View } from './视图.ts';
 
 const perform = definePerformance({ timeline: demoTimeline, 位: demoPos, target: target, swingTimes: demoCast });

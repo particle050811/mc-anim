@@ -5,10 +5,10 @@ import { AbsoluteFill } from 'remotion';
 import { CheckCamera, CheckCanvas, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
 import type { V3 } from '@engine/model/parts.tsx';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
-import { GirlYaBoLun, hover, stand } from '../../角色/娘化亚波伦.tsx';
+import { GirlYaBoLun, hover, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { AntiDark } from '../../角色/防暗.tsx';
 import { netherBrighter, RealNether } from '../../地点/真下界.tsx';
-import { church, ChurchLighting, PinkChurch } from '../../地点/粉色教堂.tsx';
+import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { aspect, plans, type AvatarPlan, type Venue } from './视图.ts';
 import { avatarCamera, avatarTerrain, netherVenuePos } from './地形视图.ts';
 

@@ -274,3 +274,195 @@ id = "模型/特效/拔刀剑剑技/次元斩"
 "license" = "LicenseRef-All-Rights-Reserved"
 "visibility" = "提取"
 "note" = "拔刀剑：重锋 model/util/slashdim.obj（JudgementCutRenderer：base 半径 100 的球、wind 140° 月牙）。代码不直接引：次元斩甲的球（库/特效/拔刀剑剑技/次元斩.tsx）照 base 用半径 1 格的光滑球，风月牙用斩击弧的月牙网格，这份留作对照"
+
+[["asset"]]
+id = "模型/角色/娘化亚波伦"
+"category" = "模型"
+"source" = "提取:娘化亚波伦模型@3799cdae87f6"
+"license" = "GPL-3.0-only"
+"visibility" = "提取"
+"note" = "4911 的 YSM 包 models/main.json：358 根骨骼、568 个方盒、逐面 UV，骨骼一根没去；玩家模型，ysm.json 的 height_scale 0.7"
+
+[["asset"]]
+id = "模型/物品/下界魔杖"
+"category" = "模型"
+"source" = "提取:下界魔杖@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "goety:nether_staff（下界魔杖）的物品模型 models/item/nether_staff.json：17 个元素、102 个面，部件「杖」；display 没导，写在 物品/下界魔杖.tsx"
+
+[["asset"]]
+id = "模型/法术/goety/BioMineModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/BioMineModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/BlastFungusModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/BlastFungusModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/CycloneModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/CycloneModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/EarthFistModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/EarthFistModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/EntangleVinesModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/EntangleVinesModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/GulfTentacleModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/GulfTentacleModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/IceBouquetModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/IceBouquetModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/IceChunkModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/IceChunkModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/MonolithModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/MonolithModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/PoisonQuillModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/PoisonQuillModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/QuickGrowingVineModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/QuickGrowingVineModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/ScatterMineModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/ScatterMineModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/SmackStoneModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/SmackStoneModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/SoulBoltModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/SoulBoltModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/SpikeModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/SpikeModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/TidalSurgeModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/TidalSurgeModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/TridentStormModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/TridentStormModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/ViciousPikeModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/ViciousPikeModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/ViciousToothModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/ViciousToothModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/VoidShockBombModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/VoidShockBombModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/VoidShockModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/VoidShockModel.json）"
+
+[["asset"]]
+id = "模型/法术/goety/VolcanoModel"
+"category" = "模型"
+"source" = "提取:亚波伦法术模型@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/模型/法术/goety/VolcanoModel.json）"

@@ -1,11 +1,7 @@
-{"id":"动画/法术/goety/EntangleVinesAnimations","lib":"store","sha256":"6e0ae7640c3f7a2ce967ae661d5aee3ddcc21313d54a7cc327c5700aaf9801db","size":8171,"suffix":".json"}
 {"id":"动画/法术/goety/PoisonQuillAnimations","lib":"store","sha256":"3bc8bbf007bf2ff597aa4547295082aaf333d5de7dd34583e24eec6ca3f6bf0f","size":33359,"suffix":".json"}
-{"id":"动画/法术/goety/QuickGrowingVineAnimations","lib":"store","sha256":"212d4204ac5462e0b3b9fbe111a63517948932938fcd8fabe6c79d088471ec4a","size":9411,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/arm","lib":"store","sha256":"76c03e66815507c70cee40db983067a97e7f26eca13d2bfc907bf9daf28205d1","size":166237,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/carryon","lib":"store","sha256":"f1b559bb714f40be566b02e1b8dd44c2cc380783e0e8a480c89a8378caa05b96","size":2917,"suffix":".json"}
-{"id":"动画/角色/娘化亚波伦/extra","lib":"store","sha256":"b3e087d4b15166241fd450d2d3bf7a5006a21f7cab64a7545d9c60f6fb9f4376","size":119787,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/fp_arm","lib":"store","sha256":"798ce6ed483ca0718ab5285a708f35e8cb2ce138993147b1c402df15608a7c02","size":354,"suffix":".json"}
-{"id":"动画/角色/娘化亚波伦/main","lib":"store","sha256":"fd5452d315895a77d002327f3f82cf57149be8c4d93647557240140633b4fe80","size":177937,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/parcool","lib":"store","sha256":"3a08391c531d0a820234b5bfe3389da4dcd8a5f52b97c2371bd03ca96e8fca1e","size":178314,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/slashblade","lib":"store","sha256":"36087fb2d729d4810dcd1e754cf5016b8b8512443206bee33ea90dc1fa60353d","size":1599685,"suffix":".json"}
 {"id":"动画/角色/娘化亚波伦/swem","lib":"store","sha256":"bf1f5c06a4238c24ee8e745801e6f5dacbcf7d489f4e47488b84e40b1372dd7b","size":41030,"suffix":".json"}

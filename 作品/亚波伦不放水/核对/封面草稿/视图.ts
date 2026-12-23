@@ -8,10 +8,10 @@ import { ASPECT_HALF_WIDTH, type Cam } from '@engine/core/机位.ts';
 import { realNetherScene, realNetherPick } from '../../地点/真下界位置.ts';
 import type { V3 } from '@engine/model/parts.tsx';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
-import { ringRadius } from '../../界面/分圈.ts';
+import { ringRadius } from '@库/界面/分圈.ts';
 import type { DiscPlacement } from '../../界面/杖尖盘位姿.ts';
-import { arrangeWheel } from '../../界面/轮盘法术.ts';
-import type { CageGlowAppearance } from '../../特效/炼狱结界辉线.tsx';
+import { arrangeWheel } from '@库/界面/轮盘法术.ts';
+import type { CageGlowAppearance } from '@库/特效/炼狱结界辉线.tsx';
 
 export const aspect = { width: 1280, height: 720 } as const;
 
@@ -26,14 +26,14 @@ export type Plan = {
    * 机位由杖的方向反算（机位 里只用 lens，pos、tgt 不用）：
    * 扁 = 盘在画面里的宽高比（短轴 / 长轴 = 视线和杖身夹角的余弦，不算透视）；斜 = 杖身在画面上从左上指向右下、和水平成几度（椭圆的短轴就在这个方向上）；
    * 距 = 镜头到圆心几格；盘心 = 圆心落在画面的哪（宽、高的比例，左上角起）。镜头不滚转。
-   * 带这一项的方案杖按握在手里的挂法画（角色/娘化亚波伦.tsx 的 握杖修正）；不带的是五稿及以前的旧案，照旧握法，画面不动
+   * 带这一项的方案杖按握在手里的挂法画（库/角色/亚波伦/娘化亚波伦.tsx 的 握杖修正）；不带的是五稿及以前的旧案，照旧握法，画面不动
    */
   obliqueWheel?: { flatten: number; angleDeg: number; dist: number; wheelCenter: readonly [number, number] };
   /**
    * 八稿起（用户 11-10：「为什么亚波伦不能拿着法杖指向镜头？」「被指着的压迫感更强」，又贴大黑塔终结技的截图要仰拍、靠近）：盘心就是杖尖、盘垂直杖身、正面朝杖尖指的那一侧，
    * 镜头在盘的正面一侧、在她下方往上看。机位由杖尖和杖的方向反算（界面/指杖机位.ts；机位 里只用 lens）：
    * θ = 杖的方向和「盘心指向镜头」的夹角（度）；方位 = 镜头偏到杖的哪一侧（绕杖身的方位角，度）；距 = 镜头到盘心几格；盘心 = 圆心落在画面的哪（宽、高的比例，左上角起）；
-   * 握偏 = 握点沿杖身往杖尾挪几格（角色/娘化亚波伦.tsx 的 握偏）。杖按握在手里的挂法画
+   * 握偏 = 握点沿杖身往杖尾挪几格（库/角色/亚波伦/娘化亚波伦.tsx 的 握偏）。杖按握在手里的挂法画
    */
   pointWand?: { θ: number; azimuthDeg: number; dist: number; wheelCenter: readonly [number, number]; gripOffset?: number; /** 扫角度用：镜头对准盘心和她胸口的中点，不管 盘心 */ lookMid?: boolean };
   /** 背景换成导入的真实下界（地点/真下界.tsx，提亮那套光），她悬在熔岩海上空的选点（用户 11-10 定：导真实的、离地至少 30 格、背景看得清） */
@@ -56,7 +56,7 @@ export type Plan = {
   };
   /** 不给就不出镜（五稿起，用户 11-10：「我什么时候让史蒂夫出镜了？」） */
   steve?: { 位: V3; /** 看哪（默认看她的头） */ 看?: V3 };
-  /** 炼狱结界：本片加粗发光的辉线（特效/炼狱结界辉线.tsx，用户 11-10 定「加粗 并且加一个发光特效」），外观不另给就用它的默认。中心、半径系数（原版 5.89，顶点离中心 = 系数 × 1.647 格）、转到第几秒的样子 */
+  /** 炼狱结界：本片加粗发光的辉线（库/特效/炼狱结界辉线.tsx，用户 11-10 定「加粗 并且加一个发光特效」），外观不另给就用它的默认。中心、半径系数（原版 5.89，顶点离中心 = 系数 × 1.647 格）、转到第几秒的样子 */
   cage?: { 心: V3; radiusFactor: number; sec: number; /** 只在这个方案里改辉线的外观（不给就是辉线的默认） */ appearance?: Partial<CageGlowAppearance> };
   /** 杖头加一团加色的光（封面的修饰，游戏里没有） */
   wandTipGlow?: boolean;
@@ -71,7 +71,7 @@ const legs: Record<string, BonePose> = {
   LeftLeg: { rot: [6, 0, 0] },
   LeftLowerLeg: { rot: [10, 0, 0] },
 };
-// 手垂着时杖头朝前、握点在杖身正中（物品/下界魔杖.tsx）；手腕 rot.x 90 让杖顺着手臂伸出去，rot.y 90 让杖和手臂垂直、竖起来
+// 手垂着时杖头朝前、握点在杖身正中（库/物品/下界魔杖.tsx）；手腕 rot.x 90 让杖顺着手臂伸出去，rot.y 90 让杖和手臂垂直、竖起来
 const leftArmSpread: Record<string, BonePose> = { LeftArm: { rot: [0, 0, -50] }, LeftForeArm: { rot: [-20, 0, 0] } };
 // 右臂往外上方斜举，手腕转 90 度让杖顺着手臂伸出去：杖头在头后大光环的外侧
 const diagRaiseWand: Record<string, BonePose> = { ...legs, ...leftArmSpread, RightArm: { rot: [0, 0, 118] }, RightHand: { rot: [90, 0, 0] } };

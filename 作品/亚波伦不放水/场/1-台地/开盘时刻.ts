@@ -14,7 +14,7 @@ const events = timeline.events;
 /** 第 2 幕开头（编排的钟 = 现身后几秒） */
 export const actStart = events.summonDone.sec - events.yaBoLunAppears.sec;
 /** 第 1 幕比原来短几秒（用户 11-19 嫌他到位后「罚站」，现身到第 2 幕从 2.8 秒剪到 时间线.ts 的现身到召唤完）：
- *  她的动画、浮动相位往后照剪之前的走（亚波伦演出.ts 的 animLead），第 2、4 幕她的样子和用户看过的一样 */
+ *  她的动画、浮动相位往后照剪之前的走（库/角色/亚波伦/动作/亚波伦演出.ts 的 animLead），第 2、4 幕她的样子和用户看过的一样 */
 export const act1TrimSec = 2.8 - actStart;
 /** 第 2 幕幕内世界秒 → 编排的钟 */
 export const act = (w: number) => actStart + w;

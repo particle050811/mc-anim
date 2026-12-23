@@ -1,4 +1,4 @@
-import { definePerformance, type TiltSettings, type PerformanceBar } from '../../角色/动作/亚波伦演出.ts';
+import { definePerformance, type TiltSettings, type PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { actStart, v6Start, landSec, positionAtElapsed, performanceClock, shotStart, yaBoLunBeats } from './击败拍.ts';
 import { absorbLanding } from './击败着地.ts';
 import { steveEye, steveFoot } from './齐放拍.ts';
@@ -20,7 +20,7 @@ export const defeatedSteveAt = (time: number) => {
 /**
  * 死亡消息：打死他的是卫射（prisma_beam，第 4 幕第五束照满那一刻，齐放拍.ts 的 死）。诡厄 2.5.60.6 的卫射伤害来源是 indirectMagic(她, 她)
  * （PrismaBeam 里 ModDamageSource.indirectMagic），原版 1.20.1 的 death.attack.indirectMagic，zh_cn「%1$s被%2$s使用的魔法杀死了」。
- * %2$s 是凶手的显示名：她是有称号的 boss，显示名照血条上那样「亚波伦 末日终结」（goety 的 title.goety.13；名字、称号在 界面/战斗界面.tsx，画面里拼）。
+ * %2$s 是凶手的显示名：她是有称号的 boss，显示名照血条上那样「亚波伦 末日终结」（goety 的 title.goety.13；名字、称号在 库/界面/战斗界面.tsx，画面里拼）。
  * 七版写的「Steve被烧死了」是按结界焚死取的，这版他不是烧死的。手里的杖没改名，所以不是 .item 那一条（多一句「使用的 [杖名]」）。Agent 查的，用户没看过
  */
 export const deathMsgTemplate = '%1$s被%2$s使用的魔法杀死了';
@@ -39,6 +39,6 @@ const timeline: readonly PerformanceBar[] = [
   { start: stop - 0.16, dest: stop + 0.15, pose: '低头' },
 ];
 const lean: TiltSettings = { perSpeed: 1.0, perAccel: 0.03, limit: 25, 窗: 0.08 };
-// 这幕的袍摆会让腿（袍摆让腿.ts），腿能单独甩
+// 这幕的袍摆会让腿（库/角色/亚波伦/袍摆让腿.ts），腿能单独甩
 const performBase = definePerformance({ timeline, 位: (sec) => positionAtElapsed(sec - v6Start), target: () => steveEye, lean, momentum: { start: v6Start, freeLegs: true } });
 export const performAt = (worldSec: number) => absorbLanding(performBase.在(performanceClock(worldSec)), worldSec - landSec, positionAtElapsed(worldSec - actStart)[2]);

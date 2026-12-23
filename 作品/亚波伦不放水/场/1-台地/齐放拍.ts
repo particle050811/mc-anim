@@ -9,8 +9,8 @@
 // 连放挑哪些、两镜多长、她怎么飞是 Agent 取的，用户没看过。
 import { clamp01, lerp, lerpV, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/model/parts.tsx';
-import { spellSoundAt, spellDuration, type SpellOptions } from '../../法术/演出/接口.ts';
-import { getSpellMeta } from '../../法术/演出/元表.ts';
+import { spellSoundAt, spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
+import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { launchTarget, launchFrom, type Launch, type SceneCtx } from './出手表.ts';
 import { steveTrappedPos, altar, terracePoint, openingPerch } from './布局.ts';
 import { slowExtraSec, act2EndWheelTick as openingEndWheelTick } from './开盘拍.ts';

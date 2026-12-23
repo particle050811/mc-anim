@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { makeCamera, projectToPicture } from '@engine/core/three换算.ts';
 import { vanillaToppleAngle } from '@库/特效/原版死亡.tsx';
-import { rightHandCenter } from '../../角色/娘化亚波伦.tsx';
+import { rightHandCenter } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { steveReaction } from '../../角色/史蒂夫反应.ts';
 import { actTwoShotTable } from '../../段/2-开盘/机位.ts';
 import { actFiveShotTable } from '../../段/5-击败/机位.ts';

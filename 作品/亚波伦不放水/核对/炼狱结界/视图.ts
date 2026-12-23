@@ -2,7 +2,7 @@
 // 前半是原版的线框（@库/特效/炼狱结界.tsx），后半是本片的演法（../../特效/炼狱结界演出.tsx，线是本片的辉线）：史蒂夫站在原点，亚波伦悬在西边空中。
 // 演法的几个视图灰底、暗红底（下界的雾色，带雾）各一组，各带一张和原版线并排的对比。
 import type { V3 } from '@engine/model/parts.tsx';
-import { cagePerformanceDefaults, cagePerformanceTimes, type CagePerformanceSetting } from '../../特效/炼狱结界演出状态.ts';
+import { cagePerformanceDefaults, cagePerformanceTimes, type CagePerformanceSetting } from '@库/特效/炼狱结界演出状态.ts';
 
 export const aspect = { width: 1280, height: 720 } as const;
 

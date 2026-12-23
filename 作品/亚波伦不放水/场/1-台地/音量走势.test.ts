@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { segFrameCount, type SegmentDef } from '@engine/段/段定义.ts';
 import { segPlayPlan, type SoundItem } from '@engine/段/放法.ts';
 import type { SoundTable } from '@engine/段/声音助手.ts';
-import { musicInSec } from '../../角色/动作/忘情牛肉面时长.ts';
+import { musicInSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 import timeline from './时间线.ts';
 
 const keys = ['1-召唤', '2-开盘', '4-齐放', '5-击败'] as const;

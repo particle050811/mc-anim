@@ -1,10 +1,10 @@
 // 封面草稿每个方案的人和机位（不渲染，纯函数）：画面.tsx 照它摆人、摆镜头，地形视图.ts 拿机位给加载计划，两边同一份。
-// 杖尖由骨骼正解算（角色/娘化亚波伦.tsx 的 holdWandPose），所以引到那个 .tsx；加载计划打包时连它一起打（pipeline/验收/打包加载.ts）。
+// 杖尖由骨骼正解算（库/角色/亚波伦/娘化亚波伦.tsx 的 holdWandPose），所以引到那个 .tsx；加载计划打包时连它一起打（pipeline/验收/打包加载.ts）。
 import type * as THREE from 'three';
 import { type Cam, sightDir } from '@engine/core/机位.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import type { TerrainCanvasView } from '@engine/voxel/地形视图.ts';
-import { hover, holdWandPose, stand } from '../../角色/娘化亚波伦.tsx';
+import { hover, holdWandPose, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { netherBrighter, realNetherView } from '../../地点/真下界视图.ts';
 import { staffRig } from '../../界面/指杖机位.ts';
 import type { Plan } from './视图.ts';

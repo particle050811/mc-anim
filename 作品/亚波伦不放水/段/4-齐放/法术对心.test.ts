@@ -3,11 +3,11 @@ import { expect, it } from 'vitest';
 import { CastLaunches, launchFrom, launchTarget } from '../../场/1-台地/出手.tsx';
 import { cageSetup, castTable, coverFull, perform, sceneCtx, steveStateAt } from '../../场/1-台地/编排-齐放.ts';
 import { escapeGap, secAt } from '../../场/1-台地/齐放拍.ts';
-import { getSpellPerformance } from '../../法术/演出/注册表.tsx';
-import type { SpellPerformanceProps, Vec3 } from '../../法术/演出/接口.ts';
-import { FrostWall } from '../../法术/演出/零件/丁霜.tsx';
-import type { ParticleBirth } from '../../法术/演出/零件/粒子.tsx';
-import type { ArrowRainShot } from '../../法术/演出/零件/甲/落雨.ts';
+import { getSpellPerformance } from '@库/法术/演出/注册表.tsx';
+import type { SpellPerformanceProps, Vec3 } from '@库/法术/演出/接口.ts';
+import { FrostWall } from '@库/法术/演出/零件/丁霜.tsx';
+import type { ParticleBirth } from '@库/法术/演出/零件/粒子.tsx';
+import type { ArrowRainShot } from '@库/法术/演出/零件/甲/落雨.ts';
 
 const first = (id: string) => castTable.find(cast => cast.id === id)!;
 const propsAt = (id: string, frame: number) => {

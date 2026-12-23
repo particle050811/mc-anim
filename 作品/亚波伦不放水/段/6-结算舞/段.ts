@@ -2,7 +2,7 @@
 // 配乐：用户 11-11「音乐也配上」。只有这一首，没有环境声、音效；响度是 Agent 取的，用户没听过。
 // 衔接（用户 11-19「此处和后面所有切音乐的时候都做一点衔接操作」）：文件头到 musicInSec 那一截在 5-击败 段尾放，本段接着放；收尾片尾前 1.5 秒等功率淡出到 0。
 import { windowSeg } from '@engine/段/窗口段.ts';
-import { musicInSec } from '../../角色/动作/忘情牛肉面时长.ts';
+import { musicInSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 import timeline from '../../场/2-教堂/时间线.ts';
 import soundTable from './声音表.生成.ts';
 

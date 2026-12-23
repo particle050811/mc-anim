@@ -61,7 +61,7 @@ export const HeldNetherWand: FC<{ leftHand?: boolean; /** 跟着杖走的东西�
 );
 
 /**
- * 物品空间 → 手部定位骨的骨骼坐标：和 <手持下界魔杖> 里那几层 group 是同一个变换，不渲染要算杖尖在哪时用（角色/娘化亚波伦.tsx 的 持杖位姿）。
+ * 物品空间 → 手部定位骨的骨骼坐标：和 <手持下界魔杖> 里那几层 group 是同一个变换，不渲染要算杖尖在哪时用（库/角色/亚波伦/娘化亚波伦.tsx 的 持杖位姿）。
  * 显示变换只有平移，这里也只认平移；json 哪天有了旋转、缩放就报错，免得两边对不上
  */
 export const heldStaffMatrix = (leftHand?: boolean): THREE.Matrix4 => {

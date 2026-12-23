@@ -1,7 +1,7 @@
 // 忘情牛肉面：时间线的秒数、左右对称、解出来的骨骼转角是不是有限数，腿的反解（并脚站直时腿不该有转角），头跟着上身慢半拍。
 import { describe, expect, it } from 'vitest';
-import { onePassSec, headAngleAt, noodleDancePose, noodleDanceEnv, danceAt, solveSkeleton, mirrorPose } from './忘情牛肉面.ts';
-import { leftDancerTrack } from './草地舞采样.ts';
+import { onePassSec, headAngleAt, noodleDancePose, noodleDanceEnv, danceAt, solveSkeleton, mirrorPose } from '@库/角色/亚波伦/动作/忘情牛肉面.ts';
+import { leftDancerTrack } from '@库/角色/亚波伦/动作/草地舞采样.ts';
 import settlement from '../../段/6-结算舞/段.ts';
 
 const expectPlanted = (actual: readonly number[], anchor: readonly number[]) => {

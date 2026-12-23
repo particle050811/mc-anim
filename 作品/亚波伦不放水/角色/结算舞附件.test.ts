@@ -4,11 +4,11 @@ import { blendLayers } from '@engine/anim/基岩动画.ts';
 import type { BedrockBone, BonePose } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { segFps } from '@engine/段/段定义.ts';
-import { noodleDanceEnv, noodleDancePose } from './动作/忘情牛肉面.ts';
-import { animSkeletonTable, defineAct, GirlYaBoLunCreature } from './娘化亚波伦.tsx';
-import { hemYieldLeg } from './袍摆让腿.ts';
-import { bindFrontBands } from './前襟让裙摆.ts';
-import { bindDanceEyeRing } from './舞时眼形环.ts';
+import { noodleDanceEnv, noodleDancePose } from '@库/角色/亚波伦/动作/忘情牛肉面.ts';
+import { animSkeletonTable, defineAct, GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { hemYieldLeg } from '@库/角色/亚波伦/袍摆让腿.ts';
+import { bindFrontBands } from '@库/角色/亚波伦/前襟让裙摆.ts';
+import { bindDanceEyeRing } from '@库/角色/亚波伦/舞时眼形环.ts';
 import seg from '../段/6-结算舞/段.ts';
 
 const model = GirlYaBoLunCreature.definition.model as { bones: BedrockBone[] };

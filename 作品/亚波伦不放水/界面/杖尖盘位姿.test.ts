@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { staffTipPlatePose, discPoint, discCellPos } from './杖尖盘位姿.ts';
-import { arrangeWheel } from './轮盘法术.ts';
+import { arrangeWheel } from '@库/界面/轮盘法术.ts';
 
 const expectNear = (a: readonly number[], b: readonly number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 6));
 const staff = { tip: [1, 2, 5] as [number, number, number], axis: [0, -0.6, 0.8] as [number, number, number] };

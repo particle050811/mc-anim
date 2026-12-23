@@ -1,10 +1,10 @@
 import { boneGeometry, type BedrockBone, type BedrockModel } from '@engine/model/基岩模型.tsx';
 import { segFps } from '@engine/段/段定义.ts';
 import sourceModel from 'asset:模型/角色/娘化亚波伦';
-import { danceEndSec } from '../角色/动作/忘情牛肉面时长.ts';
-import { GirlYaBoLunCreature, outlineFace } from '../角色/娘化亚波伦.tsx';
-import { danceFormat } from '../角色/动作/Blender舞轨.ts';
-import { composeDanceLayers, settlementRig } from '../角色/结算舞姿势.ts';
+import { danceEndSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
+import { GirlYaBoLunCreature, outlineFace } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import { danceFormat } from '@库/角色/亚波伦/动作/Blender舞轨.ts';
+import { composeDanceLayers, settlementRig } from '@库/角色/亚波伦/结算舞姿势.ts';
 
 type Mesh = { position: number[]; normal?: number[]; uv: number[]; index: number[] };
 const sourceBones = new Map((sourceModel as unknown as { bones: BedrockBone[] }).bones.map(bone => [bone.name, bone]));

@@ -3,8 +3,8 @@ import { blendLayers } from '@engine/anim/基岩动画.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { BedrockModel, BonePose } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
-import { animSkeletonTable, GirlYaBoLunCreature } from '../../角色/娘化亚波伦.tsx';
-import type { PerformanceSnapshot } from '../../角色/动作/亚波伦演出.ts';
+import { animSkeletonTable, GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
+import type { PerformanceSnapshot } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 
 const { model, scale } = GirlYaBoLunCreature.definition;
 const geometry = model as BedrockModel;

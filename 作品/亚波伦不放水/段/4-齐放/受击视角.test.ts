@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { approxSceneCtx, actStart, cameraStart, castTable, castHits, deathTime } from '../../场/1-台地/齐放拍.ts';
 import { launchFrom, launchTarget } from '../../场/1-台地/出手表.ts';
-import { receiverWaveSprite, sonicBoomLifeTicks, sonicWaveCount } from '../../法术/演出/法术/音爆.元.ts';
+import { receiverWaveSprite, sonicBoomLifeTicks, sonicWaveCount } from '@库/法术/演出/法术/音爆.元.ts';
 import { firstPersonCast } from './受击视角.ts';
 
 it('音爆瞬时结算不吞掉波纹；切镜前一发的余波和后三发在受击镜头仍有真实粒子', () => {

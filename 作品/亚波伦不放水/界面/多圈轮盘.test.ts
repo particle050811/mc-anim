@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import * as paint from '@库/界面/径向轮盘画.ts';
 import { drawMultiRingWheel, type MultiRingParams } from './多圈轮盘.tsx';
-import { arrangeWheel } from './轮盘法术.ts';
+import { arrangeWheel } from '@库/界面/轮盘法术.ts';
 import { castCharge } from '../场/1-台地/聚晶蓄光.ts';
 
 it('原大起步，同格不重复画；拆开时遮住共用格，弹完、收盘仍用原来的显隐', () => {

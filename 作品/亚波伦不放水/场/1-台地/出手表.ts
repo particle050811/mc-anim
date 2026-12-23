@@ -1,9 +1,9 @@
 // 出手表的纯计算部分：一发是什么、从哪打到哪、几时命中（段.ts 排声音也引，不引 React、贴图）。画法在同目录 出手.tsx。
 import type { V3 } from '@engine/model/parts.tsx';
-import { focusKey } from '../../界面/轮盘法术.ts';
-import { spellTable } from '../../法术/法术表.ts';
-import { spellDuration, type SpellOptions } from '../../法术/演出/接口.ts';
-import { getSpellMeta } from '../../法术/演出/元表.ts';
+import { focusKey } from '@库/界面/轮盘法术.ts';
+import { spellTable } from '@库/法术/法术表.ts';
+import { spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
+import { getSpellMeta } from '@库/法术/演出/元表.ts';
 
 export type Launch = {
   /** 法术表的注册名，如 fireball */
@@ -23,7 +23,7 @@ export type Launch = {
   end?: number;
   /** 这一发自己的钟（编排的钟 → 演到哪一刻）：打击停顿时这一发定住几帧、别的照走。不给 = 跟编排的钟走 */
   clock?: (sec: number) => number;
-  /** 聚晶附魔、施法条件（法术/演出/接口.ts 的 法术选项）；不给 = 不附魔、原版快慢 */
+  /** 聚晶附魔、施法条件（库/法术/演出/接口.ts 的 法术选项）；不给 = 不附魔、原版快慢 */
   options?: SpellOptions;
 };
 
