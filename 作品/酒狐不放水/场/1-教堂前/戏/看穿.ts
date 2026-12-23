@@ -63,10 +63,10 @@ export const reveal: Act = {
   her: {
     at: herAt, bars: [bar(16, 0, '悬停', 0.1), bar(19, 3.6, '指向', 0.3)],
     moves: [{ t: b(16, 1.1), pose: 'free' }, { t: b(16, 1.9), pose: 'dust' }, { t: b(16, 2.4), pose: 'dust' }, { t: b(17, 0.4), pose: 'free' }],
-    faces: [{ t: b(16), face: 'calm' }, { t: b(16, 1.6), face: 'side', sec: 0.2 }, { t: b(17, 0.6), face: 'calm', sec: 0.2 }],
+    faces: [{ t: b(16), face: 'bored' }, { t: b(16, 0.9), face: 'yawn', sec: 0.16 }, { t: b(16, 2.1), face: 'side', sec: 0.16 }, { t: b(17, 0.6), face: 'bored', sec: 0.2 }],
   },
   shots: [
-    { name: '3-01', from: b(16), cam: (t) => { const her = herAt(t), [d, r] = axes(her, toOrder.fox), k = easeOutCubic(progress(t, b(16), b(16, 3))); return cam([her[0] + d[0] * (3.9 - 0.9 * k) + r[0] * 0.7, her[1] + d[1] * (3.9 - 0.9 * k) + r[1] * 0.7, her[2] + 0.75 + 0.35 * k], add(her, 0, 0, 1.38), 46); } },
+    { name: '3-01', from: b(16), cam: (t) => { const her = herAt(t), [d, r] = axes(her, toOrder.fox), k = easeOutCubic(progress(t, b(16), b(16, 3))); return cam([her[0] + d[0] * (3.9 - 0.9 * k) + r[0] * 0.7, her[1] + d[1] * (3.9 - 0.9 * k) + r[1] * 0.7, her[2] + 0.75 + 0.35 * k], add(her, 0, 0, 1.62), 46); } },
     { name: '3-02', from: b(16, 3), cam: (t) => { const f = foxAt(b(17)), [d, r] = axes(f, perch), k = progress(t, b(16, 3), b(17, 1)); return cam([f[0] - d[0] * (13.5 - 1.2 * k) + r[0] * 3.4, f[1] - d[1] * (13.5 - 1.2 * k) + r[1] * 3.4, f[2] + 6.6 - 0.5 * k], [px - 5.5, py - 0.6, groundY + 1.7], 31); } },
     { name: '3-03', from: b(17, 1), cam: (t) => { const f = foxAt(b(17)), [d, r] = axes(f, perch), k = progress(t, b(17, 1), b(17, 3)); return cam([f[0] + d[0] * (2.1 - 0.25 * k) - r[0] * 0.75, f[1] + d[1] * (2.1 - 0.25 * k) - r[1] * 0.75, f[2] + 0.98], add(f, 0, 0, 1.16), 44); } },
     { name: '3-04', from: b(17, 3), cam: dive },

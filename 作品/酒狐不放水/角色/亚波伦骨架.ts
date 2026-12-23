@@ -4,7 +4,7 @@
 // 轴心、静止角度照抄娘化亚波伦的正片模型，亚波伦招式.test.ts 拿真模型核对。
 import { axisRotation, mulMat3, mulMat3Vec, type Mat3 } from '@engine/anim/BVH.ts';
 import { slerpDir } from '@engine/core/机位.ts';
-import { clamp, deg, lerp, rad } from '@engine/core/数学.ts';
+import { clamp, deg, lerp, lerpV, rad } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { vAdd, vAddScaled, vCross, vDot, vLen, vNorm, vRotate, vScale, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
@@ -83,7 +83,7 @@ export const reachTo = (side: Side, { torso, at, pole }: ArmGoal) => reachIn(sid
 /** 右手握着杖，杖尖朝 axis */
 export const wristTo = (bones: Bones, axis: V3): Record<string, BonePose> => ({ RightHand: { rot: wristFor(handIn('R', bones).fore, dirIntoTorso(axis, torsoOf(bones))) } });
 
-/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1] */
+/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少 */
 export const slideOf = (bones: Bones) => bones.slide?.pos?.[0] ?? 0;
 /** 左手也攥着杖的，两个姿势之间过渡时手不能离开杖：按这一刻杖在哪重新够一次 */
 export const keepHold = (bones: Bones): Bones => {
@@ -102,6 +102,20 @@ export const wandLine = (bones: Bones): WandLine => {
   return { hand, axis, tip: vAddScaled(hand, axis, reach.tip), tail: vAddScaled(hand, axis, -reach.tail), left: outOfTorso(handIn('L', bones).at, torso) };
 };
 
+/** 肘这一刻往哪边拐（身体坐标的方向），挪手的时候照着它 */
+const poleOf = (side: Side, bones: Bones, torso: Mat3): V3 => {
+  const { shoulder, upper, rest, bones: [arm] } = armOf[side], elbow = vAdd(shoulder, mulMat3Vec(boneMatrix(bones[arm]?.rot, rest), upper)), hand = handIn(side, bones).at;
+  return vSub(outOfTorso(elbow, torso), outOfTorso(lerpV(shoulder, hand, 0.5), torso));
+};
+/** 杖尖点到身体坐标里的一点：手顺着杖退回来，够不到就伸直了指着它。weight 是挪几成 */
+const touchWith = (bones: Bones, target: V3, weight: number): Bones => {
+  const torso = torsoOf(bones), { hand, tip } = wandLine(bones), goal = lerpV(tip, target, weight);
+  const arm = { ...bones, ...reachTo('R', { torso, at: vAddScaled(goal, vNorm(vSub(goal, hand)), -wandReach(slideOf(bones)).tip), pole: poleOf('R', bones, torso) }) };
+  return { ...arm, ...wristTo(arm, vSub(goal, wandLine(arm).hand)) };
+};
+/** 左手够到身体坐标里的一点 */
+const grabWith = (bones: Bones, target: V3, weight: number): Bones => { const torso = torsoOf(bones); return { ...bones, ...reachTo('L', { torso, at: lerpV(wandLine(bones).left, target, weight), pole: poleOf('L', bones, torso) }) }; };
+
 /** 她在哪、朝哪（演出系统给的脚底位置和朝向） */
 export type Place = { loc: readonly number[]; yaw: number };
 const leanOf = (bones: Bones) => ({ turn: boneMatrix(bones.MAllBody?.rot), shift: [-(bones.MAllBody?.pos?.[0] ?? 0), bones.MAllBody?.pos?.[1] ?? 0, bones.MAllBody?.pos?.[2] ?? 0] as V3 });
@@ -115,14 +129,22 @@ const fromScene = (p: V3, bones: Bones, { loc, yaw }: Place): V3 => {
   const { turn, shift } = leanOf(bones), upright = toPixel(turnAround(vSub(p, [loc[0]!, loc[1]!, loc[2]!]), -yaw));
   return toBody(vAdd(waist, mulMat3Vec(transpose(turn), vSub(vSub(upright, waist), shift))));
 };
+/** 招式表里对准场景一点的那几样，记成 [x、y、z, 挪几成 0～1]：touch 杖尖、grab 左手 */
+const aimAt = (bones: Bones, name: 'touch' | 'grab', place: Place, move: (b: Bones, target: V3, weight: number) => Bones): Bones => {
+  const [x, y, z, weight = 0] = bones[name]?.pos ?? [];
+  return weight > 0 ? move(bones, fromScene([x!, y!, z!], bones, place), weight) : bones;
+};
+export const pointArms = (bones: Bones, place: Place): Bones => aimAt(aimAt(bones, 'touch', place, touchWith), 'grab', place, grabWith);
 const plumb: V3 = [0, -1, 0];
-/** 软的东西照着地面往下垂，不跟着身子、头翘成板子：胸前两条长带（往后仰时搭在身上，不往里钻）、背后的长发（往前弯时顺着背，不穿过去） */
+/** 地面的「往下」在上身坐标里是哪个方向（模型的轴）：胸前的长带照着它垂 */
+export const downIn = (bones: Bones): V3 => mulMat3Vec(transpose(mulMat3(leanOf(bones).turn, torsoOf(bones))), plumb);
+/** 背后的长发照着地面往下垂，不跟着身子、头翘成板子；往前弯时顺着背，不穿过去。hair 是招式另外给的甩动：[往后扬, 往她右边甩]（度） */
 export const hangLoose = (bones: Bones): Record<string, BonePose> => {
   const torso = mulMat3(leanOf(bones).turn, torsoOf(bones)), head = mulMat3(torso, boneMatrix(bones.Head?.rot));
-  const down = mulMat3Vec(transpose(torso), plumb), band = { rot: boneRot(turnBetween(plumb, vNorm([down[0], down[1], Math.min(0, down[2])]))) };
   // 背的方向：腰在肩后面多远，长发的梢就至少往后多远
   const back = mulMat3Vec(torso, plumb), hair = mulMat3Vec(transpose(head), vNorm([0, back[1], Math.max(0, back[2])]));
-  return { bone183: band, bone184: band, LongHair: { rot: boneRot(turnBetween(plumb, hair)) } };
+  const [x, y, z] = boneRot(turnBetween(plumb, hair)), [lift = 0, side = 0] = bones.hair?.pos ?? [];
+  return { LongHair: { rot: [x + lift, y, z - side] } };
 };
 /** 把单位向量 a 转到 b 的最小转动 */
 const turnBetween = (a: V3, b: V3): Mat3 => { const axis = vCross(a, b), s = vLen(axis), c = vDot(a, b); return s > 1e-9 ? turnAbout(vScale(axis, 1 / s), Math.atan2(s, c)) : c > 0 ? turnAbout([0, 1, 0], 0) : turnAbout(vNorm(vCross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), Math.PI); };
@@ -204,16 +226,22 @@ export const mixLimbs = (a: readonly number[] | undefined, b: readonly number[] 
   return out.flat();
 });
 /** 蛛腿要对准场景里的一点：把两边整个转过去、拉长，让摆法里的 nominal（身体坐标）落到 target，weight 是转几成 */
-export type LimbAim = { target: V3; nominal: V3; weight: number };
-const aimLimbs = (pos: readonly number[] | undefined, nominal: V3, target: V3, weight: number): number[] => sides.flatMap((side) => {
+export type LimbAim = { target: V3; nominal: V3; weight: number; /** 只对准一边：1 右、−1 左、0 两边都对准 */ only?: number };
+const aimLimbs = (pos: readonly number[] | undefined, nominal: V3, target: V3, weight: number, only = 0): number[] => sides.flatMap((side) => {
+  if (only * (side === 'R' ? 1 : -1) < 0) return jointsIn(pos, side).flat();
   const { root } = limbOf[side], from = vSub(nominal, root), goal = vAddScaled(from, vSub(vSub(target, root), from), weight), turn = turnBetween(vNorm(from), vNorm(goal)), grow = vLen(goal) / vLen(from);
   return jointsIn(pos, side).flatMap((p) => vAdd(root, vScale(mulMat3Vec(turn, vSub(p, root)), grow)));
 });
-export const pointLimbs = (bones: Bones, { target, nominal, weight }: LimbAim, place: Place): Bones => {
+export const pointLimbs = (bones: Bones, { target, nominal, weight, only }: LimbAim, place: Place): Bones => {
   if (weight <= 0) return bones;
   const torso = torsoOf(bones);
-  return { ...bones, limbs: { pos: aimLimbs(bones.limbs?.pos, intoTorso(nominal, torso), intoTorso(fromScene(target, bones, place), torso), weight) } };
+  return { ...bones, limbs: { pos: aimLimbs(bones.limbs?.pos, intoTorso(nominal, torso), intoTorso(fromScene(target, bones, place), torso), weight, only) } };
 };
+/** 蛛腿不用力的时候也不是死的：各节慢慢地动，越靠近尖动得越多。amount 是几成 */
+export const stirLimbs = (pos: readonly number[] | undefined, t: number, amount: number): number[] => sides.flatMap((side, s) => jointsIn(pos, side).flatMap((p, i): V3 => {
+  const size = [0.12, 0.4, 0.85, 0.35, 0.7, 0.3, 0.55][i]! * amount, phase = s * 1.7 + [0, 0.5, 1.1, 2.1, 2.7, 4, 4.5][i]!;
+  return [p[0] + size * 0.6 * Math.sin(1.5 * t + phase), p[1] + size * Math.sin(1.9 * t + phase + 0.8), p[2] + size * 0.9 * Math.sin(1.25 * t + phase + 2.2)];
+}));
 /** 关节位置 → 十四节骨骼的转角、位移、拉长 */
 export const limbBones = (pos: readonly number[] | undefined): Record<string, BonePose> => {
   const out: Record<string, BonePose> = { c1: { rot: [0, 0, 0] }, c2: { rot: [0, 0, 0] } };
