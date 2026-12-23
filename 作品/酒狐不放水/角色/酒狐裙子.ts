@@ -156,15 +156,15 @@ export type SkirtBody = { p: THREE.Vector3; q: THREE.Quaternion; bend: number; l
 export type Cloth = { x: Float64Array; v: Float64Array };
 /** 顶着布的一根圆柱：根在哪、朝哪、多长、多粗；管哪几排布；round 两头是圆的（胯），腿那几节大腿根以上归胯管 */
 type Rod = { root: THREE.Vector3; axis: THREE.Vector3; length: number; thick: number; rows: readonly number[]; round?: boolean };
-/** 这一刻布垂着该在哪、每个点和每一列朝外是哪边、往里还能让多少（到腿的表面），重力有多管用，最多晃出去几成，每一列往两腿中间陷进去几成，胯和四节腿 */
-type Drape = { x: Float64Array; out: Float64Array; sides: Float64Array; slack: Float64Array; heavy: number; sway: number; fold: Float64Array; rods: readonly Rod[] };
+/** 这一刻布垂着该在哪、每个点和每一列朝外是哪边、往里还能让多少（到腿的表面），重力有多管用，最多晃出去几成，哪几个点故意陷在两腿中间、不让腿顶出来（几成），胯和四节腿 */
+type Drape = { x: Float64Array; out: Float64Array; sides: Float64Array; slack: Float64Array; heavy: number; sway: number; sunk: Float64Array; rods: readonly Rod[]; floor: number };
 
 const gravity = 520, air = 2.6, memory = 110, substep = 1 / 180, passes = 4;
 /** 每一排最多晃出去多远（像素）；横着最多拉开到静止时的几倍（褶子是能打开的） */
 const reach = [0, 1.1, 3.4, 6.2], open = [1, 1.15, 1.45, 1.75];
 /** 每一节最多往外抬多少度：身前、身侧、身后。身后收得紧，小腿往后勾起来的时候宁可让它穿过裙摆；离了地常从下面往上拍，更紧 */
 const lift = { ground: [[78, 92, 84], [44, 54, 60], [30, 38, 52]], air: [[84, 98, 80], [40, 48, 48], [20, 26, 30]] } as const;
-/** 离了地、躺平、倒过来：裙摆收到几成，晃出去也只许几成 */
+/** 离了地、躺平、倒过来：裙摆收到几成，晃出去也只许几成；单膝跪着裙摆压在腿和地上，也只许晃这么多 */
 const tucked = { flare: 0.42, reach: 0.5 };
 /** 离了地、两条腿一起抬的时候往两腿中间陷、把中间那道缝堵上的几列：陷几成、往她左边偏多少、过了正中再往对面多少（像素）。身后三列全兜进去；身前主要是正中那道折，两边照旧搭在大腿上 */
 const pinned = new Map<number, { share: number; left: number; past: number }>([[0, { share: 1, left: 0, past: 3.2 }], [1, { share: 0.3, left: 0.9, past: 0 }], [cols - 1, { share: 0.3, left: -0.9, past: 0 }], [backCol, { share: 1, left: 0, past: 1.4 }], [backCol - 1, { share: 1, left: 1.1, past: 0.4 }], [backCol + 1, { share: 1, left: -1.1, past: 0.4 }]]);
@@ -176,7 +176,7 @@ const zAxis = new THREE.Vector3(0, 0, 1), xAxis = new THREE.Vector3(1, 0, 0);
 const flat = (v: THREE.Vector3, up: THREE.Vector3) => v.addScaledVector(up, -v.dot(up));
 const [g1, g2] = [vec(), vec()];
 /** 布不许叫胯和腿顶穿：每个点、每块布的中间、下沿和两边的中点，陷进去就把下面那排点往外推（上面那排归上一排管，一起推会越拽越长），总共不超过 3 像素。sides 是每列朝外的方向，绕开胯用它；绕开腿照布朝外的方向 */
-const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods: readonly Rod[], fold?: Float64Array) => {
+const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods: readonly Rod[], sunk: Float64Array) => {
   const before = x.slice();
   const push = (nodes: readonly number[], low: readonly number[], rod: Rod) => {
     g1.set(0, 0, 0); g2.set(0, 0, 0);
@@ -192,7 +192,7 @@ const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods
     if (g2.lengthSq() < 1e-6) return;
     g2.normalize();
     const lean = g1.dot(g2), need = Math.min(1.6, (-lean + Math.sqrt(lean * lean - gap)) * (nodes.length > low.length ? 1.6 : 1));
-    for (const i of low) { const n = need * (i >= cols * 2 ? 1 - (fold?.[i % cols] ?? 0) : 1); x[i * 3]! += g2.x * n; x[i * 3 + 1]! += g2.y * n; x[i * 3 + 2]! += g2.z * n; }
+    for (const i of low) { const n = need * (1 - (rod.round && i < cols * 2 ? 0 : sunk[i]!)); x[i * 3]! += g2.x * n; x[i * 3 + 1]! += g2.y * n; x[i * 3 + 2]! += g2.z * n; }
   };
   for (const rod of rods) for (const row of rod.rows) for (let c = 0; c < cols; c++) {
     const i = row * cols + c, right = row * cols + next(c), below = i + cols, across = right + cols, edge = [below, across];
@@ -203,9 +203,11 @@ const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods
     if (n > 3) for (let k = 0; k < 3; k++) x[i + k] = lerp(before[i + k]!, x[i + k]!, 3 / n);
   }
 };
+/** 躲腿躲到地底下的提回来 */
+const aboveFloor = (x: Float64Array, floor: number) => { for (let i = cols * 3 + 2; i < x.length; i += 3) x[i] = Math.max(x[i]!, floor + 0.4); };
 /** 胯：底下那三块（九胡.tsx 文件头），横着的一根，跟着上身转 */
 const hipRod = (b: SkirtBody): Rod => ({ root: vec().set(-hipHalf, hipLow, 0).applyQuaternion(b.q).add(b.p), axis: vec().set(1, 0, 0).applyQuaternion(b.q), length: hipHalf * 2, thick: 2.75, rows: [0, 1], round: true });
-const hipHalf = 1.9, hipLow = 18.95 - 19.7;
+const hipHalf = 1.9, hipLow = 18.95 - 19.7, /** 底下那三块的下沿、前沿，上身骨骼的坐标 */ hipFloor = 17.8 - 19.7, hipFront = -2.1;
 
 const drapeAt = (b: SkirtBody): Drape => {
   const x = new Float64Array(count * 3), sides = new Float64Array(cols * 3), slack = new Float64Array(count), bodyUp = vec().set(0, 1, 0).applyQuaternion(b.q), belt = b.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, rad(b.bend * 0.5)));
@@ -213,7 +215,7 @@ const drapeAt = (b: SkirtBody): Drape => {
   // 裙子的竖直：大半认地心，小半跟身子；躺平了、倒过来就全跟身子
   const up = vec().set(0, 1, 0).applyQuaternion(belt), upright = new THREE.Quaternion().setFromUnitVectors(up, up.clone().lerp(zAxis, 0.62 * heavy).normalize()), hang = upright.multiply(belt);
   up.set(0, 1, 0).applyQuaternion(hang);
-  const front = vec().set(0, 0, -1).applyQuaternion(hang), a = vec(), free = vec(), m = vec(), raise = vec(), side = vec(), reachOut = vec();
+  const front = vec().set(0, 0, -1).applyQuaternion(hang), a = vec(), free = vec(), m = vec(), raise = vec(), side = vec();
   const limbs = b.limbs.map(({ from, to }, k) => {
     const root = vec().set(...from), axis = vec().set(...to).sub(root), length = axis.length() || 1, down = -axis.divideScalar(length).dot(up), away = flat(axis.clone(), up), s = away.length();
     return { root, axis, length, thick: thick[k % 2]!, rows: k % 2 ? [1, 2] : [0, 1, 2], tilt: Math.atan2(s, down), away: s > 1e-4 ? away.divideScalar(s) : front.clone() };
@@ -225,20 +227,39 @@ const drapeAt = (b: SkirtBody): Drape => {
   const fromPlumb = (r: Rod) => Math.acos(clamp(-r.axis.z, -1, 1)), loose = heavy * (1 - b.aloft), pinch = Math.max(1 - loose, smoothstep(0.65, 1, Math.min(fromPlumb(thighR), fromPlumb(thighL)))), both = common(thighR, thighL) * pinch;
   /** 两条大腿有多并着：一前一后劈开的时候，身前只有正中那道折往中间陷，不把旁边那道拽进抬着的腿里 */
   const together = smoothstep(0.3, 0.8, thighR.axis.dot(thighL.axis));
-  const fold = new Float64Array(cols);
-  for (const [c, { share }] of pinned) fold[c] = share < 1 ? pinch * share * together : pinch;
+  /** 单膝跪：一边膝盖挨着地，另一边抬着。身前照样搭在抬着的腿上，身后正中那几列从底下往前兜，贴着抬着的大腿下沿，从前面、从下面看进来都是布 */
+  const kneeR = b.limbs[0]!.to[2], kneeL = b.limbs[2]!.to[2], kneeling = loose * (1 - pinch) * smoothstep(7.5, 4.5, Math.min(kneeR, kneeL) - b.floor) * smoothstep(2, 5, Math.abs(kneeR - kneeL));
+  // 跪着拧上身，裙摆搭在腿上不跟着转：腰上那圈转过去多少，下面两排就转回来多少
+  const hips = flat(thighR.root.clone().sub(thighL.root), up).normalize(), belly = vec().set(1, 0, 0).applyQuaternion(hang), stay = new THREE.Quaternion().setFromAxisAngle(up, kneeling * Math.atan2(m.crossVectors(belly, hips).dot(up), belly.dot(hips)));
+  const sunk = new Float64Array(count);
   const hem = common(shinR, shinL), wrapAxis = vec().crossVectors(along, up).normalize(), snug = lerp(tucked.flare, 1, loose);
+  /** 没有腿顶着，第 r 排的点从上一排往哪边垂 */
+  const plumb = (r: number, i: number) => {
+    free.set(...restOf(i)).sub(m.set(...restOf(i - cols)));
+    if (r > 1) { free.x *= lerp(0.75, 1, snug); free.z *= snug; }
+    free.applyQuaternion(hang).applyQuaternion(stay).normalize();
+    if (kneeling > 0 && r < 3) { side.set(...restOf(i)).sub(pivot).applyQuaternion(hang); free.addScaledVector(m.copy(side).applyQuaternion(stay).sub(side), 0.5 / tall[i]!).normalize(); }
+    return free;
+  };
+  /** a 是从上一排照 free 垂下来的这一点；够到地就往外铺 */
+  const spread = (i: number) => {
+    const L = tall[i]!;
+    if (a.z >= b.floor + 0.6) return;
+    a.addScaledVector(free, -L);
+    const z = clamp((b.floor + 0.6 - a.z) / L, -1, 1), out = side.set(free.x, free.y, 0);
+    if (out.length() < 0.2) out.copy(m.set(...restOf(i)).setY(0).applyQuaternion(hang)).setZ(0);
+    a.addScaledVector(out.normalize(), L * Math.sqrt(1 - z * z));
+    a.z += L * z;
+  };
   for (let c = 0; c < cols; c++) {
     a.set(...restOf(c)).sub(pivot).applyQuaternion(belt).add(origin).toArray(x, c * 3);
     const ahead = flat(side.set(...restOf(cols * 2 + c)).setY(0).applyQuaternion(hang), up).normalize().dot(along);
     side.toArray(sides, c * 3);
     // 这一条褶在每条腿的哪一边：腿朝它抬才搭得着
-    const seen = [0, 1].map((leg) => flat(reachOut.set(...restOf(cols * 2 + c)).sub(pivot).applyQuaternion(hang).add(origin).sub(limbs[leg * 2]!.root).clone(), up).normalize());
+    const place = vec().set(...restOf(cols * 2 + c)).sub(pivot).applyQuaternion(hang).applyQuaternion(stay).add(origin), seen = [0, 1].map((leg) => flat(place.clone().sub(limbs[leg * 2]!.root), up).normalize());
     for (let r = 1; r < rows; r++) {
       const i = r * cols + c, L = tall[i]!;
-      free.set(...restOf(i)).sub(m.set(...restOf(i - cols)));
-      if (r > 1) { free.x *= lerp(0.75, 1, snug); free.z *= snug; }
-      free.applyQuaternion(hang).normalize().applyAxisAngle(wrapAxis, r === 1 ? both * lerp(0.12, 0.62, (ahead + 1) / 2) : r === 2 ? both * lerp(0.9, 1, (ahead + 1) / 2) : lerp(both * 0.9, Math.min(both, hem + 0.35), (ahead + 1) / 2));
+      plumb(r, i).applyAxisAngle(wrapAxis, r === 1 ? both * lerp(0.12, 0.62, (ahead + 1) / 2) : r === 2 ? both * lerp(0.9, 1, (ahead + 1) / 2) : lerp(both * 0.9, Math.min(both, hem + 0.35), (ahead + 1) / 2));
       raise.set(0, 0, 0);
       let raised = 0;
       limbs.forEach((l, k) => {
@@ -257,21 +278,14 @@ const drapeAt = (b: SkirtBody): Drape => {
       const size = raise.length();
       if (size > 1e-6) free.applyAxisAngle(side.crossVectors(raise.divideScalar(size), up).normalize(), Math.min(size, raised));
       a.addScaledVector(free, L);
-      // 够到地就往外铺
-      const under = b.floor + 0.6 - a.z;
-      if (under > 0) {
-        a.addScaledVector(free, -L);
-        const z = clamp((b.floor + 0.6 - a.z) / L, -1, 1), out = side.set(free.x, free.y, 0);
-        if (out.length() < 0.2) out.copy(m.set(...restOf(i)).setY(0).applyQuaternion(hang)).setZ(0);
-        a.addScaledVector(out.normalize(), L * Math.sqrt(1 - z * z));
-        a.z += L * z;
-      }
+      spread(i);
       a.toArray(x, i * 3);
     }
   }
   const out = outwardOf(x), rods: readonly Rod[] = [hipRod(b), ...limbs];
-  clearBody(x, out, sides, rods);
-  for (const [c, { left, past }] of pinned) if (fold[c]! > 0) for (const r of [2, 3] as const) {
+  clearBody(x, out, sides, rods, sunk);
+  aboveFloor(x, b.floor);
+  if (pinch > 0) for (const [c, { share, left, past }] of pinned) for (const r of [2, 3] as const) {
     // 两条腿上同样远的两点，正中间；能陷多深看两腿离得多开
     const i = (r * cols + c) * 3, down = r === 2 ? 6.6 : 10.8, on = (thigh: Rod, shin: Rod, to: THREE.Vector3) => (down < thigh.length ? to.copy(thigh.root).addScaledVector(thigh.axis, down) : to.copy(shin.root).addScaledVector(shin.axis, down - thigh.length));
     on(thighR, shinR, g1); on(thighL, shinL, g2);
@@ -279,10 +293,24 @@ const drapeAt = (b: SkirtBody): Drape => {
     across.normalize();
     const centre = m.copy(g1).add(g2).multiplyScalar(0.5), off = flat(a.fromArray(x, i).sub(centre), across).normalize(), room = Math.sqrt(Math.max(0, 4.2 - half * half));
     centre.addScaledVector(off, room > 0 ? room : -past).addScaledVector(across, left);
-    centre.lerp(a.fromArray(x, i), 1 - fold[c]!).toArray(x, i);
+    const deep = pinch * share * (share < 1 ? together : 1);
+    centre.lerp(a.fromArray(x, i), 1 - deep).toArray(x, i);
+    sunk[r * cols + c] = Math.max(sunk[r * cols + c]!, deep);
+  }
+  if (kneeling > 0) {
+    // 正中那列和抬着的腿那边一列：第二排从那三块的前沿底下绕过去，裙摆贴住抬着的大腿的下沿；正中那列的裙摆挨着大腿里侧往上收一点，不留缝
+    const [raised, toward] = kneeR > kneeL ? [thighR, 1] as const : [thighL, -1] as const, below = flat(up.clone().negate(), raised.axis).normalize(), middle = thighR.root.clone().add(thighL.root).multiplyScalar(0.5);
+    const tuck = (i: number) => { m.fromArray(x, i * 3).lerp(a, kneeling).toArray(x, i * 3); sunk[i] = Math.max(sunk[i]!, kneeling); };
+    for (const [c, across, down] of [[backCol + toward, 1.8, 1.6], [backCol, -0.9, 0.2]] as const) {
+      a.set(across * toward, hipFloor, hipFront).applyQuaternion(b.q).add(b.p).addScaledVector(up, -0.9).addScaledVector(raised.away, -0.5);
+      tuck(cols * 2 + c);
+      a.copy(raised.root).addScaledVector(raised.axis, 4).addScaledVector(below, down);
+      a.addScaledVector(hips, across * toward - side.copy(a).sub(middle).dot(hips));
+      tuck(cols * 3 + c);
+    }
   }
   for (let i = cols; i < count; i++) slack[i] = clamp(Math.min(...rods.map((l) => { side.fromArray(x, i * 3).sub(l.root); const t = clamp(side.dot(l.axis), 0, l.length); return side.addScaledVector(l.axis, -t).length() - l.thick; })), 0, 2.4);
-  return { x, out, sides, slack, heavy, sway: lerp(tucked.reach, 1, loose), fold, rods };
+  return { x, out, sides, slack, heavy, sway: lerp(tucked.reach, 1, loose) * lerp(1, tucked.reach, kneeling), sunk, rods, floor: b.floor };
 };
 export const freshCloth = (b: SkirtBody): Cloth => ({ x: drapeAt(b).x, v: new Float64Array(count * 3) });
 export const copyCloth = (c: Cloth): Cloth => ({ x: c.x.slice(), v: c.v.slice() });
@@ -330,14 +358,15 @@ const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) 
       else if (n < least) pull(i, j, lerp(n, least, 0.4), 1, 1);
     }
     for (let i = cols; i < count; i++) {
-      const a = i * 3, most = reach[Math.floor(i / cols)]! * d.sway * (1 - 0.7 * d.fold[i % cols]!);
+      const a = i * 3, most = reach[Math.floor(i / cols)]! * d.sway * (1 - 0.7 * d.sunk[i]!);
       let x = p[a]! - d.x[a]!, y = p[a + 1]! - d.x[a + 1]!, z = p[a + 2]! - d.x[a + 2]!;
       const inward = -(x * d.out[a]! + y * d.out[a + 1]! + z * d.out[a + 2]!) - d.slack[i]!;
       if (inward > 0) { x += d.out[a]! * inward; y += d.out[a + 1]! * inward; z += d.out[a + 2]! * inward; }
       const n = Math.hypot(x, y, z), k = n > most ? most / n : 1;
       p[a] = d.x[a]! + x * k; p[a + 1] = d.x[a + 1]! + y * k; p[a + 2] = d.x[a + 2]! + z * k;
     }
-    if (pass > 1) clearBody(p, d.out, d.sides, d.rods, d.fold);
+    if (pass > 1) clearBody(p, d.out, d.sides, d.rods, d.sunk);
+    aboveFloor(p, d.floor);
   }
   for (let j = 0; j < count * 3; j++) { c.v[j] = j < cols * 3 ? 0 : clamp((p[j]! - c.x[j]!) / h, -420, 420); c.x[j] = p[j]!; }
 };

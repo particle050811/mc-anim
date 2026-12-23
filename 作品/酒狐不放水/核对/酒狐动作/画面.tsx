@@ -2,10 +2,11 @@
 import React from 'react';
 import { rad } from '@engine/core/数学.ts';
 import { CheckGround, useCheckView } from '@engine/段/核对画面.tsx';
+import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { FightingFox } from '../../角色/酒狐.tsx';
 import { faceTrack } from '../../角色/酒狐表情.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
-import { foxPose } from '../../角色/酒狐姿势.ts';
+import { foxBehindNeck, foxPose } from '../../角色/酒狐姿势.ts';
 import { CellSheet, type Cell } from './格子.tsx';
 import { breeze, type Demo } from './示范.ts';
 import { views } from './视图.ts';
@@ -33,6 +34,11 @@ const shotOf = (demo: Demo, t: number, side: number, eyeUp: number, far: number,
   return { shot: { eye: [x + Math.cos(a) * far, y + Math.sin(a) * far, low ? eyeUp : z + eyeUp], target: [x, y, z + 0.95], fov }, node: <><CheckGround size={[3, 6]} center={[x, y]} color="#6d7078" /><Ticks x={x} y={y} /><FightingFox loc={m.loc} yaw={m.yaw} pose={m.pose} hold={demo.hold} glow={0.4} face={faceTrack(demo.faces)(t)} flow={foxFlow(demo.at, t, demo.wind ?? breeze)} /></> };
 };
 
+/** 她站着的时候脖子正中多高（娘化亚波伦.tsx 的 Head 关节往下一点） */
+const herNeck = [0, 0, 1.42] as const;
+/** 架脖子的四个机位：名字、眼睛在哪 */
+const duoAngles = [['她正面', [0.5, 4.6, 1.5]], ['她左前方', [-3.4, 3, 1.7]], ['侧面', [4.6, -0.3, 1.5]], ['头顶上', [0.6, 0.6, 5.4]]] as const;
+
 const picture: React.FC = () => {
   const v = useCheckView(views);
   if (v.kind === 'faces') {
@@ -50,6 +56,11 @@ const picture: React.FC = () => {
       })} />
     );
   }
+  if (v.kind === 'duo') return (
+    <CellSheet title={v.title} cols={4} cells={v.poses.flatMap(([title, pose, hold]) => duoAngles.map(([n, eye]): Cell => ({ title: `${title} · ${n}`, shot: { eye, target: [0, -0.1, 1.4], fov: 22 }, node: (
+      <>{ground}<GirlYaBoLun pose={{ loc: [0, 0, 0], yaw: 0 }} sec={0} /><mesh position={[0, -0.95, 1.42]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.62, 0.02, 6, 40]} /><meshBasicMaterial color="#7fd8ff" /></mesh><FightingFox loc={foxBehindNeck(herNeck, 0)} yaw={0} pose={pose} hold={hold} glow={0.4} /></>
+    ) })))} />
+  );
   if (v.kind === 'angles') return <CellSheet title={v.title} cols={4} cells={v.rows.flatMap(([title, demo, t]) => angles.map(([n, side, up, far, fov]): Cell => ({ title: `${title} ${t} · ${n}`, ...shotOf(demo, t, side, up, far, fov) })))} />;
   return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map(([title, pose, hold]): Cell => ({ title, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={pose} hold={hold} glow={0.4} /></> }))} />;
 };
