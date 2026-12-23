@@ -37,7 +37,7 @@ export const apollyonYaw = (t: number) => {
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);
     if (apollyonCuts.some((c) => (s < c) !== (t < c))) continue;
-    const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = 0.75 + 0.3 * Math.sin(s * 1.3);
+    const p = apollyonAt(s), q = (actAt(s).her.lookAt ?? foxAt)(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = 0.75 + 0.3 * Math.sin(s * 1.3);
     x += (1 - lazy) * ((q[0] - p[0]) / (d + 1.5)) - lazy * Math.cos(idle);
     y += (1 - lazy) * ((q[1] - p[1]) / (d + 1.5)) - lazy * Math.sin(idle);
   }

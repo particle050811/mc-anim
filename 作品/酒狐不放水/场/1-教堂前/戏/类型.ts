@@ -70,6 +70,8 @@ export type HerPart = {
   moves?: readonly HerKey[];
   faces?: readonly HerFaceKey[];
   cuts?: readonly number[];
+  /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
+  lookAt?: PosAt;
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
   /** 不画她的几段（瞬移走了） */
