@@ -104,7 +104,7 @@ void main(){
 const skyVertex = /* glsl */ `varying vec3 ray; void main(){ ray=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`;
 const skyPixel = /* glsl */ `
 varying vec3 ray;
-uniform float reveal, calm;
+uniform float reveal, calm, keep;
 ${noise}
 float points(vec3 d, float cells, float size){
   vec3 p=d*cells, c=floor(p); float s=0.;
@@ -121,8 +121,8 @@ void main(){
   vec3 c=vec3(.0022,.0031,.0105)+mix(vec3(.018,.05,.16),vec3(.11,.028,.17),smoothstep(.38,.66,m))*veil*1.15;
   c+=vec3(.02,.11,.17)*pow(max(0.,1.-abs(d.y*.8+d.x*.45+(n-.5)*1.1)),7.)*m*calm;
   c+=(vec3(.8,.92,1.)*points(d,64.,.11)+vec3(1.,.82,.7)*points(d.zxy,37.,.075)*1.4+vec3(.55,.75,1.)*points(d.yzx,118.,.16)*.6);
-  // 底色和二维那边一样（先垫上中性映射要压掉的那一截），天幕从它里面亮起来
-  gl_FragColor=vec4(mix(vec3(.0148,.0139,.0175),c*max(reveal,1.),min(reveal,1.)),1.);
+  // 底色和二维那边一样，天幕从它里面亮起来；keep 是垫回中性映射压掉的那一截
+  gl_FragColor=vec4(mix(vec3(.0021,.0012,.0048)+.0127*keep,c*max(reveal,1.),min(reveal,1.)),1.);
 }`;
 
 const ringVertex = /* glsl */ `varying vec2 at; void main(){ at=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
@@ -187,9 +187,9 @@ export const Galaxy: React.FC<GalaxyProps> = ({ spin, gather, reveal, ripples, h
 };
 
 /** 天幕：深蓝紫的星云和远处的星 */
-export const DeepSky: React.FC<{ reveal: number; calm?: number }> = ({ reveal, calm = 0 }) => {
+export const DeepSky: React.FC<{ reveal: number; calm?: number; /** 刚从二维接过来，暗部垫几成 */ keep?: number }> = ({ reveal, calm = 0, keep = 0 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, uniforms: { reveal: { value: 1 }, calm: { value: 0 } }, vertexShader: skyVertex, fragmentShader: skyPixel }));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, uniforms: { reveal: { value: 1 }, calm: { value: 0 }, keep: { value: 0 } }, vertexShader: skyVertex, fragmentShader: skyPixel }));
     m.frustumCulled = false;
     m.renderOrder = -50;
     return m;
@@ -197,6 +197,7 @@ export const DeepSky: React.FC<{ reveal: number; calm?: number }> = ({ reveal, c
   const u = (mesh.material as THREE.ShaderMaterial).uniforms;
   u.reveal!.value = reveal;
   u.calm!.value = calm;
+  u.keep!.value = keep;
   return <primitive object={mesh} />;
 };
 

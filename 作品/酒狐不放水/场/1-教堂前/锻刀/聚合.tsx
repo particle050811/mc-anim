@@ -23,7 +23,9 @@ import { outlineSprite, partSprite } from './部件图.ts';
 import { parts } from './部件表.ts';
 
 const skins = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
-/** 中性映射会把最暗的那一截再往下压。刚从二维接过来时先垫回去，颜色才和界面里一样；keep 是垫几成 */
+/** 刚从二维接过来的头半秒，暗部要垫回去几成 */
+const keepAt = (t: number) => 1 - smoothstep(0, 0.45, t - detachAt);
+/** 中性映射会把最暗的那一截再往下压，先垫回去，部件的颜色才和二维界面里一样 */
 const keepDarks = (skin: THREE.MeshBasicMaterial) => {
   const keep = (skin.userData.keep = { value: 1 });
   skin.onBeforeCompile = (shader) => {
@@ -33,7 +35,7 @@ const keepDarks = (skin: THREE.MeshBasicMaterial) => {
   skin.customProgramCacheKey = () => 'keepDarks';
 };
 /** 挤成一像素厚的物品片，不受光：亮度 1 时和二维界面里一个颜色。lit 是加色的（描边、扣上那一下的剪影） */
-const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; color: Rgb; lit?: boolean }> = ({ tex, pose, scale = 1, flip, color, lit = false }) => {
+const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; color: Rgb; keep?: number; lit?: boolean }> = ({ tex, pose, scale = 1, flip, color, keep = 0, lit = false }) => {
   const made = itemMesh([{ tex }]);
   const skin = useMemo(() => {
     let base = skins.get(made.tex);
@@ -43,7 +45,7 @@ const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; co
     return own;
   }, [made.tex, lit]);
   skin.color.setRGB(color[0], color[1], color[2]);
-  if (!lit) (skin.userData.keep as { value: number }).value = 1 - pose.loose;
+  if (!lit) (skin.userData.keep as { value: number }).value = keep;
   const s = pose.size * scale;
   return <mesh geometry={made.g} material={skin} position={pose.at} quaternion={pose.turn} scale={[flip ? -s : s, s, s * 1.4]} />;
 };
@@ -56,7 +58,7 @@ const Pieces: React.FC<{ t: number }> = ({ t }) => (
       const struck = after >= 0 ? Math.exp(-after * 20) : 0, rim = pose.loose * (0.5 + 0.35 * pose.dive), shine = 1 + 0.12 * pose.loose;
       return (
         <React.Fragment key={i}>
-          <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={p.flip} color={[shine, shine, shine]} />
+          <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={p.flip} color={[shine, shine, shine]} keep={keepAt(t)} />
           {rim > 0.02 && <Plate tex={outlineSprite(p.sheetRow)} pose={pose} scale={18 / 16} flip={p.flip} color={times(ink, rim)} lit />}
           {struck > 0.04 && <Plate tex={outlineSprite(p.sheetRow, true)} pose={pose} scale={18 / 16} flip={p.flip} color={times(ink, 2.4 * struck)} lit />}
         </React.Fragment>
@@ -131,7 +133,7 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
       <ThreeCanvas width={1280} height={720} camera={camera} dpr={dpr} gl={{ antialias: false }}>
         <LensBloom strength={0.28 + (after >= 0 ? 0.25 * Math.exp(-after * 30) : 0)} exposure={1} />
         <Rig t={t} />
-        <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} />
+        <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} keep={keepAt(t)} />
         <group rotation={[0, 0, -lean]}>
           <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={smoothstep(0.02, 0.7, age)} ripples={ripples} height={720 * dpr * 0.68} /></group>
           <group rotation={[-Math.PI / 2, 0, 0]} scale={5.4 * (1 - 0.8 * gather)}><RuneRing turn={t * 0.5} open={open} power={0.38 * rings} /></group>
