@@ -51,7 +51,9 @@ void main() {
   float grow = px < 1.6 ? 1.6 / max(px, 0.04) : 1.0;
   vRib = aRib;
   vLook = aLook;
-  vLook.y *= smoothstep(uNear.x, uNear.y, depth - 0.9 * aLook.z) / mix(1.0, grow, 0.8);
+  // 火离得近了是一片糊的色块，早一点淡
+  float close = depth - 0.9 * aLook.z, early = abs(aLook.x - ${looks.fire.id.toFixed(1)}) < 0.5 ? 1.7 : 1.0;
+  vLook.y *= smoothstep(uNear.x * early, uNear.y * early, close) / mix(1.0, grow, 0.8);
   vFlow = aFlow;
   vCore = aCore;
   vBody = aBody;

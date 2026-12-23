@@ -40,7 +40,7 @@ import { HandTerminal } from '../../物品/手持终端.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { ColorTrail } from '../../特效/刀迹.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
-import { FireRocks } from '../../特效/火陨石.tsx';
+import { FireRocks, rockLights } from '../../特效/火陨石.tsx';
 import { PetalField } from '../../特效/花瓣.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
@@ -133,7 +133,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const spark = electric > 0 ? (['R', 'L'] as const).flatMap((h) => { const e = foxBladeAt(s.loc, s.yaw, s.pose, h); return bladeSpark(e.root, e.tip, t, h === 'R' ? purple : blue, electric); }) : [];
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...lightsAt(t),
+    ...sword.lights, ...rockLights(rocks, t), ...lightsAt(t),
   ];
   // 结界的红光照着她：她一身黑，站在暗的基岩和树干前面不打光就认不出人
   const her = apollyonAt(t);
