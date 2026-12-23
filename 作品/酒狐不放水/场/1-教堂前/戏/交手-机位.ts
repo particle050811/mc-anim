@@ -36,7 +36,7 @@ export const shots: readonly Shot[] = [
   { name: '1-07 蛛腿连刺', from: b(2, 3.36), cam: (t) => { const f = followed(foxAt, t, 0.12), her = followed(herAt, t, 0.12), [d, r] = axes(her, f), k = progress(t, b(2, 3.36), b(3, 1.25)); return cam([her[0] - d[0] * (0.7 - 0.5 * k) + r[0] * (1.55 + 0.5 * k), her[1] - d[1] * (0.7 - 0.5 * k) + r[1] * (1.55 + 0.5 * k), g + 1.55 - 0.75 * k], add(mix(her, f, 0.86), 0, 0.1, 1.15), 54, 5 - 9 * k); } },
   { name: '1-08 翻过头顶、背后一刀', from: b(3, 1.25), cam: (t) => {
     const f = followed(foxAt, t, 0.1, -Infinity, cue.blast - 0.05), her = followed(herAt, t, 0.1), c = mix(f, her, 0.5), k = eased(t, b(3, 1.4), cue.backCut), a = lerp(-98, -52, k) * (Math.PI / 180), r = lerp(4.1, 3.6, k);
-    return cam([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, g + lerp(0.6, 1.05, k)], [c[0], c[1], g + 1.2 + Math.max(0, f[2] - g) * 0.25], 54, lerp(-4, 4, k));
+    return cam([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, g + lerp(0.6, 1.05, k)], [c[0], c[1], g + 1.2 + Math.max(0, f[2] - g) * 0.42], 54, lerp(-4, 4, k));
   } },
   { name: '1-09 一掌推飞', from: cue.blast - 0.05, cam: (t) => { const f = foxAt(t), k = eased(t, cue.blast + 0.02, cue.blast + 0.13); return cam(mix([16.6, -122.1, g + 0.85], add(f, 2.5, -1.45, 0.75), k), mix([16.3, -118.45, g + 1.45], add(f, -0.05, 0, 1.12), k), lerp(50, 56, k), -5 + 9 * k); } },
   { name: '1-10 拄杖', from: cue.stomp - 0.16, cam: (t) => { const k = easeOutCubic(progress(t, cue.stomp, cue.stomp + 0.2)); return cam([13.1 - 0.4 * k, -119.7, g + 0.45], [16.5, -118.3, g + 1.45], 52, 3); } },

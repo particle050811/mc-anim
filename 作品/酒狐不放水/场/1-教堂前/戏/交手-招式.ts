@@ -70,7 +70,7 @@ export const moves = {
   thrust: foxPose({ ground: 0, pitch: -78, bend: -4, twist: -16, head: [58, 10, 0], armR: [-176, 6, 0, 0], armL: [22, 0, -34, 8], legR: [-14, 10, 5], legL: [4, 40, 5], aimR: [-0.04, 0.02, 1, 0, 0.98, 0], ears: 1 }),
   /** 十字刀气：刹住、一挑、一劈 */
   waveWind: foxPose({ pitch: -24, bend: 30, twist: -46, head: [32, 40, 0], armR: [36, 0, 40, 10], armL: [-60, 0, -36, 20], legR: [-30, 40, 16], legL: [70, 100, 16], aimR: [0.5, -0.8, -0.34, 0.1, -0.5, -0.9], ears: 0.5 }),
-  waveUp: foxPose({ pitch: -6, bend: -12, twist: 30, head: [10, -24, 0], armR: [-160, 22, 0, 6], armL: [40, 0, -54, 12], legR: [50, 56, 14], legL: [-42, 24, 14], aimR: [-0.36, 0.3, 0.88, 0, 0.9, -0.3] }),
+  waveUp: foxPose({ pitch: -6, bend: -12, twist: -20, head: [8, 16, 0], armR: [-159, -4, -50, 14], armL: [40, 0, -54, 12], legR: [50, 56, 14], legL: [-42, 24, 14], aimR: [0.55, -0.25, 0.8, 0.1, 0.9, 0.2] }),
   waveDown: foxPose({ pitch: -24, bend: 28, twist: -30, head: [30, 28, 0], armR: [-50, -10, 40, 4], armL: [30, 0, -60, 12], legR: [62, 72, 14], legL: [-44, 24, 14], aimR: [0.6, 0.56, -0.56, 0.2, -0.7, -0.6] }),
   // ── 箭雨里往上跳 ──
   crouch: foxPose({ pitch: -20, bend: 30, twist: -16, head: [52, 14, 0], armR: [44, 0, 34, 20], armL: [50, 0, -36, 14], legR: [70, 112, 14], legL: [36, 104, 14], aimR: [0.5, -0.8, -0.1, 0, 0.1, -1], ears: 0.5 }),
@@ -84,7 +84,7 @@ export const moves = {
   airCut: foxPose({ ground: 0, pitch: -22, bend: 10, twist: -52, head: [24, 40, 0], armR: [-80, -20, 84, 0], armL: [30, 0, -66, 14], legR: [64, 96, 12], legL: [-34, 30, 12], aimR: [0.94, -0.3, 0.14, 0.3, 0.94, 0], ears: 0.8 }),
   // ── 从天上劈落 ──
   /** 右手把刀高高举到身侧后上方，左臂往外张开、人往后拉满弓：两只手都举到头顶会被头挡住，左手伸在前面又挡脸 */
-  skyWind: foxPose({ ground: 0, pitch: 4, bend: -18, twist: -12, head: [22, 10, 0], armR: [-78, -22, -16, 30], armL: [63, -14, -64, 30], legR: [38, 82, 12], legL: [-26, 60, 12], aimR: [0.34, -0.42, 0.84, 0.1, 0.9, 0.42], ears: 0.4 }),
+  skyWind: foxPose({ ground: 0, pitch: 4, bend: -18, twist: -12, head: [22, 10, 0], armR: [-149, 0, -66, 8], armL: [63, -14, -64, 30], legR: [38, 82, 12], legL: [-26, 60, 12], aimR: [0.5, -0.4, 0.77, 0.1, 0.9, 0.42], ears: 0.4 }),
   skyDrop: foxPose({ ground: 0, pitch: -40, bend: -10, twist: 0, head: [42, 0, 0], armR: [-200, 0, 2, 30], armL: [-194, -4, -2, 36], legR: [20, 70, 8], legL: [-20, 60, 8], aimR: [0, -0.7, 0.72, 0, 0.72, 0.7], ears: 1 }),
   skyHit: foxPose({ ground: 0, pitch: -34, bend: 20, twist: 0, head: [30, 0, 0], armR: [-92, 2, -2, 6], armL: [-90, -8, 6, 12], legR: [46, 80, 10], legL: [0, 70, 10], aimR: [0, 0.96, -0.1, 0, -0.1, -0.96], ears: 1 }),
   skyEnd: foxPose({ ground: 0, pitch: -48, bend: 36, twist: 4, head: [46, 0, 0], armR: [-40, 4, -4, 4], armL: [-38, -8, 8, 10], legR: [70, 96, 12], legL: [24, 90, 12], aimR: [0.04, 0.66, -0.75, 0, -0.75, -0.66], ears: 1 }),

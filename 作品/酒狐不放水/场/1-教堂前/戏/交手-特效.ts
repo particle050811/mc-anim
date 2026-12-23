@@ -147,8 +147,8 @@ export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly R
   ...cutLine({ sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.28], reach: 7, width: 0.12, hue: hues.purple, life: 0.42 }, t),
   ...cue.waves.flatMap((t0, i) => flyingArc(t0 + 0.02, [-62, 28][i]!, t)),
   ...cutLine({ sec: cue.pillarC, at: pillarC, dir: [0.1, 0.72, 0.7], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2 }, t), ...cutLine({ sec: cue.pillarC + 0.015, at: pillarC, dir: [0.1, -0.8, 0.6], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2, seed: 77 }, t),
-  // 从天上往下砸：头顶拖一道光
-  ...(t > cue.skyCut - 0.16 && t < cue.crash ? dashStream({ at: foxAt, lag: 0.16, width: 0.46, height: 1.3, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 0.85 * (1 - 0.7 * progress(t, cue.skyCut, cue.crash)) }, t) : []),
+  // 从天上往下砸：头顶拖一道光。等人掉开一截再画，不然缠在最高点那儿盖住脸
+  ...(t > cue.skyCut - 0.1 && t < cue.crash ? dashStream({ at: foxAt, lag: 0.16, cuts: [cue.skyCut - 0.14], width: 0.46, height: 1.3, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 0.85 * (1 - 0.7 * progress(t, cue.skyCut, cue.crash)) }, t) : []),
   ...cutLine({ sec: cue.skyCut, at: contact.skyCut, dir: [0.06, -0.42, -0.9], reach: 18, width: 0.3, hue: hues.purple, life: 0.55 }, t),
   ...cutArc({ sec: cue.skyCut + 0.02, center: add(contact.skyCut, 0, 0.9, 0.2), from: [0, 0.35, 1], axis: [1, 0, 0], sweepDeg: 200, radius: 3.1, hue: hues.purple, tail: hues.white, linger: 0.34 }, t),
   ...cutArc({ sec: cue.hollow, center: chest(foxAt(cue.hollow), 0.95), from: [-1, 0.3, 0], axis: [0, 0, 1], sweepDeg: 210, radius: 2.5, width: 0.3, hue: hues.purple }, t).map((r) => ({ ...r, veil: { at: chest(foxAt(t), 1.25), radius: 0.8, keep: 0.12 } })),
@@ -239,6 +239,7 @@ export const lightsAt = (t: number): readonly FxLight[] => {
   if (t >= skullFrom && t < cue.skullBack) put(skullAt(t), '#5ab0ff', 16, 7);
   if (t >= cue.beam && t < cue.iai) put(add(foxAt(t), -0.6, -0.2, 1.7), '#9a4cff', 16 * (1 - clamp01((t - cue.iai + 0.18) / 0.1)), 7);
   put(contact.clang, '#a050ff', flash(t, cue.clang, 46, 0.12), 9);
-  for (const t0 of cue.waves) if (t > t0 && t < cue.pillarC) put(lerpV(waveFrom(t0), target, progress(t, t0, cue.pillarC)), '#b266ff', 24, 8);
+  // 离开她身边再亮起来：灯贴着胸口的那一两帧会把脸照白
+  for (const t0 of cue.waves) if (t > t0 && t < cue.pillarC) { const k = progress(t, t0, cue.pillarC); put(lerpV(waveFrom(t0), target, k), '#b266ff', 24 * clamp01(4 * k), 8); }
   return out;
 };
