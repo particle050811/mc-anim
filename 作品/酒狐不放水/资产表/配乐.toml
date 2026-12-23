@@ -1,0 +1,9 @@
+# 资产表：配乐。人写；字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "配乐/战斗/雨爱DJ"
+"category" = "配乐"
+"source" = "手工:B 站 BV1udBYBBEML《“你的呼吸像雨滴 渗入我的爱里.”|《 雨爱dj》1.03x》，UP 一支yuuu，2025-12-27 发，简介署歌手杨丞琳、「如有侵权，告知会立即删除」。yt-dlp -f ba 取的音轨原件（AAC-LC 44.1 kHz 立体声，197.14 秒），没转码，m4a sha256 74a53f40a1e88a37da346d54e7ec6490b152cabc1d0d8e4963110e9ccc1f7a27"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "战斗曲，用户 12-23 从四段试听里选的 03（《雨爱》DJ 版，整首 0:00～1:15 那一截）。混音作者没查到。可见性照用户 11-13「把所有东西都公开，包括那首歌以及以前私有的东西」。节拍网格、抽空和重拍的位置见 配乐/雨爱.ts"
