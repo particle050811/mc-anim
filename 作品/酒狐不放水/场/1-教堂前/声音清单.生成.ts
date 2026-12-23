@@ -391,7 +391,7 @@ export const sounds: readonly SceneSoundDef<never, never>[] = [
   {"asset":"音效/block.chain.hit.2","在":{"sec":33.26236},"peakDb":-9,"name":"锁链1","速率":0.55},
   {"asset":"音效/block.chain.hit.5","在":{"sec":33.68848},"peakDb":-12,"name":"锁链2","速率":0.62},
   {"asset":"音效/entity.warden.heartbeat.3","在":{"sec":33.26236},"peakDb":-9,"name":"心跳3"},
-  {"asset":"音效/entity.warden.heartbeat.4","在":{"sec":34.54072},"peakDb":-8,"name":"心跳4"},
+  {"asset":"音效/entity.experience_orb.pickup","在":{"sec":34.56072},"peakDb":-10,"name":"牙上叮一下","速率":1.7},
   {"asset":"音效/efn.whoosh_heavy_4","name":"挥57.125-重挥","在":{"sec":56.913311},"peakDb":-7,"档":"中 -20","速率":0.9586},
   {"asset":"音效/cataclysm.strongswingattack.2","name":"挥57.125-风","在":{"sec":57.036864},"peakDb":-11,"档":"中 -20","速率":0.9845},
   {"asset":"音效/cataclysm.remnant_tail_slam_3","name":"撞墙57.265-轰","在":{"sec":57.250343},"peakDb":-12.3,"档":"重 -10","速率":0.95},

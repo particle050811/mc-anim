@@ -382,6 +382,12 @@ const soundTable: SoundTable = {
       "loudness": -22.6,
       "sha": "40e19a6a8906"
     },
+    "音效/entity.experience_orb.pickup": {
+      "duration": 0.75,
+      "peakDb": -0.6,
+      "loudness": -20.3,
+      "sha": "5998bf8ee2ee"
+    },
     "音效/entity.generic.big_fall": {
       "duration": 0.25,
       "peakDb": -0.2,
@@ -513,12 +519,6 @@ const soundTable: SoundTable = {
       "peakDb": -1.1,
       "loudness": -19.9,
       "sha": "ef4f0afb84ae"
-    },
-    "音效/entity.warden.heartbeat.4": {
-      "duration": 1.099167,
-      "peakDb": -1.2,
-      "loudness": -19.8,
-      "sha": "0b4e5b512905"
     },
     "音效/epicfight.entity.hit.blade.2": {
       "duration": 0.484603,

@@ -107,32 +107,31 @@ import sound101 from "asset:音效/entity.player.attack.sweep.2";
 import sound102 from "asset:音效/entity.player.attack.sweep.3";
 import sound103 from "asset:音效/entity.player.levelup";
 import sound104 from "asset:音效/entity.warden.heartbeat.1";
-import sound105 from "asset:音效/entity.warden.heartbeat.4";
-import sound106 from "asset:音效/entity.warden.sonic_charge.1";
-import sound107 from "asset:音效/entity.warden.sonic_charge.2";
-import sound108 from "asset:音效/epicfight.sfx.slam_light";
-import sound109 from "asset:音效/epicfight.skill.rocket_jump";
-import sound110 from "asset:音效/irons_spellbooks.spell.gust.charge";
-import sound111 from "asset:音效/item.bone_meal.use.2";
-import sound112 from "asset:音效/item.book.page_turn.1";
-import sound113 from "asset:音效/item.elytra.flying";
-import sound114 from "asset:音效/item.shield.break";
-import sound115 from "asset:音效/item.spyglass.use.1";
-import sound116 from "asset:音效/item.totem.use";
-import sound117 from "asset:音效/item.trident.hit.1";
-import sound118 from "asset:音效/ui.button.click";
-import sound119 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
-import sound120 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
-import sound121 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
-import sound122 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
-import sound123 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
-import sound124 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
-import sound125 from "asset:音效/诡厄巫法/goety.quick_growing_vine_burst.1";
-import sound126 from "asset:音效/诡厄巫法/goety.rumble.1";
-import sound127 from "asset:音效/诡厄巫法/goety.soul_eat.1";
-import sound128 from "asset:音效/诡厄巫法/goety.teleport_orb_throw";
-import sound129 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
-import sound130 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
+import sound105 from "asset:音效/entity.warden.sonic_charge.1";
+import sound106 from "asset:音效/entity.warden.sonic_charge.2";
+import sound107 from "asset:音效/epicfight.sfx.slam_light";
+import sound108 from "asset:音效/epicfight.skill.rocket_jump";
+import sound109 from "asset:音效/irons_spellbooks.spell.gust.charge";
+import sound110 from "asset:音效/item.bone_meal.use.2";
+import sound111 from "asset:音效/item.book.page_turn.1";
+import sound112 from "asset:音效/item.elytra.flying";
+import sound113 from "asset:音效/item.shield.break";
+import sound114 from "asset:音效/item.spyglass.use.1";
+import sound115 from "asset:音效/item.totem.use";
+import sound116 from "asset:音效/item.trident.hit.1";
+import sound117 from "asset:音效/ui.button.click";
+import sound118 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
+import sound119 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
+import sound120 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
+import sound121 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
+import sound122 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
+import sound123 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
+import sound124 from "asset:音效/诡厄巫法/goety.quick_growing_vine_burst.1";
+import sound125 from "asset:音效/诡厄巫法/goety.rumble.1";
+import sound126 from "asset:音效/诡厄巫法/goety.soul_eat.1";
+import sound127 from "asset:音效/诡厄巫法/goety.teleport_orb_throw";
+import sound128 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound129 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -241,32 +240,31 @@ const soundUrl: SoundUrl = {
     "音效/entity.player.attack.sweep.3": sound102,
     "音效/entity.player.levelup": sound103,
     "音效/entity.warden.heartbeat.1": sound104,
-    "音效/entity.warden.heartbeat.4": sound105,
-    "音效/entity.warden.sonic_charge.1": sound106,
-    "音效/entity.warden.sonic_charge.2": sound107,
-    "音效/epicfight.sfx.slam_light": sound108,
-    "音效/epicfight.skill.rocket_jump": sound109,
-    "音效/irons_spellbooks.spell.gust.charge": sound110,
-    "音效/item.bone_meal.use.2": sound111,
-    "音效/item.book.page_turn.1": sound112,
-    "音效/item.elytra.flying": sound113,
-    "音效/item.shield.break": sound114,
-    "音效/item.spyglass.use.1": sound115,
-    "音效/item.totem.use": sound116,
-    "音效/item.trident.hit.1": sound117,
-    "音效/ui.button.click": sound118,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound119,
-    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound120,
-    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound121,
-    "音效/诡厄巫法/goety.heavy_woosh.1": sound122,
-    "音效/诡厄巫法/goety.ice_spike_cast": sound123,
-    "音效/诡厄巫法/goety.ice_spike_hit.1": sound124,
-    "音效/诡厄巫法/goety.quick_growing_vine_burst.1": sound125,
-    "音效/诡厄巫法/goety.rumble.1": sound126,
-    "音效/诡厄巫法/goety.soul_eat.1": sound127,
-    "音效/诡厄巫法/goety.teleport_orb_throw": sound128,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound129,
-    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound130,
+    "音效/entity.warden.sonic_charge.1": sound105,
+    "音效/entity.warden.sonic_charge.2": sound106,
+    "音效/epicfight.sfx.slam_light": sound107,
+    "音效/epicfight.skill.rocket_jump": sound108,
+    "音效/irons_spellbooks.spell.gust.charge": sound109,
+    "音效/item.bone_meal.use.2": sound110,
+    "音效/item.book.page_turn.1": sound111,
+    "音效/item.elytra.flying": sound112,
+    "音效/item.shield.break": sound113,
+    "音效/item.spyglass.use.1": sound114,
+    "音效/item.totem.use": sound115,
+    "音效/item.trident.hit.1": sound116,
+    "音效/ui.button.click": sound117,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound118,
+    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound119,
+    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound120,
+    "音效/诡厄巫法/goety.heavy_woosh.1": sound121,
+    "音效/诡厄巫法/goety.ice_spike_cast": sound122,
+    "音效/诡厄巫法/goety.ice_spike_hit.1": sound123,
+    "音效/诡厄巫法/goety.quick_growing_vine_burst.1": sound124,
+    "音效/诡厄巫法/goety.rumble.1": sound125,
+    "音效/诡厄巫法/goety.soul_eat.1": sound126,
+    "音效/诡厄巫法/goety.teleport_orb_throw": sound127,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound128,
+    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound129,
   },
   表: soundTable,
 };
