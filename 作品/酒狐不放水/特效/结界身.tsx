@@ -13,12 +13,11 @@ import { Streaks, type Streak } from './火星条.tsx';
 import { StreamRibbons } from './流光.tsx';
 import type { Ribbon } from './流光项.ts';
 import { SweptLight, type Sweep } from './扫光面.tsx';
+import { ember, hues } from './颜色.ts';
 import { cageCorners, cageEdges, cageSize, cageTurn, type CageBeat, type CageState } from './结界轨.ts';
 
-const blaze = { core: [1, 0.86, 0.62], body: [1, 0.24, 0.08], edge: [0.78, 0.01, 0.06] } as const;
+const { cage: blaze, fire: flame } = hues;
 const smear: Rgb = [1, 0.13, 0.06];
-const flame = { core: [1, 0.86, 0.42], body: [1, 0.34, 0.04], edge: [0.66, 0.03, 0.02] } as const;
-const ember: Rgb = [1, 0.36, 0.1];
 const row = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 const put = (s: CageState, turn: (v: V3) => V3, p: V3): V3 => vMad(s.center, turn(p), s.factor);
 

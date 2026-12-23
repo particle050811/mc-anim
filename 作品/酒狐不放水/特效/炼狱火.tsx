@@ -14,13 +14,12 @@ import { StreamRibbons } from './流光.tsx';
 import { grounded } from './流光网.ts';
 import type { Ribbon } from './流光项.ts';
 import type { CageBurn } from './炼狱火项.ts';
+import { ember, hues } from './颜色.ts';
 import { cageCorners, cageEdges, cageFaces, cageInner, cageTurn, type CageShape } from './结界轨.ts';
 
 export type { CageShape };
 
-const flame = { core: [1, 0.86, 0.42], body: [1, 0.34, 0.04], edge: [0.66, 0.03, 0.02] } as const;
-const soot = { core: [0.1, 0.05, 0.05], body: [0.06, 0.03, 0.04], edge: [0.02, 0.01, 0.02] } as const;
-const ember = [1, 0.5, 0.12] as const;
+const { fire: flame, soot } = hues;
 /** 火沿着骨架线窜开多快（弧度/秒），最远窜到离入口多少弧度 */
 const spread = 5.6, farthest = 2.9;
 /** 位置一下跳开这么多格就是换了镜头，拖着的火不连过去 */
