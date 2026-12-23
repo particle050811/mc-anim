@@ -10,7 +10,6 @@ import type { Rgb } from '@库/特效/命中火花状态.ts';
 
 /** 一根火星：尾、头、半宽，heat 1 刚炸出来（近白）、0 快灭了；round 是圆的光，画在 a */
 export type Streak = { a: V3; b: V3; w: number; heat: number; alpha: number; color: Rgb; round?: boolean };
-export const gold: Rgb = [1, 0.66, 0.2];
 
 const vertexShader = /* glsl */ `
 #include <common>

@@ -1,0 +1,10 @@
+# 资产表：字体。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "字体/锻刀/像素字"
+"category" = "字体"
+"source" = "提取:锻刀像素字@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（像素字.json）"

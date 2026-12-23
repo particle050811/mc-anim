@@ -29,7 +29,7 @@ const rowSpot = (r: number, c: number, u: number) => {
   const m = Math.abs(c - 5), side = Math.sign(c - 5), t0 = stepAt(m);
   if (u < t0) return undefined;
   const e = pop(span(u, t0, t0 + 0.12), 1.8), y = cy + (r - 1.5) * gapY * pop(span(u, last.rows, last.rows + 0.18), 1.5);
-  return { x: cx + side * (Math.max(0, m - 1) + (m ? e : 0)) * gapX, y, size: starSize * (m ? 1 : lerp(3.2, 1.18, settle(span(u, last.rows, last.rows + 0.2)))) * (1 + 0.3 * flash(u - last.all, 7)) };
+  return { x: cx + side * (Math.max(0, m - 1) + (m ? e : 0)) * gapX, y, size: starSize * (m ? 1 : lerp(3.2, 1.18, settle(span(u, last.rows, last.rows + 0.2)))) * (1 + 0.1 * flash(u - last.all, 7)) };
 };
 
 // ── 四张配方：九格宽、五格高 ──
@@ -43,7 +43,7 @@ const track = (phase: number) => [3 * Math.sin(phase), -1.15 * Math.sin(2 * phas
 const runner = (r: number, c: number, u: number) => {
   const from = rowSpot(r, c, Math.min(u, last.run + 0.02))!, [gx, gy] = grids[r]!, [lx, ly, phase] = loop[c]!, t = span(u, last.run + 0.01 * c, last.lock - 0.1 + 0.01 * c);
   const join = smoothstep01(span(t, 0, 0.5)), lock = smoothstep01(span(t, 0.78, 1)), [kx, ky] = track(phase - (1 - settle(t, 2)) * Math.PI * 2.6), x = gx + lerp(kx, lx, lock) * cell, y = gy + lerp(ky, ly, lock) * cell;
-  return { x: lerp(from.x, x, join), y: lerp(from.y, y, join) - 40 * Math.sin(Math.PI * join) * (1 - join), size: lerp(from.size, cell * 0.98, smoothstep01(t)) * (1 + 0.5 * flash(u - last.lock, 6)), t };
+  return { x: lerp(from.x, x, join), y: lerp(from.y, y, join) - 40 * Math.sin(Math.PI * join) * (1 - join), size: lerp(from.size, cell * 0.98, smoothstep01(t)) * (1 + 0.15 * flash(u - last.lock, 6)), t };
 };
 /** 整张配方往中间收：一格格挤成锭那么大。返回缩到几成 */
 const squeeze = (u: number) => lerp(1, 0.4, rush(span(u, last.press, last.ingots), 2.4));
@@ -53,16 +53,16 @@ const dust = Array.from({ length: 210 }, () => ({ a: rand() * Math.PI * 2, at: r
 const sparks = Array.from({ length: 72 }, () => ({ a: rand() * Math.PI * 2, far: 0.4 + rand(), size: 8 + rand() * 12, hue: Math.floor(rand() * 8), spin: rand() * 9 }));
 const hue = (i: number): Rgb => dishes[((i % 8) + 8) % 8]!.color;
 const rayAngle = (i: number) => (i * Math.PI) / 4;
-/** 催化剂那九帧是八色一路变白：每到一下就白一闪，马上退回八种颜色 */
+/** 催化剂那九帧是八色一路变白：每到一下就白一闪，马上退回八种颜色。late 晚几拍才轮到：一大片催化剂挨个白过去，不同时闪 */
 const beats = [last.burst, last.rows, last.all, last.lock, last.neutron];
-const glintFrame = (u: number) => Math.min(8, Math.floor(9 * flash(u - beats.filter((t) => t <= u).at(-1)!, 9)));
+const glintFrame = (u: number, late = 0) => Math.min(8, Math.floor(9 * flash(u - late - (beats.filter((t) => t + late <= u).at(-1) ?? last.burst), 9)));
 
 const paintSpace = (g: Brush, u: number) => {
   const env = 1 - rush(span(u, last.press, last.ingots + 0.05), 1.6), age = u - last.burst, slow = 0.35 * age;
   g.box(-40, -40, 1320, 760, hex(handoverColor));
   if (env <= 0) return;
   // 八种颜色的星云，绕着正中慢慢转
-  for (let i = 0; i < 8; i++) { const a = rayAngle(i) + slow * 0.5, r = 470 + 40 * Math.sin(u * 1.3 + i * 2); g.glow(cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 0.72, 430, hue(i), (0.3 + 0.25 * flash(age % 1, 4)) * env); }
+  for (let i = 0; i < 8; i++) { const a = rayAngle(i) + slow * 0.5, r = 470 + 40 * Math.sin(u * 1.3 + i * 2); g.glow(cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 0.72, 430, hue(i), (0.3 + 0.06 * flash(age % 1, 4)) * env); }
   // 星点从正中往外飞，像在往前冲；收成锭的时候全被吸过去
   const pull = rush(span(u, last.press - 0.06, last.ingots), 2);
   for (const d of dust) {
@@ -76,7 +76,7 @@ const paintBurst = (g: Brush, u: number) => {
   const age = u - last.burst;
   for (let i = 0; i < 8; i++) {
     const t = span(age, 0.022 * i, 0.5 + 0.03 * i), a = rayAngle(i), long = lerp(300, 1500, settle(age / 0.2)) * (1 - smoothstep01(span(age, 0.3, 0.62)));
-    if (t < 1) g.ring(cx, cy, 90 + 940 * settle(t, 2.2), 0.9, hue(i), 16, { a: 1 - t, add: 0.35, gain: 1.2 });
+    if (t < 1) g.ring(cx, cy, 90 + 940 * settle(t, 2.2), 0.93, hue(i), 16, { a: 0.8 * (1 - t), add: 0.35 });
     if (long > 1) g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, 130 + 160 * flash(age, 6), hue(i), 1, 1, 0.1, 1.25);
   }
   if (age < 0.8) for (const s of sparks) { const t = age / 0.8, r = 100 + 760 * s.far * settle(t, 2.4); g.px(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r, s.size * (1 - t), lerpV(hue(s.hue), white, 0.3), { rot: s.spin * t, gain: 1.4 }); }
@@ -85,15 +85,16 @@ const paintBurst = (g: Brush, u: number) => {
 };
 
 const paintStars = (g: Brush, u: number) => {
-  const running = u >= last.run, frame = glintFrame(u), held = u < last.press;
+  const running = u >= last.run, held = u < last.press;
   if (!held) return;
   for (let r = 0; r < 4; r++) for (let c = 0; c < 11; c++) {
     const s = running ? runner(r, c, u) : rowSpot(r, c, u);
     if (!s) continue;
     const moving = running ? 1 - span(u, last.lock - 0.12, last.lock) : 0;
     if (moving > 0) for (let n = 1; n < 6; n++) { const q = runner(r, c, Math.max(last.run, u - n * 0.022)); g.icon('infinity_catalyst', q.x, q.y, q.size * (1 - n * 0.09), { flat: 0.85, tint: hue(r * 2 + n), a: 0.34 * (1 - n / 6) * moving, add: 0.8 }); }
-    const born = u - stepAt(Math.abs(c - 5));
-    g.icon('infinity_catalyst', s.x, s.y, s.size, { frame, flat: 0.9 * flash(born, 14), gain: 1 + 0.5 * flash(u - last.lock, 7) + 0.4 * flash(u - last.all, 7) });
+    // 铺满那一下从正中往两边漾开，归位那一下沿着横 8 字跑一圈
+    const born = u - stepAt(Math.abs(c - 5)), frame = glintFrame(u, running ? 0.03 * c : 0.05 * Math.abs(c - 5));
+    g.icon('infinity_catalyst', s.x, s.y, s.size, { frame, flat: 0.9 * flash(born, 14), gain: 1 + 0.15 * flash(u - last.lock, 7) + 0.15 * flash(u - last.all, 7) });
   }
 };
 
@@ -102,7 +103,7 @@ const paintGrids = (g: Brush, u: number) => {
   const k = squeeze(u), heat = rush(span(u, last.press + 0.04, last.ingots), 2), frame = glintFrame(u);
   grids.forEach(([gx, gy], n) => {
     const turn = (n % 2 ? 1 : -1) * 0.1 * rush(span(u, last.press, last.ingots), 2), cos = Math.cos(turn) * k, sin = Math.sin(turn) * k, at = (c: number, r: number) => [gx + (c * cos - r * sin) * cell, gy + (c * sin + r * cos) * cell] as const;
-    g.glow(gx, gy, 380 * k, lerpV(hue(n * 2), white, 0.3), 0.42 + 0.5 * flash(u - last.lock, 4) + 0.5 * heat);
+    g.glow(gx, gy, 380 * k, lerpV(hue(n * 2), white, 0.3), 0.42 + 0.12 * flash(u - last.lock, 4) + 0.5 * heat);
     for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) {
       const t0 = last.lock - 0.04 + 0.03 * Math.hypot(c, r * 1.4), e = pop(span(u, t0, t0 + 0.12), 1.6), [x, y] = at(c, r), h = (cell / 2) * 0.96 * e * k, b = 3 * k;
       if (e <= 0) continue;
@@ -132,7 +133,7 @@ const paintIngots = (g: Brush, u: number) => {
   grids.forEach(([gx, gy], n) => {
     const s = ingotSpot(n, u), lit = flash(age, 3.2) * quiet;
     if (lit > 0.004) {
-      g.glow(s.x, s.y, 330, lerpV(hue(n * 2 + 1), white, 0.35), 0.9 * lit);
+      g.glow(s.x, s.y, 330, lerpV(hue(n * 2 + 1), white, 0.35), 0.5 * lit);
       for (let i = 0; i < 8; i++) { const a = rayAngle(i) + 0.25 * age, long = 120 + 420 * settle(age / 0.3); g.beam(s.x, s.y, s.x + Math.cos(a) * long, s.y + Math.sin(a) * long, 46, hue(i), 0.8 * lit, 1, 0, 1.3); }
     }
     const t = span(age, 0, 0.55);
@@ -177,7 +178,6 @@ export const paintIngotsFrom = (g: Brush, u: number) => {
   paintIngots(g, u);
   paintCount(g, u);
   g.pop();
-  // 白光只闪两三帧，最亮也留得住轮廓：全片最白的一下是世界斩，这里不抢
-  const lit = 0.5 * flash(u - last.burst, 17) + 0.2 * flash(u - last.all, 18) + 0.2 * flash(u - last.lock, 18) + 0.34 * flash(u - last.ingots, 17);
-  g.box(0, 0, 1280, 720, white, { a: clamp01(lit * calm), add: 0.5 });
+  // 整屏的白光只给诞生那一下，两三帧就退，轮廓留得住。别的拍子一拍一闪会超过一秒三次，看着难受，只让东西自己亮
+  g.box(0, 0, 1280, 720, white, { a: 0.5 * flash(u - last.burst, 17), add: 0.5 });
 };

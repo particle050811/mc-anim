@@ -1055,6 +1055,53 @@
 "数据/方块附加/方块表" = "附加/方块表.json"
 "贴图/方块附加/方块表" = "附加/方块表.png"
 
+# 《酒狐不放水》锻刀（第 26～31 小节）：匠魂的拔刀剑锻造台。界面三张底图是匠魂 2 的工具装配台、附加栏、图标表，拔刀剑锻造台用的就是它们；
+# 部件和左边那排刀的图标由 匠魂拔刀剑.py 照游戏现算（见它的文件头）；锻造台方块的台面取自附属，腿用水晶矩阵块。每一格的部件、材料、词条和依据见 作品/酒狐不放水/十八格来源.tsv。
+# 重锋的刀图标是保留所有权益的美术，只在本机提取，不随仓库发布。
+[["sourcing"]]
+"displayName" = "锻刀台界面"
+"work" = "酒狐不放水"
+"requires" = ["tconstruct_legacy", "slashbladetic", "avaritia"]
+"publicVersion" = "提取"
+"source" = "匠魂 2.13.0.183（1.12.2）；匠魂拔刀剑附属 1.5.0（1.12.2）；无尽贪婪 Re:Avaritia 1.4.5"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:tconstruct_legacy}", "界面.贴图", "toolstation=assets/tconstruct/textures/gui/toolstation.png", "panel=assets/tconstruct/textures/gui/panel.png", "icons=assets/tconstruct/textures/gui/icons.png"],
+  ["导出模型", "{jar:slashbladetic}", "台面.png", "top=assets/slashbladetic/textures/blocks/blade_forge_top.png"],
+  ["导出模型", "{jar:avaritia}", "台腿.png", "leg=assets/avaritia/textures/block/resource/crystal_matrix.png"],
+]
+["sourcing"."artifacts"]
+"贴图/锻刀/界面/*" = "界面.贴图/*.png"
+"贴图/锻刀/台面" = "台面.png"
+"贴图/锻刀/台腿" = "台腿.png"
+
+[["sourcing"]]
+"displayName" = "锻刀部件和刀图标"
+"work" = "酒狐不放水"
+"requires" = ["slashbladetic", "tconstruct_legacy", "tconstruct", "ticex", "cloudertinker", "tinkersinnovation", "slashblade", "endless_sword"]
+"publicVersion" = "提取"
+"visibility" = "提取"
+"source" = "部件：匠魂拔刀剑附属 1.5.0、匠魂 2.13.0.183、匠魂 3.12.1.231 的灰度图，按 TiCEX 0.7.2、浮云工坊 1.2.11、工匠创新 3.0.0 的材料色板换色；刀图标：拔刀剑重锋 1.9.65、无尽拔刀剑 b5 的 obj 模型"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "--with", "numpy==2.4.6", "python", "{脚本}/匠魂拔刀剑.py", "{jar:slashbladetic}", "{jar:tconstruct_legacy}", "{jar:tconstruct}", "{jar:ticex}", "{jar:cloudertinker}", "{jar:tinkersinnovation}", "{jar:slashblade}", "{jar:endless_sword}", "{产物来源}"],
+]
+["sourcing"."artifacts"]
+"贴图/锻刀/部件" = "出/部件.png"
+"贴图/锻刀/刀图标" = "出/刀图标.png"
+
+[["sourcing"]]
+"displayName" = "锻刀像素字"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1 默认字体；GNU Unifont 15.0.06（资源索引 5 里的 unifont.zip）"
+"license" = "位图字 Mojang EULA；Unifont OFL-1.1 / GPL-2+ 带字体例外"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出像素字.py", "{jar:client-1.20.1}", "像素字.json", "{作品根}/界面/锻刀文案.txt"],
+]
+["sourcing"."artifacts"]
+"字体/锻刀/像素字" = "像素字.json"
+
 # 聚变堆里那团等离子体用的贴图（通用机械的能量核：十六见方的电路纹，三层立方体六面都贴它）
 [["sourcing"]]
 "displayName" = "聚变堆芯"
