@@ -1,0 +1,172 @@
+// 下界剖面的材质：方块贴图取图集，光全是烘好的（遮蔽、方块光、岩浆海往上映的红光），不吃场景的灯；洞里越深越沉进下界的红雾。
+// 外侧面（flags 8）往下、往两头暗下去，亮的只留给断口附近和洞口一圈。断面（flags 2）上盖着无尽星空：靠近断面边缘的几格一开始就露着方块，reveal 从 0 到 1 时从边上一格格往里褪，正在褪的那几格亮一圈。空腔不盖，从断面看进去是亮着的洞。
+import * as THREE from 'three';
+import { blockAtlas } from '@engine/voxel/真实方块图集.ts';
+import { cosmicGlsl, cosmicIcons } from '../../特效/星空.ts';
+import { lavaGlsl } from '../../特效/岩浆面.ts';
+import { slab } from './体素.ts';
+
+const vertexShader = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec4 tile;
+attribute vec4 lit;
+attribute float rim;
+uniform vec4 atlasGrid;
+varying vec2 vUvAt;
+varying vec4 vLit;
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec4 vRect;
+flat varying vec3 vN;
+flat varying float vRim;
+flat varying float vFlags;
+flat varying vec3 vCam;
+void main() {
+  float col = mod( tile.x, atlasGrid.x ), row = floor( tile.x / atlasGrid.x );
+  vUvAt = vec2( ( col + tile.y / 1024.0 ) / atlasGrid.x, ( row + tile.z / 1024.0 ) / atlasGrid.y );
+  vRect = vec4( ( col + atlasGrid.z ) / atlasGrid.x, ( row + atlasGrid.z ) / atlasGrid.y, ( col + 1.0 - atlasGrid.z ) / atlasGrid.x, ( row + 1.0 - atlasGrid.z ) / atlasGrid.y );
+  vLit = lit;
+  vFlags = tile.w;
+  vRim = rim;
+  vN = normalize( mat3( modelMatrix ) * normal );
+  vAt = position / 64.0;
+  vCam = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz / 64.0;
+  vec4 w = modelMatrix * vec4( position, 1.0 );
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+  #include <logdepthbuf_vertex>
+}`;
+const fragmentShader = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec2 vUvAt;
+varying vec4 vLit;
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec4 vRect;
+flat varying vec3 vN;
+flat varying float vRim;
+flat varying float vFlags;
+flat varying vec3 vCam;
+uniform sampler2D map;
+uniform float sec;
+uniform float cosmicSec;
+uniform float reveal;
+uniform float bare;
+uniform float cover;
+uniform float sear;
+uniform float exterior;
+uniform float cutAt;
+uniform vec3 keyDir;
+uniform vec3 keyColor;
+uniform vec3 fill;
+uniform vec3 fogColor;
+uniform float red;
+uniform float haze;
+uniform vec3 hazeColor;
+uniform vec4 spots[ 4 ];
+uniform vec3 spotColors[ 4 ];
+${cosmicGlsl}
+${lavaGlsl}
+vec3 encode( vec3 c ) {
+  #ifdef TONE_MAPPING
+  c = toneMapping( c );
+  #endif
+  return linearToOutputTexel( vec4( c, 1.0 ) ).rgb;
+}
+void main() {
+  #include <logdepthbuf_fragment>
+  int flags = int( vFlags + 0.5 );
+  bool glow = ( flags & 1 ) > 0, cutFace = ( flags & 2 ) > 0, lava = ( flags & 4 ) > 0, west = ( flags & 8 ) > 0;
+  vec4 tex = texture2D( map, clamp( vUvAt, vRect.xy, vRect.zw ) );
+  if ( tex.a < 0.5 ) discard;
+  vec3 view = normalize( vWorld - cameraPosition );
+  float ao = vLit.x, near = vLit.y, up = vLit.z, deep = vLit.w, mouth = exp( - deep * 7.0 );
+  // 洞外的面吃星光（主光加一点环境光），进洞几格就没了；洞里靠方块光和岩浆映上来的红
+  float fromCut = abs( vAt.y - cutAt ), outer = exterior * ( 0.10 + 0.90 * exp( - fromCut / 46.0 ) ) * ( 0.30 + 0.70 * smoothstep( -118.0, 2.0, vAt.z ) );
+  vec3 light = fill * outer * mix( 0.05, 1.0, mouth ) * ( 0.72 + 0.28 * vN.y );
+  light += keyColor * outer * max( 0.0, dot( vN, keyDir ) ) * mouth * mouth;
+  // 洞里的光映到外侧面洞口一圈，低处靠着岩浆海的更黄；断面上的星光从棱上漫过来
+  if ( west ) light += mix( vec3( 1.0, 0.36, 0.09 ), vec3( 1.0, 0.16, 0.05 ), smoothstep( -90.0, -30.0, vAt.z ) ) * ( 0.95 * exp( - vRim * 0.34 ) + 0.34 * exp( - vRim * 0.085 ) ) * exterior * 1.5 + vec3( 0.30, 0.52, 1.25 ) * exp( - fromCut * 0.22 ) * exterior * 1.3;
+  light += vec3( 1.0, 0.50, 0.19 ) * near * near * ( 0.5 + near ) * 3.0;
+  light += vec3( 1.0, 0.20, 0.045 ) * up * ( 1.25 - 0.45 * vN.y ) * red;
+  for ( int i = 0; i < 4; i++ ) {
+    if ( spots[ i ].w <= 0.0 ) continue;
+    vec3 to = spots[ i ].xyz - vWorld;
+    float d = length( to ), k = max( 0.0, 1.0 - d / spots[ i ].w );
+    light += spotColors[ i ] * k * k * ( 0.35 + 0.65 * max( 0.0, dot( vN, to / max( d, 0.01 ) ) ) );
+  }
+  // 大片的深浅：同一种石头铺几百格，远看不能是一整块平的颜色
+  float broad = 0.62 + 0.62 * cosmicNoise( vAt * vec3( 0.045, 0.045, 0.10 ) ) + 0.22 * ( cosmicNoise( vAt * 0.21 + 30.0 ) - 0.5 );
+  vec3 c = tex.rgb * light * mix( 0.42, 1.0, ao ) * mix( broad, 1.0, up );
+  if ( glow && ! lava ) c = tex.rgb * tex.rgb * 2.6;
+  float fog = 1.0 - exp( - deep * deep * 5.6 );
+  c = mix( c, fogColor * ( 0.55 + 1.5 * up ), fog );
+  vec3 col = encode( c );
+  if ( lava ) {
+    vec2 at = abs( vN.y ) > 0.5 ? vAt.xy : vec2( abs( vN.x ) > abs( vN.z ) ? vAt.y : vAt.x, vAt.z * 0.55 );
+    col = mix( lavaColor( at, sec ), encode( fogColor * 3.0 ), fog * 0.75 );
+  }
+  if ( cutFace && ! lava ) {
+    vec2 cell = floor( vec2( vAt.x, vAt.z ) + 0.001 ), in01 = fract( vec2( vAt.x, vAt.z ) );
+    float h = cosmicHash( vec3( cell, 7.0 ) ), patchy = cosmicNoise( vec3( cell * 0.16, 3.0 ) ), late = vRim - 1.0 + h * 1.7 - patchy * 3.4;
+    // 褪到第几格：bare 是一开始就露着的，reveal 推着它往里走
+    float edge = bare + reveal * 40.0, k = late - edge;
+    if ( k > 0.0 && cover > 0.0 ) {
+      float line = 1.0 - smoothstep( 0.0, 0.09, min( min( in01.x, 1.0 - in01.x ), min( in01.y, 1.0 - in01.y ) ) );
+      vec3 star = cosmicSlice( view, vAt, vCam, cosmicSec, 3.0, length( fwidth( view ) ) * 0.7 ) + vec3( 0.10, 0.18, 0.40 ) * line * 0.5 * exp( - k * 0.16 ) + dot( tex.rgb, vec3( 0.33 ) ) * vec3( 0.05, 0.07, 0.16 );
+      star += vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * step( 0.002, reveal ) );
+      col = mix( col, star, cover );
+    } else if ( reveal > 0.002 ) col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5;
+    // 刚切开那一下，断面从边缘往里烧着
+    col += vec3( 0.75, 0.88, 1.0 ) * sear * exp( - ( vRim - 1.0 ) * 0.35 );
+  }
+  col = mix( col, hazeColor, 1.0 - exp( - haze * length( vWorld - cameraPosition ) ) );
+  gl_FragColor = vec4( col, 1.0 );
+}`;
+
+/** 这一刻的样子。颜色是线性的（hazeColor 是画面数值） */
+export type SlabLook = {
+  /** 场里的秒（岩浆流动）、星空自己的钟 */
+  sec: number;
+  cosmicSec: number;
+  /** 星空褪到几成 */
+  reveal: number;
+  /** 一开始边上就露着几格 */
+  bare: number;
+  /** 盖没盖着星空（0 = 刚切开还没盖上） */
+  cover: number;
+  /** 断面边缘刚切开的灼光 */
+  sear: number;
+  /** 洞外那层光多亮、主光从哪来 */
+  exterior: number;
+  /** 岩浆海往上映多红 */
+  red: number;
+  /** 隔得远的雾（每格） */
+  haze: number;
+  /** 另外几盏近处的灯：three 坐标、照多远、颜色 */
+  spots?: readonly { at: readonly [number, number, number]; far: number; color: readonly [number, number, number] }[];
+};
+export const slabMaterial = () => {
+  const { original, rows, cols, cell } = blockAtlas();
+  return new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, toneMapped: true, fog: false,
+    uniforms: {
+      icons: cosmicIcons(), map: { value: original }, atlasGrid: { value: new THREE.Vector4(cols, rows, 0.5 / cell, 0) },
+      sec: { value: 0 }, cosmicSec: { value: 0 }, reveal: { value: 0 }, bare: { value: 1.1 }, cutAt: { value: -slab.cutZ }, cover: { value: 1 }, sear: { value: 0 }, exterior: { value: 1 }, red: { value: 1 }, haze: { value: 0 },
+      keyDir: { value: new THREE.Vector3(-0.62, 0.55, 0.56).normalize() }, keyColor: { value: new THREE.Color(2.5, 2.3, 2.3) }, fill: { value: new THREE.Color(0.72, 0.68, 0.86) },
+      fogColor: { value: new THREE.Color(0.16, 0.022, 0.012) }, hazeColor: { value: new THREE.Vector3(0.03, 0.035, 0.10) },
+      spots: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, spotColors: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
+    },
+  });
+};
+export const applyLook = (m: THREE.ShaderMaterial, look: SlabLook) => {
+  const u = m.uniforms;
+  for (const k of ['sec', 'cosmicSec', 'reveal', 'bare', 'cover', 'sear', 'exterior', 'red', 'haze'] as const) u[k]!.value = look[k];
+  for (let i = 0; i < 4; i++) {
+    const s = look.spots?.[i];
+    (u.spots!.value as THREE.Vector4[])[i]!.set(...(s ? s.at : [0, 0, 0] as const), s ? s.far : 0);
+    (u.spotColors!.value as THREE.Color[])[i]!.setRGB(...(s ? s.color : [0, 0, 0] as const));
+  }
+};

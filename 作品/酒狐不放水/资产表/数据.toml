@@ -8,3 +8,11 @@ id = "数据/方块附加/方块表"
 "license" = "LicenseRef-Minecraft-EULA AND CC-BY-NC-SA-3.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-All-Rights-Reserved AND CC0-1.0 AND GPL-3.0-only AND LicenseRef-Botania-License AND CC-BY-NC-SA-4.0 AND LicenseRef-Terrarium-Licence AND LicenseRef-Supplementaries-Team-License-1.1"
 "visibility" = "发布"
 "note" = "本作品的体素方块表：全局表原样 + 基地用到的各模组方块；线缆、驱动器、神社件这类由代码画的，先由 sourcing/extract/酒狐基地方块包.py 拼成模型再导。换用.toml 让本作品用它顶替全局表"
+
+[["asset"]]
+id = "数据/下界剖面/体素"
+"category" = "数据"
+"source" = "派生:世界/下界-无结构-1110（原版 1.20.1 种子 1110 的真存档）+sourcing/extract/下界剖面.ts"
+"license" = "LicenseRef-Minecraft-Derived"
+"visibility" = "发布"
+"note" = "世界斩切开的那一整块下界，320×128×392 格，每像素四格、一格一个方块号，方块号和范围见 地点/下界剖面/体素.ts"
