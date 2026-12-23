@@ -8018,3 +8018,947 @@ id = "音效/entity.ravager.roar.1"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/音效/entity.ravager.roar.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.abyss_prepare_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.abyss_prepare_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.abyss_prepare_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.abyss_prepare_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.abyss_prepare_spell.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.abyss_prepare_spell.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.abyss_prepare_spell.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.abyss_prepare_spell.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.apostle_prepare_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.apostle_prepare_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.apostle_prepare_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.apostle_prepare_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.biomine_spawn.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.biomine_spawn.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.biomine_spawn.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.biomine_spawn.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.biomine_spawn.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.biomine_spawn.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.biomine_trigger.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.biomine_trigger.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.blast_fungus_throw.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.blast_fungus_throw.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.bolt_impact.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.bolt_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.bomb_load"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.bomb_load.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.bomb_spawn.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.bomb_spawn.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_spell.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_spell.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_spell.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_spell.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_spell_two.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_spell_two.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_steam.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_steam.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_steam.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_steam.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_steam.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_steam.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.cast_steam.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.cast_steam.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.corrupt_beam_start.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.corrupt_beam_start.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.corrupt_beam_start.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.corrupt_beam_start.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.dirt_debris.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.dirt_debris.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.fire_breath"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.fire_breath.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.fire_breath_start"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.fire_breath_start.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.fire_projectile_fly.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.fire_projectile_fly.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.fire_tornado_ambient"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.fire_tornado_ambient.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.flight"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.flight.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.frost_breath"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.frost_breath.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.frost_prepare_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.frost_prepare_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.frost_prepare_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.frost_prepare_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.frost_prepare_spell.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.frost_prepare_spell.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.fungus_explosion.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.fungus_explosion.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.heavy_woosh.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.heavy_woosh.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.hell_blast_impact.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.hell_blast_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_chunk_drop"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_chunk_drop.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_chunk_hit"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_chunk_hit.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_chunk_idle"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_chunk_idle.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_chunk_summon"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_chunk_summon.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_spike_cast"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_spike_cast.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.ice_spike_hit.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.ice_spike_hit.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.impale"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.impale.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.insect_swarm.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.insect_swarm.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.insect_swarm.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.insect_swarm.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.master_fang_telegraph.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.master_fang_telegraph.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.master_fang_telegraph.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.master_fang_telegraph.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.necromancer_summon.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.necromancer_summon.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.poison_quill_impact.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.poison_quill_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.poison_quill_vine_shoot.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.poison_quill_vine_shoot.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.prepare_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.prepare_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.prepare_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.prepare_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.prepare_summon.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.prepare_summon.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.prepare_summon.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.prepare_summon.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.quick_growing_vine_burrow.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.quick_growing_vine_burrow.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.quick_growing_vine_burst.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.quick_growing_vine_burst.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.redstone_explode.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.redstone_explode.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.redstone_fire_projectile"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.redstone_fire_projectile.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.redstone_golem_electric_sparks.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.redstone_golem_electric_sparks.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.rumble.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.rumble.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.rumble.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.rumble.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.rumble.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.rumble.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.shock_cast.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.shock_cast.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.shock_cast.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.shock_cast.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.shock_cast.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.shock_cast.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.soul_bolt_cast"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.soul_bolt_cast.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.soul_eat.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.soul_eat.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.soul_eat.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.soul_eat.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.soul_eat.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.soul_eat.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.soul_explode.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.soul_explode.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.steam_impact.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.steam_impact.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.teleport_orb_throw"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.teleport_orb_throw.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.thunder_strike_fast.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.thunder_strike_fast.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.thunderbolt.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.thunderbolt.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.thunderbolt.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.thunderbolt.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.thunderbolt.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.thunderbolt.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.tooth_spawn.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.tooth_spawn.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.trident_storm_explode.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.trident_storm_explode.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.trident_storm_pre.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.trident_storm_pre.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.trident_storm_pre.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.trident_storm_pre.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.trident_storm_pre.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.trident_storm_pre.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.trident_storm_pre.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.trident_storm_pre.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.updraft_blast.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.updraft_blast.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.vex_vapor.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.vex_vapor.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.vine_trap_burst.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.vine_trap_burst.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.vine_trap_hold"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.vine_trap_hold.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.void_prepare_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.void_prepare_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.void_prepare_spell.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.void_prepare_spell.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.void_prepare_spell.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.void_prepare_spell.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.void_prepare_spell.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.void_prepare_spell.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.void_rift_open"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.void_rift_open.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wall_disappear"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wall_disappear.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wall_erupt.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wall_erupt.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wall_spawn.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wall_spawn.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.water_jet"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.water_jet.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.weaken_cast.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.weaken_cast.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.weaken_cast.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.weaken_cast.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.weaken_cast.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.weaken_cast.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.weaken_cast.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.weaken_cast.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.whip_swing.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.whip_swing.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.whirlwind"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.whirlwind.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wild_prepare_spell"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wild_prepare_spell.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind_blast.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind_blast.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wind_horn"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wind_horn.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.wraith_fire"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.wraith_fire.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.2.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.3"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.3.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.4"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.4.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.5"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.5.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.zap.6"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.zap.6.ogg）"
+
+[["asset"]]
+id = "音效/启示录/revelationfix.quietus_beam"
+"category" = "音效"
+"source" = "提取:亚波伦启示录素材@d7e53575be83"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "anim extract --register 自动登记（src/音效/启示录/revelationfix.quietus_beam.ogg）"

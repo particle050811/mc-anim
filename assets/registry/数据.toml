@@ -275,3 +275,195 @@ id = "数据/音效/音效起音"
 "license" = "MIT"
 "visibility" = "公开"
 "oldPath" = "参考模型库/src/音效/音效起音.json"
+
+[["asset"]]
+id = "数据/法术/goety/particles/big_electric"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/big_electric.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/big_fire"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/big_fire.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/big_fire_ground"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/big_fire_ground.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/bullet_effect"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/bullet_effect.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/burning"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/burning.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/circle_explode"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/circle_explode.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/dragon_flame"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/dragon_flame.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/dust_cloud"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/dust_cloud.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/electric"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/electric.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/electric_explode"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/electric_explode.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/fast_dust"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/fast_dust.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/fiery_pillar"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/fiery_pillar.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/frost_nova"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/frost_nova.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/mine_pulse"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/mine_pulse.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/redstone_explode"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/redstone_explode.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/spell_cloud"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/spell_cloud.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/spell_square"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/spell_square.json）"
+
+[["asset"]]
+id = "数据/法术/goety/particles/summon_trail"
+"category" = "数据"
+"source" = "提取:亚波伦法术粒子定义@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety/particles/summon_trail.json）"
+
+[["asset"]]
+id = "数据/法术/minecraft/particles/cloud"
+"category" = "数据"
+"source" = "提取:亚波伦原版粒子定义@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/minecraft/particles/cloud.json）"
+
+[["asset"]]
+id = "数据/法术/minecraft/particles/dragon_breath"
+"category" = "数据"
+"source" = "提取:亚波伦原版粒子定义@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/minecraft/particles/dragon_breath.json）"
+
+[["asset"]]
+id = "数据/法术/minecraft/particles/rain"
+"category" = "数据"
+"source" = "提取:亚波伦原版粒子定义@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/minecraft/particles/rain.json）"
+
+[["asset"]]
+id = "数据/法术/minecraft/particles/snowflake"
+"category" = "数据"
+"source" = "提取:亚波伦原版粒子定义@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/minecraft/particles/snowflake.json）"
+
+[["asset"]]
+id = "数据/法术/minecraft/particles/soul"
+"category" = "数据"
+"source" = "提取:亚波伦原版粒子定义@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/数据/法术/minecraft/particles/soul.json）"
+
+[["asset"]]
+id = "数据/法术/goety_revelation/particles/frost_flower"
+"category" = "数据"
+"source" = "提取:亚波伦启示录素材@d7e53575be83"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "发布"
+"note" = "anim extract --register 自动登记（src/数据/法术/goety_revelation/particles/frost_flower.json）"

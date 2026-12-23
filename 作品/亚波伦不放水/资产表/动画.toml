@@ -18,28 +18,12 @@ id = "动画/角色/娘化亚波伦/carryon"
 "note" = "YSM 包 animations/carryon.animation.json：Carry On 联动动作"
 
 [["asset"]]
-id = "动画/角色/娘化亚波伦/extra"
-"category" = "动画"
-"source" = "提取:娘化亚波伦动画@3799cdae87f6"
-"license" = "GPL-3.0-only"
-"visibility" = "提取"
-"note" = "YSM 包 animations/extra.animation.json：8 段表情动作（挥手、拍手、跳舞等）"
-
-[["asset"]]
 id = "动画/角色/娘化亚波伦/fp_arm"
 "category" = "动画"
 "source" = "提取:娘化亚波伦动画@3799cdae87f6"
 "license" = "GPL-3.0-only"
 "visibility" = "提取"
 "note" = "YSM 包 animations/fp.arm.animation.json"
-
-[["asset"]]
-id = "动画/角色/娘化亚波伦/main"
-"category" = "动画"
-"source" = "提取:娘化亚波伦动画@3799cdae87f6"
-"license" = "GPL-3.0-only"
-"visibility" = "提取"
-"note" = "YSM 包 animations/main.animation.json：50 段主动作（idle、walk、run、jump、fly、sit、眨眼并行层等）"
 
 [["asset"]]
 id = "动画/角色/娘化亚波伦/parcool"
@@ -90,25 +74,9 @@ id = "动画/角色/娘化亚波伦/控制器"
 "note" = "YSM 包 controller/main.animation_controllers.json：8 个控制器，都只有一个空的 default 状态"
 
 [["asset"]]
-id = "动画/法术/goety/EntangleVinesAnimations"
-"category" = "动画"
-"source" = "提取:亚波伦法术模型@154ae1f767f8"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（src/动画/法术/goety/EntangleVinesAnimations.json）"
-
-[["asset"]]
 id = "动画/法术/goety/PoisonQuillAnimations"
 "category" = "动画"
 "source" = "提取:亚波伦法术模型@154ae1f767f8"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（src/动画/法术/goety/PoisonQuillAnimations.json）"
-
-[["asset"]]
-id = "动画/法术/goety/QuickGrowingVineAnimations"
-"category" = "动画"
-"source" = "提取:亚波伦法术模型@154ae1f767f8"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（src/动画/法术/goety/QuickGrowingVineAnimations.json）"
