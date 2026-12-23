@@ -102,18 +102,20 @@ void main() {
     gl_FragColor = vec4(mix(c, vec3(0.05, 0.03, 0.035), smoothstep(0.86, 0.95, r)), 1.0);
     return;
   }
-  vec3 q = (floor((vP - vN * 0.04) * uGrain) + 0.5) / uGrain, ball = normalize(vP);
-  float e = min(crack(q * uVein + 11.0), 0.07 + crack(q * uVein * 2.3 + 4.0)), big = vnoise(q * 0.35 + 5.0), beat = 0.8 + 0.3 * sin(uSec * 5.0 + big * 9.0);
+  vec3 q = (floor((vP - vN * 0.04) * uGrain) + 0.5) / uGrain, ball = normalize(q);
+  // 纹路按朝外的方向取：照格子的位置取，台阶的侧面会切出一排平行的短杠
+  vec3 skin = mix(q, ball * 4.4, 0.85);
+  float e = min(crack(skin * uVein + 11.0), 0.05 + crack(skin * uVein * 2.4 + 4.0)), big = vnoise(skin * 0.35 + 5.0), beat = 0.8 + 0.3 * sin(uSec * 5.0 + big * 9.0);
   // 裂缝有宽有窄，边上的壳也烤红了
-  float heat = smoothstep(0.03 + 0.17 * big, 0.0, e) * beat;
-  float warm = exp(-e * 9.0) * (0.25 + 0.75 * big);
+  float heat = smoothstep(0.02 + 0.1 * big, 0.0, e) * beat;
+  float warm = exp(-e * 8.0) * (0.2 + 0.8 * big);
   float grain = hash33(floor(q * uGrain) + 0.5).x;
   float face = 0.62 + 0.38 * dot(vN, uUp);
   vec3 crust = mix(vec3(0.046, 0.034, 0.042), vec3(0.140, 0.100, 0.112), grain * 0.55 + big * 0.45) * face;
   // 火在背后、在边上：背面整片映成橙红，轮廓上一圈亮边
   float behind = max(0.0, dot(vN * 0.45 + ball * 0.55, uBack)), rim = pow(1.0 - abs(dot(ball, look)), 2.4);
-  vec3 c = crust + vec3(0.62, 0.09, 0.02) * warm * 0.6 + vec3(1.0, 0.3, 0.05) * (behind * 0.22 + rim * 0.3) * (0.7 + 0.4 * grain);
-  c = mix(c, lava(0.42 + 0.58 * heat), smoothstep(0.12, 0.45, heat));
+  vec3 c = crust + vec3(0.6, 0.06, 0.015) * warm * 0.5 + vec3(1.0, 0.24, 0.04) * (behind * 0.2 + rim * 0.34) * (0.7 + 0.4 * grain);
+  c = mix(c, lava(0.34 + 0.56 * heat), smoothstep(0.1, 0.5, heat));
   gl_FragColor = vec4(c, 1.0);
 }`;
 

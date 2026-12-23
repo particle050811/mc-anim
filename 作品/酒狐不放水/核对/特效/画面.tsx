@@ -20,6 +20,7 @@ import { Whirls } from '../../特效/旋风.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import type { Starburst } from '../../特效/星芒项.ts';
 import { cutArc, cutLine, dashStream, hues } from '../../特效/斩光.ts';
+import { bladeSpark } from '../../场/1-教堂前/刀上电.ts';
 import { headingOf } from '../../场/1-教堂前/轨.ts';
 import { views, type EffectName } from './视图.ts';
 
@@ -63,7 +64,7 @@ const rocks: Partial<Record<EffectName, readonly FireRock[]>> = {
   ],
   rockCut: [{ from: -1, to: 2, at: flyBy([0.2, 15.5, 6.2], [-0.3, -30, -9.6]), size: 2.4, seed: 7, cutAt: 0.45, cutDir: [0.15, 0, -1], ground: 0 }],
 };
-const whirl = (at: (t: number) => V3) => ({ from: -1, to: 2, at, radius: 1.5, height: 3.4, color: '#5fe8b8', seed: 4 });
+const whirl = (at: (t: number) => V3) => ({ from: -1, to: 2, at, radius: 1.5, height: 3.4, color: '#5fe8b8', seed: 4, ground: 0 });
 
 /** 两刀：横斩、双刀剪，照正片的写法（预备、甩出去、收势） */
 const swings = foxTrack([{ t: 0, pose: 'sweepWind' }, { t: 0.1, pose: 'sweepWind' }, { t: 0.24, pose: 'sweepEnd', ease: 'snap' }, { t: 0.4, pose: 'sweepEnd' }, { t: 0.54, pose: 'crossWind', ease: 'out' }, { t: 0.6, pose: 'crossWind' }, { t: 0.74, pose: 'crossEnd', ease: 'snap' }, { t: 1, pose: 'crossEnd' }]);
@@ -73,6 +74,10 @@ const Swings: React.FC<{ t: number }> = ({ t }) => (
     {([[0.1, 'R', '#b266ff'], [0.6, 'R', '#b266ff'], [0.6, 'L', '#46b4ff']] as const).map(([from, hand, color], i) => <ColorTrail key={i} sec={t} from={from} to={from + 0.16} color={color} visibleSec={0.13} bladeAt={(x) => foxBladeAt([0, 0, 0], 165, swings(x), hand)} />)}
   </>
 );
+
+/** 两把刀都缠着电，脚底离地 0.9 格 */
+const openPose = { ...foxPoses.dualOpen, ground: 0 };
+const sparks = (t: number): Ribbon[] => (['R', 'L'] as const).flatMap((hand) => { const e = foxBladeAt([0, 0, 0.9], 180, openPose, hand); return bladeSpark(e.root, e.tip, t, hand === 'R' ? [0.7, 0.36, 1] : [0.24, 0.68, 1], 1, 0); });
 
 const picture: React.FC = () => {
   const v = useCheckView(views), sec = useCurrentSec(), t = sec - Math.floor(sec + 1e-9);
@@ -87,10 +92,12 @@ const picture: React.FC = () => {
         <ZUp>
           <CheckGround size={400} color="#3b3a3e" />
           {v.fox && <FightingFox loc={[v.fox[0], v.fox[1], 0]} yaw={150} pose={foxPoses.guard} hold="both" />}
-          {v.effect === 'whirl' && <><FightingFox loc={[0, 0, 0.9]} yaw={180} pose={{ ...foxPoses.dualOpen, ground: 0 }} hold="both" /><Whirls items={[{ ...whirl(() => [0, 0, 0.4]), from: 0 }]} sec={t} /></>}
+          {v.effect === 'whirl' && <><FightingFox loc={[0, 0, 0.9]} yaw={180} pose={{ ...foxPoses.dualOpen, ground: 0 }} hold="both" /><Whirls items={[{ ...whirl(() => [0, 0, 0.9]), from: 0 }]} sec={t} /></>}
           {v.effect === 'whirlRun' && <group position={[-26 * t, 0, 0]}><FightingFox loc={runAt(t)} yaw={-90} pose={foxRun(t * 4, 26, dualRunHands)} hold="both" /><Whirls items={[whirl(runAt)]} sec={t} /></group>}
           {v.effect === 'trail' && <Swings t={t} />}
           {v.effect === 'stream' && <FightingFox loc={eight(t)} yaw={headingOf(eight(t + 0.01)[0] - eight(t)[0], eight(t + 0.01)[1] - eight(t)[1])} pose={foxRun(t * 4, 30, dualRunHands)} hold="both" />}
+          {(v.effect === 'spark' || v.effect === 'sparkRun') && <><FightingFox loc={[0, 0, 0.9]} yaw={180} pose={openPose} hold="both" /><StreamRibbons items={sparks(t)} sec={sec} /></>}
+          {v.effect === 'spark' && <Whirls items={[whirl(() => [0, 0, 0.9])]} sec={t} />}
           <FireRocks items={rocks[v.effect] ?? []} sec={t} />
           <StreamRibbons items={ribbonsOf[v.effect]?.(t) ?? []} sec={sec} />
           <Starbursts items={burstsOf[v.effect] ?? []} sec={t} />
