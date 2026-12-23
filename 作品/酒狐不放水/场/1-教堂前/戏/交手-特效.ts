@@ -211,8 +211,8 @@ export const bursts = [
   ...landed.map((r) => smokeless({ kind: 'impact', at: add(r.spot, 0, 0, 0.35), sec: r.t, strength: 0.7 + 0.5 * r.size, dir: [0, 0, -1], ground: g, seed: 610 + r.seed, invert: false, cracks: false, flash: 0.7, light: { scale: 1.2, distance: 12 } })),
   smokeless({ kind: 'impact', at: [43.5, -113.9, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
 ];
-/** 刀砍在她头上那一下：一圈紫的荡开，看得出有东西挡着 */
-export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1] }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35 }, { at: [43.5, -113.9, g + 0.3], sec: cue.crash, radius: 4.6, strength: 1.3, rim: 0.16 }];
+/** 刀砍在她头上那一下：一圈紫的荡开，看得出有东西挡着。maxScreen 都要给（这么大等于不封顶）：自动打中的冲击圈都带着它，有的给有的不给，冲击扭曲状态.ts 造透镜的字面量就会把渲染页撞崩 */
+export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1], maxScreen: 99.5 }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35, maxScreen: 99.5 }, { at: [43.5, -113.9, g + 0.3], sec: cue.crash, radius: 4.6, strength: 1.3, rim: 0.16, maxScreen: 99.5 }];
 
 // ── 烟尘、花瓣、地痕 ──
 const grit = [0.42, 0.33, 0.36] as const, soot = [0.2, 0.1, 0.27] as const;
