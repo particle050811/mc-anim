@@ -3,7 +3,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import { herPoses, stabAt, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
-import type { FaceKey } from '../../../角色/酒狐表情.ts';
+import { foxFaces, type FaceKey } from '../../../角色/酒狐表情.ts';
 import type { Ease, FoxKey, FoxPose } from '../../../角色/酒狐姿势.ts';
 import { b, onGround } from './交接.ts';
 import { moves, upperBody, whirl } from './交手-招式.ts';
@@ -15,7 +15,7 @@ const at = (t: number, pose: FoxKey['pose'], ease?: Ease) => key(t, pose, ease);
 const run = runner(foxAt, 0, b(8)), legs = (pose: FoxPose) => upperBody(run, pose);
 /** 往后翻一整圈落地：转到 330 度就是前倾 30 度，换成 brake 的写法接着走 */
 const overBack: FoxPose = { ...moves.brake, ground: 0, pitch: 334 };
-const spinArrows = whirl(cue.pillarC + 0.1, 4.4);
+const spinArrows = whirl(cue.pillarC + 0.24, 4.4);
 export const foxPoseKeys: readonly FoxKey[] = [
   at(0, run),
   // 一刀两半，从两半中间冲出来，顺手拨开两把飞剑
@@ -34,17 +34,21 @@ export const foxPoseKeys: readonly FoxKey[] = [
   // 一掌打在肚子上，倒翻一圈，插刀刹停
   at(cue.blast - 0.06, moves.guardRight), at(cue.blast + 0.03, moves.gut, 'snap'), at(cue.blast + 0.12, moves.gut), at(cue.blast + 0.21, { ...moves.flung, pitch: 170 }, 'in'), at(cue.blast + 0.31, overBack, 'linear'), at(cue.blast + 0.31, { ...overBack, pitch: -26 }), at(cue.blast + 0.36, moves.brake, 'out'),
   // 脚底下顶起来，借势跳劈，「当」的一声
-  at(cue.launch + 0.02, moves.brake), at(cue.launch + 0.11, moves.tossed, 'out'), at(cue.launch + 0.18, moves.tossed), at(cue.clang - 0.15, moves.chopWind), at(cue.clang - 0.07, moves.chopWind), at(cue.clang, moves.chopHit, 'in'), at(cue.clang + 0.08, moves.recoil, 'snap'), at(cue.clang + 0.15, moves.recoil),
+  at(cue.launch + 0.02, moves.brake), at(cue.launch + 0.11, moves.tossed, 'out'), at(cue.launch + 0.2, moves.tossed), at(cue.clang - 0.17, moves.chopWind), at(cue.clang - 0.07, moves.chopWind), at(cue.clang, moves.chopHit, 'in'), at(cue.clang + 0.08, moves.recoil, 'snap'), at(cue.clang + 0.15, moves.recoil),
   at(cue.realize, moves.realizeLook), at(cue.realize + 0.12, moves.realizeTurn), at(cue.pillarA - 0.22, moves.realizeTurn),
   // 一闪断第一根，蹬着往下滑的上半截折回来，一条线捅穿第二根
   at(cue.pillarA - 0.13, moves.dashWind, 'out'), at(cue.pillarA - 0.05, moves.dashWind), at(cue.pillarA, moves.hollowHit, 'in'), at(cue.pillarA + 0.07, moves.dashEnd, 'out'), at(cue.pillarA + 0.12, moves.dashEnd),
-  at(cue.pillarA + 0.22, moves.kick, 'out'), at(cue.pillarA + 0.25, moves.kick), at(cue.pillarB - 0.08, moves.thrust, 'out'), at(cue.pillarB + 0.05, moves.thrust), at(cue.pillarB + 0.15, moves.waveWind, 'out'),
+  at(cue.pillarA + 0.22, moves.kick, 'out'), at(cue.pillarA + 0.25, moves.kick), at(cue.pillarB - 0.08, moves.thrust, 'out'), at(cue.pillarB + 0.03, moves.thrust), at(cue.pillarB + 0.1, moves.waveWind, 'out'),
   // 十字刀气：一挑一劈，打的是她身后那根
   at(cue.waves[0] - 0.05, moves.waveWind), at(cue.waves[0] + 0.03, moves.waveUp, 'snap'), at(cue.waves[1] - 0.06, moves.waveUp), at(cue.waves[1] + 0.03, moves.waveDown, 'snap'), at(cue.pillarC, moves.waveDown),
   // 边跑边抡刀挡箭，蹲，起跳，踩着流星往上
-  at(cue.pillarC + 0.14, (t) => legs(spinArrows(t))(t)), at(cue.leap - 0.17, (t) => legs(spinArrows(t))(t)), at(cue.leap - 0.05, moves.crouch), at(cue.leap - 0.01, moves.crouch), at(cue.leap + 0.07, moves.spring, 'out'),
-  ...cue.steps.flatMap((t, i) => [at(t - 0.07, i % 2 ? moves.corkscrew : moves.spring), at(t, moves.step, 'inOut'), at(t + 0.035, moves.step), at(t + 0.1, i % 2 ? moves.spring : moves.springL, 'out')]),
-  at(b(6, 2.6), moves.corkscrew), at(b(6, 3.05), moves.skyWind), at(b(6, 3.65), moves.skyWind),
+  at(cue.pillarC + 0.12, run), at(cue.pillarC + 0.24, (t) => legs(spinArrows(t))(t)), at(cue.leap - 0.17, (t) => legs(spinArrows(t))(t)), at(cue.leap - 0.05, moves.crouch), at(cue.leap - 0.01, moves.crouch), at(cue.leap + 0.07, moves.spring, 'out'),
+  at(cue.steps[0] - 0.07, moves.spring), at(cue.steps[0], moves.step, 'inOut'), at(cue.steps[0] + 0.03, moves.step), at(cue.steps[0] + 0.1, moves.springL, 'out'),
+  at(cue.steps[1] - 0.07, moves.springL), at(cue.steps[1], moves.step, 'inOut'), at(cue.steps[1] + 0.03, moves.step), at(cue.airCut - 0.05, moves.batWind, 'out'), at(cue.airCut + 0.03, moves.airCut, 'snap'),
+  at(cue.steps[2] - 0.05, moves.airCut), at(cue.steps[2], moves.step, 'inOut'), at(cue.steps[2] + 0.03, moves.step), at(cue.steps[2] + 0.1, moves.spring, 'out'),
+  at(cue.steps[3] - 0.07, moves.spring), at(cue.steps[3], moves.step, 'inOut'), at(cue.steps[3] + 0.03, moves.step), at(cue.steps[3] + 0.1, moves.springL, 'out'),
+  // 从她头顶拧着身子翻过去，举刀
+  at(b(6, 2.3), moves.springL), at(b(6, 2.36), { ...moves.corkscrew, drill: -330 }, 'in'), at(b(6, 2.95), { ...moves.skyWind, drill: 0 }, 'out'), at(b(6, 3.65), moves.skyWind),
   // 从天上劈下来，压着她砸到地上
   at(cue.skyCut - 0.07, moves.skyDrop), at(cue.skyCut, moves.skyHit, 'in'), at(cue.skyCut + 0.1, moves.skyEnd, 'out'), at(cue.skyCut + 0.24, moves.press), at(cue.crash, moves.press), at(cue.crash + 0.06, moves.pressLand, 'snap'), at(cue.vanish, moves.pressLand),
   // 接着一刀横扫，只扫到烟
@@ -63,12 +67,14 @@ export const foxEyes: readonly Span[] = [[cue.iai - 0.1, cue.pillarA - 0.22], [c
 /** 看着谁：默认看她；十字刀气打的是她身后的柱子；到了她头顶正上方就朝南（脚底下那个方向没有准头） */
 export const foxLook = (t: number): V3 => {
   const f = foxAt(t);
+  // 绕到她南边落刀：最后这一下照落点对准她，不然转身慢半拍、刀从她耳边过去
+  if (t > cue.clang - 0.11 && t < cue.clang + 0.1) { const [her, from] = [herAt(cue.clang), foxAt(cue.clang)]; return add(f, her[0] - from[0], her[1] - from[1], 0); }
   return t > south ? [f[0] + 0.6, f[1] - 8, f[2]] : t > cue.pillarB && t < cue.pillarC + 0.1 ? onGround(pillarSpots.c) : herAt(t);
 };
-/** 她看着谁：酒狐翻过头顶那一下她没跟上，还看着刚才那个地方；身后的柱子碎了，回头看；从头顶来的那一刀朝北迎着 */
+/** 她看着谁：酒狐翻过头顶那一下她没跟上，还看着刚才那个地方；跳劈砍到头上她懒得转身；身后的柱子碎了，回头看；从头顶来的那一刀朝北迎着 */
 export const herLook = (t: number): V3 => {
   const her = herAt(t);
-  return t > cue.sweep && t < b(3, 3.4) ? foxAt(cue.sweep) : t > cue.pillarC && t < cue.pillarC + 0.24 ? onGround(pillarSpots.c) : t > b(6, 2.6) ? [her[0], her[1] + 8, 0] : foxAt(t);
+  return t > cue.sweep && t < b(3, 3.4) ? foxAt(cue.sweep) : t > cue.launch && t < cue.realize + 0.24 ? onGround(pillarSpots.b) : t > cue.pillarC - 0.1 && t < cue.ascend + 0.06 ? onGround(pillarSpots.c) : t > b(6, 2.6) ? [her[0], her[1] + 8, 0] : foxAt(t);
 };
 
 const bar = (start: number, pose: PoseName, sec = 0.26, ease?: '线性'): PerformanceBar => ({ start, dest: start + sec, pose, ease });
@@ -79,15 +85,17 @@ export const herBars: readonly PerformanceBar[] = [
   bar(cue.skyCut, '后仰闪', 0.07, '线性'), bar(cue.crash, '后仰闪', 0.1), bar(cue.vanish - 0.16, '瞬移收', 0.12),
 ];
 /** 蛛腿四下各刺向哪：离酒狐脚底往东、往北、往上几格，正是她那一下架刀的地方 */
-export const stabTargets: readonly V3[] = [[-0.75, -0.35, 1.45], [-0.75, 0.35, 1.35], [-0.5, 0, 1.95], [-0.7, 0, 0.75]];
+export const stabTargets: readonly V3[] = [[-0.88, 0.42, 1.6], [-0.6, -0.5, 0.9], [-0.62, 0.05, 1.58], [-0.86, 0.1, 0.5]];
 export const stabPoint = (i: number) => (t: number): V3 => add(foxAt(t), ...stabTargets[i]!);
-/** 仰面朝天，被压在地上 */
-const pinned: HerPose = { ...herPoses.reel, MAllBody: { rot: [-78, 0, 0], pos: [0, 0, 0] } };
+/** 双脚落地沉下来架刀：杖正好横在胸口高 */
+const braced: HerPose = { ...herPoses.block, MAllBody: { rot: herPoses.block.MAllBody.rot, pos: [0, -4.2, 0] } };
+/** 仰面朝天压在地上，两手横着杖顶住刀。整个身子绕腰转，再往下挪到背贴地 */
+const pinned: HerPose = { ...herPoses.block, limbs: herPoses.reel.limbs, MAllBody: { rot: [-80, 0, 0], pos: [0, -14.6, 0] } };
 export const herMoveKeys: readonly HerKey[] = [
   // 蛛腿合拢挡住抽回来的骷髅头
   { t: cue.skullBack - 0.2, pose: 'free' }, { t: cue.skullBack - 0.07, pose: 'legShield', ease: 'out' }, { t: cue.skullBack + 0.1, pose: 'legShield' }, { t: cue.beam - 0.02, pose: 'free' },
   // 横杖架住居合、仰身让过燕返、拧身把平突拨开、杖尾戳回去
-  { t: cue.iai - 0.14, pose: 'free' }, { t: cue.iai - 0.03, pose: 'block', ease: 'out' }, { t: cue.iai + 0.1, pose: 'block' }, { t: cue.swallow - 0.02, pose: 'reel', ease: 'out' }, { t: cue.swallow + 0.07, pose: 'reel' }, { t: cue.poke, pose: 'sweepWind', ease: 'out' }, { t: cue.jab - 0.08, pose: 'sweepWind' }, { t: cue.jab, pose: 'butt', ease: 'snap' }, { t: cue.jab + 0.06, pose: 'butt' },
+  { t: cue.iai - 0.14, pose: 'free' }, { t: cue.iai - 0.03, pose: braced, ease: 'out' }, { t: cue.iai + 0.1, pose: braced }, { t: cue.swallow - 0.02, pose: 'reel', ease: 'out' }, { t: cue.swallow + 0.07, pose: 'reel' }, { t: cue.poke, pose: 'sweepWind', ease: 'out' }, { t: cue.jab - 0.08, pose: 'sweepWind' }, { t: cue.jab, pose: 'butt', ease: 'snap' }, { t: cue.jab + 0.06, pose: 'butt' },
   // 蛛腿一下接一下
   ...cue.stabs.flatMap((t, i): HerKey[] => [{ t: t - 0.07, pose: 'legCoil', ease: 'out' }, { t, pose: stabAt(stabPoint(i)), ease: 'snap' }, { t: t + 0.025, pose: stabAt(stabPoint(i)) }]),
   // 抡杖扫腿，扫空了；背后挨一刀；转身一掌
@@ -101,8 +109,8 @@ export const herMoveKeys: readonly HerKey[] = [
 
 export const foxFaceKeys: readonly FaceKey[] = [
   { t: 0, face: 'focus' }, { t: cue.split - 0.2, face: 'fierce' }, { t: cue.bat, face: 'shout' }, { t: b(1, 3.2), face: 'fierce' }, { t: cue.slide, face: 'focus' }, { t: cue.iai - 0.03, face: 'shout' }, { t: cue.iai + 0.3, face: 'fierce' },
-  { t: cue.stabs[0], face: 'focus' }, { t: cue.over, face: 'smug' }, { t: cue.backCut - 0.06, face: 'shout' }, { t: cue.blast, face: 'hurt', sec: 0.04 }, { t: cue.blast + 0.4, face: 'fierce' }, { t: cue.launch + 0.04, face: 'hurt', sec: 0.05 }, { t: cue.clang - 0.16, face: 'shout' }, { t: cue.clang + 0.05, face: 'puzzled', sec: 0.06 },
-  { t: cue.realize + 0.06, face: 'smug' }, { t: cue.pillarA - 0.12, face: 'fierce' }, { t: cue.pillarB - 0.1, face: 'shout' }, { t: cue.pillarC + 0.1, face: 'focus' }, { t: cue.leap, face: 'fierce' }, { t: b(6, 3), face: 'focus' }, { t: b(6, 3.6), face: 'shout' }, { t: cue.crash + 0.1, face: 'fierce' }, { t: cue.hollow + 0.12, face: 'puzzled' },
+  { t: cue.stabs[0], face: 'strain', sec: 0.06 }, { t: cue.over, face: 'smug' }, { t: cue.backCut - 0.06, face: 'shout' }, { t: cue.blast, face: 'hurt', sec: 0.04 }, { t: cue.blast + 0.4, face: 'fierce' }, { t: cue.launch + 0.02, face: 'shock', sec: 0.05 }, { t: cue.clang - 0.16, face: 'shout' }, { t: cue.clang + 0.05, face: 'puzzled', sec: 0.06 },
+  { t: cue.realize + 0.05, face: { ...foxFaces.smug, look: [0.9, 0.05] }, sec: 0.08 }, { t: cue.pillarA - 0.12, face: 'fierce' }, { t: cue.pillarB - 0.1, face: 'shout' }, { t: cue.pillarC + 0.1, face: 'focus' }, { t: cue.leap, face: 'fierce' }, { t: b(6, 2.9), face: 'cold', sec: 0.2 }, { t: b(6, 3.6), face: 'shout' }, { t: cue.crash + 0.06, face: 'strain', sec: 0.06 }, { t: cue.hollow + 0.12, face: 'puzzled' },
 ];
 export const herFaceKeys: readonly HerFaceKey[] = [
   { t: 0, face: 'calm' }, { t: cue.skullBack - 0.1, face: 'shock' }, { t: cue.beam, face: 'calm' }, { t: cue.backCut, face: 'shock', sec: 0.05 }, { t: cue.blast - 0.1, face: 'calm' }, { t: cue.stomp, face: 'smirk' }, { t: cue.clang + 0.1, face: 'side' }, { t: cue.pillarA, face: 'calm' }, { t: cue.pillarC, face: 'shock' }, { t: b(5, 3.4), face: 'calm' }, { t: cue.skyCut - 0.12, face: 'shock' }, { t: cue.vanish - 0.1, face: 'smirk' },
