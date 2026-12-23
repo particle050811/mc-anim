@@ -7,7 +7,7 @@ import { faceTrack } from '../../角色/酒狐表情.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { foxPose } from '../../角色/酒狐姿势.ts';
 import { CellSheet, type Cell } from './格子.tsx';
-import { breeze } from './示范.ts';
+import { breeze, type Demo } from './示范.ts';
 import { views } from './视图.ts';
 
 const ground = <CheckGround size={40} color="#6d7078" />;
@@ -24,6 +24,14 @@ const NetherLights: React.FC = () => (
 
 /** 地上每格一道线：看脚打不打滑 */
 const Ticks: React.FC<{ x: number; y: number }> = ({ x, y }) => <>{[-2, -1, 0, 1, 2].map((i) => { const at = Math.round(x) + i; return Math.abs(at - x) > 1.5 ? null : <mesh key={at} position={[at, y, 0.003]}><planeGeometry args={[0.03, 6]} /><meshBasicMaterial color={at % 5 === 0 ? '#e8c060' : '#9fa3ad'} /></mesh>; })}</>;
+
+/** 名字，从她正前方往右手边转多少度，眼睛离地多高（低机位贴着地），多远，视角 */
+const angles = [['侧面', 90, 1.3, 9, 13], ['斜后方', 142, 1.8, 9, 13], ['正面低机位', 16, 0.12, 4, 24], ['背后低机位', 166, 0.12, 4, 24]] as const;
+/** 示范里的一刻，从某个角度看 */
+const shotOf = (demo: Demo, t: number, side: number, eyeUp: number, far: number, fov: number): Omit<Cell, 'title'> => {
+  const m = demo.at(t), a = rad(m.yaw + 90 - side), [x, y, z] = m.loc, low = eyeUp < 0.5;
+  return { shot: { eye: [x + Math.cos(a) * far, y + Math.sin(a) * far, low ? eyeUp : z + eyeUp], target: [x, y, z + 0.95], fov }, node: <><CheckGround size={[3, 6]} center={[x, y]} color="#6d7078" /><Ticks x={x} y={y} /><FightingFox loc={m.loc} yaw={m.yaw} pose={m.pose} hold={demo.hold} glow={0.4} face={faceTrack(demo.faces)(t)} flow={foxFlow(demo.at, t, demo.wind ?? breeze)} /></> };
+};
 
 const picture: React.FC = () => {
   const v = useCheckView(views);
@@ -42,6 +50,7 @@ const picture: React.FC = () => {
       })} />
     );
   }
+  if (v.kind === 'angles') return <CellSheet title={v.title} cols={4} cells={v.rows.flatMap(([title, demo, t]) => angles.map(([n, side, up, far, fov]): Cell => ({ title: `${title} ${t} · ${n}`, ...shotOf(demo, t, side, up, far, fov) })))} />;
   return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map(([title, pose, hold]): Cell => ({ title, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={pose} hold={hold} glow={0.4} /></> }))} />;
 };
 
