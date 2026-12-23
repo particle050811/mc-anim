@@ -25,6 +25,6 @@ export type Ribbon = {
   burn?: number;
   /** 外面那圈柔光几成，默认 1；紧贴着人的调小，免得把人照糊 */
   glow?: number;
-  /** 别糊住这个人：带子挡在他（中心 at、半径 radius）和镜头之间的那一截淡到 keep 成，默认 0.25 */
-  veil?: { at: V3; radius: number; keep?: number };
+  /** 别糊住这个人：带子挡在他（中心 at、半径 radius）和镜头之间的那一截淡到 keep 成，默认 0.25；绕到他后面的一截暗到 back 成，默认不暗 */
+  veil?: { at: V3; radius: number; keep?: number; back?: number };
 };

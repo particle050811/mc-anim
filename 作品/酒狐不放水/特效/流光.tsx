@@ -51,7 +51,7 @@ void main() {
   float grow = px < 1.6 ? 1.6 / max(px, 0.04) : 1.0;
   vRib = aRib;
   vLook = aLook;
-  vLook.y *= smoothstep(uNear.x, uNear.y, depth - 0.5 * aLook.z) / mix(1.0, grow, 0.8);
+  vLook.y *= smoothstep(uNear.x, uNear.y, depth - 0.9 * aLook.z) / mix(1.0, grow, 0.8);
   vFlow = aFlow;
   vCore = aCore;
   vBody = aBody;
@@ -89,40 +89,41 @@ void main() {
   // 离尾巴几成（烧掉的从 0 算起），每一缕烧到的地方不一样
   float e = clamp((vRib.y - burn * 1.15 + burn * n * 0.25) / max(1.0 - burn, 0.05), 0.0, 1.0);
   float cap = d < wide ? 1.0 - d / wide : 0.0, rr = sqrt(r * r + cap * cap);
-  float heat = 0.0, glow = 0.0, cover = 1.0, top = 9.0;
+  float heat = 0.0, glow = 0.0, ink = 0.0, cool = 0.0;
   if (look == 0 || look == 4) {
     // 刀光：h 是离锋利那条边多远（0 刃、1 里边），里边和尾巴散成一缕缕，边外头还跟着几缕细的。直的那种（和斩线）两边一样
     float lean = vFlow.z, h = (1.0 - (lean < 0.0 ? -v : v)) * 0.5, k = pow(e, 0.6);
-    float base = 1.05 * bell(h - 0.16, 0.3) + 0.42 * (1.0 - smoothstep(0.25, 1.0, h)) - 0.55 * smoothstep(0.55, 1.15, h) - (1.0 - k) * 0.75;
+    float base = 0.98 * bell(h - 0.13, 0.2) + 0.5 * (1.0 - smoothstep(0.25, 1.0, h)) - 0.55 * smoothstep(0.55, 1.15, h) - (1.0 - k) * 0.75;
     float blade = (base + n * (0.75 + 0.35 * h)) * smoothstep(-0.02, 0.06, h);
     blade = max(blade, (n - 0.42) * 1.3 * smoothstep(1.35, 1.15, r) * smoothstep(0.9, 1.04, r) * k);
     float ends = smoothstep(0.0, 0.2, e) * smoothstep(1.0, 0.88, vRib.y);
-    float line = 1.45 * bell(r, 0.32) + 0.4 * bell(r, 0.8) - 0.3 * smoothstep(0.7, 1.3, r) - (1.0 - ends) * 0.6 + n * 0.5 * smoothstep(0.1, 0.5, r);
+    float line = 1.35 * bell(r, 0.22) + 0.5 * bell(r, 0.75) - 0.3 * smoothstep(0.7, 1.3, r) - (1.0 - ends) * 0.6 + n * 0.5 * smoothstep(0.1, 0.5, r);
     heat = mix(line, blade, look == 4 ? 0.0 : abs(lean));
     glow = bell(r, 0.95) * k * 0.16;
   } else if (look == 1) {
-    // 旋风的笔触：平涂的一笔，两头和两边露出笔毛
+    // 旋风的笔触：一笔里有亮芯、有暗边，两头和两边露出笔毛；暗边是实的，压得住后面那一笔，才分得出前后
     float ends = smoothstep(0.0, 0.4, e) * smoothstep(1.0, 0.66, vRib.y);
     float m = (brush * 0.62 + strand * 0.38 - 0.42) * 2.1;
-    heat = 0.62 - 0.75 * smoothstep(0.25, 1.15, r) - (1.0 - ends) * 0.7 + m * 0.8;
-    top = 0.86;
-    cover = 0.9;
+    heat = 0.5 - 0.7 * smoothstep(0.2, 1.15, r) + 0.34 * bell(r - 0.12, 0.2) - (1.0 - ends) * 0.7 + m * 0.85;
+    ink = 0.92 * smoothstep(-0.02, 0.1, heat);
     glow = bell(r, 0.9) * ends * 0.08;
   } else if (look == 2) {
     // 拖尾：头是一团白热，往后散成一缕缕平行的
     float k = pow(e, 0.7);
     // 头上那一圈丝收短，不然头是一排毛边
-    heat = 1.2 * bell(rr, 0.46) + 0.42 * bell(rr, 0.95) - 0.55 * smoothstep(0.75, 1.3, rr) - (1.0 - k) * 0.72 + n * (0.55 + 0.45 * smoothstep(0.0, 0.6, rr)) * (1.0 - 0.75 * cap);
+    heat = 1.05 * bell(rr, 0.32) + 0.52 * bell(rr, 0.9) - 0.55 * smoothstep(0.75, 1.3, rr) - (1.0 - k) * 0.72 + n * (0.55 + 0.45 * smoothstep(0.0, 0.6, rr)) * (1.0 - 0.75 * cap);
     heat *= smoothstep(1.25, 0.8, rr);
     glow = bell(rr, 0.9) * k * 0.22;
   } else if (look == 3) {
-    // 火：打着卷的噪声从尾巴、从两边往里蚀，剩下的按热度上色
-    vec2 f = vec2(d / tile - vFlow.x, v * wide / tile * 1.3 + vRib.w);
-    float warp = texture2D(map, f * vec2(1.0, 0.7) + 0.13).b - 0.5;
-    float lick = texture2D(map, vec2(f.x + warp * 0.06, f.y + warp * 0.22)).b * 0.6 + texture2D(map, vec2(f.x * 2.0 + 0.4, f.y * 2.1 + warp * 0.3)).b * 0.4;
-    heat = pow(e, 0.7) * 1.1 - pow(rr, 1.6) * 0.8 + 0.2 + (lick - 0.5) * 2.6 + n * 0.3 - 0.25;
+    // 火：打着卷、顺着流拉长的噪声从尾巴和两边往里蚀，剩下的一条条火舌按热度上色
+    vec2 f = vec2(d / tile - vFlow.x, v * wide * 0.4 + vRib.w);
+    float warp = texture2D(map, vec2(f.x, f.y * 0.6) + 0.13).b - 0.5;
+    float lick = texture2D(map, vec2(f.x + warp * 0.05, f.y + warp * 0.16)).b * 0.55 + texture2D(map, vec2(f.x * 2.0 + 0.4, f.y * 2.2 + warp * 0.25)).b * 0.45;
+    heat = pow(e, 0.8) * 0.85 - pow(rr, 1.5) * 0.85 + 0.12 + (lick - 0.5) * 2.1 + n * 0.8;
     heat *= smoothstep(1.35, 1.0, rr);
-    glow = bell(rr, 0.8) * e * 0.2;
+    ink = 0.6 * smoothstep(0.0, 0.2, heat);
+    cool = 0.42 * (1.0 - e) + 0.3 * smoothstep(0.45, 1.1, rr) - 0.1;
+    glow = bell(rr, 0.8) * e * 0.12;
   } else {
     // 黑电：中间一道实的黑，贴着它最亮，往外很快淡掉
     float line = 1.0 - smoothstep(0.26, 0.38, r);
@@ -134,13 +135,15 @@ void main() {
   }
   // 短到只剩一团的带子（人站着不动时的拖尾）不画
   float alpha = vLook.y * smoothstep(0.3, 1.6, vLook.w / max(wide, 1e-3));
-  float hot = min(heat, top), light = smoothstep(0.0, 0.42, hot);
+  float light = smoothstep(0.0, 0.42, heat);
   if (uBloom > 0.0) {
-    gl_FragColor = vec4(mix(vEdge, vBody, 0.7) * smoothstep(0.2, 1.1, hot) * alpha * uBloom * vFlow.w, 0.0);
+    // 宽带子本来就亮一大片，柔光再按原样加就糊成白板
+    gl_FragColor = vec4(mix(vEdge, vBody, 0.7) * smoothstep(0.2, 1.1, heat) * alpha * uBloom * vFlow.w / (1.0 + 1.6 * wide), 0.0);
     return;
   }
-  vec3 color = mix(mix(vEdge, vBody, smoothstep(0.08, 0.5, hot)), vCore, smoothstep(0.62, 1.12, hot));
-  gl_FragColor = vec4((color * light + vEdge * glow * vFlow.w * (1.0 - light)) * alpha, light * smoothstep(0.0, 0.6, hot) * cover * alpha);
+  vec3 color = mix(mix(vEdge, vBody, smoothstep(0.08, 0.5, heat - cool)), vCore, smoothstep(0.66, 1.2, heat - cool));
+  if (look == 1) light = max(light, ink * 0.75);
+  gl_FragColor = vec4((color * light + vEdge * glow * vFlow.w * (1.0 - light)) * alpha, max(light * smoothstep(0.0, 0.6, heat), ink) * alpha);
 }`;
 
 const material = (bloom: number) =>
