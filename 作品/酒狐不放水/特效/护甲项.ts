@@ -53,7 +53,9 @@ const calm = 0.7, last = 0.4, faint = 0.25;
 const linkDelay = 0.2, riseSec = 0.2;
 /** 全碎以后从帽顶往脚灭完：原版最多再撑 10 刻 */
 const dieSec = 0.5;
-const peelSec = 0.45, hitSec = 0.45, maxHits = 6;
+const peelSec = 0.45, hitSec = 0.45;
+/** 同时最多几下在亮：着色器里按这个数留位子 */
+export const maxHits = 6;
 const decay = (age: number, tau: number) => (age < 0 ? 0 : Math.exp(-age / tau));
 
 type Round = { from: number; to: number; breaks: number[] };

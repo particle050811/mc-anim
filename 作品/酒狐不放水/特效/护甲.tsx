@@ -16,7 +16,7 @@ import { png } from '@engine/model/贴图.ts';
 import { girlBendChains } from '@库/角色/亚波伦/连续关节.ts';
 import { animSkeletonTable, GirlYaBoLunCreature, stand, type GirlYaBoLunProps } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import auraTexture from 'asset:贴图/法术/黑曜石巨柱/apostle_aura';
-import type { ArmorLook } from './护甲项.ts';
+import { maxHits, type ArmorLook } from './护甲项.ts';
 import { armorModel, hatBone, hatShell, shellPoints, weaveSize, type ShellPoint } from './护甲壳.ts';
 
 /** 一模型像素是多少格，也就是一贴图像素贴在她身上有多大 */
@@ -25,7 +25,7 @@ const unit = GirlYaBoLunCreature.definition.scale!;
 const height = 44.6 * unit;
 /** 盖在烟尘团（20）上面，烟里也透得出纹；流光（24 起）、光片（30）照样盖住它 */
 const order = 22;
-const hitSlots = 6, shardCount = 420;
+const shardCount = 420;
 
 type Shell = { model: BedrockModel; hat: THREE.BufferGeometry; points: ShellPoint[] };
 let made: Shell | undefined;
@@ -44,8 +44,8 @@ uniform float uHaze; // 线边上那一点晕，只有近景有
 uniform float uFoot;
 uniform vec4 uFront; // 亮到脚底以上几格、底下多亮、上头多亮、线上再加多少
 uniform float uBoots;
-uniform vec4 uHits[${hitSlots}]; // 落点、多重（0 = 这一格空着）
-uniform float uAges[${hitSlots}];
+uniform vec4 uHits[${maxHits}]; // 落点、多重（0 = 这一格空着）
+uniform float uAges[${maxHits}];
 uniform vec4 uCut; // 断面的朝向、离原点几格
 uniform vec2 uPeel; // 断口亮起来以后几秒（负数 = 没断）、剥落了几成
 const vec2 weave = vec2(${weaveSize[0]}.0, ${weaveSize[1]}.0);
@@ -69,7 +69,7 @@ float high = vAt.y - uFoot, lit = 1.0 - smoothstep(-0.03, 0.03, high - uFront.x)
 float m = mix(uFront.z, uFront.y, lit) + uFront.w * bump((high - uFront.x) / 0.1) + uBoots * lit * (1.0 - smoothstep(0.1, 0.55, high));
 vec3 fill = vec3(0.0);
 // 挨刀：落点爆亮，一圈亮环贴着身子往外跑
-for (int i = 0; i < ${hitSlots}; i++) {
+for (int i = 0; i < ${maxHits}; i++) {
   float power = uHits[i].w, age = uAges[i], d = distance(vAt, uHits[i].xyz);
   float core = power * exp(-age / 0.1) * bump(d / 0.3), ring = 0.7 * power * exp(-age / 0.09) * bump((d - 0.12 - 7.0 * age) / 0.1);
   m += core + ring;
@@ -106,7 +106,7 @@ const makeWeave = () => {
   map.needsUpdate = true;
   const uniforms = {
     uScroll: { value: new THREE.Vector2() }, uLevel: { value: new THREE.Vector3(1, 2, 0) }, uHaze: { value: 0 }, uFoot: { value: 0 }, uFront: { value: new THREE.Vector4() }, uBoots: { value: 0 },
-    uHits: { value: Array.from({ length: hitSlots }, () => new THREE.Vector4()) }, uAges: { value: new Array<number>(hitSlots).fill(0) }, uCut: { value: new THREE.Vector4() }, uPeel: { value: new THREE.Vector2(-1, 1) },
+    uHits: { value: Array.from({ length: maxHits }, () => new THREE.Vector4()) }, uAges: { value: new Array<number>(maxHits).fill(0) }, uCut: { value: new THREE.Vector4() }, uPeel: { value: new THREE.Vector2(-1, 1) },
   };
   // 两遍用同一个着色程序，算出来的深度才一丝不差
   const weaving = (more: THREE.MeshBasicMaterialParameters) => {
