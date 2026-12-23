@@ -9,6 +9,7 @@ import { actSounds, arts, blows, casts, foxAt, foxCuts, herMoves, pillars, rocks
 import { ambience, footsteps, pillarSounds } from './自动声.ts';
 import { forgeSounds } from './锻刀/声音.ts';
 import { b } from './戏/交接.ts';
+import { openAt, slashAt } from './戏/世界斩.ts';
 import type { SceneSound } from './戏/类型.ts';
 import { settleCrowd } from './叠响.ts';
 
@@ -27,10 +28,10 @@ const spells = casts
 /** 酒狐在地面上打的那几段：脚步、起跳、落地、起冲从走位里认 */
 const onField = [[b(1), b(17)], [b(20), b(21, 2)], [b(30, 1), b(32)]] as const;
 
-/** 全片只有世界斩那一拍让音效盖过歌 */
+/** 全片只有世界斩让音效盖过歌：从出刀到世界裂开的那一下 */
 export const sounds: readonly SceneSound[] = settleCrowd([
   { asset: '配乐/战斗/雨爱DJ', 在: { sec: 0 }, loudness: -16, name: '雨爱' },
   ...ambience, ...footsteps(foxAt, onField, foxCuts), ...bodySounds(foxAt, onField, foxCuts), ...pillarSounds(pillars),
   ...blowSounds(blows), ...swingSounds(trails), ...artSounds(arts), ...rockSounds(rocks), ...whirlSounds(whirls), ...herMoveSounds(herMoves),
   ...actSounds, ...synthesisSounds, ...forgeSounds, ...spells,
-], [[b(33) - 0.05, b(33, 1)]]);
+], [[slashAt - 0.05, openAt + 0.25]]);

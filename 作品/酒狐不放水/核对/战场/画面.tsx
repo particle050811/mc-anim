@@ -23,7 +23,6 @@ import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { foxBladeScale } from '../../物品/双刀/握刀.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
 import { PetalField } from '../../特效/花瓣.tsx';
-import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
 import { petalSec, views } from './视图.ts';
 
 const Exposure: React.FC = () => {
@@ -36,7 +35,7 @@ const doorHide = [[41.9, -75.1, 9.05, 45.1, -73.9, 12.2]];
 /** 每个视图各有一阵固定的风；函数要稳定，花瓣按它累加漂了多远 */
 const winds = views.map((v) => (v.wind ? () => [...v.wind!] as V3 : undefined));
 const picture: React.FC = () => {
-  const v = useCheckView(views), sec = useCurrentSec(), mood = moodAt((v.when ?? 3) + (sec % 1)), petal = petalSec + (sec % 1), cut = (v.slash ?? -1) >= cutAtSec;
+  const v = useCheckView(views), sec = useCurrentSec(), mood = moodAt((v.when ?? 3) + (sec % 1)), petal = petalSec + (sec % 1);
   const actors = [...(v.fox ? [{ at: [...v.fox.at] as V3 }] : []), ...(v.her ? [{ at: [...v.her.at] as V3, black: true }] : [])];
   return (
     <AbsoluteFill>
@@ -46,15 +45,14 @@ const picture: React.FC = () => {
         <Exposure />
         <ScreenAo />
         <ZUp>
-          <ChurchField cut={cut} />
+          <ChurchField />
           <PinkChurch hide={doorHide} />
           <ChurchLamps />
-          <PetalField sec={petal} gusts={v.gusts ?? []} marks={v.marks} wind={winds[views.indexOf(v)]} pile={v.pile} cut={cut} />
+          <PetalField sec={petal} gusts={v.gusts ?? []} marks={v.marks} wind={winds[views.indexOf(v)]} pile={v.pile} />
           <GroundMarks items={v.marks ?? []} sec={petal} />
           {v.fox && <FightingFox loc={[...v.fox.at] as V3} yaw={v.fox.yaw} pose={foxPoses.guard} />}
           {v.her && <GirlYaBoLun pose={{ loc: [...v.her.at], yaw: v.her.yaw }} sec={sec} holdWand />}
           {actors.length > 0 && <ActorLights {...mood} rig={{ pos: [...v.eye] as V3, tgt: [...v.target] as V3, lens: fovToLens(v.fov, 16 / 9) }} actors={actors} />}
-          {v.slash !== undefined && <WorldSlash sec={v.slash} cover={v.cover} />}
           <group position={[pillar.x, -pillar.z, pillar.y]}>
             <Monolith sec={sec} split={v.split} />
             <pointLight position={[-1.4, -1.2, 2.2]} color="#a45cff" intensity={40} distance={16} decay={1.6} />

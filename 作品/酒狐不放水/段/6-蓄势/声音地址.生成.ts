@@ -32,23 +32,24 @@ import sound26 from "asset:音效/entity.warden.heartbeat.3";
 import sound27 from "asset:音效/entity.warden.sonic_charge.1";
 import sound28 from "asset:音效/entity.wither.shoot";
 import sound29 from "asset:音效/epicfight.sfx.slam_light";
-import sound30 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound31 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
-import sound32 from "asset:音效/诡厄巫法/goety.fire_breath_start";
-import sound33 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
-import sound34 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
-import sound35 from "asset:音效/诡厄巫法/goety.rumble.1";
-import sound36 from "asset:音效/诡厄巫法/goety.rumble.2";
-import sound37 from "asset:音效/诡厄巫法/goety.rumble.3";
-import sound38 from "asset:音效/诡厄巫法/goety.shock_cast.2";
-import sound39 from "asset:音效/诡厄巫法/goety.soul_bolt_cast";
-import sound40 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
-import sound41 from "asset:音效/诡厄巫法/goety.thunderbolt.3";
-import sound42 from "asset:音效/诡厄巫法/goety.trident_storm_pre.1";
-import sound43 from "asset:音效/诡厄巫法/goety.void_prepare_spell.3";
-import sound44 from "asset:音效/诡厄巫法/goety.water_jet";
-import sound45 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound46 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound30 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound31 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound32 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
+import sound33 from "asset:音效/诡厄巫法/goety.fire_breath_start";
+import sound34 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
+import sound35 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
+import sound36 from "asset:音效/诡厄巫法/goety.rumble.1";
+import sound37 from "asset:音效/诡厄巫法/goety.rumble.2";
+import sound38 from "asset:音效/诡厄巫法/goety.rumble.3";
+import sound39 from "asset:音效/诡厄巫法/goety.shock_cast.2";
+import sound40 from "asset:音效/诡厄巫法/goety.soul_bolt_cast";
+import sound41 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
+import sound42 from "asset:音效/诡厄巫法/goety.thunderbolt.3";
+import sound43 from "asset:音效/诡厄巫法/goety.trident_storm_pre.1";
+import sound44 from "asset:音效/诡厄巫法/goety.void_prepare_spell.3";
+import sound45 from "asset:音效/诡厄巫法/goety.water_jet";
+import sound46 from "asset:音效/诡厄巫法/goety.wind_blast.1";
+import sound47 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -82,23 +83,24 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.sonic_charge.1": sound27,
     "音效/entity.wither.shoot": sound28,
     "音效/epicfight.sfx.slam_light": sound29,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound30,
-    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound31,
-    "音效/诡厄巫法/goety.fire_breath_start": sound32,
-    "音效/诡厄巫法/goety.ice_spike_cast": sound33,
-    "音效/诡厄巫法/goety.prepare_spell.2": sound34,
-    "音效/诡厄巫法/goety.rumble.1": sound35,
-    "音效/诡厄巫法/goety.rumble.2": sound36,
-    "音效/诡厄巫法/goety.rumble.3": sound37,
-    "音效/诡厄巫法/goety.shock_cast.2": sound38,
-    "音效/诡厄巫法/goety.soul_bolt_cast": sound39,
-    "音效/诡厄巫法/goety.thunderbolt.1": sound40,
-    "音效/诡厄巫法/goety.thunderbolt.3": sound41,
-    "音效/诡厄巫法/goety.trident_storm_pre.1": sound42,
-    "音效/诡厄巫法/goety.void_prepare_spell.3": sound43,
-    "音效/诡厄巫法/goety.water_jet": sound44,
-    "音效/诡厄巫法/goety.wind_blast.1": sound45,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound46,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound30,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound31,
+    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound32,
+    "音效/诡厄巫法/goety.fire_breath_start": sound33,
+    "音效/诡厄巫法/goety.ice_spike_cast": sound34,
+    "音效/诡厄巫法/goety.prepare_spell.2": sound35,
+    "音效/诡厄巫法/goety.rumble.1": sound36,
+    "音效/诡厄巫法/goety.rumble.2": sound37,
+    "音效/诡厄巫法/goety.rumble.3": sound38,
+    "音效/诡厄巫法/goety.shock_cast.2": sound39,
+    "音效/诡厄巫法/goety.soul_bolt_cast": sound40,
+    "音效/诡厄巫法/goety.thunderbolt.1": sound41,
+    "音效/诡厄巫法/goety.thunderbolt.3": sound42,
+    "音效/诡厄巫法/goety.trident_storm_pre.1": sound43,
+    "音效/诡厄巫法/goety.void_prepare_spell.3": sound44,
+    "音效/诡厄巫法/goety.water_jet": sound45,
+    "音效/诡厄巫法/goety.wind_blast.1": sound46,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound47,
   },
   表: soundTable,
 };
