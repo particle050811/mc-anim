@@ -10,7 +10,7 @@ const source: ArmorSource = {
   pillars: [pillar(1, 3), pillar(1.2, 4), pillar(1.4, 5), pillar(9, 11), pillar(9.1, 12), pillar(9.2, 13)],
   gone: [[6, 7], [7, 8], [20.5, 30]],
   blows: [{ t: 2, who: 'her', kind: 'clash', strength: 1 }, { t: 5.8, who: 'her', kind: 'hurt', strength: 2 }, { t: 15, who: 'her', kind: 'smoke', strength: 1, at: [1, 0, 1] }, { t: 15, who: 'fox', kind: 'hurt', strength: 1 }],
-  shotStarts: [0, 10, 13.2, 18], her: () => at, contactAt: () => [0, 0, 1.15], boots: () => 0, flare: () => 0, clock: (t) => t, steadyAt: 16, slash: { sec: 20, at, normal: [0, 1, 0] },
+  shotStarts: [0, 10, 13.2, 18], her: () => at, contactAt: () => [0, 0, 1.15], boots: () => 0, hush: () => 0, clock: (t) => t, steadyAt: 16, slash: { sec: 20, at, normal: [0, 1, 0] },
 };
 const armorAt = planArmor(source), gainAt = (t: number) => armorAt(t)?.gain ?? 0;
 
@@ -38,6 +38,9 @@ describe('护甲几时亮', () => {
     expect(armorAt(2.05)!.hits).toMatchObject([{ at: [0, 0, 1.15] }]);
     expect(armorAt(15.05)!.hits).toMatchObject([{ at: [1, 0, 1] }]);
     expect(armorAt(5.85)).toBeNull();
+  });
+  it('脸上有戏的时候整身收一半', () => {
+    expect(planArmor({ ...source, hush: (t) => (t > 18 ? 0.5 : 0) })(19)!.gain).toBeCloseTo(0.35);
   });
   it('白线穿过去就断开、剥落，她被吞掉之前剥完', () => {
     expect(armorAt(19.9)!.cut).toBeUndefined();

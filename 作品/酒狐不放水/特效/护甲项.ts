@@ -38,8 +38,8 @@ export type ArmorSource = {
   contactAt: (t: number) => V3;
   /** 靴子那一圈再加多少：她低头看脚下、镜头找到脚底那条线的时候 */
   boots: (t: number) => number;
-  /** 整身再加多少：她被发现、呲牙的时候 */
-  flare: (t: number) => number;
+  /** 整身收掉几成：她呲牙的时候，脸要比护甲先看到 */
+  hush: (t: number) => number;
   /** 纹路滚动的钟，和一个镜头贴着她看的时刻：左右来回的那一下在这时候正好停在头上，近景里只见它往上爬 */
   clock: (t: number) => number;
   steadyAt: number;
@@ -88,7 +88,7 @@ const shiverAt = (age: number) => {
 };
 
 export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null) => {
-  const { pillars, gone, blows, shotStarts, her, contactAt, boots, flare, clock, steadyAt, slash } = source, rounds = roundsOf(pillars), hidden = hiddenFrom(pillars, gone);
+  const { pillars, gone, blows, shotStarts, her, contactAt, boots, hush, clock, steadyAt, slash } = source, rounds = roundsOf(pillars), hidden = hiddenFrom(pillars, gone);
   const within = ([from, to]: Span, t: number) => t >= from && t < to;
   // 抖那两下要等镜头切到能看见她的地方；切点太远就当场抖
   const shivers = rounds.filter((r) => r.to > hidden && r.to < Infinity).map((r) => { const next = shotStarts.find((s) => s > r.to); return next !== undefined && next < r.to + 0.8 ? next + 0.04 : r.to + 0.1; });
@@ -120,7 +120,7 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
     const busy = clamp01((landed.reduce((n, x) => n + smoothstep01((1 - Math.abs(x.t - t)) / 0.6), 0) - 1) / 3);
     const s = clock(t), jolt = recent.reduce((v, x) => v + x.jolt * decay(t - x.t, 0.12), 0);
     return {
-      ...now, gain: now.gain * (1 - 0.28 * busy) + jolt + flare(t), boots: boots(t),
+      ...now, gain: (now.gain * (1 - 0.28 * busy) + jolt) * (1 - hush(t)), boots: boots(t),
       // 落点跟着她走：砍完她还会动
       hits: recent.slice(-maxHits).map((x) => { const then = her(x.t); return { at: [x.at[0] + here[0] - then[0], x.at[1] + here[1] - then[1], x.at[2] + here[2] - then[2]], age: t - x.t, power: x.power }; }),
       // 照原版的公式：一刻加 0.02、0.01，合每秒 0.4、0.2。往上爬，左右来回三个贴图宽

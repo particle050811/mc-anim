@@ -24,7 +24,8 @@ export const armorAt = planArmor({
   pillars, blows, gone: apollyonGone, shotStarts: shots.map((s) => s.from), her: apollyonAt,
   contactAt: (t) => chest(mix(apollyonAt(t), foxAt(t), 0.18), 1.15),
   boots: (t) => Math.max(0.3 * lookingDown(t), 0.35 * footLink(t)),
-  flare: (t) => 0.3 * grinning(t),
+  // 呲牙是这一镜的笑点，脸要最亮、最先看到：护甲收一半，退到后面（主 Agent 12-23 看样定）
+  hush: (t) => 0.5 * grinning(t),
   clock: spellSec, steadyAt: foundAt,
   // 刀从酒狐那边竖着劈过来，断面就过她身子正中
   slash: { sec: slashed, at: chest(apollyonAt(slashed)), normal: axes(foxAt(slashed), apollyonAt(slashed))[1] as V3 },
