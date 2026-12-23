@@ -108,6 +108,7 @@ export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
 export const marks = [...all((a) => a.marks), ...pillarMarks(pillars)];
+export const cageBurns = all((a) => a.burns);
 /** 每一刻现算的特效：各段自己决定几时有，所以全问一遍（一段的余波可以拖进下一段） */
 export const ribbonsAt = (t: number) => acts.flatMap((a) => a.ribbons?.(t) ?? []);
 export const glowsAt = (t: number) => acts.flatMap((a) => a.glows?.(t) ?? []);

@@ -1,10 +1,16 @@
 // 酒狐的表情和飘动的硬要求：单独算哪一帧都一样；动起来连续、不一帧甩过去；瞬移不甩飞；有风就往下风头飘；眨眼不打断绷着的表情。
+// 手里的刀：指哪跟着身子转，侧翻、自转的时候和身子保持原样。
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { rad } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
+import { boneEuler } from '@engine/model/基岩骨骼.ts';
+import { JIUHU } from '@库/角色/九胡.tsx';
 import { demos } from '../核对/酒狐动作/示范.ts';
+import { foxBladeAt, foxModelData, foxStance } from './酒狐.tsx';
 import { faceTrack, foxFaces } from './酒狐表情.ts';
 import { foxFlow, type FoxMoment } from './酒狐飘动.ts';
-import { foxPoses } from './酒狐姿势.ts';
+import { foxPoses, foxRun, type FoxPose } from './酒狐姿势.ts';
 
 const spread = (a: ReturnType<typeof foxFlow>, b: ReturnType<typeof foxFlow>, bones = Object.keys(a)) => Math.max(...bones.flatMap((n) => a[n]!.rot!.map((v, i) => Math.abs((((v - b[n]!.rot![i]! + 540) % 360) + 360) % 360 - 180))));
 const hairAndTail = ['LongHair', 'LongHair2', 'Tail', 'Tail2', 'Tail3', 'Bangs'];
@@ -51,4 +57,31 @@ describe('酒狐表情', () => {
   });
   it('瞪着的时候不眨', () => expect(new Set(lids(20.5, 39)).size).toBe(1));
   it('换表情照给的时刻换到位', () => expect(faceAt(20.13).frown).toBeCloseTo(foxFaces.fierce.frown, 5));
+});
+
+describe('手里的刀', () => {
+  const [loc, yaw]: [V3, number] = [[3, -2, 0.5], 35];
+  const poses: Record<string, FoxPose> = { ...foxPoses, run: foxRun(0.3, 24) };
+  const upright = (p: FoxPose) => new THREE.Matrix4().makeRotationZ(rad(yaw)).multiply(new THREE.Matrix4().makeRotationX(rad(p.pitch)));
+  const blade = (p: FoxPose, hand: 'R' | 'L') => { const { root, tip } = foxBladeAt(loc, yaw, p, hand); return [root, tip].map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3]; };
+  it('不侧翻、不自转：刀尖就指着姿势里写的方向', () => {
+    for (const [name, p] of Object.entries(poses)) for (const hand of ['R', 'L'] as const) {
+      const [root, tip] = blade(p, hand), [x, y, z] = hand === 'R' ? p.aimR : p.aimL;
+      // 刀根那个锚点不在刀的轴线上，差着一点角度
+      expect(tip.sub(root).normalize().dot(new THREE.Vector3(x, y, z).normalize().applyMatrix4(upright(p))), `${name} ${hand}`).toBeGreaterThan(0.99);
+    }
+  });
+  it('侧翻、自转：刀跟着整个身子一起转，先绕身体长轴、再侧翻', () => {
+    const [, up] = foxModelData.bones.find((b) => b.name === 'AllBody')!.pivot;
+    for (const [name, p] of Object.entries(poses)) for (const [roll, drill] of [[70, 0], [0, 130], [-50, 200]] as const) {
+      const stance = foxStance(loc, yaw, p), pivot = new THREE.Vector3(0, 0, up * JIUHU.scale);
+      // 模型 Y 朝上、正面 −Z；场景 Z 朝上、正面 +Y
+      const modelToScene = new THREE.Matrix4().makeRotationX(Math.PI / 2), turn = modelToScene.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(boneEuler([0, drill, roll]))).multiply(modelToScene.clone().invert());
+      const place = new THREE.Matrix4().makeTranslation(...(stance.loc as V3)).multiply(upright(p)), back = place.clone().invert();
+      for (const hand of ['R', 'L'] as const) {
+        const still = blade(p, hand), turned = blade({ ...p, roll, drill }, hand);
+        still.forEach((v, i) => expect(v.applyMatrix4(back).sub(pivot).applyMatrix4(turn).add(pivot).applyMatrix4(place).distanceTo(turned[i]!), `${name} ${hand} 侧翻 ${roll} 自转 ${drill}`).toBeLessThan(1e-6));
+      }
+    }
+  });
 });
