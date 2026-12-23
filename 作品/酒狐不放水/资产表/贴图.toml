@@ -26,6 +26,14 @@ id = "贴图/物品/无尽拔刀剑"
 "note" = "anim extract --register 自动登记（无尽拔刀剑.模型.png）"
 
 [["asset"]]
+id = "贴图/法术/黑曜石巨柱/apostle_aura"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/apostle_aura.png）"
+
+[["asset"]]
 id = "贴图/法术/黑曜石巨柱/obsidian_monolith"
 "category" = "贴图"
 "source" = "提取:黑曜石巨柱@154ae1f767f8"
