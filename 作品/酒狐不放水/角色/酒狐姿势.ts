@@ -15,6 +15,10 @@ export type Aim = readonly [number, number, number, number, number, number];
 export type FoxPose = {
   /** 整个身子绕髋倒（负 = 前倾） */
   pitch: number;
+  /** 绕前后那根轴侧翻（度） */
+  roll: number;
+  /** 绕身体长轴自转（度） */
+  drill: number;
   /** 踩地的程度：1 = 髋高按弯得少的那条腿算，脚正好落在地上；0 = 腾空，髋停在站直的高度。再加 lift（格） */
   ground: number;
   lift: number;
@@ -37,7 +41,7 @@ export type FoxPose = {
 const down: Aim = [0.2, 0.75, -0.55, 0, -0.55, -0.8];
 const downL: Aim = [-0.2, 0.75, -0.55, 0, -0.55, -0.8];
 const base: FoxPose = {
-  pitch: 0, ground: 1, lift: 0, bend: 0, twist: 0, lean: 0, head: [0, 0, 0],
+  pitch: 0, roll: 0, drill: 0, ground: 1, lift: 0, bend: 0, twist: 0, lean: 0, head: [0, 0, 0],
   armR: [-12, 0, 16, 18], armL: [6, 0, -14, 16], legR: [4, 2, 4], legL: [-4, 2, 4],
   aimR: down, aimL: downL, ears: 0,
 };
@@ -108,7 +112,7 @@ export const foxRun = (cycles: number, v: number, hands: Pick<FoxPose, 'armR' | 
   const p = sprintPose([0, 0, 0], 0, cycles, v, { height: 1.7, burst: 0.7, stride: 0.6 });
   const sway = Math.sin(cycles * Math.PI * 2);
   return {
-    pitch: p.pitch - 6, ground: 1, lift: 0.05 + 0.05 * Math.sin(cycles * Math.PI * 4), bend: 10, twist: (p.twist ?? 0) * 0.8, lean: 0, head: [Math.min(34, -p.pitch * 0.9), -(p.twist ?? 0) * 0.6, 0],
+    pitch: p.pitch - 6, roll: 0, drill: 0, ground: 1, lift: 0.05 + 0.05 * Math.sin(cycles * Math.PI * 4), bend: 10, twist: (p.twist ?? 0) * 0.8, lean: 0, head: [Math.min(34, -p.pitch * 0.9), -(p.twist ?? 0) * 0.6, 0],
     armR: [hands.armR[0] + sway * 5, hands.armR[1], hands.armR[2], hands.armR[3]],
     armL: [hands.armL[0] - sway * 9, hands.armL[1], hands.armL[2], hands.armL[3]],
     legR: [p.legR, p.kneeR ?? 0, 3], legL: [p.legL, p.kneeL ?? 0, 3], aimR: hands.aimR, aimL: hands.aimL, ears: 0.35,
