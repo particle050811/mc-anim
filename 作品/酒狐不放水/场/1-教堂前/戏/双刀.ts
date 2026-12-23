@@ -170,6 +170,8 @@ export const dual: Act = {
   name: '双刀', from: starts.dual, to: starts.reveal,
   fox: {
     at: foxAt, poses, yaw, cuts: foxCuts,
+    // 落地滑停那个脸部特写不加惯性：急停会自动低头，一张怒脸就剩头顶了；拔刀起再放开
+    inertia: (a) => (a < b(9) ? 1 : smoothstep01(progress(a, b(9, 0.95), b(9, 1.3)))),
     faces: [
       { t: b(8, 1), face: 'fierce' }, { t: b(8, 3.5), face: 'hurt', sec: 0.05 }, { t: b(9), face: 'fierce', sec: 0.01 }, { t: b(9, 1), face: 'shout', sec: 0.06 }, { t: b(9, 2), face: 'fierce' }, { t: b(12, 0.9), face: 'shout' }, { t: b(12, 1.5), face: 'fierce' },
       { t: b(13, 1), face: 'smug', sec: 0.08 }, { t: b(13, 1.6), face: 'puzzled' }, { t: b(13, 2), face: 'fierce' }, { t: b(13, 3), face: 'shout' }, { t: b(14, 1.6), face: 'puzzled' }, { t: b(14, 2), face: 'shout' }, { t: b(15, 0.2), face: 'fierce' }, { t: b(15, 1), face: 'shout', sec: 0.05 }, { t: b(15, 2), face: 'fierce' },
