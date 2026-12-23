@@ -1,7 +1,7 @@
 // 亚波伦招式核对：总表一页六招，每招正面、四分之三侧各一个；表情一页六张脸；连帧一页一招，从左到右、从上到下是时间。格子下面写键和一句说明，别的路照着挑。纯数据，段.ts 也读。
 import type { V3 } from '@engine/core/坐标.ts';
 import { herFaceAt, type HerFace, type HerFaceKey, type HerFacePose } from '../../角色/亚波伦表情.ts';
-import type { HerKey, HerPoseName } from '../../角色/亚波伦招式.ts';
+import { plantAt, type HerKey, type HerPoseName } from '../../角色/亚波伦招式.ts';
 import { gestureSec, herGesture, herPin, spinStrike, twirl, type HerGestureName } from '../../角色/亚波伦小动作.ts';
 
 /** 一格：站在哪一列哪一排、朝哪、哪一刻、招式怎么排；dummy 是对面站着的假人离多远 */
@@ -53,6 +53,8 @@ export const views: readonly View[] = [
   strip('横抡', seq([0, 'free'], [0.22, 'sweepWind', 'out'], [0.3, 'sweepWind'], [0.42, 'sweepEnd', 'snap'], [0.6, 'sweepEnd'], [0.95, 'free']), 0.04, 0.7, { yaw: 200 }),
   strip('砸地', seq([0, 'free'], [0.25, 'slamWind', 'out'], [0.34, 'slamWind'], [0.46, 'slamEnd', 'snap'], [0.7, 'slamEnd'], [1.1, 'free']), 0.04, 0.74),
   strip('蛛腿刺', seq([0, 'free'], [0.22, 'legCoil', 'out'], [0.3, 'legCoil'], [0.4, 'legStab', 'snap'], [0.52, 'legStab'], [0.9, 'free']), 0.04, 0.7, { dummy: 2.4 }),
+  // 边滑边往下沉，爪尖一直贴着地
+  sheet('被震退，蛛腿扎地', bodies, 0.02, 0.8, (t, foot) => { const planted = plantAt(foot[2]); return { keys: seq([0, 'free'], [0.08, planted, 'snap'], [0.5, planted], [0.85, 'free']), yaw: 215 }; }),
   strip('抡杖回身', spinStrike(0.55), 0.1, 0.78, { yaw: 200 }), strip('杖转圈 side', spinning('side'), 0.05, 1.1, { yaw: 215 }), strip('杖转圈 front', spinning('front'), 0.05, 1.1, { yaw: 180 }),
   ...(Object.keys(gestures) as HerGestureName[]).map((name) => acted(gestures[name], herGesture(name, 0), 0.04, gestureSec(name))),
   // 那一点慢慢往她左边挪，看杖尖跟不跟得上

@@ -157,7 +157,7 @@ export const hangLoose = (bones: Bones): Record<string, BonePose> => {
   // 背的方向：腰在肩后面多远，长发的梢就至少往后多远
   const back = mulMat3Vec(torso, plumb), hair = mulMat3Vec(transpose(head), vNorm([0, back[1], Math.max(0, back[2])]));
   const [x, y, z] = boneRot(turnBetween(plumb, hair)), [lift = 0, side = 0] = bones.hair?.pos ?? [];
-  return { LongHair: { rot: [x + lift, y, z - side] } };
+  return { LongHair: { rot: [x + lift, y, z + side] } };
 };
 /** 把单位向量 a 转到 b 的最小转动 */
 const turnBetween = (a: V3, b: V3): Mat3 => { const axis = vCross(a, b), s = vLen(axis), c = vDot(a, b); return s > 1e-9 ? turnAbout(vScale(axis, 1 / s), Math.atan2(s, c)) : c > 0 ? turnAbout([0, 1, 0], 0) : turnAbout(vNorm(vCross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), Math.PI); };
@@ -249,6 +249,18 @@ export const pointLimbs = (bones: Bones, { target, nominal, weight, only }: Limb
   if (weight <= 0) return bones;
   const torso = torsoOf(bones);
   return { ...bones, limbs: { pos: aimLimbs(bones.limbs?.pos, intoTorso(nominal, torso), intoTorso(fromScene(target, bones, place), torso), weight, only) } };
+};
+/** 蛛腿扎到地上：每根爪的尖落到场景里 floor 这么高，前后左右不动，中节照原来拱的方向重新弯。招式表里记成 floor：[地面多高, 落下去几成] */
+export const plantLimbs = (bones: Bones, place: Place): Bones => {
+  const [floor = 0, weight = 0] = bones.floor?.pos ?? [], torso = torsoOf(bones);
+  if (weight <= 0) return bones;
+  return { ...bones, limbs: { pos: sides.flatMap((side) => {
+    const [knee, ...rest] = jointsIn(bones.limbs?.pos, side) as [V3, ...V3[]];
+    return [knee, ...fingers.flatMap((_, i) => {
+      const mid = rest[i * 2]!, tip = rest[i * 2 + 1]!, [x, y, z] = toScene(outOfTorso(tip, torso), bones, place), line = vNorm(vSub(tip, knee)), arm = vSub(mid, knee);
+      return bendFinger(knee, intoTorso(fromScene([x, y, lerp(z, floor, weight)], bones, place), torso), vAddScaled(arm, line, -vDot(arm, line)), fingerLengths[i]!);
+    })].flat();
+  }) } };
 };
 /** 蛛腿不用力的时候也不是死的：各节慢慢地动，越靠近尖动得越多。amount 是几成 */
 export const stirLimbs = (pos: readonly number[] | undefined, t: number, amount: number): number[] => sides.flatMap((side, s) => jointsIn(pos, side).flatMap((p, i): V3 => {

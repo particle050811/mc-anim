@@ -8,7 +8,7 @@ import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { GirlYaBoLunCreature, holdWandPose, raisedPose, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { boneMatrix, fingers, limbBones, limbTips, slideOf, toPixel, toScene, torsoOf, wandLine, type Bones, type Finger, type Side } from './亚波伦骨架.ts';
 import { gestureSec, herGesture, herPin, type HerGestureName } from './亚波伦小动作.ts';
-import { grabAt, herPoses, herTrack, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
+import { grabAt, herPoses, herTrack, plantAt, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
 
 const model = GirlYaBoLunCreature.getModel({}), scale = GirlYaBoLunCreature.definition.scale!, names = Object.keys(herPoses) as HerPoseName[];
 const place = { loc: [3, -5, 2], yaw: 37 } as const, base: Bones = { ...raisedPose.站, MAllBody: { rot: [9, 0, -6] } };
@@ -71,6 +71,11 @@ describe('亚波伦的招式', () => {
     // 闲着的那边只剩自己慢慢地动
     expect(Math.max(...fingers.map((f) => apart(one.L[f], still.L[f])))).toBeLessThan(0.06);
     expect(Math.min(...fingers.map((f) => apart(toScene(one.R[f], bones, place), target)))).toBeLessThan(0.2);
+  });
+
+  it('蛛腿扎到地上：离地多高爪尖都落在地面，前后左右不动', () => {
+    const free = posed('skid'), floor = place.loc[2] - 0.7, bones = posed(plantAt(floor)), tips = (b: Bones) => { const t = limbTips(b); return fingers.flatMap((f) => [t.L[f], t.R[f]]).map((p) => toScene(p, b, place)); };
+    for (const [i, p] of tips(bones).entries()) { expect(p[2]).toBeCloseTo(floor); expect(apart(p.slice(0, 2), tips(free)[i]!.slice(0, 2))).toBeLessThan(0.01); }
   });
 
   it('杖交给蛛腿：接的前后杖不跳，右边三根爪的尖都贴着杖身', () => {

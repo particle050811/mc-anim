@@ -4,7 +4,7 @@ import { clamp01, easeOutQuad, lerp, smoothstep01 } from '@engine/core/数学.ts
 import type { V3 } from '@engine/core/坐标.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { mulMat3 } from '@engine/anim/BVH.ts';
-import { boneMatrix, boneRot, carryAt, hangLoose, keepHold, limbBones, limbPose, mixLimbs, mixRot, onFace, pixel, pointArms, pointAt, pointLimbs, reachTo, restOf, stirLimbs, wristTo, type Bones, type LimbGoal, type Place, type Side, type Torso } from './亚波伦骨架.ts';
+import { boneMatrix, boneRot, carryAt, hangLoose, keepHold, limbBones, limbPose, mixLimbs, mixRot, onFace, pixel, plantLimbs, pointArms, pointAt, pointLimbs, reachTo, restOf, stirLimbs, wristTo, type Bones, type LimbGoal, type Place, type Side, type Torso } from './亚波伦骨架.ts';
 
 export type HerPose = Bones;
 export type Stance = {
@@ -146,7 +146,7 @@ export const herPoses = {
   /** 从半空踩下来：先收腿，再一脚跺直 */
   dropWind: stance({ torso: { bend: 14 }, look: [0, -18], hand: [0.52, 0.12, 1.5], axis: [0.66, -0.2, 0.72], left: [-0.52, 0.12, 1.5], elbowL: [-0.4, -0.4, -0.9], legs: [40, 88, 28, 92], shift: [0, 0, 0.12], limbs: limbsRaise }),
   dropEnd: stance({ torso: { bend: -4, turn: -8 }, look: [0, -28], hand: [0.56, -0.04, 1.24], axis: [0.8, -0.3, 0.52], left: [-0.52, -0.04, 1.3], elbowL: [-0.4, -0.5, -0.9], legs: [6, 4, 40, 96], shift: [0, 0.06, -0.1], limbs: limbsRaise }),
-  /** 被震退，贴着地往后滑，蛛腿扎进地里刹住 */
+  /** 被震退，贴着地往后滑，蛛腿撑在身后刹住；要真扎到地上用 plantAt */
   skid: stance({ torso: { bend: 30, turn: -10 }, look: [0, -8], hand: [0.3, 0.44, 1.16], axis: [0.94, 0.12, 0.32], slide: -0.1, left: [-0.32, 0.4, 1.06], legs: [34, 14, 16, 30], tilt: [-16, 0], shift: [0, -0.1, -0.1], limbs: limbsBrace }),
   /** 打空了收不住，往前一个趔趄 */
   stagger: stance({ torso: { bend: 26, turn: -54, side: 12 }, hip: -30, look: [-8, -18, 6], hand: [-0.2, 0.5, 0.98], axis: [-0.76, 0.42, -0.5], slide: 0.5, elbow: [0.6, 0.6, -0.5], left: [-0.52, -0.3, 1.3], elbowL: [-0.4, -0.8, 0], legs: [36, 40, -28, 52], tilt: [8, 10], shift: [-0.1, 0.12, -0.04], limbs: limbsFlare }),
@@ -183,6 +183,8 @@ export const stabAt = (target: Spot, pose: HerPose = herPoses.legStab, side?: Si
 export const touchAt = (target: Spot, pose: HerPose = herPoses.pinBlade) => (t: number): HerPose => ({ ...pose, touch: { pos: [...at(target, t), 1] } });
 /** 左手够到场景里的一点（接住飞过来的东西、捏住刀尖）：离左肩半格以内 */
 export const grabAt = (target: Spot, pose: HerPose = herPoses.catch) => (t: number): HerPose => ({ ...pose, grab: { pos: [...at(target, t), 1] } });
+/** 蛛腿扎到地上：floor 是场景里地面多高（战场就是 groundY）。她悬在半空也够得着，往后滑时爪尖一路贴着地 */
+export const plantAt = (floor: number, pose: HerPose = herPoses.skid): HerPose => ({ ...pose, floor: { pos: [floor, 1] } });
 
 /** free 是交还给演出系统：按正常悬停、施法来 */
 export type HerKey = { t: number; pose: HerPoseName | HerPose | ((t: number) => HerPose) | 'free'; ease?: 'inOut' | 'linear' | 'snap' | 'out' };
@@ -190,7 +192,7 @@ const eases = { inOut: smoothstep01, linear: (x: number) => x, snap: (x: number)
 const triple = (x: number | readonly number[] | undefined, none: number): readonly number[] => (x === undefined ? [none, none, none] : typeof x === 'number' ? [x, x, x] : x);
 const mixList = (p: readonly number[], q: readonly number[], k: number) => p.map((v, j) => lerp(v, q[j] ?? v, k));
 /** 这几样记的是一个地方加「几成」，几成在第几个数 */
-const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], point: [3, 7] };
+const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], point: [3, 7], floor: [1] };
 /** 一根骨骼在两个姿势之间：转角走近路，位移、大小匀着变 */
 const mixBone = (bone: string, p: BonePose, q: BonePose, k: number): BonePose => {
   if (bone === 'limbs') return { pos: mixLimbs(p.pos, q.pos, k) };
@@ -230,7 +232,7 @@ export const herTrack = (keys: readonly HerKey[]) => {
     for (const [bone, sway] of Object.entries(breathing(t, clamp01((a === base ? 0 : 1 - k) + (c === base ? 0 : k))))) out[bone] = { ...out[bone], rot: triple(out[bone]?.rot, 0).map((v, j) => v + sway[j]!) };
     const [x, y, z, weight = 0, only] = out.aim?.pos ?? [];
     out.limbs = { pos: stirLimbs(out.limbs?.pos, t, 1 - 0.8 * clamp01(weight)) };
-    const posed = keepHold(pointArms(weight > 0 ? pointLimbs(out, { target: [x!, y!, z!], nominal: stabPoint, weight, only }, place) : out, place));
+    const aimed = weight > 0 ? pointLimbs(out, { target: [x!, y!, z!], nominal: stabPoint, weight, only }, place) : plantLimbs(out, place), posed = keepHold(pointArms(aimed, place));
     return { ...posed, ...hangLoose(posed), ...limbBones(posed.limbs?.pos) };
   };
 };
