@@ -9,7 +9,7 @@ import { codeRoot } from '../环境/路径.ts';
 import { getSpecifiedWork, listWorks, runEachWork, workName, workRoot, WorkSelectError } from '../环境/作品.ts';
 import { utcTime, type RunRecord } from '../运行记录/记录.ts';
 import { createSharedCheckCache, ruleNames, type RuleKind, type SharedCheckCache } from '../源码/上下文.ts';
-import { fastSkippedRules, resolveSelectedRules, ruleTable, runChecks, violationCount, noticeCount } from './检查.ts';
+import { fastSkippedRules, resolveExternalWorkRoot, resolveSelectedRules, ruleTable, runChecks, violationCount, noticeCount } from './检查.ts';
 
 export type CheckCommandDeps = {
   root?: string;
@@ -22,17 +22,6 @@ export type CheckCommandDeps = {
 };
 
 type SingleWorkSummary = { work: string; violations: number; notices: number; elapsedSec: number };
-
-const resolveExternalWorkRoot = (root: string, work: string, dir: string): string | undefined => {
-  // 作品/ 以外的（anim.local.toml [works] 登记的）当作 作品/<名>/ 查，读写映射到它的目录（源码/上下文.ts）
-  const externalWorkRoot = path.relative(path.join(root, '作品', work), dir) === '' ? undefined : dir;
-  // [works] 指到另一份检出（主检出）的 作品/<名>/：在 worktree 里跑会查成主检出那份，不查（0004「公开和私有」）
-  const otherCheckout = externalWorkRoot && path.basename(path.dirname(externalWorkRoot)) === '作品' ? path.dirname(path.dirname(externalWorkRoot)) : undefined;
-  if (otherCheckout && fs.existsSync(path.join(otherCheckout, 'engine')) && fs.existsSync(path.join(otherCheckout, 'pipeline'))) {
-    throw new WorkSelectError(`作品「${work}」登记在 anim.local.toml [works]，指到另一份检出的 ${externalWorkRoot}：anim check 只查本检出的作品，到那份检出里跑，或把作品放到仓库外`);
-  }
-  return externalWorkRoot;
-};
 
 const parseRuleTokens = (rawList: readonly string[]): string[] => rawList.flatMap((x) => x.split(',').map((s) => s.trim()).filter(Boolean));
 
