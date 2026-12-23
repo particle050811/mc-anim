@@ -3,7 +3,8 @@
 import { defineSceneTimeline } from '@engine/段/窗口段.ts';
 import { parseSongGrid } from '@engine/段/歌网格.ts';
 import { barSec, beatGrid } from '../../配乐/雨爱.ts';
-import { sounds } from './声音.ts';
+// 声音.ts 照整场编排算声音，牵着几十个文件；段.ts 只引生成好的清单，编排不进开页的包
+import { sounds } from './声音清单.生成.ts';
 
 const at = (bar: number, beat = 0) => ({ 在: { beat: bar * 4 + beat } });
 
