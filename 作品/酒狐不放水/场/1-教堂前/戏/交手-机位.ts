@@ -36,7 +36,7 @@ export const shots: readonly Shot[] = [
     const f = followed(foxAt, t, 0.1, -Infinity, cue.blast - 0.05), her = followed(herAt, t, 0.1), c = mix(f, her, 0.5), k = eased(t, b(3, 1.4), cue.backCut), a = lerp(-98, -52, k) * (Math.PI / 180), r = lerp(4.1, 3.6, k);
     return cam([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, g + lerp(0.6, 1.05, k)], [c[0], c[1], g + 1.2 + Math.max(0, f[2] - g) * 0.42], 54, lerp(-4, 4, k));
   } },
-  { name: '1-09 一掌推飞', from: cue.blast - 0.05, cam: (t) => { const f = foxAt(t), k = eased(t, cue.blast + 0.02, cue.blast + 0.13); return cam(mix([16.6, -122.1, g + 0.85], add(f, 2.5, -1.45, 0.75), k), mix([16.3, -118.45, g + 1.45], add(f, -0.05, 0, 1.12), k), lerp(50, 56, k), -5 + 9 * k); } },
+  { name: '1-09 一掌推飞', from: cue.blast - 0.05, cam: (t) => { const f = foxAt(t), k = eased(t, cue.blast + 0.02, cue.blast + 0.13); return cam(mix([16.6, -122.1, g + 0.85], add(f, 2.5, -1.45, 0.75), k), mix([16.3, -118.45, g + 1.45], add(f, -0.05, 0, 1.24), k), lerp(50, 56, k), -5 + 9 * k); } },
   { name: '1-10 拄杖', from: cue.stomp - 0.16, cam: (t) => { const k = easeOutCubic(progress(t, cue.stomp, cue.stomp + 0.2)); return cam([13.1 - 0.4 * k, -119.7, g + 0.45], [16.5, -118.3, g + 1.45], 52, 3); } },
   { name: '1-11 从脚底下顶起来', from: cue.stomp + 0.045, cam: (t) => { const f = followed(foxAt, t, 0.05), k = eased(t, cue.launch + 0.06, cue.clang - 0.12), late = followed(foxAt, t - 0.05, 0.05); return cam([f[0] + 2.4 + 0.2 * k, -119.8 - 0.9 * k, Math.max(g + 0.6, lerp(late[2] + 0.75, f[2] + 1.1, k))], [f[0] + 0.1, f[1], f[2] + lerp(0.95, 1.1, k)], 52, 5); } },
   // 从高一点的地方正对着她的脸：刀砍在帽子上眼皮都不抬，两条紫线从画面底下两边汇到她胸口；人弹开以后甩过去看酒狐的脸

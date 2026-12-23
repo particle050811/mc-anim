@@ -30,8 +30,8 @@ export const clash: Act = {
   name: '交手', from: starts.clash, to: starts.dual,
   fox: {
     at: foxAt, poses: foxPoseKeys, faces: foxFaceKeys, eyesOn: foxEyes, lookAt: foxLook, spin: foxSpin, trails,
-    // 砸到地上以后刀架在她的杖上：不再往下一墩，不然刀从杖底下穿过去
-    inertia: (a) => (a < cue.crash ? 1 : lerp(0.2, 1, smoothstep01(progress(a, cue.vanish - 0.06, cue.vanish + 0.06)))),
+    // 两处惯性收小：一掌打飞那 0.4 秒折起来、翻过去都摆好了，再叠上后仰和甩手，脸就埋进袖子里；砸到地上以后刀架在她的杖上，再往下一墩，刀会从杖底下穿过去
+    inertia: (a) => (a < cue.crash ? 1 - 0.68 * progress(a, cue.blast - 0.08, cue.blast) * (1 - progress(a, cue.blast + 0.3, cue.blast + 0.42)) : lerp(0.2, 1, smoothstep01(progress(a, cue.vanish - 0.06, cue.vanish + 0.06)))),
     gear: (t) => ({ hold: t >= cue.slide + 0.26 && t < cue.iai - 0.045 ? 'none' : 'R', weapon: 'dual', sheaths: true }),
   },
   her: { at: herAt, bars: herBars, moves: herMoveKeys, faces: herFaceKeys, lookAt: herLook, cuts: [cue.vanish + 0.02], gone: [[cue.vanish, b(8) + 0.01]] },
