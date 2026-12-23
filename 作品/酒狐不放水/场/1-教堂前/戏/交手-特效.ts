@@ -4,6 +4,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerpV, mulberry32 } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Shock } from '@库/特效/冲击扭曲状态.ts';
+import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { planHitBurst, type HitBurstOptions } from '@库/特效/打中计划.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
@@ -11,8 +12,8 @@ import { dustColumn, dustJet, dustRing, Puff } from '@库/特效/烟尘计划.ts
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
-import type { Ribbon } from '../../../特效/流光项.ts';
-import { cutArc, cutLine, dashStream, hues } from '../../../特效/斩光.ts';
+import type { Ribbon, RibbonLook } from '../../../特效/流光项.ts';
+import { cutArc, cutLine, dashStream, hues, type Hue } from '../../../特效/斩光.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
 import { b, onGround } from './交接.ts';
@@ -22,6 +23,45 @@ import { add, chest, fast, groundY, landing, norm, progress, purple, row, swing 
 import type { Blow, Cast, Trail } from './类型.ts';
 
 const g = groundY;
+/** 每帧现造的流光带、灯用这两个类，不写对象字面量：渲染页的 V8 开着自检，同一处字面量的数字一会儿整数一会儿小数，页面会当场崩（来由见 库/特效/光片项.ts，光片用那里的 Glow） */
+export class Band implements Ribbon {
+  path: readonly V3[];
+  width: number | readonly number[];
+  look: RibbonLook;
+  core: Hue['core'];
+  body: Hue['body'];
+  edge: Hue['edge'];
+  alpha: number;
+  seed: number;
+  flow: number | undefined;
+  spread: Ribbon['spread'];
+  burn: number;
+  constructor(path: readonly V3[], width: number | readonly number[], look: RibbonLook, hue: Hue, alpha: number, seed: number, flow?: number, spread?: Ribbon['spread'], burn = 0) {
+    this.path = path;
+    this.width = width;
+    this.look = look;
+    this.core = hue.core;
+    this.body = hue.body;
+    this.edge = hue.edge;
+    this.alpha = alpha;
+    this.seed = seed;
+    this.flow = flow;
+    this.spread = spread;
+    this.burn = burn;
+  }
+}
+class Lamp implements FxLight {
+  at: V3;
+  color: string;
+  intensity: number;
+  distance: number;
+  constructor(at: V3, color: string, intensity: number, distance: number) {
+    this.at = at;
+    this.color = color;
+    this.intensity = intensity;
+    this.distance = distance;
+  }
+}
 /** 每一下打在场景里哪一点：照骨骼正解量过的刀口位置 */
 export const contact = {
   split: fireAt(cue.split),
@@ -113,7 +153,7 @@ const flyingArc = (t0: number, rollDeg: number, t: number): Ribbon[] => {
   if (t <= t0 || t >= cue.pillarC + 0.02) return [];
   const from = waveFrom(cue.waves[0]), k = progress(t, t0, cue.pillarC), at = lerpV(from, target, k), d = norm([target[0] - from[0], target[1] - from[1], target[2] - from[2]]), a = (rollDeg * Math.PI) / 180;
   const flat = norm([d[1], -d[0], 0]), side: V3 = [flat[0] * Math.cos(a), flat[1] * Math.cos(a), Math.sin(a)], grow = Math.min(1, (t - t0) / 0.05), points = row(17, (i) => (i / 8 - 1) * 1.15);
-  return [{ path: points.map((x) => add(at, side[0] * 2.3 * grow * Math.sin(x) - d[0] * 1.5 * (1 - Math.cos(x)), side[1] * 2.3 * grow * Math.sin(x) - d[1] * 1.5 * (1 - Math.cos(x)), side[2] * 2.3 * grow * Math.sin(x))), width: points.map((x) => 0.26 * Math.cos(x * 1.25) ** 0.7 + 0.01), look: 'blade', ...hues.purple, alpha: 1, seed: Math.round(t0 * 60), flow: 14 }];
+  return [new Band(points.map((x) => add(at, side[0] * 2.3 * grow * Math.sin(x) - d[0] * 1.5 * (1 - Math.cos(x)), side[1] * 2.3 * grow * Math.sin(x) - d[1] * 1.5 * (1 - Math.cos(x)), side[2] * 2.3 * grow * Math.sin(x))), points.map((x) => 0.26 * Math.cos(x * 1.25) ** 0.7 + 0.01), 'blade', hues.purple, 1, Math.round(t0 * 60), 14)];
 };
 
 /** 三根柱子各一条紫线，刀砍上去那一刻有光顺着线灌到她身上 */
@@ -121,22 +161,23 @@ const feed = (pillars: readonly Pillar[], t: number): Ribbon[] => {
   const u = progress(t, cue.clang, cue.clang + 0.3);
   if (u <= 0 || u >= 1) return [];
   const her = chest(herAt(cue.clang));
-  return pillars.map((p, i): Ribbon => { const top = add(p.at, 0, 0, 3.1), head = Math.min(1, u * 2.4), tail = Math.max(0, head - 0.55); return { path: [lerpV(top, her, tail), lerpV(top, her, (tail + head) / 2), lerpV(top, her, head)], width: 0.1, look: 'comet', ...hues.purple, alpha: 0.8 * (1 - u ** 3), seed: 300 + i }; });
+  return pillars.map((p, i): Ribbon => { const top = add(p.at, 0, 0, 3.1), head = Math.min(1, u * 2.4), tail = Math.max(0, head - 0.55); return new Band([lerpV(top, her, tail), lerpV(top, her, (tail + head) / 2), lerpV(top, her, head)], 0.1, 'comet', hues.purple, 0.8 * (1 - u ** 3), 300 + i); });
 };
+const windHue: Hue = { core: [1, 0.95, 0.95], body: [1, 0.42, 0.42], edge: [0.55, 0.05, 0.16] };
 /** 抡杖带出来的三道风刃：贴着地往东飞，酒狐正从上面翻过去 */
 const razorWind = (t: number): Ribbon[] => row(3, (i): Ribbon | null => {
   const born = cue.sweep - 0.01 + i * 0.035, age = t - born, life = 0.42;
   if (age <= 0.012 || age > life) return null;
   const her = herAt(cue.sweep), ahead = 0.7 + 27 * age, radius = 1.5 + 2.6 * age, z = g + 0.35 + 0.42 * i, tilt = [0.16, -0.12, 0.08][i]!;
-  return { path: row(15, (k) => { const a = (k / 14 - 0.5) * 2.3; return [her[0] + ahead - radius * (1 - Math.cos(a)), her[1] + radius * Math.sin(a), z + tilt * radius * Math.sin(a)] as V3; }), width: row(15, (k) => 0.2 * Math.cos((k / 14 - 0.5) * 2.9) ** 0.7 + 0.01), spread: [1, 0, 0.25], look: 'blade', core: [1, 0.95, 0.95], body: [1, 0.42, 0.42], edge: [0.55, 0.05, 0.16], alpha: 0.95 * (1 - age / life) ** 0.8, seed: 360 + i, flow: 9 };
+  return new Band(row(15, (k) => { const a = (k / 14 - 0.5) * 2.3; return [her[0] + ahead - radius * (1 - Math.cos(a)), her[1] + radius * Math.sin(a), z + tilt * radius * Math.sin(a)] as V3; }), row(15, (k) => 0.2 * Math.cos((k / 14 - 0.5) * 2.9) ** 0.7 + 0.01), 'blade', windHue, 0.95 * (1 - age / life) ** 0.8, 360 + i, 9, [1, 0, 0.25]);
 }).filter((r): r is Ribbon => r !== null);
 /** 地上卷起来的土色 */
-const dusty = { core: [1, 0.93, 0.88], body: [0.8, 0.62, 0.6], edge: [0.42, 0.26, 0.32] } as const;
+const dusty: Hue = { core: [1, 0.93, 0.88], body: [0.8, 0.62, 0.6], edge: [0.42, 0.26, 0.32] };
 /** 砸到地上推开的一圈：贴着地，越跑越远越淡 */
 const groundRing = (t: number): Ribbon[] => {
   const age = t - cue.crash;
   if (age <= 0 || age > 0.42) return [];
-  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return { path: row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), width: row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), look: 'wind', ...(k ? hues.purple : dusty), alpha: (k ? 0.9 : 0.62) * (1 - u) ** 1.2, seed: 340 + k }; });
+  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return new Band(row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), 'wind', k ? hues.purple : dusty, (k ? 0.9 : 0.62) * (1 - u) ** 1.2, 340 + k); });
 };
 const pillarA = chest(onGround(pillarSpots.a), 1.25), pillarC = chest(onGround(pillarSpots.c), 1.5);
 export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly Ribbon[] => [
@@ -220,7 +261,7 @@ const grinding = (at: (t: number) => V3, from: number, to: number, dir: V3, seed
     const born = from + i * step, rand = mulberry32(seed * 131 + i * 17), life = 0.12 + 0.2 * rand(), age = t - born;
     if (age > life) continue;
     const p = at(born), v: V3 = [dir[0] * (5 + 9 * rand()) + (rand() - 0.5) * 5, dir[1] * (5 + 9 * rand()) + (rand() - 0.5) * 5, 1 + 4.5 * rand()], fly = (a: number): V3 => [p[0] + v[0] * a, p[1] + v[1] * a, Math.max(g + 0.02, p[2] + v[2] * a - 9 * a * a)];
-    out.push({ a: fly(Math.max(0, age - 0.03)), b: fly(age), w: 0.014, color: [1, 0.62, 0.2], alpha: 1 - age / life, hot: 0.7 });
+    out.push(new Glow(fly(Math.max(0, age - 0.03)), fly(age), 0.014, [1, 0.62, 0.2], 1 - age / life, 0.7));
   }
   return out;
 };
@@ -231,7 +272,7 @@ export const glowsAt = (t: number): readonly GlowItem[] => [
 ];
 const flash = (t: number, at: number, peak: number, decay: number) => (t < at ? 0 : peak * Math.exp(-(t - at) / decay));
 export const lightsAt = (t: number): readonly FxLight[] => {
-  const out: FxLight[] = [], put = (at: V3, color: string, intensity: number, distance: number) => { if (intensity > 0.4) out.push({ at, color, intensity, distance }); };
+  const out: FxLight[] = [], put = (at: V3, color: string, intensity: number, distance: number) => { if (intensity > 0.4) out.push(new Lamp(at, color, intensity, distance)); };
   const charging = progress(t, cue.fire - 0.5, cue.fire);
   if (t < cue.fire) put(fireAt(cue.fire), '#ff8a3c', 26 * charging ** 2, 9);
   if (t >= cue.fire && t < cue.split) put(fireAt(t), '#ff8a3c', 40, 15);
