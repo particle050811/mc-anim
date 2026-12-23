@@ -9,7 +9,8 @@ type PoseCell = readonly [title: string, pose: FoxPose, hold: FoxHold];
 export type View =
   | { kind: 'faces'; title: string; yaw: number; faces: readonly (readonly [name: string, face: FoxFace])[]; /** 凑近看，暗底红光 */ close?: boolean }
   | { kind: 'poses'; title: string; yaw: number; poses: readonly PoseCell[] }
-  | { kind: 'motion'; title: string; demo: Demo; /** 从哪边看：她正前方起往她左手边转多少度 */ side: number };
+  | { kind: 'motion'; title: string; demo: Demo; /** 从哪边看：她正前方起往她左手边转多少度 */ side: number }
+  | { kind: 'angles'; title: string; rows: readonly (readonly [title: string, demo: Demo, t: number])[] };
 
 const named = (names: readonly FoxFaceName[]) => names.map((n) => [n, foxFaces[n]] as const);
 const allFaces = named(Object.keys(foxFaces) as FoxFaceName[]);
@@ -23,6 +24,15 @@ const holdOf = (n: FoxPoseName): FoxHold => (/^(dual|cross|spin|pant)/.test(n) ?
 const namedPoses = (Object.keys(foxPoses) as FoxPoseName[]).map((n): PoseCell => [n, foxPoses[n], holdOf(n)]);
 /** 侧翻、自转：刀和身子保持原样一起转 */
 const turned = (['spin', 'dualOpen'] as const).flatMap((n) => ([[0, 0], [45, 0], [90, 0], [0, 90], [0, 180], [70, 120]] as const).map(([roll, drill]): PoseCell => [`${n} 侧翻 ${roll} 自转 ${drill}`, { ...foxPoses[n], ground: 0, lift: 0.4, roll, drill }, 'both']));
+const demoOf = (part: string) => demos.find((d) => d.name.includes(part))!;
+/** 动作大的那几刻：裙子盖没盖住、头发往哪飘，每一刻四个机位 */
+const moments: readonly (readonly [string, Demo, number])[] = [
+  ...[1.02, 1.07, 1.13, 1.2].map((t) => ['跑 26', demoOf('每秒 26 格'), t] as const),
+  ...[1.03, 1.13].map((t) => ['跑 10', demoOf('每秒 10 格'), t] as const), ['急停', demoOf('急停'), 1.46], ['弓步劈到底', demoOf('跳起'), 1.36],
+  ...[0.56, 0.72, 0.95, 1.2].map((t) => ['打飞', demoOf('打飞'), t] as const),
+  ...[0.64, 0.74, 0.86, 1.0].map((t) => ['后空翻', demoOf('空翻'), t] as const),
+  ['跳到最高', demoOf('跳起'), 0.85], ['落地', demoOf('跳起'), 1.22], ['转圈', demoOf('转一整圈'), 0.92], ['迎面大风', demoOf('迎面大风'), 1.8],
+];
 const pages = <T,>(all: readonly T[], n: number) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n));
 
 export const views: readonly View[] = [
@@ -36,5 +46,6 @@ export const views: readonly View[] = [
     { kind: 'poses', title: `姿势 ${i + 1} · 侧面`, yaw: 90, poses },
   ]),
   { kind: 'poses', title: '侧翻、自转 · 斜前', yaw: 145, poses: turned },
+  ...pages(moments, 2).map((rows, i): View => ({ kind: 'angles', title: `四个机位 ${i + 1}`, rows })),
   ...demos.flatMap((demo): View[] => [{ kind: 'motion', title: `连帧 · ${demo.name}`, demo, side: 78 }, { kind: 'motion', title: `连帧 · ${demo.name} · 斜前`, demo, side: 28 }]),
 ];
