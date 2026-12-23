@@ -1,31 +1,48 @@
-// 酒狐打斗姿势核对的画面：一排关键姿态，脚下是地面线，看站不站得住、裙底露不露、刀往哪指。
+// 酒狐演技核对的画面：每页一张分格总表（格子.tsx），看表情分不分得清、姿势站不站得住、裙底露不露、刀往哪指。
 import React from 'react';
-import { AbsoluteFill } from 'remotion';
-import { checkAspect } from '@engine/段/核对段.ts';
-import { CheckCamera, CheckCanvas, CheckGround, CheckLabel, NeutralLights, useCheckView, ZUp } from '@engine/段/核对画面.tsx';
-import { FightingFox, type FoxHold } from '../../角色/酒狐.tsx';
-import { foxPoses, type FoxPoseName } from '../../角色/酒狐姿势.ts';
-import { gap, views } from './视图.ts';
+import { rad } from '@engine/core/数学.ts';
+import { CheckGround, useCheckView } from '@engine/段/核对画面.tsx';
+import { FightingFox } from '../../角色/酒狐.tsx';
+import { faceTrack } from '../../角色/酒狐表情.ts';
+import { foxFlow } from '../../角色/酒狐飘动.ts';
+import { foxPose } from '../../角色/酒狐姿势.ts';
+import { CellSheet, type Cell } from './格子.tsx';
+import { breeze } from './示范.ts';
+import { views } from './视图.ts';
 
-const holdOf = (n: FoxPoseName): FoxHold => (/^(dual|cross|spin|pant)/.test(n) ? 'both' : /^(iai|tablet|hopBack|noto)$/.test(n) ? 'none' : 'R');
+const ground = <CheckGround size={40} color="#6d7078" />;
+
+/** 大致同战场上的光：暗，脸上一盏偏冷的正光，背后和脚下是红的 */
+const NetherLights: React.FC = () => (
+  <>
+    <ambientLight color="#c9a0a8" intensity={0.9} />
+    <directionalLight position={[-2, -5, 3]} color="#fff0e6" intensity={1.5} />
+    <directionalLight position={[2, 6, 1]} color="#ff5a2c" intensity={2.4} />
+    <pointLight position={[0.6, -1.2, 0.6]} color="#5cffd8" intensity={0.5} distance={6} />
+  </>
+);
+
+/** 地上每格一道线：看脚打不打滑 */
+const Ticks: React.FC<{ x: number; y: number }> = ({ x, y }) => <>{[-2, -1, 0, 1, 2].map((i) => { const at = Math.round(x) + i; return Math.abs(at - x) > 1.5 ? null : <mesh key={at} position={[at, y, 0.003]}><planeGeometry args={[0.03, 6]} /><meshBasicMaterial color={at % 5 === 0 ? '#e8c060' : '#9fa3ad'} /></mesh>; })}</>;
 
 const picture: React.FC = () => {
   const v = useCheckView(views);
-  return (
-    <AbsoluteFill>
-      <CheckCanvas width={checkAspect.width} height={checkAspect.height} background="#5a5d68">
-        <CheckCamera eye={v.eye} target={v.target} fov={v.fov} near={0.5} far={200} />
-        <ZUp>
-          <NeutralLights />
-          <CheckGround size={40} color="#6d7078" />
-          {v.poses.map((n, i) => (
-            <FightingFox key={n} loc={[(i - (v.poses.length - 1) / 2) * gap, 0, 0]} yaw={v.yaw} pose={foxPoses[n]} hold={holdOf(n)} glow={0.4} />
-          ))}
-        </ZUp>
-      </CheckCanvas>
-      <CheckLabel title={v.name} />
-    </AbsoluteFill>
-  );
+  if (v.kind === 'faces') {
+    const cells = v.faces.map(([n, f]): Cell => ({ title: n, shot: v.close ? { eye: [0.1, -1.5, 1.42], target: [0, 0, 1.52], fov: 15 } : { eye: [0, -4.4, 1.56], target: [0, 0, 1.54], fov: 7.4 }, node: <FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={v.close ? foxPose({ head: [-6, 0, 0] }) : foxPose({})} hold="none" sheaths={false} face={f} /> }));
+    return v.close ? <CellSheet title={v.title} cols={2} cells={cells} background="#1a0808" lights={<NetherLights />} /> : <CellSheet title={v.title} cols={4} cells={cells} />;
+  }
+  if (v.kind === 'motion') {
+    const { demo, side } = v, faceAt = faceTrack(demo.faces), cols = demo.cells > 15 ? 7 : 5;
+    return (
+      <CellSheet title={v.title} cols={cols} fontSize={12} cells={Array.from({ length: demo.cells }, (_, i): Cell => {
+        const t = demo.from + (demo.every * i) / 60, m = demo.at(t), a = rad(side), [x, y, z] = m.loc;
+        // 她面朝 +X 跑，从她右手边斜前方平视；只跟水平走位，跳多高看得出来
+        const eye = [x + Math.cos(a) * 9, y - Math.sin(a) * 9, z + 1.5] as const;
+        return { title: `${t.toFixed(2)} 秒`, shot: { eye, target: [x, y, z + 0.95], fov: 15 }, node: <><CheckGround size={[3, 6]} center={[x, y]} color="#6d7078" /><Ticks x={x} y={y} /><FightingFox loc={m.loc} yaw={m.yaw} pose={m.pose} hold={demo.hold} glow={0.4} face={faceAt(t)} flow={foxFlow(demo.at, t, demo.wind ?? breeze)} /></> };
+      })} />
+    );
+  }
+  return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map(([title, pose, hold]): Cell => ({ title, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={pose} hold={hold} glow={0.4} /></> }))} />;
 };
 
 export default picture;
