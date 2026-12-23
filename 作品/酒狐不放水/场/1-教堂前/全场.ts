@@ -45,6 +45,10 @@ export const apollyonYaw = (t: number) => {
   return headingOf(x, y);
 };
 export const apollyonGone = all((a) => a.her.gone);
+/** 她那圈结界的线亮几成；这一段没说就是 undefined */
+export const cageAt = (t: number) => actAt(t).cage?.(t);
+/** 柱子连着她的紫线亮几成；她不在场就没有 */
+export const linksAt = (t: number) => (within(apollyonGone, t) ? 0 : actAt(t).links?.(t) ?? 1);
 
 // ── 酒狐的动作 ──
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */

@@ -2,7 +2,7 @@
 import React from 'react';
 import { clamp01, easeOutCubic } from '@engine/core/数学.ts';
 import { RevelationCageGlow } from '@库/特效/炼狱结界辉线.tsx';
-import { apollyonAt } from './全场.ts';
+import { apollyonAt, cageAt } from './全场.ts';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { slashAt } from './戏/世界斩.ts';
@@ -12,6 +12,6 @@ export const Cage: React.FC<{ t: number }> = ({ t }) => {
   if (t < t0 || t >= slashAt + 0.5 || (t >= b(17, 2.6) && t < b(20))) return null;
   const k = easeOutCubic(clamp01((t - t0) / 0.5)), p = apollyonAt(t);
   // 离镜头近的几镜压暗，免得线糊住人
-  const close = t >= b(11, 1.7) && t < b(17, 2.6) ? 0.3 : 0.7;
+  const close = cageAt(t) ?? (t >= b(11, 1.7) && t < b(17, 2.6) ? 0.3 : 0.7);
   return <group position={[p[0], p[1], p[2] + 1.1]}><RevelationCageGlow sec={spellSec(t)} radiusFactor={3.4 * k} opacity={close * k * (t < slashAt ? 1 : 1 - (t - slashAt) / 0.5)} thicknessScale={0.4} /></group>;
 };

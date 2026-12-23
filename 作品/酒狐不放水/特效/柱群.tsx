@@ -52,6 +52,8 @@ const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
   const style = p.style ?? 'burst', side: V3 = [-d[1], d[0], 0], h = c.row / 9;
   const cx = ((c.lo[0] + c.hi[0]) / 2) * px, cy = ((c.lo[1] + c.hi[1]) / 2) * px, along = cx * d[0] + cy * d[1], across = cx * side[0] + cy * side[1], end = fallSec[style];
   const still = (kick: number, lift: number, wild: number): Rigid => ({ at: () => new THREE.Matrix4(), end: 0, kick, lift, wild });
+  // 留断桩：每一竖列自己定留到哪，顺着刀走的那边低一点，断口就参差不齐
+  if (p.stump !== undefined && (c.row + 0.5) * (tall / 9) * px < p.stump - along * 0.5 + (mulberry32(p.seed * 53 + c.col[0] * 7 + c.col[1] * 3)() - 0.5) * 0.9) return null;
   if (style === 'burst') return c.row + 0.5 < 0.6 + r[0]! * 1.9 ? null : still(7 + r[1]! * 9, 2 + r[2]! * 7, 9);
   if (style === 'slice') {
     // 断口斜着，顺着刀走的方向往下滑

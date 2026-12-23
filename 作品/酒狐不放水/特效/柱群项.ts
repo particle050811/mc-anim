@@ -22,6 +22,8 @@ export type Pillar = {
   /** 那一刀往哪边走，碎块跟着往那边飞；split 的两半往它的左右倒 */
   breakDir?: V3;
   style?: PillarBreak;
+  /** 碎了以后留多高的断桩（格），断口一列高一列低；不给就按碎法自己的，都不到一格。连根掀倒、竖着劈开的不用给 */
+  stump?: number;
   seed: number;
 };
 /** 顶出来几成 */

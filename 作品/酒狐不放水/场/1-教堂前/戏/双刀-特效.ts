@@ -29,37 +29,52 @@ type Arc = { hue: Hue; tail?: Hue; r: number; /** 从画面里哪个角度起、
 /** 一下砍中的光：斩线、圆弧、星芒多大 */
 type Cut = { t: number; at: V3; lines?: readonly Line[]; arcs?: readonly Arc[]; star?: number; starDir?: V3; shock?: number; shake?: number; life?: number };
 const post = (i: number, h: number): V3 => chest(pillars[i]!.at, h);
-const herBody = (t: number, h = 1.15): V3 => chest(herAt(t), h);
 
-/** 打烂六根柱子：颜色、方向、圆弧的倒法一根一个样 */
+/** 打烂六根柱子：颜色、方向、圆弧的倒法一根一个样。光的中心在柱子上，人在它朝镜头那一面 */
 const pillarCuts: Cut[] = [
-  { t: b(11, 0), at: post(0, 1.5), lines: [{ deg: -34, hue: hues.purple, reach: 26, width: 0.26 }], arcs: [{ hue: hues.red, r: 3.4, deg: 20, sweep: -235, tip: [0.5, -0.4], off: [-0.6, 0.6] }], star: 1.9 },
-  { t: b(11, 1), at: post(1, 0.9), lines: [{ deg: 12, hue: hues.red, reach: 26, width: 0.24 }], arcs: [{ hue: hues.blue, tail: hues.purple, r: 3.8, deg: 200, sweep: 250, tip: [0.2, 1.1], off: [0, 0.3] }], star: 1.9 },
-  { t: b(11, 2), at: post(2, 1.5), lines: [{ deg: 128, hue: hues.purple, reach: 24, width: 0.24 }, { deg: 38, hue: hues.white, reach: 7, width: 0.12, late: 0.03 }], arcs: [{ hue: hues.red, r: 2.6, deg: 150, sweep: 240, tip: [-0.5, 0.35] }], star: 1.5 },
-  { t: b(11, 3), at: post(3, 1.4), lines: [{ deg: 84, hue: hues.blue, reach: 24, width: 0.2 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.7, deg: -60, sweep: 245, tip: [0.75, 0.1] }], star: 1.5 },
-  { t: b(12, 0), at: post(4, 1.5), lines: [{ deg: -14, hue: hues.white, reach: 26, width: 0.2 }], arcs: [{ hue: hues.jade, tail: hues.blue, r: 2.4, deg: 90, sweep: 300, tip: [0.15, 0.1] }], star: 1.7 },
-  { t: b(12, 1), at: post(5, 1.9), lines: [{ deg: 90, hue: hues.purple, reach: 22, width: 0.26 }, { deg: 78, hue: hues.blue, reach: 9, width: 0.12, late: 0.03 }], arcs: [{ hue: hues.red, r: 3.2, deg: 100, sweep: -240, tip: [-0.3, 0.7] }], star: 1.9, starDir: [0, 0, 0.6] },
+  { t: b(11, 0), at: post(0, 1.5), lines: [{ deg: -34, hue: hues.purple, reach: 26, width: 0.24 }], arcs: [{ hue: hues.red, r: 3.2, deg: 20, sweep: -235, tip: [0.5, -0.4], off: [-0.6, 0.6] }], star: 1.7 },
+  { t: b(11, 1), at: post(1, 0.8), lines: [{ deg: 9, hue: hues.red, reach: 26, width: 0.22 }], arcs: [{ hue: hues.blue, tail: hues.purple, r: 3.6, deg: 200, sweep: 250, tip: [0.2, 1.1], off: [0, 0.3] }], star: 1.6 },
+  { t: b(11, 2), at: post(2, 1.6), lines: [{ deg: 128, hue: hues.purple, reach: 24, width: 0.2 }, { deg: 38, hue: hues.white, reach: 7, width: 0.1, late: 0.03 }], arcs: [{ hue: hues.red, r: 2.4, deg: 150, sweep: 240, tip: [-0.5, 0.35] }], star: 1.15 },
+  // 连着五刀，一刀一道横线，错着高低
+  { t: b(11, 2.72), at: post(3, 2.5), lines: [{ deg: 7, hue: hues.blue, reach: 7, width: 0.1 }] },
+  { t: b(11, 2.86), at: post(3, 1.9), lines: [{ deg: -6, hue: hues.purple, reach: 8, width: 0.11 }] },
+  { t: b(11, 3), at: post(3, 1.4), lines: [{ deg: 3, hue: hues.white, reach: 24, width: 0.17 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.5, deg: -60, sweep: 245, tip: [0.75, 0.1] }], star: 1.2 },
+  { t: b(11, 3.14), at: post(3, 0.9), lines: [{ deg: -9, hue: hues.blue, reach: 8, width: 0.1 }] },
+  { t: b(11, 3.28), at: post(3, 0.45), lines: [{ deg: 5, hue: hues.purple, reach: 7, width: 0.09 }] },
+  { t: b(12, 0), at: post(4, 1.5), lines: [{ deg: -14, hue: hues.white, reach: 26, width: 0.18 }], arcs: [{ hue: hues.jade, tail: hues.blue, r: 2.4, deg: 90, sweep: 300, tip: [0.15, 0.1] }], star: 1.4 },
+  { t: b(12, 1), at: post(5, 1.9), lines: [{ deg: 90, hue: hues.purple, reach: 22, width: 0.24 }, { deg: 78, hue: hues.blue, reach: 9, width: 0.12, late: 0.03 }], arcs: [{ hue: hues.red, r: 3.2, deg: 100, sweep: -240, tip: [-0.3, 0.7] }], star: 1.6, starDir: [0, 0, 0.6] },
 ];
-/** 从她身上穿过去的四下，斩线叠成一颗星 */
-const passCuts: Cut[] = passes.map(({ t }, i): Cut => ({
-  t, at: herBody(t), star: [0.75, 0.7, 0.85, 0.95][i]!, life: 0.62,
-  lines: [{ deg: [8, 118, 62, 154][i]!, hue: [hues.purple, hues.blue, hues.red, hues.purple][i]!, reach: 12, width: 0.11 }],
+/** 从她身上穿过去的四下，斩线叠成一颗星。星芒落在擦着她的那一侧，不糊她的脸 */
+const passCuts: Cut[] = passes.map(({ t, up }, i): Cut => ({
+  t, at: mix(chest(herAt(t), up + 0.1), chest(foxAt(t), 0.8), 0.7), star: [0.5, 0.45, 0.55, 0.6][i]!, life: 0.56,
+  lines: [{ deg: [8, 118, 62, 154][i]!, hue: [hues.purple, hues.blue, hues.red, hues.purple][i]!, reach: 12, width: 0.09 }],
   arcs: [{ hue: [hues.blue, hues.red, hues.purple, hues.blue][i]!, tail: [hues.purple, hues.gold, hues.blue, hues.red][i]!, r: [1.7, 1.5, 1.9, 2][i]!, deg: [170, 60, -30, 250][i]!, sweep: [-230, 240, 225, -250][i]!, tip: ([[0.2, 0.9], [0.8, 0.2], [-0.4, 0.8], [0.5, -0.5]] as const)[i]! }],
 }));
 /** 绞碎迎面来的东西 */
 const chaseCuts: Cut[] = [
-  { t: b(10, 1), at: near(...chase.first), lines: [{ deg: 6, hue: hues.purple, reach: 14, width: 0.14 }, { deg: -8, hue: hues.blue, reach: 14, width: 0.12, late: 0.02 }], arcs: [], star: 1.25 },
-  { t: b(10, 1.5), at: near(...chase.skullsA), arcs: [{ hue: hues.blue, tail: hues.purple, r: 2.3, deg: 180, sweep: 330, tip: [0, 1.6] }], star: 0.8 },
-  { t: b(10, 2), at: near(...chase.second), lines: [{ deg: 74, hue: hues.red, reach: 14, width: 0.15 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: -80, sweep: 200, tip: [0.5, 0.2] }], star: 1.35 },
-  { t: b(10, 2.5), at: near(...chase.skullsB), arcs: [{ hue: hues.purple, tail: hues.blue, r: 2.2, deg: 30, sweep: -330, tip: [0.35, 0.2] }], star: 0.8 },
-  { t: b(10, 3), at: near(...chase.giant), lines: [{ deg: 48, hue: hues.purple, reach: 16, width: 0.2 }, { deg: 132, hue: hues.blue, reach: 16, width: 0.2, late: 0.02 }], arcs: [], star: 2 },
+  { t: b(10, 1), at: near(...chase.first), lines: [{ deg: 6, hue: hues.purple, reach: 14, width: 0.12 }, { deg: -8, hue: hues.blue, reach: 14, width: 0.1, late: 0.02 }], star: 0.9 },
+  { t: b(10, 1.5), at: near(...chase.skullsA), arcs: [{ hue: hues.blue, tail: hues.purple, r: 2.3, deg: 180, sweep: 330, tip: [0, 1.6] }], star: 0.5 },
+  { t: b(10, 2), at: near(...chase.second), lines: [{ deg: 74, hue: hues.red, reach: 14, width: 0.13 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: -80, sweep: 200, tip: [0.5, 0.2] }], star: 0.9 },
+  { t: b(10, 2.5), at: near(...chase.skullsB), arcs: [{ hue: hues.purple, tail: hues.blue, r: 2.2, deg: 30, sweep: -330, tip: [0.35, 0.2] }], star: 0.5 },
+  { t: b(10, 3), at: near(...chase.giant), lines: [{ deg: 48, hue: hues.purple, reach: 16, width: 0.17 }, { deg: 132, hue: hues.blue, reach: 16, width: 0.17, late: 0.02 }], star: 1.4 },
+];
+/** 近身的每一下：短的斩线贴着刀口，不大放光，留得出她的脸 */
+const nearCut = (t: number, deg: number, hue: Hue, up = 1, star = 0.26): Cut => ({ t, at: mix(chest(herAt(t), up), chest(foxAt(t), 0.8), 0.45), lines: [{ deg, hue, reach: 3.4, width: 0.045 }], star, life: 0.3 });
+export const flurryAt = (i: number) => b(14, 2 + i * 0.25);
+const nearCuts: Cut[] = [
+  nearCut(b(8, 2.5), 4, hues.purple), nearCut(b(8, 3), 66, hues.purple),
+  nearCut(b(13, 0), -8, hues.purple), nearCut(b(13, 0.5), 172, hues.blue), nearCut(b(13, 1), 0, hues.white, 1.35, 0.34),
+  nearCut(b(13, 2), 3, hues.blue, 0.4, 0.2), nearCut(b(13, 2.33), -4, hues.purple, 0.8, 0.2), nearCut(b(13, 2.67), 6, hues.blue, 1.25, 0.26),
+  nearCut(b(13, 3), 100, hues.purple, 1.4, 0.24), nearCut(b(13, 3.33), 82, hues.purple, 1.4, 0.2), nearCut(b(13, 3.67), 94, hues.purple, 1.4, 0.24),
+  nearCut(b(14, 1), 178, hues.white, 0.9, 0.3), nearCut(b(14, 1.5), 28, hues.blue, 1, 0.3),
+  ...row(8, (i) => nearCut(flurryAt(i), [12, 158, 74, -20, 46, 100, 200, 88][i]!, i % 2 ? hues.blue : hues.purple, [0.9, 1.1, 0.8, 1.35, 1, 1.4, 0.9, 1.2][i]!, 0.2)),
 ];
 const finale: Cut = {
-  t: finalSec, at: herBody(finalSec), life: 0.7, star: 2.4,
-  lines: [{ deg: 36, hue: hues.purple, reach: 18, width: 0.24 }, { deg: 144, hue: hues.blue, reach: 18, width: 0.24 }],
+  t: finalSec, at: chest(herAt(finalSec), 1.1), life: 0.7, star: 1.3,
+  lines: [{ deg: 36, hue: hues.purple, reach: 18, width: 0.2 }, { deg: 144, hue: hues.blue, reach: 18, width: 0.2 }],
   arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: 160, sweep: -235, tip: [0.3, 0.5] }, { hue: hues.blue, r: 3.1, deg: 20, sweep: 235, tip: [-0.3, 0.6], late: 0.03 }],
 };
-export const cuts: readonly Cut[] = [...chaseCuts, ...pillarCuts, ...passCuts, finale];
+export const cuts: readonly Cut[] = [...chaseCuts, ...pillarCuts, ...passCuts, ...nearCuts, finale];
 
 const cutRibbons = cuts.flatMap((c, i): ((t: number) => Ribbon[])[] => {
   const [f, r, u] = viewAt(c.t);
@@ -72,18 +87,20 @@ const cutRibbons = cuts.flatMap((c, i): ((t: number) => Ribbon[])[] => {
   ];
 });
 
-/** 人跑成一道流光：远景里宽，贴着跟的时候窄一点 */
+/** 人跑成一道流光：远景里宽，贴着跟的时候窄一点。她人在的那一截空出来，砍中时认得出人形 */
 const stream = (t: number): Ribbon[] => {
-  if (t < b(9, 3.7) || (t > b(13, 0.4) && t < b(15, 0.76)) || t > b(15, 2.6)) return [];
-  const width = t < b(11) - 0.05 ? 0.42 : t < b(11, 2.35) ? 1.05 : t < b(12, 0.3) ? 0.62 : t < b(12, 1.5) ? 0.8 : t < b(13, 0.4) ? 0.66 : 0.6;
-  const alpha = t < b(11) - 0.05 ? 0.75 * clamp01((t - b(9, 3.7)) / 0.1) : t < b(12, 3.7) ? 1 : t < b(13, 0.4) ? 1 - clamp01((t - b(12, 3.7)) / 0.25) : 1 - clamp01((t - b(15, 1.6)) / 0.4);
-  return alpha <= 0 ? [] : dashStream({ at: foxSeen, cuts: foxCuts, width, alpha, lag: t < b(11) - 0.05 ? 0.22 : 0.3, height: 1.05 }, t);
+  if (t < b(9, 3.7) || (t > b(13, 0.3) && t < b(15, 0.76)) || t > b(15, 2.6)) return [];
+  const width = t < b(11) - 0.05 ? 0.42 : t < b(11, 2.35) ? 0.95 : t < b(12, 0.3) ? 0.6 : t < b(12, 1.5) ? 0.8 : 0.6;
+  const alpha = t < b(11) - 0.05 ? 0.75 * clamp01((t - b(9, 3.7)) / 0.1) : t < b(12, 3.6) ? 1 : t < b(13, 0.3) ? 1 - clamp01((t - b(12, 3.6)) / 0.22) : 1 - clamp01((t - b(15, 1.6)) / 0.4);
+  if (alpha <= 0) return [];
+  const p = foxSeen(t), clear = { at: [p[0], p[1], p[2] + 1] as V3, radius: t < b(11, 2.35) && t > b(11) - 0.05 ? 1.5 : 1.25, keep: 0.08 };
+  return dashStream({ at: foxSeen, cuts: foxCuts, width, alpha, lag: t < b(11) - 0.05 ? 0.22 : 0.3, height: 1.05 }, t).map((x) => ({ ...x, veil: clear }));
 };
 export const ribbons = (t: number): readonly Ribbon[] => [...cutRibbons.flatMap((f) => f(t)), ...stream(t)];
 
 export const starbursts: readonly Starburst[] = cuts.flatMap((c, i) => (c.star ? [{ sec: c.t, at: c.at, dir: c.starDir, strength: c.star, seed: 60 + i }] : []));
 export const shocks: readonly Shock[] = [
-  ...pillarCuts.map((c): Shock => ({ at: c.at, sec: c.t, radius: 7, strength: 1.3, rim: 0.22, rimColor: [1, 0.86, 0.6] })),
+  ...pillarCuts.filter((c) => c.star).map((c): Shock => ({ at: c.at, sec: c.t, radius: 7, strength: 1.3, rim: 0.22, rimColor: [1, 0.86, 0.6] })),
   ...chaseCuts.map((c): Shock => ({ at: c.at, sec: c.t, radius: 3.4, strength: 0.9, rim: 0.12, rimColor: [1, 0.8, 0.5], maxScreen: 0.4 })),
   { at: near(0, 0, 1), sec: b(8, 1), radius: 14, strength: 1.4, rim: 0.3, rimColor: [1, 0.5, 0.3] },
   { at: chest(foxAt(b(9, 1)), 1.2), sec: b(9, 1), radius: 6, strength: 1.3, rim: 0.25, rimColor: [0.5, 1, 0.85], maxScreen: 0.7 },
@@ -127,11 +144,18 @@ const swarm = (center: V3, hit: number, n: number, seed: number, cutCount: numbe
     return { from: hit - 1, to: killed ? hit + r() * 0.05 : hit + 0.6, size: 0.6 + 0.25 * r(), seed: seed + i, cutAt: killed ? hit + r() * 0.05 : undefined, at: (t) => { const u = t - hit, q = vMad(p, v, u); return [q[0], q[1] + 0.5 * Math.sin(u * 9 + phase), q[2] + 0.35 * Math.sin(u * 11 + phase * 2)]; } };
   });
 };
-export const skulls: readonly Skull[] = [...swarm(near(...chase.skullsA), b(10, 1.5), 9, 200, 3), ...swarm(near(...chase.skullsB), b(10, 2.5), 11, 300, 4), ...swarm(near(-15, -3, 1.2), b(10, 3.4), 9, 400, 4)];
+export const skulls: readonly Skull[] = [...swarm(near(...chase.skullsA), b(10, 1.5), 9, 200, 3), ...swarm(near(...chase.skullsB), b(10, 2.5), 11, 300, 4), ...swarm(near(-10.6, -3.4, 1.3), b(10, 3.5), 9, 400, 5)];
+
+/** 甩出去的左手刀：离手、绞过第三群骷髅、飞回来接住 */
+export const thrown = {
+  from: b(10, 3.24), to: b(10, 3.92),
+  at: (t: number): V3 => { const p = foxSeen(t), k = clamp01((t - b(10, 3.24)) / (b(10, 3.92) - b(10, 3.24))), out = Math.sin(Math.PI * k ** 0.8); return [p[0] + 0.5 + 4.6 * out, p[1] + 0.45 - 1.1 * out * (2 * k - 1), p[2] + 1.05 + 0.3 * out]; },
+  turn: (t: number) => (t - b(10, 3.24)) * 46,
+} as const;
 
 // ── 地上的痕迹、掀起来的花瓣 ──
 export const marks: readonly GroundMark[] = [
-  ...pillarCuts.map((c, i): GroundMark => ({ sec: c.t, at: [c.at[0], c.at[1], groundY], kind: 'slash', size: 6, dir: vNorm([pillars[i]!.breakDir![0], pillars[i]!.breakDir![1], 0]), hold: 2.4, seed: i })),
+  ...pillars.map((p, i): GroundMark => ({ sec: p.breakAt!, at: p.at, kind: 'slash', size: 6, dir: p.breakDir, hold: 2.4, seed: i })),
   { sec: b(9, 1), at: foxAt(b(9, 1)), kind: 'sweep', size: 4 }, { sec: b(8, 1), at: near(0, 0), kind: 'sweep', size: 6 },
   { sec: finalSec, at: near(-3, -0.5), kind: 'slash', size: 14, dir: vNorm([-1, -0.2, 0]), hold: 1.6, seed: 9 },
 ];
@@ -145,9 +169,8 @@ export const gusts: readonly Gust[] = [
 /** 跟着她走的光：旋风的青绿、流光的青白、两把刀的紫蓝 */
 export const lights = (t: number): FxLight[] => {
   if (t < b(9, 0.95) || t > b(15, 2.4)) return [];
-  const p = foxSeen(t), her = herAt(t), out: FxLight[] = [];
-  const wind = t < b(11) ? smoothstep01(clamp01((t - b(9, 0.95)) / 0.2)) : t < b(13) ? 1.2 : t > b(15, 0.2) ? 1 : 0;
-  if (wind > 0) out.push({ at: [p[0], p[1], p[2] + 0.5], color: '#5cffd0', intensity: 10 * wind, distance: 10 });
-  if (t >= b(9, 2) && t < b(11)) { const [d] = [mix(p, her, 0.02)]; out.push({ at: [d[0] + 0.6, d[1] - 1.3, p[2] + 1], color: '#b060ff', intensity: 9, distance: 5 }, { at: [d[0] + 0.6, d[1] + 1.3, p[2] + 1], color: '#4ab8ff', intensity: 9, distance: 5 }); }
+  const p = foxSeen(t), out: FxLight[] = [];
+  const wind = t < b(11) ? smoothstep01(clamp01((t - b(9, 0.95)) / 0.2)) : t < b(13) ? 0.7 : t > b(15, 0.2) ? 0.8 : 0;
+  if (wind > 0) out.push({ at: [p[0], p[1], p[2] + 0.1], color: '#5cffd0', intensity: 4.5 * wind, distance: 9 });
   return out;
 };

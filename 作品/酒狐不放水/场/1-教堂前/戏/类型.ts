@@ -102,6 +102,10 @@ export type Act = {
   whirls?: readonly Whirl[];
   rocks?: readonly FireRock[];
   marks?: readonly GroundMark[];
+  /** 她那圈结界的线这一刻亮几成（0～1）；不给就按远近两档 */
+  cage?: (t: number) => number;
+  /** 柱子连着她的紫线这一刻亮几成，默认 1；近身镜头里压暗，免得横在两个人脸前 */
+  links?: (t: number) => number;
   /** 立在地面上的黑曜石柱 */
   pillars?: readonly Pillar[];
   ribbons?: (t: number) => readonly Ribbon[];
