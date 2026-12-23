@@ -1,7 +1,7 @@
 // 5 锻刀的结尾（第 30.5 小节前后～31）：星空退掉，刀还悬在原处，酒狐伸手抓住，顺势贴着地一挥；彩光掀着花瓣冲到亚波伦脚下，她第一次变了脸色。纯数据。
 // 前面那几小节在 锻刀/ 画，这里只管人站在哪。刀和鞘怎么飞到她手里、腰上，彩光怎么画，在 接刀-画面.tsx。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeOutCubic, lerp, lerpV, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, smoothstep } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { dustRing } from '@库/特效/烟尘计划.ts';
@@ -67,9 +67,9 @@ const lights = (t: number): FxLight[] => {
   const hue = (x: number) => '#' + spectrum(x).map((c) => Math.round(120 + 135 * clamp01(c)).toString(16).padStart(2, '0')).join('');
   if (t >= backAt && t < b(31)) out.push({ at: add(foot, 1.1, -0.5, 2.1), color: '#a9dcff', intensity: 9 + 45 * (since >= 0 ? Math.exp(-since * 14) : 0), distance: 9 });
   if (flown > 0 && flown < 0.6) for (const deg of [-42, 6]) { const at = around(deg, waveReach(t) + 0.8, 0.9); out.push({ at: add(foot, ...at), color: hue((t * 3 + deg / 90) % 1), intensity: 26 * smoothstep(0, 0.04, flown) * Math.exp(-flown * 3), distance: 10 }); }
-  // 彩光从亚波伦脚下掀起来，照在她脸上
-  const under = t - waveHitsAt;
-  if (under > -0.02 && t < b(31)) { const her = herAt(t); for (const [k, x, y, z] of [[0, -1.3, -1, 0.5], [0.45, -1.1, 0.9, 1.7]] as const) out.push({ at: add(her, x, y, z), color: hue((under * 2.6 + 0.1 + k) % 1), intensity: 5 + 20 * Math.exp(-Math.max(0, under) * 5), distance: 6 }); }
+  // 彩光从亚波伦脚下掀起来，照在她脸上；下一段同一个机位接着拍，到那边再淡掉
+  const under = t - waveHitsAt, left = 1 - smoothstep(b(31), b(31, 0.5), t);
+  if (under > -0.02 && left > 0) { const her = herAt(t); for (const [k, x, y, z] of [[0, -1.3, -1, 0.5], [0.45, -1.1, 0.9, 1.7]] as const) out.push({ at: add(her, x, y, z), color: hue((under * 2.6 + 0.1 + k) % 1), intensity: (5 + 20 * Math.exp(-Math.max(0, under) * 5)) * left, distance: 6 }); }
   return out;
 };
 
