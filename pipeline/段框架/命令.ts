@@ -19,6 +19,7 @@ import { isFrameworkSeg } from '../../engine/段/窗口段.ts';
 import { getAudioMeasure, knownAudioMeasure } from './音频数.ts';
 import { prepareCueProbes } from './声音快检.ts';
 import { newWork, newSegment, type SceneLegacySeg } from './新作品.ts';
+import { sceneSoundLists } from './场声音清单.ts';
 import { loadAllSegments } from '../清单/清单.ts';
 
 type WorkManifest = { manifest: readonly ManifestEntry[]; segDir: (segKey: string) => string; segmentName: (t: ManifestEntry) => string; segmentCode: (segKey: string) => string | null };
@@ -39,6 +40,14 @@ export const segFrameCommands: Record<string, Command> = {
       const matchesEntry = (t: ManifestEntry) => !p.位置.length || p.位置.some((x) => [t.key, m.segmentName(t), m.segmentCode(t.key), String(t.章), `${workName()}/${t.key}`].includes(x));
       const selected = m.manifest.filter(matchesEntry);
       const checkOnly = p.toggles.has('--check');
+      let issueCount = 0;
+      // 场的声音清单要先更新，后面各段才读得到新的
+      for (const x of await sceneSoundLists(workDir, root, !checkOnly)) {
+        const name = relativeToCodeRoot(x.file);
+        if (x.error || (checkOnly && x.stale)) issueCount++;
+        if (x.stale && !x.error && !checkOnly) runRecord.artifacts.push(name);
+        console.log(x.error ? `✗ ${name}：${x.error}` : !x.stale ? `✓ ${name}，没变` : checkOnly ? `✗ ${name} 和 声音.ts 对不上：跑 anim cues` : `✎ ${name}，重写了`);
+      }
       // 每条命令独立打一次临时包，不沿用上次检查结果。缺表、加载失败和第一次写表后，回到逐段重新执行。
       let probes = await prepareCueProbes(root, selected.map((t) => segDirOf(t.key)), assetLock).catch(() => undefined);
       const readShared = async (dir: string) => {
@@ -65,7 +74,6 @@ export const segFrameCommands: Record<string, Command> = {
         }
       }
       if (p.位置.length && !candidates.length) throw new UsageError(`选择器没对上段框架的段：${p.位置.join('、')}（只认段键、段名、编号、章；段.ts 的默认导出要是 窗口段 做的）`);
-      let issueCount = 0;
       for (const t of candidates) {
         const segFile = path.join(segDirOf(t.key), '段.ts');
         const i = filmSegments.findIndex((x) => x.key === t.key);

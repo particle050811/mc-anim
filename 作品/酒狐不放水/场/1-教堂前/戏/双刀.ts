@@ -159,7 +159,7 @@ const swings: readonly Swing[] = [
   [b(10, 1), 'RL'], [b(10, 1.5), 'RL'], [b(10, 2), 'RL'], [b(10, 2.5), 'RL', 0.11], [b(10, 3), 'RL', 0.09], [b(10, 3.24), 'L', 0.08, 0],
   [b(11, 0), 'R', 0.1, 0.16], [b(11, 1), 'RL', 0.08, 0.14], [b(11, 2), 'RL', 0.1, 0.12], ...dicing.map((t, i): Swing => [t, i % 2 ? 'L' : 'R', 0.03, 0.03]), [b(12, 0), 'RL', 0.16, 0.18], [b(12, 1), 'RL', 0.1, 0.04], ...passes.map((p): Swing => [p.t, 'RL', 0.09, 0.09]),
   [b(13, 0), 'R', 0.09, 0.08], [b(13, 0.5), 'L', 0.09, 0.08], [b(13, 1), 'RL', 0.08, 0.05], [b(13, 2), 'RL', 0.1, 0.06], [b(13, 2.33), 'RL', 0.08, 0.06], [b(13, 2.67), 'RL', 0.08, 0.05], ...chops.map((t): Swing => [t, 'R', 0.05, 0.04]),
-  [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), i === 7 ? 'RL' : i % 2 ? 'L' : 'R', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.2],
+  [b(14, 1), 'RL', 0.05, 0.09], [b(14, 1.5), 'RL', 0.07, 0.06], ...flurry.map((_, i): Swing => [flurryAt(i), i === 7 ? 'RL' : i % 2 ? 'L' : 'R', 0.05, 0.045]), [finalSec, 'RL', 0.1, 0.19],
 ];
 const trails = swings.flatMap(([hit, hands, before = 0.1, after = 0.1]) => ([...hands] as ('R' | 'L')[]).map((hand): Trail => ({ hand, from: hit - before, to: hit + after, color: bladeColor[hand] })));
 /** 酒狐一头撞进结界、烧起来的那一刻 */

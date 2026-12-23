@@ -4,8 +4,8 @@
 import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 
-/** line 平时那条线、smirk 一边嘴角往上、frown 往下撇、gasp 小圆口、yawn 打哈欠、grit 咬着牙 */
-export type HerMouth = 'line' | 'smirk' | 'frown' | 'gasp' | 'yawn' | 'grit';
+/** line 平时那条线、smirk 一边嘴角往上、frown 往下撇、gasp 小圆口、yawn 打哈欠、grit 咬着牙、grin 呲着一口白牙 */
+export type HerMouth = 'line' | 'smirk' | 'frown' | 'gasp' | 'yawn' | 'grit' | 'grin';
 export type HerFacePose = {
   /** 眼睛合上几成：0 平时、1 闭上、负数是瞪大。左右可以不一样，不写 lidL 就跟右眼一样 */
   lid: number;
@@ -46,6 +46,8 @@ export const herFaces = {
   hurt: face({ lid: 0.7, lidL: 0.9, slant: 9, mouth: 'grit', blink: false }),
   /** 咬着牙硬顶 */
   strain: face({ lid: 0.14, iris: 0.84, slant: 11, mouth: 'grit', blink: false }),
+  /** 呲牙：半睁着眼，咧一口白牙 */
+  grin: face({ lid: 0.44, slant: -3, mouth: 'grin' }),
   /** 瞪大：第一次变脸 */
   shock: face({ lid: widest, iris: 0.56, mouth: 'gasp', blink: false }),
 } as const satisfies Record<string, HerFacePose>;

@@ -59,6 +59,8 @@ export type FoxPart = {
   /** 在朝向、位置上再加的：原地转圈（度）、离地（格） */
   spin?: (a: number) => number;
   lift?: (a: number) => number;
+  /** 惯性、提前量用几成（酒狐惯性.ts，照走位和姿势自动加的）：0 = 照编排原样，不写 = 1 */
+  inertia?: (a: number) => number;
   trails?: readonly Trail[];
   /** 拖残影的几段和残影的颜色 */
   ghosts?: readonly { span: Span; tint: string }[];

@@ -3,10 +3,10 @@
 // 每套都从演出系统的姿势（free）起、回到 free；接着砍不停也不用等它做完，下一套的起点直接排在 until 以后就行。
 import { clamp01, smoothstep01 } from '@engine/core/数学.ts';
 import { herFaces, type HerFaceKey } from './亚波伦表情.ts';
-import { herPoses, stance, touchAt, type HerKey, type HerPose, type Spot, type Stance } from './亚波伦招式.ts';
+import { cheekPose, herPoses, stance, touchAt, type HerKey, type HerPose, type Spot, type Stance } from './亚波伦招式.ts';
 
 export type HerGesture = { moves: HerKey[]; faces: HerFaceKey[]; /** 收回来的时刻 */ until: number };
-/** 离起点几秒、摆成什么、怎么过去 */
+/** 离起点几秒、摆成什么（函数给的是离起点几秒）、怎么过去 */
 type Beat = readonly [number, HerKey['pose'], HerKey['ease']?];
 /** 离起点几秒、换成什么脸、几秒换过去 */
 type Look = readonly [number, HerFaceKey['face'], number?];
@@ -24,6 +24,8 @@ const yawnDust = { near: stance({ ...idle, torso: { bend: -9, turn: -8, side: 3 
 const hairIn = stance({ ...idle, torso: { bend: -3, turn: -10 }, look: [14, -4, 10], left: [-0.22, 0.14, 1.52], elbowL: [-1, 0.3, -0.3] }), hairOut = stance({ ...idle, torso: { bend: -6, turn: 4 }, look: [-6, 8, -9], left: [-0.56, -0.12, 1.5], elbowL: [-0.6, -0.3, -1] });
 const dozeDown = stance({ ...idle, torso: { bend: 12, side: 3 }, look: [6, -30, 9], left: [-0.22, 0.12, 0.96] }), dozeUp = stance({ ...idle, torso: { bend: -7 }, look: [0, 5, 0], left: [-0.3, 0.2, 1.04] });
 const shrug = stance({ torso: { bend: -5 }, look: [0, 3, 13], hand: [0.56, 0.18, 1.2], axis: [0.5, 0.16, 0.85], left: [-0.56, 0.2, 1.22], elbow: [0.2, -0.6, -1], elbowL: [-0.2, -0.6, -1], shift: [0, 0, 0.03] });
+/** 头左右晃着，指尖一下一下戳腮帮子 */
+const teasing = (t: number) => cheekPose([0, -2, 8 * Math.sin(2 * Math.PI * 1.05 * (t - 0.62) + 0.6)], 0.018 * Math.max(0, Math.sin(2 * Math.PI * 2.1 * (t - 0.62))));
 const { bored, side, calm } = herFaces;
 
 const scripts = {
@@ -43,14 +45,18 @@ const scripts = {
   doze: { beats: [[0, 'free'], [1.15, dozeDown], [1.22, dozeDown], [1.32, dozeUp, 'snap'], [1.5, dozeUp], [1.9, 'free']], looks: [[0.05, 'bored', 0.4], [0.5, 'closed', 0.35], [1.24, 'calm', 0.05], [1.5, 'bored', 0.2], [1.88, 'calm', 0.15]] },
   /** 摊手耸肩：就这？（1.0 秒） */
   shrug: { beats: [[0, 'free'], [0.2, shrug, 'out'], [0.6, shrug], [1, 'free']], looks: [[0.05, 'bored', 0.12], [0.36, 'smirk', 0.12], [0.98, 'calm', 0.15]] },
+  /** 呲牙：把杖递给蛛腿，两手指着自己的腮帮子晃，再把杖接回来（2.6 秒） */
+  grin: { beats: [[0, 'free'], [0.24, 'handOver', 'out'], [0.3, 'handOver'], [0.34, 'handedOver', 'linear'], [0.6, teasing, 'out'], [1.95, teasing], [2.18, 'handedOver', 'out'], [2.24, 'handedOver'], [2.28, 'handOver', 'linear'], [2.6, 'free']], looks: [[0.05, 'bored', 0.12], [0.44, 'grin', 0.1], [2.02, 'smirk', 0.12], [2.55, 'calm', 0.15]] },
 } as const satisfies Record<string, Script>;
 export type HerGestureName = keyof typeof scripts;
 /** 各套自己多长（秒） */
 export const gestureSec = (name: HerGestureName): number => scripts[name].beats[scripts[name].beats.length - 1]![0];
 /** 从 t0 开始做一套小动作；sec 给总长就整套匀着变快变慢 */
 export const herGesture = (name: HerGestureName, t0: number, sec = gestureSec(name)): HerGesture => {
-  const { beats, looks }: Script = scripts[name], pace = sec / gestureSec(name);
-  return { moves: beats.map(([t, pose, ease]) => ({ t: t0 + t * pace, pose, ease })), faces: looks.map(([t, face, take]) => ({ t: t0 + t * pace, face, sec: take })), until: t0 + sec };
+  const { beats, looks }: Script = scripts[name], pace = sec / gestureSec(name), moving = new Map<HerKey['pose'], HerKey['pose']>();
+  // 会动的姿势换成这一遍自己的钟；同一个函数换出来还是同一个，前后两个关键点才认得出是接着做
+  for (const [, pose] of beats) if (typeof pose === 'function') moving.set(pose, (t: number) => pose((t - t0) / pace));
+  return { moves: beats.map(([t, pose, ease]) => ({ t: t0 + t * pace, pose: moving.get(pose) ?? pose, ease })), faces: looks.map(([t, face, take]) => ({ t: t0 + t * pace, face, sec: take })), until: t0 + sec };
 };
 
 /** 拿杖尖点住对方的刀：t0 点上去，到 t1 一直点着（刀动杖尖跟着动），松开时往旁边一拨。target 是场景里的点，离她 0.8～1.6 格 */
