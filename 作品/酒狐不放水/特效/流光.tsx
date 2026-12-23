@@ -127,12 +127,12 @@ void main() {
     cool = 0.42 * (1.0 - e) + 0.3 * smoothstep(0.45, 1.1, rr) - 0.1;
     glow = bell(rr, 0.8) * e * 0.12;
   } else {
-    // 黑电：中间一道实的黑，贴着它最亮，往外很快淡掉
-    float line = 1.0 - smoothstep(0.26, 0.38, r);
-    float halo = bell(r - 0.34, 0.2) + bell(r, 0.8) * 0.3;
-    float tip = smoothstep(0.0, 0.04, vRib.y) * smoothstep(1.0, 0.9, vRib.y) * smoothstep(1.35, 1.0, r);
-    vec3 aura = mix(vEdge, vBody, clamp(halo, 0.0, 1.0)) * halo * tip * vLook.y;
-    gl_FragColor = uBloom > 0.0 ? vec4(aura * (1.0 - line) * uBloom * vFlow.w, 0.0) : vec4(mix(aura, vCore * vLook.y, line * tip), line * tip * vLook.y);
+    // 黑电：中间一道粗的黑，边是毛的、有粗有细；贴着黑边最亮，往外软软地淡掉
+    float ragged = 0.52 + n * 0.3, line = 1.0 - smoothstep(ragged - 0.05, ragged + 0.07, r);
+    float halo = exp(-max(r - ragged, 0.0) * 3.6) * smoothstep(1.35, 1.0, r);
+    float tip = smoothstep(0.0, 0.05, vRib.y) * smoothstep(1.0, 0.86, vRib.y);
+    vec3 aura = mix(vEdge, vBody, halo * halo) * halo * tip * vLook.y;
+    gl_FragColor = uBloom > 0.0 ? vec4(aura * (1.0 - line) * uBloom * vFlow.w, 0.0) : vec4(mix(aura, vCore * vLook.y, line * tip), max(line * tip, 0.35 * halo * tip) * vLook.y);
     return;
   }
   // 短到只剩一团的带子（人站着不动时的拖尾）不画

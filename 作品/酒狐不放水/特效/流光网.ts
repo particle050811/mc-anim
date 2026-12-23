@@ -128,7 +128,7 @@ const veiled = (p: V3, eye: V3, { at, radius, keep = 0.25, back = 1 }: NonNullab
 };
 /** 把带子写进顶点数组，远的先写。eye 是镜头在哪（场景坐标）。返回用了几个索引 */
 export const writeStrips = (strips: readonly Strip[], eye: V3, out: StripBuffers): number => {
-  const sorted = strips.map((s, i) => ({ s, i, far: vLen(vSub(s.points[s.points.length >> 1]!, eye)) })).sort((a, b) => b.far - a.far || a.i - b.i);
+  const sorted = strips.map((s, i) => ({ s, i, far: vLen(vSub(s.points[s.points.length >> 1]!, eye)) - (s.ribbon.lift ?? 0) })).sort((a, b) => b.far - a.far || a.i - b.i);
   let v = 0, m = 0;
   for (const { s } of sorted) {
     const r = s.ribbon, { side, left, right, lean } = unfold(s, eye), seed = fract((r.seed ?? 0) * 0.754877);

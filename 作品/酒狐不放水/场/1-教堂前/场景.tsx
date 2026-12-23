@@ -173,9 +173,9 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
-          <StreamRibbons items={ribbonsAt(t)} sec={still} />
+          <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
-          <GlowQuads items={[...glowsAt(t), ...spark]} />
+          <GlowQuads items={glowsAt(t)} />
           <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
           <FxLightPool lights={lights} />
         </group>

@@ -20,6 +20,7 @@ import { Whirls } from '../../特效/旋风.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import type { Starburst } from '../../特效/星芒项.ts';
 import { cutArc, cutLine, dashStream, hues } from '../../特效/斩光.ts';
+import { bladeSpark } from '../../场/1-教堂前/刀上电.ts';
 import { headingOf } from '../../场/1-教堂前/轨.ts';
 import { views, type EffectName } from './视图.ts';
 
@@ -74,6 +75,10 @@ const Swings: React.FC<{ t: number }> = ({ t }) => (
   </>
 );
 
+/** 两把刀都缠着电，脚底离地 0.9 格 */
+const openPose = { ...foxPoses.dualOpen, ground: 0 };
+const sparks = (t: number): Ribbon[] => (['R', 'L'] as const).flatMap((hand) => { const e = foxBladeAt([0, 0, 0.9], 180, openPose, hand); return bladeSpark(e.root, e.tip, t, hand === 'R' ? [0.7, 0.36, 1] : [0.24, 0.68, 1], 1); });
+
 const picture: React.FC = () => {
   const v = useCheckView(views), sec = useCurrentSec(), t = sec - Math.floor(sec + 1e-9);
   return (
@@ -91,6 +96,8 @@ const picture: React.FC = () => {
           {v.effect === 'whirlRun' && <group position={[-26 * t, 0, 0]}><FightingFox loc={runAt(t)} yaw={-90} pose={foxRun(t * 4, 26, dualRunHands)} hold="both" /><Whirls items={[whirl(runAt)]} sec={t} /></group>}
           {v.effect === 'trail' && <Swings t={t} />}
           {v.effect === 'stream' && <FightingFox loc={eight(t)} yaw={headingOf(eight(t + 0.01)[0] - eight(t)[0], eight(t + 0.01)[1] - eight(t)[1])} pose={foxRun(t * 4, 30, dualRunHands)} hold="both" />}
+          {(v.effect === 'spark' || v.effect === 'sparkRun') && <><FightingFox loc={[0, 0, 0.9]} yaw={180} pose={openPose} hold="both" /><StreamRibbons items={sparks(t)} sec={sec} /></>}
+          {v.effect === 'spark' && <Whirls items={[whirl(() => [0, 0, 0.4])]} sec={t} />}
           <FireRocks items={rocks[v.effect] ?? []} sec={t} />
           <StreamRibbons items={ribbonsOf[v.effect]?.(t) ?? []} sec={sec} />
           <Starbursts items={burstsOf[v.effect] ?? []} sec={t} />

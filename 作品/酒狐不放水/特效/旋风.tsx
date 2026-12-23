@@ -61,7 +61,7 @@ export const whirlRibbons = (w: Whirl, sec: number): Ribbon[] => {
     const long = path.reduce((sum, p, k) => sum + (k ? vLen(vSub(p, path[k - 1]!)) : 0), 0), alpha = lerp(0.6, 1, rand()) * fade * smoothstep(0.3, 1.1, long), width = Math.min(thick, 0.11 * long);
     out.push(paint(path, width, alpha, tone, i + round * 31));
     // 粗的笔触里头再划两三道细而亮的
-    if (thick > 0.085 * w.radius * (1 + run)) for (let k = 0; k < 3; k++) { const off = (rand() - 0.5) * 1.1 * width, skip = Math.floor(rand() * 4); out.push({ ...paint(path.slice(skip, 13 - Math.floor(rand() * 3)).map((p): V3 => [p[0], p[1], p[2] + off]), width * lerp(0.1, 0.2, rand()), alpha, 1, i + round * 31 + k), core: lerpV(base, white, 0.75), body: lerpV(base, white, 0.35), glow: 1 }); }
+    if (thick > 0.085 * w.radius * (1 + run)) for (let k = 0; k < 3; k++) { const off = (rand() - 0.5) * 1.1 * width, skip = Math.floor(rand() * 4); out.push({ ...paint(path.slice(skip, 13 - Math.floor(rand() * 3)).map((p): V3 => [p[0], p[1], p[2] + off]), width * lerp(0.1, 0.2, rand()), alpha, 1, i + round * 31 + k), core: lerpV(base, white, 0.75), body: lerpV(base, white, 0.35), glow: 1, lift: 0.1 }); }
   }
   return out;
 };
