@@ -1,4 +1,4 @@
-// 7 世界斩（第 33～41 小节）：重拍上出刀，刀撩到一半，一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第 2 拍整个维度从中间劈成两半往两边漂，断面全是星空。
+// 7 世界斩（第 33～41 小节）：重拍上出刀，刀撩到一半，一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第三拍整个维度从中间劈成两半往两边漂，断面全是星空。
 // 之后酒狐收刀、往裂口里看一眼：只有碎了的光环漂着；过很久，星空一格格褪掉，露出被劈开的方块。裂口不合上。纯数据、纯函数；画面在 世界斩-画面.tsx 和 ../劈开/。
 // 几镜共用一根竖线：出刀时在她身后、穿过亚波伦时在正中、裂开时从它往两边张，镜头都放在刀口那个面上。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -22,7 +22,7 @@ const [px, py] = perch, sx = slashSpot[0];
 export const slashAt = toCut.t;
 /** 白线从天到地：重拍后第 3 帧，刀正撩过半路，一帧就全在 */
 export const lineAt = slashAt + 0.045;
-/** 世界裂开的那一下：第二拍。在这以前安静，响的都从这里起 */
+/** 世界裂开的那一下：第三拍。在这以前安静，响的都从这里起 */
 export const openAt = b(33, 2);
 /** 光从线上漫出来把她盖住；她在光最宽的那一刻没了，光再收回成一条线 */
 const engulf = [b(33, 1) + 0.2, openAt - 0.11] as const;
@@ -171,14 +171,14 @@ export const worldCut: Act = {
     { name: '7-07', from: b(37), cam: () => cam([30.6, py + 3.5, groundY + 2.6], [52, py - 19, -1.6], 60) },
     { name: '7-08', from: b(39), cam: spline([[b(39), cam([107, py - 31, 13], [36, py - 1, -32], 62)], [b(40), cam([99, py - 28, 9], [40, py - 1, -27], 60)], [b(41) + 0.1, cam([82, py - 21, 1], [46, py - 1, -18], 56)]]) },
   ],
-  wind: (t) => (t < slashAt ? [0, 0, 0] : t < openAt ? [0, 0, 0] : t < b(36) ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
+  wind: (t) => (t < openAt ? [0, 0, 0] : t < b(36) ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
   // 刀光：一大道圆弧，从左腰底下撩过身前到头顶，弧头跟着刀尖走
   ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0865, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 128, radius: 1.95, width: 0.3, hue: hues.blue, tail: hues.white, swing: 0.085, linger: 0.3, seed: 71 }, t)),
   // 身后那一镜看的是一百多格外的天边，震屏的平移跟着看点的远近放大，照默认的给会让跟前的酒狐一帧横跳两三格，所以只留一点点
   impacts: [{ sec: openAt, strength: 0.05, durationSec: 1.3, freq: 15, translate: 0.006 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
   lights,
-  // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开；镜头一退到维度外面，响的全抽走，只剩歌。
-  // 第二拍上叠了六样，各自的峰值是照混出来的总峰值定的：合起来约 −1 dBFS，再加就削波
+  // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第三拍世界裂开；镜头一退到维度外面，响的全抽走，只剩歌。
+  // 第三拍上叠了六样，各自的峰值是照混出来的总峰值定的：合起来约 −1 dBFS，再加就削波
   sounds: [
     { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -8, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.06, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -7 }),
     { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, ...sucked, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, ...sucked, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
