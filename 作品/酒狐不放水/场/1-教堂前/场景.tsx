@@ -49,7 +49,7 @@ import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
 import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
@@ -59,6 +59,7 @@ import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界�
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
+import { sparkAt } from './戏/双刀-特效.ts';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
@@ -137,8 +138,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
   const still = spellSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
-  const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
-  const blades = electric > 0 ? (['R', 'L'] as const).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
+  const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
@@ -179,7 +179,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
