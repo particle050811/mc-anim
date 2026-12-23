@@ -59,13 +59,13 @@ const chaseCuts: Cut[] = [
   { t: b(10, 3), at: near(...chase.giant), lines: [{ deg: 48, hue: hues.purple, reach: 16, width: 0.17 }, { deg: 132, hue: hues.blue, reach: 16, width: 0.17, late: 0.02 }], star: 1.4 },
 ];
 /** 近身的每一下：短的斩线贴着刀口，不大放光，留得出她的脸 */
-const nearCut = (t: number, deg: number, hue: Hue, up = 1, star = 0.26): Cut => ({ t, at: mix(chest(herAt(t), up), chest(foxAt(t), 0.8), 0.45), lines: [{ deg, hue, reach: 3.4, width: 0.045 }], star, life: 0.3 });
+const nearCut = (t: number, deg: number, hue: Hue, up = 1, star = 0.22): Cut => ({ t, at: mix(chest(herAt(t), up), chest(foxAt(t), 0.8), 0.45), lines: [{ deg, hue, reach: 3.4, width: 0.045 }], star, life: 0.3 });
 export const flurryAt = (i: number) => b(14, 2 + i * 0.25);
 const nearCuts: Cut[] = [
   nearCut(b(8, 2.5), 4, hues.purple), nearCut(b(8, 3), 66, hues.purple),
   nearCut(b(13, 0), -8, hues.purple), nearCut(b(13, 0.5), 172, hues.blue), nearCut(b(13, 1), 0, hues.white, 1.35, 0.34),
   nearCut(b(13, 2), 3, hues.blue, 0.4, 0.2), nearCut(b(13, 2.33), -4, hues.purple, 0.8, 0.2), nearCut(b(13, 2.67), 6, hues.blue, 1.25, 0.26),
-  nearCut(b(13, 3), 100, hues.purple, 1.4, 0.24), nearCut(b(13, 3.33), 82, hues.purple, 1.4, 0.2), nearCut(b(13, 3.67), 94, hues.purple, 1.4, 0.24),
+  nearCut(b(13, 3), 100, hues.purple, 1.4, 0.18), nearCut(b(13, 3.33), 82, hues.purple, 1.4, 0.15), nearCut(b(13, 3.67), 94, hues.purple, 1.4, 0.18),
   nearCut(b(14, 1), 178, hues.white, 0.9, 0.3), nearCut(b(14, 1.5), 28, hues.blue, 1, 0.3),
   ...row(8, (i) => nearCut(flurryAt(i), [12, 158, 74, -20, 46, 100, 200, 88][i]!, i % 2 ? hues.blue : hues.purple, [0.9, 1.1, 0.8, 1.35, 1, 1.4, 0.9, 1.2][i]!, 0.2)),
 ];
@@ -98,7 +98,11 @@ const stream = (t: number): Ribbon[] => {
 };
 export const ribbons = (t: number): readonly Ribbon[] => [...cutRibbons.flatMap((f) => f(t)), ...stream(t)];
 
-export const starbursts: readonly Starburst[] = cuts.flatMap((c, i) => (c.star ? [{ sec: c.t, at: c.at, dir: c.starDir, strength: c.star, seed: 60 + i }] : []));
+export const starbursts: readonly Starburst[] = [
+  ...cuts.flatMap((c, i) => (c.star ? [{ sec: c.t, at: c.at, dir: c.starDir, strength: c.star, seed: 60 + i }] : [])),
+  // 她单手一推，火浪顶着酒狐出去
+  { sec: b(8, 3.48), at: mix(chest(herAt(b(8, 3.48)), 1.2), chest(foxAt(b(8, 3.48)), 1), 0.75), dir: [-1, 0.2, 0.25], strength: 1, color: [1, 0.36, 0.1], seed: 99 },
+];
 export const shocks: readonly Shock[] = [
   ...pillarCuts.filter((c) => c.star).map((c): Shock => ({ at: c.at, sec: c.t, radius: 7, strength: 1.3, rim: 0.22, rimColor: [1, 0.86, 0.6] })),
   ...chaseCuts.map((c): Shock => ({ at: c.at, sec: c.t, radius: 3.4, strength: 0.9, rim: 0.12, rimColor: [1, 0.8, 0.5], maxScreen: 0.4 })),
@@ -110,7 +114,7 @@ export const impacts: readonly Impact[] = [
   { sec: b(8, 1), strength: 0.014, durationSec: 0.4 }, { sec: b(8, 3.5), strength: 0.012, durationSec: 0.3 },
   { sec: b(9, 1), strength: 0.016, durationSec: 0.4 }, { sec: b(9, 2), strength: 0.008, durationSec: 0.3 },
   ...chaseCuts.map((c): Impact => ({ sec: c.t, strength: 0.006 + 0.004 * (c.star ?? 0), durationSec: 0.25 })),
-  ...passCuts.map((c): Impact => ({ sec: c.t, strength: 0.009, durationSec: 0.22 })),
+  ...passCuts.map((c): Impact => ({ sec: c.t, strength: 0.009, durationSec: 0.22 })), ...nearCuts.map((c): Impact => ({ sec: c.t, strength: 0.005, durationSec: 0.12 })),
   { sec: finalSec, strength: 0.03, durationSec: 0.6 },
 ];
 
@@ -139,7 +143,8 @@ export type Skull = { from: number; to: number; at: (t: number) => V3; size: num
 const swarm = (center: V3, hit: number, n: number, seed: number, cutCount: number): Skull[] => {
   const r = mulberry32(seed);
   return row(n, (i): Skull => {
-    const killed = i < cutCount, off: V3 = killed ? [0.4 + 0.9 * r(), (r() - 0.5) * 2, (r() - 0.3) * 1.5] : [(r() - 0.5) * 7, (r() < 0.5 ? -1 : 1) * (1.8 + 3.4 * r()), 0.2 + 3 * r()];
+    // 镜头在她左边，漏网的都从右边和头顶过去，别贴着镜头
+    const killed = i < cutCount, off: V3 = killed ? [0.4 + 0.9 * r(), (r() - 0.5) * 2, (r() - 0.3) * 1.5] : [(r() - 0.5) * 7, r() < 0.7 ? -(1.6 + 4.6 * r()) : 3.6 + 3 * r(), 0.3 + 2.8 * r()];
     const p: V3 = [center[0] + off[0], center[1] + off[1], Math.max(groundY + 0.5, center[2] + off[2])], v: V3 = [-(17 + 7 * r()), (r() - 0.5) * 5, (r() - 0.6) * 3], phase = r() * 6.28;
     return { from: hit - 1, to: killed ? hit + r() * 0.05 : hit + 0.6, size: 0.6 + 0.25 * r(), seed: seed + i, cutAt: killed ? hit + r() * 0.05 : undefined, at: (t) => { const u = t - hit, q = vMad(p, v, u); return [q[0], q[1] + 0.5 * Math.sin(u * 9 + phase), q[2] + 0.35 * Math.sin(u * 11 + phase * 2)]; } };
   });
@@ -171,6 +176,8 @@ export const lights = (t: number): FxLight[] => {
   if (t < b(9, 0.95) || t > b(15, 2.4)) return [];
   const p = foxSeen(t), out: FxLight[] = [];
   const wind = t < b(11) ? smoothstep01(clamp01((t - b(9, 0.95)) / 0.2)) : t < b(13) ? 0.7 : t > b(15, 0.2) ? 0.8 : 0;
-  if (wind > 0) out.push({ at: [p[0], p[1], p[2] + 0.1], color: '#5cffd0', intensity: 4.5 * wind, distance: 9 });
+  if (wind > 0) out.push({ at: [p[0], p[1], p[2] + 0.1], color: '#5cffd0', intensity: 2.6 * wind, distance: 9 });
+  // 大远景里给她脸前补一盏，一身黑也认得出
+  if (t > b(11) - 0.05 && t < b(11, 2.35)) out.push({ at: near(-0.8, 2, 2.6), color: '#ffb09a', intensity: 12, distance: 5 });
   return out;
 };

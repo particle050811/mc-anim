@@ -6,6 +6,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerpV, mulberry32 } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
+import { bloomLayer } from '@库/特效/夜幕刀光/共用.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import stoneTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith';
 import glowTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_glow';
@@ -121,11 +122,17 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
   const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
   // 挨过刀的排前面：裂纹那一遍只画到它们为止
   const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
-  const { geometry, cracks, stone, shine, crack } = useMemo(() => {
+  const { geometry, cracks, stone, shine, crack, mask } = useMemo(() => {
     const g = new THREE.BufferGeometry(), only = new THREE.BufferGeometry(), attr = (n: number, size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size);
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const a = attr(count, size); g.setAttribute(name, a); only.setAttribute(name, a); }
     const stoneMap = load(stoneTexture);
+    // 泛光那一遍（夜幕刀光）单独画、不认场景深度，柱子后面的刀光会透过来：往那一层里垫一份只写深度的柱子
+    const shade = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false }));
+    shade.layers.set(bloomLayer);
+    shade.renderOrder = -1;
+    shade.frustumCulled = false;
     return {
+      mask: shade,
       geometry: g,
       cracks: only,
       stone: new THREE.MeshStandardMaterial({ map: stoneMap, emissive: '#ffffff', emissiveMap: stoneMap, emissiveIntensity: 0.4, roughness: 0.5, metalness: 0.1 }),
@@ -160,6 +167,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
   return (
     <>
       <mesh geometry={geometry} material={stone} castShadow receiveShadow frustumCulled={false} />
+      <primitive object={mask} />
       <mesh geometry={geometry} material={shine} renderOrder={12} frustumCulled={false} />
       {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {

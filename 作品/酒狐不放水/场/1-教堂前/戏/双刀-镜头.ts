@@ -27,14 +27,15 @@ const arrive = spline([
   [b(8, 2.48), cam(ring(98, 4.6, 1.5), near(-0.6, 0, 1.35), 52)],
   [b(8, 3), cam(ring(95, 4, 1.3), near(-0.65, 0, 1.4), 50)],
   [b(8, 3.44), cam(ring(93, 3.9, 1.3), near(-0.6, 0, 1.4), 50)],
-  [b(8, 3.62), cam(ring(97, 4.8, 1.4), near(-1.5, 0, 1.4), 54, -3)],
-  [b(9), cam(ring(98, 4.9, 1.45), near(-1.2, 0, 1.4), 53, -2)],
+  [b(8, 3.56), cam(ring(94, 4.2, 1.35), near(-1.5, 0.2, 1.4), 52, -2)],
+  [b(8, 3.74), cam(ring(95, 4.7, 1.45), near(-6.2, 1.3, 1.75), 56, -6)],
+  [b(9), cam(ring(95, 4.9, 1.5), near(-11.5, 2.7, 2.2), 54, -3)],
 ]);
 /** 拔刀那一小节：跟着她滑停的脸部特写，一拔刀就弹开，低机位绕着她转，再让她从身边飞过去 */
 const awaken = (() => {
   const at = (deg: number, r: number, up: number): V3 => { const o = around(deg, r); return add(awake, o[0], o[1], up); }, look = (x: number, up: number): V3 => add(awake, x, 0, up);
   const wide = spline([
-    [b(9, 0.95), cam(at(-3, 1.5, 1.2), look(0.4, 1.42), 36)],
+    [b(9, 0.95), cam(at(-3, 1.5, 1.14), look(0.4, 1.27), 36)],
     [b(9, 1.1), cam(at(-7, 2.7, 0.55), look(0, 1.5), 52)],
     [b(9, 1.6), cam(at(-12, 3, 0.5), look(0, 2.35), 54)],
     [b(9, 2.7), cam(at(8, 3.15, 0.62), look(0, 2.55), 54, 3)],
@@ -44,7 +45,7 @@ const awaken = (() => {
   return (t: number): Cam => {
     if (t >= b(9, 0.95)) return wide(t);
     const f = foxSeen(t), k = progress(t, b(9), b(9, 0.95)), o = around(8 - 11 * k, lerp(1.95, 1.5, k));
-    return cam(add(f, o[0], o[1], 1.2), add(f, 0.4, 0, lerp(1.4, 1.42, k)), 36, 2 * (1 - k));
+    return cam(add(f, o[0], o[1], lerp(1.1, 1.14, k)), add(f, 0.4, 0, lerp(1.2, 1.27, k)), 36, 2 * (1 - k));
   };
 })();
 /** 追拍：先在她左边平着跟，再甩到侧后方，迎面来的都看得见 */
@@ -55,12 +56,12 @@ const chase = (t: number): Cam => {
 };
 /** 甲 大远景：近处那根柱子当前景，往后退着看她把一圈柱子折腾完；那根炸开时镜头被顶得往后一跳 */
 const wide = spline([
-  [b(11) - 0.05, cam(near(-1.3, 12, 1.7), near(-1.5, -0.6, 2.35), 50, 2)],
-  [b(11, 0.6), cam(near(-1.3, 12.8, 1.8), near(-0.3, -0.6, 2.7), 50, 0)],
-  [b(11, 1.2), cam(near(-1.4, 13.9, 1.9), near(1.1, -0.6, 2.1), 50, -2)],
-  [b(11, 1.95), cam(near(-1.5, 14.6, 1.9), near(0.1, 0, 2.1), 50, -1)],
-  [b(11, 2.12), cam(near(-1.8, 16.6, 2.2), near(0, 0, 2.1), 55, 3)],
-  [b(11, 2.35), cam(near(-2, 17.4, 2.3), near(-0.4, 0, 2.1), 55, 5)],
+  [b(11) - 0.05, cam(near(-3, 12.2, 1.7), near(-2.3, -0.6, 2.35), 50, 2)],
+  [b(11, 0.6), cam(near(-3.3, 12.9, 1.8), near(-0.9, -0.6, 2.7), 50, 0)],
+  [b(11, 1.2), cam(near(-3.4, 13.8, 1.9), near(0.9, -0.6, 2.1), 50, -2)],
+  [b(11, 1.95), cam(near(-2.6, 14.4, 1.9), near(0.4, 0, 2.1), 50, -1)],
+  [b(11, 2.12), cam(near(-2.8, 16.4, 2.2), near(0.1, 0, 2.1), 55, 3)],
+  [b(11, 2.35), cam(near(-3, 17.2, 2.3), near(-0.5, 0, 2.1), 55, 5)],
 ]);
 /** 乙 贴在流光后面跑：晚她零点零九秒，高一点，拐弯跟着侧过去 */
 const ride = (t: number): Cam => {
@@ -70,7 +71,7 @@ const ride = (t: number): Cam => {
   return cam([f[0] - (d[0] / n) * back - (d[1] / n) * 0.8, f[1] - (d[1] / n) * back + (d[0] / n) * 0.8, Math.max(7.7, p[2] + 1.2)], add(q, 0, 0, 1.2), 74, Math.max(-16, Math.min(16, bend * 40)));
 };
 /** 丙 贴在地上往天上看：人在天顶一顿，直直劈下来 */
-const below = (t: number): Cam => { const f = followed(foxSeen, t, 0.05), k = progress(t, b(12, 0.3), b(12, 1)); return cam(near(12.4, 6.6, 0.3), mix(near(8.4, 3.9, 1.5), add(f, 0, 0, 0.5), 0.62 - 0.14 * k), 64, 5 - 7 * k); };
+const below = (t: number): Cam => { const f = followed(foxSeen, t, 0.05), k = progress(t, b(12, 0.3), b(12, 1)); return cam(near(12.6, 6.8, 0.3), mix(near(8.4, 3.9, 1.7), add(f, 0, 0, 1.2), 0.84 - 0.34 * k), 66, 5 - 7 * k); };
 
 export const shots: readonly Shot[] = [
   { name: '2-01', from: b(8), cam: arrive },

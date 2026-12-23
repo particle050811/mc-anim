@@ -3,10 +3,10 @@
 // 她的法术：风爆、火陨石、骷髅群、雷暴一击、雷电、索命红电、尖牙、霜新星、腐化光束、震击电链、炎息；小动作：摊手、单手架着、勾手指、掸肩、低头看脚下、打响指。
 // 走位、机位、特效分在 双刀-走位.ts、双刀-镜头.ts、双刀-特效.ts，姿势在 双刀-招式.ts。纯数据。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, clamp01, deg, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp, clamp01, deg, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
-import { type Puff, dustColumn, dustJet, dustRing, fireBurst } from '@库/特效/烟尘计划.ts';
+import { dustJet, dustRing, Puff } from '@库/特效/烟尘计划.ts';
 import { dualRunHands, foxPoses, mixPose, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
 import { facing, headingOf, velocity } from '../轨.ts';
@@ -49,7 +49,7 @@ const poses: FoxKey[] = [
   key(b(8, 0.3), 'guard'), key(b(8, 0.8), solo), key(b(8, 2.05), solo), ...cut(b(8, 2.5), 'sweepWind', 'sweepEnd', 0.15), ...cut(b(8, 3), 'riseWind', { ...foxPoses.riseEnd, ground: 1 }, 0.12),
   key(b(8, 3.42), 'guard'), key(b(8, 3.52), P.blown, 'snap'), key(b(9) - 0.01, flipped(P.blown, 240)),
   // 觉醒
-  key(b(9), P.grip, 'hold'), key(b(9, 0.95), { ...P.grip, pitch: P.grip.pitch - 6, bend: P.grip.bend + 4 }), key(b(9, 1.06), P.rip, 'snap'), key(b(9, 1.4), P.rip), key(b(9, 1.85), P.aloft), key(b(9, 2.6), P.aloft), key(b(9, 2.8), P.flare, 'out'), key(b(9, 3.25), P.flare), key(b(9, 3.5), P.coil, 'out'), key(b(9, 3.7), glide, 'snap'),
+  key(b(9), P.grip, 'hold'), key(b(9, 0.95), { ...P.grip, pitch: P.grip.pitch - 6, bend: P.grip.bend + 4 }), key(b(9, 1.06), P.rip, 'snap'), key(b(9, 1.4), P.rip), key(b(9, 1.85), P.aloft), key(b(9, 2.6), P.aloft), key(b(9, 2.8), P.flare, 'out'), key(b(9, 3.25), P.flare), key(b(9, 3.5), P.coil, 'out'), key(b(9, 3.7), glide, 'snap'), key(b(10, 1) - 0.19, glide),
   // 追着冲：左右剪、陀螺、双刀上撩、风车、十字劈、甩刀
   ...pass(b(10, 1), P.scissorWind, P.scissorEnd), key(b(10, 1.5) - 0.09, P.top, 'out'), key(b(10, 1.5) + 0.07, P.top), ...pass(b(10, 2), P.riseWind, P.riseEnd, 0.1), key(b(10, 2.5) - 0.12, glide),
   ...during(b(10, 2.5) - 0.11, b(10, 2.5) + 0.09, whirling(P.wheel, b(10, 2.5) - 0.11, b(10, 2.5) + 0.09, { roll: 1 })), ...pass(b(10, 3), P.crossWind, P.crossEnd, 0.1),
@@ -59,7 +59,7 @@ const poses: FoxKey[] = [
   key(b(11, 1.72), P.thrustWind, 'out'), key(b(11, 1.86), P.thrustWind), key(b(11, 2), P.thrustEnd, 'snap'), key(b(11, 2.29), P.thrustEnd), key(b(11, 2.3), glide, 'hold'),
   // 五刀切碎、钻穿、天顶并劈
   ...dicing.flatMap((t, i) => quick(t, i % 2 ? mirrored(P.pullWind) : P.pullWind, i % 2 ? mirrored(P.pullEnd) : P.pullEnd, 0.03)), key(b(11, 3.5), glide), ...during(b(11, 3.6), b(12, 0.45), whirling(drillPose, b(11, 3.6), b(12, 0.45), { drill: 3 })), key(b(12, 0.46), glide, 'hold'),
-  key(b(12, 0.7), P.axeWind, 'out'), key(b(12, 0.88), P.axeWind), key(b(12, 1.02), P.axeEnd, 'snap'), key(b(12, 1.49), P.axeEnd), key(b(12, 1.5), glide, 'hold'),
+  key(b(12, 0.7), P.axeWind, 'out'), key(b(12, 0.88), P.axeWind), key(b(12, 1.02), P.axeEnd, 'snap'), key(b(12, 1.49), P.axeEnd), key(b(12, 1.5), glide, 'hold'), key(b(12, 2) - 0.15, glide),
   // 流光四穿
   ...pass(passes[0]!.t, mirrored(P.lowWind), mirrored(P.lowEnd), 0.1), ...pass(passes[1]!.t, P.crossWind, P.crossEnd, 0.09), ...pass(passes[2]!.t, P.scissorWind, P.scissorEnd, 0.09), ...pass(passes[3]!.t, P.riseWind, P.riseEnd, 0.09), key(b(12, 3.7), 'tuck'),
   // 近身：左右横拉、从背后剪住脖子、陀螺三连、钉住连剁、翻头背抹、双刺、乱斩
@@ -108,29 +108,40 @@ const casts: Cast[] = [
   spell('temblor_clap', b(8, 3.46), foxAt(b(8, 3.4))),
   spell('lightning', b(11, 0.72), foxAt(b(11, 0.42)), b(12)), spell('corruption', b(11, 1.32), chest(foxAt(b(11, 1.14)), 0.4), b(11, 2.2)), spell('thunderbolt', b(11, 3.55), chest(foxAt(b(11, 3.42)), 0.3)),
   // 挨着砍照样放，不看人
-  land('feast', b(13, 1.55), { off: [0.3, 0.3, 0], end: b(13, 2.9) }), spell('frost_nova', b(13, 2), herAt(b(13, 2)), b(13, 2.9)),
-  spell('shocking', b(14, 2.2), near(-3, 9, 0.4), b(15)), spell('killing', b(14, 2.9), near(9, -7, 0.2), b(15)), spell('fire_breath', b(14, 3.3), near(8, 6, 0.6), b(15, 1.3)),
+  spell('flame_strike', b(13, 0.1), near(-0.2, 0, 0), b(15, 1)), land('feast', b(13, 1.55), { off: [0.3, 0.3, 0], end: b(13, 2.9) }),
+  spell('shocking', b(14, 2.2), near(-3, 9, 0.4), b(15)), spell('killing', b(14, 2.9), near(9, -7, 0.2), b(15)), spell('fire_breath', b(14, 2.5), near(4, 10, 0.6), b(15) - 0.05),
 ];
-/** 砍在她身上：没有伤害。小小一撮原版的烟，加几缕软的灰烟，很快散掉 */
-const smoke = (t: number, strength = 0.45): Blow => ({ t, who: 'her', kind: 'smoke', strength });
-const touches = [b(8, 2.5), b(8, 3), ...passes.map((p) => p.t), b(13, 0), b(13, 0.5), b(13, 1), b(13, 2), b(13, 2.33), b(13, 2.67), ...chops, b(14, 1), b(14, 1.5), ...flurry.map((_, i) => flurryAt(i))];
+/** 砍在她身上：没有伤害。一撮软的灰烟，很快散掉；原版那种小灰点在 双刀-画面.tsx 里跟着这张表画 */
+const smoke = (t: number, strength = 0.45): Blow => ({ t, who: 'her', kind: 'smoke', strength, plain: true });
+export const touches = [b(8, 2.5), b(8, 3), ...passes.map((p) => p.t), b(13, 0), b(13, 0.5), b(13, 1), b(13, 2), b(13, 2.33), b(13, 2.67), ...chops, b(14, 1), b(14, 1.5), ...flurry.map((_, i) => flurryAt(i))];
 const blows: Blow[] = [...touches.map((t) => smoke(t)), smoke(finalSec, 1.4)];
-const wisps = touches.flatMap((t, i) => { const her = herAt(t), fox = foxAt(t), away = norm([her[0] - fox[0], her[1] - fox[1], 0.7]); return dustJet({ sec: t, at: chest(mix(her, fox, 0.3), 1.05), dir: away, speed: 3.2, count: 5, cone: 0.9, size: 0.26, life: 0.55, color: [0.5, 0.46, 0.5], floor: groundY, seed: 700 + i, alpha: 0.42 }); });
+const wisps = touches.flatMap((t, i) => { const her = herAt(t), fox = foxAt(t), away = norm([her[0] - fox[0], her[1] - fox[1], 0.7]); return dustJet({ sec: t, at: chest(mix(her, fox, 0.3), 1.05), dir: away, speed: 3.4, count: 7, cone: 0.9, size: 0.27, life: 0.6, color: [0.62, 0.57, 0.6], floor: groundY, seed: 700 + i, alpha: 0.5 }); });
 const bang = finalSec;
+/** 最后那一下炸起来的烟尘：四面推开，把她整个糊住，一直糊到「看穿」接过去 */
+const shroud = (() => {
+  const rand = mulberry32(1511);
+  return row(96, (i): Puff => {
+    const a = rand() * 6.283, r = 4.2 * Math.sqrt(rand()), h = 0.2 + 3.4 * rand() ** 1.3, out = 3 + 7 * rand(), late = rand();
+    return new Puff({
+      sec: bang + 0.03 + 0.12 * late, p: near(r * 0.35 * Math.cos(a), r * 0.35 * Math.sin(a), h * 0.5), v: [out * Math.cos(a) - 2.5, out * Math.sin(a), 1.2 + 3.4 * rand()],
+      drag: 3.4, rise: 0.5, r0: 0.5 + 0.4 * rand(), r1: 1.5 + 1.1 * rand(), grow: 0.28, life: 1.5 + 1.1 * rand(), alpha: 0.6, fadeIn: 0.05, fadeOut: 0.5,
+      color: [0.62, 0.5, 0.54], colorEnd: [0.42, 0.32, 0.37], angle: rand() * 6.28, spin: (rand() - 0.5) * 0.9, tex: i % 4, floor: groundY, stretch: 0.12,
+    });
+  });
+})();
 const puffs: Puff[] = [
   ...wisps,
   ...dustRing({ sec: plantSec, at: near(0, 0), radius: 5, height: 1, count: 40, color: [0.42, 0.3, 0.34], floor: groundY, seed: 5 }),
-  ...fireBurst({ sec: b(8, 3.46), at: chest(mix(herAt(b(8, 3.46)), foxAt(b(8, 3.46)), 0.75), 1), radius: 1.3, count: 26, floor: groundY, seed: 6 }),
   ...dustRing({ sec: b(9, 1), at: foxAt(b(9, 1)), radius: 5, height: 0.9, count: 40, color: [0.4, 0.42, 0.42], floor: groundY, seed: 7 }),
   ...dustRing({ sec: b(12, 1), at: pillars[5]!.at, radius: 6, height: 1.2, count: 44, color: [0.36, 0.28, 0.36], floor: groundY, seed: 8 }),
-  ...dustColumn({ sec: bang, at: near(0.6, 0), height: 4.6, radius: 2, count: 46, color: [0.4, 0.33, 0.37], floor: groundY, seed: 9 }), ...dustRing({ sec: bang, at: near(0, 0), radius: 7.5, height: 1.7, count: 54, color: [0.42, 0.35, 0.39], floor: groundY, seed: 10 }),
+  ...shroud, ...dustRing({ sec: bang, at: near(0, 0), radius: 8.5, height: 1.9, count: 60, color: [0.66, 0.54, 0.58], floor: groundY, seed: 10 }),
 ];
 /** 最后那一下最重：反色两帧、屏幕裂纹 */
 const bursts = [planHitBurst({ kind: 'clash', at: chest(herAt(bang), 1.1), sec: bang, strength: 2.6, dir: [-1, -0.2, 0], ground: groundY, seed: 330, flash: 0.5, sparkScale: 0.7, invert: true, invertFrames: ['invert', 'invert'], cracks: true, cracksSec: 0.35 })];
 /** 结界的线：张开那一下最亮，镜头凑近了就压暗，别横在两个人脸前 */
-const cage = (t: number) => (t < b(8, 2.2) ? 0.8 : t < b(9) ? 0.3 : t < b(11) - 0.05 ? 0.5 : t < b(12, 1.5) ? 0.38 : t < b(13) - 0.09 ? 0.2 : t < b(15, 1) ? 0.12 : 0.3);
+const cage = (t: number) => (t < b(8, 2.2) ? 0.8 : t < b(9) ? 0.28 : t < b(11) - 0.05 ? 0.5 : t < b(12, 1.5) ? 0.34 : t < b(13) - 0.09 ? 0.16 : t < b(15, 1) ? 0.09 : 0.3);
 /** 柱子连着她的紫线：远景里亮着，凑近了压暗 */
-const links = (t: number) => (t < b(8, 2.15) ? 1 : lerp(1, 0.2, smoothstep01(progress(t, b(8, 2.15), b(8, 2.45)))) + (t >= b(9) ? 0.6 : 0));
+const links = (t: number) => (t < b(9) ? lerp(1, 0.2, smoothstep01(progress(t, b(8, 2.15), b(8, 2.45)))) : t < b(11, 2.35) ? 0.85 : 0.4);
 /** 每一下出刀：几时、哪只手、前后各留多长的刀迹。挥刀的破风声也跟着它自动出 */
 type Swing = readonly [hit: number, hands: 'R' | 'L' | 'RL', before?: number, after?: number];
 const swings: readonly Swing[] = [

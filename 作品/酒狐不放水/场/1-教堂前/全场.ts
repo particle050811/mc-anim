@@ -87,7 +87,7 @@ export const healthAt = (t: number) => {
 };
 export const bursts = [
   ...all((a) => a.bursts),
-  ...blows.map((x, i) => {
+  ...blows.filter((x) => !x.plain).map((x, i) => {
     const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
     return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });

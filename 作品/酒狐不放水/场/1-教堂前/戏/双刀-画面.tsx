@@ -23,7 +23,8 @@ import { actionSec, foxStateAt } from '../全场.ts';
 import { velocity } from '../轨.ts';
 import { b } from './交接.ts';
 import { skulls, thrown, type Skull } from './双刀-特效.ts';
-import { foxSeen, herAt, returnSec } from './双刀-走位.ts';
+import { foxAt, foxSeen, herAt, returnSec } from './双刀-走位.ts';
+import { touches } from './双刀.ts';
 import { chest, groundY, row } from './小工具.ts';
 
 const flame = { core: [1, 0.86, 0.42], body: [1, 0.36, 0.05], edge: [0.66, 0.05, 0.02] } as const satisfies Hue;
@@ -55,26 +56,32 @@ const Skulls: React.FC<{ t: number }> = ({ t }) => {
     map.colorSpace = THREE.SRGBColorSpace;
     map.magFilter = map.minFilter = THREE.NearestFilter;
     map.needsUpdate = true;
-    return [new THREE.MeshBasicMaterial({ map, color: '#ffe2cc', side: THREE.DoubleSide, alphaTest: 0.5 }), new THREE.MeshBasicMaterial({ color: '#cdbfae' }), new THREE.BoxGeometry(1, 1, 1)];
+    return [new THREE.MeshStandardMaterial({ map, emissive: '#ff9a62', emissiveMap: map, emissiveIntensity: 0.62, roughness: 1, side: THREE.DoubleSide, alphaTest: 0.5 }), new THREE.MeshStandardMaterial({ color: '#b3a594', emissive: '#6b3a24', emissiveIntensity: 0.5, roughness: 1 }), new THREE.BoxGeometry(1, 1, 1)];
   }, []);
   const live = skulls.filter((s) => t >= s.from && t < (s.cutAt ?? s.to)), broken = skulls.filter((s) => s.cutAt !== undefined && t >= s.cutAt && t < s.cutAt + 0.55);
   if (!live.length && !broken.length) return null;
   const heading = (s: Skull) => { const v = velocity(s.at, t); return { v, yaw: Math.atan2(-v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
   const fire = live.flatMap((s): Ribbon[] => {
     const p = s.at(t), rand = mulberry32(s.seed * 31), grow = smoothstep(s.from, s.from + 0.15, t);
-    return row(4, (i): Ribbon => {
-      const a = rand() * 6.28, long = s.size * lerp(1.6, 3.2, rand()), r = s.size * 0.42;
+    // 火从后脑勺和头顶往后窜，正脸留着
+    return row(8, (i): Ribbon => {
+      const a = i < 5 ? 0.35 + (i / 4) * 2.45 : rand() * 6.28, long = s.size * lerp(1.8, 3.8, rand()), r = s.size * 0.5;
       const path = row(7, (k): V3 => { const back = 1 - k / 6, q = s.at(t - (long * back) / 20), wide = r * (0.6 + 0.8 * back - 1.1 * back * back), sway = 0.1 * s.size * back * Math.sin(t * 17 + i * 2 + back * 5); return [q[0], q[1] + wide * Math.cos(a) + sway, q[2] + wide * Math.sin(a) + 0.5 * back * s.size]; });
-      return { path, width: s.size * lerp(0.2, 0.42, rand()), look: 'fire', ...flame, alpha: 0.95 * grow, seed: s.seed + i, glow: 0.7, veil: { at: p, radius: s.size * 0.75, keep: 0.12 } };
+      return { path, width: s.size * lerp(0.28, 0.5, rand()), look: 'fire', ...flame, alpha: grow, seed: s.seed + i, glow: 0.9, veil: { at: p, radius: s.size * 0.62, keep: 0.2 } };
     });
   });
-  const halo = live.map((s): GlowItem => { const p = s.at(t); return { a: p, w: s.size * 1.25, color: [1, 0.34, 0.08], alpha: 0.3 }; });
+  const halo = live.flatMap((s): GlowItem[] => {
+    const p = s.at(t), { yaw, pitch } = heading(s), f: V3 = [-Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)], side: V3 = [Math.cos(yaw), Math.sin(yaw), 0];
+    // 眼窝里两点红火
+    const eye = (k: 1 | -1): GlowItem => ({ a: vMad(vMad(p, f, s.size * 0.52), side, 0.2 * s.size * k), w: s.size * 0.15, color: [1, 0.2, 0.04], alpha: 0.95, hot: 0.55 });
+    return [{ a: p, w: s.size * 1.5, color: [1, 0.34, 0.08], alpha: 0.34 }, eye(1), eye(-1)];
+  });
   return (
     <>
       {live.map((s) => { const { yaw, pitch } = heading(s), p = s.at(t), chatter = 0.16 * Math.sin(t * 40 + s.seed); return <group key={s.seed} position={p as V3} rotation={[0, 0, yaw]}><mesh geometry={skullGeometry()} material={bone} rotation={[pitch + chatter, 0, 0]} scale={s.size} /></group>; })}
       {broken.flatMap((s) => {
         const age = t - s.cutAt!, p = s.at(s.cutAt!), v = velocity(s.at, s.cutAt!), rand = mulberry32(s.seed * 7 + 1);
-        return row(11, (i) => { const d = unitOnSphere(rand), speed = 3 + 6 * rand(), q = vMad(vMad(p, d, speed * age + 0.1), v, age * 0.45), size = s.size * lerp(0.12, 0.34, rand() ** 1.6) * (1 - smoothstep(0.35, 0.55, age)); return <mesh key={`${s.seed}-${i}`} geometry={cube} material={chip} position={[q[0], q[1], Math.max(groundY + 0.05, q[2] - 7 * age * age)]} rotation={[d[0] * 9 * age, d[1] * 9 * age, d[2] * 9 * age]} scale={size} />; });
+        return row(11, (i) => { const d = unitOnSphere(rand), speed = 3 + 6 * rand(), q = vMad(vMad(p, d, speed * age + 0.1), v, age * 0.45), size = s.size * lerp(0.08, 0.26, rand() ** 1.8) * (1 - smoothstep(0.35, 0.55, age)); return <mesh key={`${s.seed}-${i}`} geometry={cube} material={chip} position={[q[0], q[1], Math.max(groundY + 0.05, q[2] - 7 * age * age)]} rotation={[d[0] * 9 * age, d[1] * 9 * age, d[2] * 9 * age]} scale={size} />; });
       })}
       <StreamRibbons items={fire} sec={t} renderOrder={24} />
       <GlowQuads items={halo} />
@@ -91,7 +98,7 @@ const Thrown: React.FC<{ t: number }> = ({ t }) => {
     <>
       {/* 刀身沿 +Z，先放倒再绕竖直轴转 */}
       <group position={at} rotation={[0, 0, turn]}><group rotation={[0, Math.PI / 2, 0]}><group scale={size} position={[0, 0, -long * 0.45]}><DualBlade which="vergil" glow={1} /></group></group></group>
-      <StreamRibbons items={[{ path: tips(1), width: 0.3, look: 'blade', ...hues.blue, alpha: 1, seed: 3 }, { path: tips(-1), width: 0.16, look: 'blade', ...hues.white, alpha: 0.8, seed: 4 }]} sec={t} />
+      <StreamRibbons items={[{ path: tips(1), width: 0.42, look: 'blade', ...hues.blue, alpha: 1, seed: 3 }, { path: tips(-1), width: 0.22, look: 'blade', ...hues.white, alpha: 0.85, seed: 4 }]} sec={t} />
     </>
   );
 };
@@ -136,13 +143,15 @@ const burnAt = (t: number) => Math.max(smoothstep(b(8, 1.9), b(8, 2.3), t) * (1 
 const Burning: React.FC<{ t: number }> = ({ t }) => {
   const k = burnAt(t);
   if (k <= 0.02) return null;
-  const p = foxSeen(t), v = velocity(foxSeen, t), out: Ribbon[] = [];
+  const p = foxSeen(t), v = velocity(foxSeen, t), out: Ribbon[] = [], yaw = (foxStateAt(actionSec(t)).yaw * Math.PI) / 180;
+  // 脸前面的火让开
+  const face = { at: [p[0] - 0.34 * Math.sin(yaw), p[1] + 0.34 * Math.cos(yaw), p[2] + 1.28] as V3, radius: 0.5, keep: 0.04 };
   for (let i = 0; i < 16; i++) {
     const fixed = mulberry32(i * 97 + 5), life = lerp(0.16, 0.34, fixed()), cycle = t / life + fixed(), u = cycle % 1, rand = mulberry32(i * 97 + Math.floor(cycle) * 13), a = rand() * 6.28, r = 0.1 + 0.22 * rand(), h = 0.15 + 1.35 * rand(), tall = (0.25 + 0.35 * rand()) * (0.5 + 0.5 * k), fade = Math.sin(Math.PI * u) * k;
     if (rand() > 0.35 + 0.65 * k) continue;
     const base: V3 = [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), p[2] + h + 0.2 * u], drag = Math.min(0.02, 0.9 / (Math.hypot(...v) + 1));
     const path = row(6, (j): V3 => { const x = 1 - j / 5; return [base[0] - v[0] * drag * x * x * 1.4 + 0.05 * Math.sin(t * 21 + i + x * 4) * x, base[1] - v[1] * drag * x * x * 1.4, base[2] + tall * x]; });
-    out.push({ path, width: 0.07 + 0.07 * rand(), look: 'fire', ...flame, alpha: fade, seed: i, flow: 6, glow: 0.7 });
+    out.push({ path, width: 0.07 + 0.07 * rand(), look: 'fire', ...flame, alpha: fade, seed: i, flow: 6, glow: 0.7, veil: face });
   }
   return <StreamRibbons items={out} sec={t} renderOrder={26} />;
 };
@@ -156,6 +165,9 @@ const arrivalGlow = (t: number): GlowItem[] => {
   return [{ a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.75 * fade, color: [0.55, 0.12, 1], alpha: 0.5 * fade }, { a: [at[0], at[1], at[2] - up], b: [at[0], at[1], at[2] + up], w: 0.16 * fade, color: [0.86, 0.6, 1], alpha: fade, hot: 0.8 }];
 };
 
+/** 砍在她身上冒的灰烟：原版的小灰点，一下七八粒，跟着软烟一起散 */
+const greySmoke = touches.flatMap((t, i) => { const her = herAt(t), fox = foxAt(t); return serverSendParticles('smoke', t * 20, [her[0] * 0.65 + fox[0] * 0.35, her[1] * 0.65 + fox[1] * 0.35, her[2] + 1.05], 9, [0.16, 0.16, 0.16], 0.05, 900 + i); });
+
 export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(8) - 0.05 || t > b(16, 1) ? null : (
   <>
     <Skulls t={t} />
@@ -163,6 +175,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(8) - 0.05 || t >
     <Aura t={t} />
     <Burning t={t} />
     {t < b(9) && <VanillaParticles spawns={arrival.dots} sec={t} size={1.6} />}
+    <VanillaParticles spawns={greySmoke} sec={t} size={1.5} />
     <GlowQuads items={arrivalGlow(t)} />
   </>
 ));
