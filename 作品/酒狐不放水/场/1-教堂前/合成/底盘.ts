@@ -14,7 +14,7 @@ export const drain = (u: number) => rush(span(u, 13.62, 13.98), 2);
 const weight = [1.5, 1, 1, 0.9, 3.4, 1.1, 1.1, 1.2];
 /** 镜头推拉摇：拍、放大几倍、转多少、往右往下挪多少。推进去看一样小东西，再退出来看见它是一大片里的一粒 */
 const moves: readonly (readonly [number, number, number, number, number])[] = [
-  [6, 2.4, 0.1, 0, 0], [6.28, 1, 0, 0, 0], [6.55, 1.1, -0.045, 0, 0], [6.86, 1, 0.02, 0, 0], [7.04, 1.12, 0, 0, 0], [7.38, 1.24, 0.02, 0, 0], [7.56, 2.2, 0.07, 0, 0], [7.95, 0.92, 0, 0, 0], [8.05, 1.1, 0, 0, 0], [8.36, 1.02, 0.03, 0, 96], [8.8, 1.08, -0.02, 0, 30],
+  [6, 1.5, 0.1, 0, 0], [6.3, 1, 0, 0, 0], [6.55, 1.1, -0.045, 0, 0], [6.86, 1, 0.02, 0, 0], [7.04, 1.12, 0, 0, 0], [7.38, 1.24, 0.02, 0, 0], [7.56, 2.2, 0.07, 0, 0], [7.95, 0.92, 0, 0, 0], [8.05, 1.1, 0, 0, 0], [8.36, 1.02, 0.03, 0, 96], [8.8, 1.08, -0.02, 0, 30],
   [9.05, 1.14, 0, 0, 0], [9.5, 1.42, -0.04, 0, -34], [9.8, 1.2, 0, 0, 0], [10, 1.3, 0, 0, 0], [10.16, 0.9, 0.03, 0, 0], [10.55, 1, -0.03, 0, 44], [10.95, 1.16, 0, 0, 0], [11.12, 1.02, 0, 0, 0], [11.5, 1.06, -0.08, 0, 0], [11.8, 1.12, 0.07, 0, 0], [12.04, 1.12, 0, 0, 0],
   [12.34, 0.86, 0.03, 0, 0], [12.78, 1.14, -0.02, 0, 0], [13.02, 1.16, 0, 0, 0], [13.38, 0.96, 0, 0, 0], [14, 1.7, 0.2, 0, 0],
 ];
@@ -68,6 +68,10 @@ export const paintBadge = (g: Brush, u: number) => {
   g.glow(cx, cy, r * 1.05, d.color, 0.42);
 };
 
+/** 煲里那锅汤的颜色在贴图里转一圈彩虹：做好那一下正好是金黄的，前后慢慢变 */
+export const soupFrame = (u: number) => 8.5 + 3 * (u - 9);
+const iconFrame = (k: number, u: number) => (dishes[k]!.icon === 'stew' ? soupFrame(u) : (u * dishes[k]!.fps) / 2.35);
+
 const slotDark: Rgb = [0.02, 0.02, 0.04];
 /** 第 i 个格子此刻在哪：先从正中弹出去站成一圈，最后一拍转起来，一样接一样撞回正中 */
 export const hitAt = (i: number) => 13.46 + 0.0625 * i;
@@ -100,7 +104,7 @@ export const paintSlots = (g: Brush, u: number) => {
     if (full) {
       if (hit > 0.02) g.glow(s.x, s.y, 130, d.color, 0.9 * hit);
       if (s.pull > 0) for (let n = 1; n < 7; n++) { const p = slotAt(i, u - n * 0.013); g.icon(d.icon, p.x, p.y, size * 0.86, { a: 0.3 * (1 - n / 7), flat: 0.6, tint: d.color, add: 0.7 }); }
-      g.icon(d.icon, s.x, s.y, size * 0.89 * (1 + 0.55 * fresh + 0.7 * flash(age, 9)) * lerp(1, 1.35, span(u, 13.1, 13.4)), { frame: (u * d.fps) / 2.35, flat: 0.95 * flash(age, 12), gain: 1 + hit });
+      g.icon(d.icon, s.x, s.y, size * 0.89 * (1 + 0.55 * fresh + 0.7 * flash(age, 9)) * lerp(1, 1.35, span(u, 13.1, 13.4)), { frame: iconFrame(i, u), flat: 0.95 * flash(age, 12), gain: 1 + hit });
     } else g.icon(d.icon, s.x, s.y, size * 0.89, { flat: 1, tint: mixRgb(slotDark, d.color, 0.16), a: 0.85 });
   });
 };
@@ -108,7 +112,7 @@ export const paintSlots = (g: Brush, u: number) => {
 const rand = mulberry32(9072);
 const bits = Array.from({ length: 34 }, (_, i) => ({ a: (i / 34) * Math.PI * 2 + rand() * 0.2, far: 0.55 + rand() * 0.8, size: 10 + rand() * 16, pick: rand(), spin: (rand() - 0.5) * 16 }));
 /** 一样料做好的那一下：图标从大砸到位、白一闪，一圈像素环推出去，碎粒四散 */
-export const paintSlam = (g: Brush, k: number, x: number, shown = 1) => {
+export const paintSlam = (g: Brush, u: number, k: number, x: number, shown = 1) => {
   const d = dishes[k]!, w = weight[k]!, list = pixelsOf(g.atlas, d.icon);
   const out = settle(span(x, 0, 0.5), 2.4);
   if (x < 0.5) {
@@ -119,5 +123,7 @@ export const paintSlam = (g: Brush, k: number, x: number, shown = 1) => {
     const t = x / 0.62, far = 150 + 430 * b.far * Math.sqrt(w) * settle(t, 2.6), p = list[Math.floor(b.pick * list.length)]!;
     g.px(cx + Math.cos(b.a) * far, cy + Math.sin(b.a) * far + 260 * t * t, b.size * (1 - t), mixRgb([p.r, p.g, p.b], d.color, 0.45), { rot: b.spin * t, gain: 1.2 });
   }
-  if (shown > 0) g.icon(d.icon, cx, cy, coreSize * (1.12 + 0.42 * flash(x, 12) + 0.05 * thud(x - 0.1, 3.4, 9)) * shown, { frame: (x * d.fps) / 2.35, flat: 0.92 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.6 * flash(x, 12) });
+  // 头一样是从那个点里张开的，后面几样都是砸到位
+  const size = k === 0 ? lerp(0.08, 1.12, pop(span(x, 0, 0.24), 2.6)) : 1.12 + 0.42 * flash(x, 12) + 0.05 * thud(x - 0.1, 3.4, 9);
+  if (shown > 0) g.icon(d.icon, cx, cy, coreSize * size * shown, { frame: iconFrame(k, u), rot: k === 0 ? -2.4 * (1 - settle(span(x, 0, 0.4), 2)) : 0, flat: k === 0 ? 0 : 0.72 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.3 * flash(x, 14) });
 };

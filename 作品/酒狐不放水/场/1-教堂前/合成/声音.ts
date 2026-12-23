@@ -1,5 +1,5 @@
 // 合成那一段的声音：画面每变一次有一声，时刻都从画面那几份时刻里取，跟着拍子走。纯数据，时间是歌里的秒。
-// 响度是 Agent 取的，用户没听过：配乐 −16 LUFS，平常的小动静峰值 −22～−14 dB，每拍做好一样 −12 上下，只有基岩落地（第 24 小节）、催化剂炸开（第 25 小节）、四个锭成形到 −8。
+// 响度是 Agent 取的，用户没听过：配乐 −16 LUFS，平常的小动静峰值 −22～−14 dB，每拍做好一样 −12 上下，基岩落地（第 24 小节）、催化剂炸开（第 25 小节）、四个锭成形这三下到 −10。离线混过一遍：每半拍音效都比歌低，全段峰值不到 0 dB。
 import { beatGrid } from '../../../配乐/雨爱.ts';
 import type { SceneSound } from '../戏/类型.ts';
 import { fallOf, foods } from './八料.ts';
@@ -32,7 +32,7 @@ const ordering = [
 /** 压扁世界：画面粗一格响一下，两块板合上 */
 const press = [
   ...[-0.86, -0.7, -0.54, -0.38, -0.2].map((u, i) => on(u, `block.stone.place.${(i % 4) + 1}`, -17 + i, { rate: 1.35 - 0.14 * i })),
-  on(-0.62, 'create.mechanical_press_activation', -13, { rate: 1.15 }), on(0, 'block.anvil.land', -11, { rate: 0.7 }), on(0, 'cataclysm.heavy_smash', -13, { long: 1, fade: 0.4 }),
+  on(-0.62, 'create.mechanical_press_activation', -13, { rate: 1.15 }), on(0, 'block.anvil.land', -13, { rate: 0.7 }), on(0, 'cataclysm.heavy_smash', -17, { long: 0.9, fade: 0.6 }),
 ];
 const farm = [
   on(0.62, 'efn.whoosh_light_2', -16), on(1, 'entity.generic.big_fall', -11), on(1, 'entity.firework_rocket.large_blast', -14, { rate: 0.9 }), on(1.02, 'block.gravel.break.2', -14),
@@ -50,7 +50,7 @@ const crush = [
 /** 每做好一样：同一声「合成好了」，再加这样料自己的声 */
 const own: readonly (readonly [string, number, Extra?][])[] = [
   [['block.respawn_anchor.set_spawn.1', -13, { rate: 0.7, long: 0.9, fade: 0.4 }], ['cataclysm.remnant_shockwave', -12]], [['block.amethyst_block.break.1', -12]], [['entity.illusioner.mirror_move.1', -15, { rate: 1.2, long: 0.8, fade: 0.3 }]],
-  [['create.spout.1', -13], ['entity.generic.eat.3', -15]], [['block.anvil.land', -8, { rate: 0.55 }], ['cataclysm.heavy_smash', -8, { long: 1.5, fade: 0.6 }], ['诡厄巫法/goety.rumble.1', -17, { long: 1.2, fade: 0.5 }]],
+  [['create.spout.1', -13], ['entity.generic.eat.3', -15]], [['block.anvil.land', -11, { rate: 0.55 }], ['cataclysm.heavy_smash', -14, { long: 1.2, fade: 0.8 }], ['诡厄巫法/goety.rumble.1', -21, { long: 1.2, fade: 0.5 }]],
   [['create.slime_added.1', -12]], [['item.shield.break', -12], ['block.glass.break.2', -15, { rate: 0.8 }]], [['block.metal.break.1', -11, { rate: 0.7 }], ['block.anvil.land', -14, { rate: 1.25 }]],
 ];
 const dishSounds = own.flatMap((list, k) => [on(firstDish + k, 'create.crafter_craft', -13, { rate: 0.94 + 0.03 * k }), ...list.map(([asset, db, extra]) => on(firstDish + k, asset, db, extra))]);
@@ -66,7 +66,7 @@ const between = [
   on(13.1, 'entity.warden.sonic_charge.2', -16, { rate: 1.75 }), ...many(8, (i) => on(hitAt(i), `block.metal.hit.${(i % 6) + 1}`, -14, { rate: 0.8 * scale(i) })),
 ];
 const ingots = [
-  on(last.burst, 'entity.firework_rocket.large_blast', -8), on(last.burst, 'item.totem.use', -14, { long: 0.9, fade: 0.5 }), on(last.burst, 'entity.generic.explode.2', -14, { long: 1, fade: 0.6 }),
+  on(last.burst, 'entity.firework_rocket.large_blast', -10), on(last.burst, 'item.totem.use', -15, { long: 0.9, fade: 0.5 }), on(last.burst, 'entity.generic.explode.2', -18, { long: 0.9, fade: 0.6 }),
   on(last.rows, 'entity.experience_orb.pickup', -14, { rate: 0.8 }), ...many(5, (m) => on(stepAt(m + 1), 'entity.experience_orb.pickup', -15, { rate: scale(m + 1) })), on(last.all, 'entity.player.levelup', -13, { long: 0.7, fade: 0.4 }), on(last.all, 'create.crafter_craft', -12),
   on(last.run, 'efn.whoosh_light_1', -15), on(last.run + 0.3, 'efn.whoosh_light_4', -15, { rate: 1.2 }), on(last.lock, 'create.contraption_assemble.1', -11, { rate: 0.8 }), on(last.lock, 'entity.illusioner.cast_spell.1', -14, { long: 0.7, fade: 0.4 }),
   on(last.crystal, 'block.amethyst_block.break.3', -13), on(last.neutron, 'block.metal.break.2', -12), on(last.press, 'create.mechanical_press_activation', -13, { rate: 1.3 }),

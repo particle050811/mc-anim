@@ -48,6 +48,33 @@ const paintHills = (g: Brush, u: number, base: number, sink: number) => {
     }
 };
 
+// ── 被压扁的那个世界又一样样立起来，像翻开立体书：教堂和樱花树都成了纸片 ──
+const petal = [hex('#f7bfd6'), hex('#ee9fc4'), hex('#fbd9e6')] as const, wallPink = hex('#eebfc8'), wallShade = hex('#d79cae'), roofPink = hex('#b97a98'), trunk = hex('#7a5560');
+const trees = [[70, 190, 0.16], [196, 128, 0.24], [312, 156, 0.2], [420, 96, 0.32], [856, 104, 0.3], [1226, 176, 0.18], [1140, 118, 0.28]] as const;
+const paintTree = (g: Brush, x: number, y: number, size: number, up: number) => {
+  const c = size / 18;
+  g.box(x - c, y - 9 * c * up, x + c, y, trunk);
+  for (const [i, [bx, by, r]] of ([[-4.4, -9.4, 4], [4.6, -9.8, 4.2], [0, -12.4, 5], [-1.6, -14.6, 3], [2.6, -8, 2.6]] as const).entries()) g.disc(x + bx * c, y + by * c * up, r * c * Math.min(1, up), petal[i % 3]!, c);
+};
+/** 粉色教堂的正面：两座塔、尖顶一级级收上去，中间一扇圆窗 */
+const paintChurch = (g: Brush, x: number, y: number, c: number, up: number) => {
+  const block = (x0: number, y0: number, x1: number, y1: number, color: Rgb) => g.box(x + x0 * c, y - y1 * c * up, x + x1 * c, y - y0 * c * up, color);
+  block(-9, 0, 9, 13, wallPink);
+  for (let i = 0; i < 5; i++) block(-8 + 1.7 * i, 13 + 1.4 * i, 8 - 1.7 * i, 14.5 + 1.4 * i, i % 2 ? roofPink : wallShade);
+  for (const side of [-1, 1]) {
+    block(side * 11 - 3, 0, side * 11 + 3, 20, side < 0 ? wallPink : wallShade);
+    for (let i = 0; i < 6; i++) block(side * 11 - 3 + 0.5 * i, 20 + 1.6 * i, side * 11 + 3 - 0.5 * i, 21.7 + 1.6 * i, roofPink);
+    block(side * 11 - 0.8, 11, side * 11 + 0.8, 16, hex('#ffe9a8'));
+    block(side * 11 - 0.8, 3, side * 11 + 0.8, 7, hex('#8a5a78'));
+  }
+  g.disc(x, y - 9.6 * c * up, 2.6 * c * Math.min(1, up), hex('#ffe9a8'), c * 0.8);
+  block(-1.8, 0, 1.8, 5, hex('#8a5a78'));
+};
+const paintPopups = (g: Brush, u: number, base: number, sink: number) => {
+  const up = (from: number) => pop(span(u, from, from + 0.32), 2.4);
+  if (up(0.12) > 0) paintChurch(g, 1010, base + sink, 7.4, up(0.12));
+  for (const [x, size, from] of trees) if (up(from) > 0) paintTree(g, x + 3 * Math.sin(u * 3 + x), base + sink, size, up(from));
+};
 // ── 后面几排庄稼（麦子、胡萝卜、马铃薯、甜菜，超级煲里要的），中间空着让太阳露出来 ──
 const terraces = [{ y: 34, size: 44, gap: 236, crop: ['wheat_stage7', 'beetroots_stage3'] }, { y: 20, size: 64, gap: 196, crop: ['potatoes_stage3', 'wheat_stage7'] }, { y: 6, size: 92, gap: 168, crop: ['carrots_stage3', 'beetroots_stage3'] }] as const;
 const paintTerraces = (g: Brush, u: number, base: number, sink: number) => {
@@ -98,7 +125,7 @@ const paintRings = (g: Brush, u: number, y: number) => {
     const ore = 7 - k, o = ores[ore]!, r = ringRadius(k, u) * (1 + 0.035 * thud(u - 4 - k * 0.02)), color = hex(o.glow), a0 = touchAngle(ore), turn = ringTurn(k, u), long = ((2 * Math.PI * (r + bandWidth / 2)) / perRing) * 1.02;
     for (let i = 0; i < perRing; i++) {
       const a = ((i + 0.5) / perRing) * Math.PI * 2, half = a <= Math.PI, sweep = 2.28 + (1 - a / Math.PI) * 0.5 + k * 0.012, shown = half ? pop(span(u, sweep, sweep + 0.16), 2.6) : 0;
-      const gap = Math.abs(((a - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), t0 = touchAt(ore) + gap * 0.14, flip = span(u, t0, t0 + 0.12), x = 640 + Math.cos(a + turn) * r, py = y - Math.sin(a + turn) * r;
+      const gap = Math.abs(((a - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), t0 = touchAt(ore) + gap * 0.105, flip = span(u, t0, t0 + 0.09), x = 640 + Math.cos(a + turn) * r, py = y - Math.sin(a + turn) * r;
       if (flip < 0.5) {
         if (shown > 0) g.quad(x, py, Math.sin(a) * long * (1 - 2 * flip), Math.cos(a) * long * (1 - 2 * flip), -Math.cos(a) * bandWidth * shown, Math.sin(a) * bandWidth * shown, 1, 0, 0, 0, 0, 0, color, { a: 0.88 });
       } else g.icon(o.item, x, py, Math.max(38, ringSize(r)) * pop(2 * flip - 1, 2.4), { gain: 1 + 0.9 * (1 - span(u, t0, t0 + 0.4)) });
@@ -228,6 +255,7 @@ export const paintFarm = (g: Brush, u: number, from: IconSpot) => {
   paintSky(g, u, 0);
   g.box(0, horizon - 1, 1280, 720, hex('#fff4bf'));
   paintHills(g, u, base, sink);
+  paintPopups(g, u, base, sink);
   paintTerraces(g, u, base, sink);
   // 太阳的光从正中漫出来，把天和山都盖成金的
   const flood = rush(span(u, 3.3, 3.98), 1.7);

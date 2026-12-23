@@ -6,7 +6,7 @@ import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowSets, type Part } from './像素流.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
 import { center, coreSize, dishes } from './版式.ts';
-import { firstDish, hitAt, paintBadge, paintCamera, paintSlam, paintSlots, paintWall, wallSpot, wallTurn } from './底盘.ts';
+import { firstDish, hitAt, soupFrame, paintBadge, paintCamera, paintSlam, paintSlots, paintWall, wallSpot, wallTurn } from './底盘.ts';
 
 const [cx, cy] = center;
 const icon = (g: Brush, name: string, x: number, y: number, size: number, frame = 0): Part => ({ list: pixelsOf(g.atlas, name, frame), x, y, size });
@@ -65,7 +65,7 @@ export const foods = ['wheat', 'carrot', 'potato', 'beetroot', 'apple', 'melon_s
 const mouth = [cx, cy - 0.19 * coreSize] as const;
 /** 第 i 样吃的几时掉进锅里（这一拍走到几成） */
 export const fallOf = (i: number) => 0.58 + (0.35 * i) / foods.length;
-const paintSoup = (g: Brush, u: number, x: number, full: number, look: { gain?: number } = {}) => g.icon('stew_overlay', cx, cy + (1 - full) * -0.19 * coreSize, coreSize, { frame: u * 10, sx: full, sy: full, gain: look.gain ?? 1.2, a: full > 0 ? 1 : 0, rot: 0.02 * thud(x, 3, 5) });
+const paintSoup = (g: Brush, u: number, x: number, full: number, look: { gain?: number } = {}) => g.icon('stew_overlay', cx, cy + (1 - full) * -0.19 * coreSize, coreSize, { frame: soupFrame(u), sx: full, sy: full, gain: look.gain ?? 1.2, a: full > 0 ? 1 : 0, rot: 0.02 * thud(x, 3, 5) });
 const toStew = (g: Brush, u: number, x: number) => {
   const swap = span(x, 0.42, 0.57);
   if (swap > 0 && swap < 1) flowSets(g, [core(g, 2)], [icon(g, 'ultimate_stew', cx, cy, coreSize)], swap, { swirl: 0.7, burst: 0.12, late: 0.25 });
@@ -90,10 +90,10 @@ const toStew = (g: Brush, u: number, x: number) => {
 
 // ── 超级煲 → 基岩：锅正滚着，一块基岩从镜头这边砸进去 ──
 const toBedrock = (g: Brush, u: number, x: number) => {
-  const boil = span(x, 0.1, 0.7), shiver = 5 * boil * Math.sin(u * 150), k = rush(span(x, 0.7, 1), 2.6);
+  const boil = span(x, 0.1, 0.7), shiver = 5 * boil * Math.sin(u * 150), k = rush(span(x, 0.8, 1), 1.9);
   if (x > 0.12) {
     g.icon('ultimate_stew', cx + shiver, cy, coreSize * (1 + 0.02 * boil * Math.sin(u * 60)));
-    g.icon('stew_overlay', cx + shiver, cy, coreSize, { frame: u * 14, gain: 1.35 + 0.4 * boil });
+    g.icon('stew_overlay', cx + shiver, cy, coreSize, { frame: soupFrame(u), gain: 1.35 + 0.4 * boil });
   }
   for (let i = 0; i < 22; i++) {
     const [a, b, c, d] = jitter[i + 80]!, t = (x * 1.9 + a) % 1, r = (10 + 20 * b) * Math.sin(Math.PI * Math.min(1, t * 1.15));
@@ -102,11 +102,12 @@ const toBedrock = (g: Brush, u: number, x: number) => {
   }
   // 落下来的影子先到
   g.disc(cx, cy, 230 * smoothstep01(span(x, 0.35, 0.95)), [0, 0, 0], 12, { a: 0.55 * span(x, 0.35, 0.9) });
-  const fall = span(x, 0.42, 1);
-  if (fall > 0) {
-    const size = lerp(1900, coreSize * 1.14, settle(fall, 1.9) ** 1.35), y = lerp(-1500, cy, fall < 0.5 ? 0.86 * settle(fall / 0.5, 1.7) : 0.86 + 0.14 * k);
-    for (let i = 0; i < 14; i++) { const [a, b] = jitter[i + 110]!; g.beam(cx + (a - 0.5) * size * 0.8, y - 500 - 500 * b, cx + (a - 0.5) * size * 0.8, y, 12 + 22 * b, hex('#ffd9a0'), 0.55 * k, 0, 1); }
-    g.icon('bedrock_cube', cx, y, size, { rot: 0.5 * (1 - fall) ** 1.4 });
+  // 第 23 小节末那一下多出来的底鼓：巨大的一块先压进画面顶上，悬着；最后几帧才砸下去
+  const enter = settle(span(x, 0.4, 0.5), 3);
+  if (enter > 0) {
+    const size = lerp(1560, coreSize * 1.14, k), y = lerp(lerp(-1500, -474 + 26 * span(x, 0.5, 0.82), enter) + 16 * thud(x - 0.5, 4, 8), cy, k);
+    for (let i = 0; i < 14 && k > 0; i++) { const [a, b] = jitter[i + 110]!; g.beam(cx + (a - 0.5) * size * 0.8, y - 500 - 500 * b, cx + (a - 0.5) * size * 0.8, y, 12 + 22 * b, hex('#ffd9a0'), 0.55 * k, 0, 1); }
+    g.icon('bedrock_cube', cx, y, size, { rot: 0.12 * (1 - k) });
   }
 };
 
@@ -128,7 +129,7 @@ const toMeatballs = (g: Brush, x: number) => {
   else if (shrink >= 1 && wrap <= 0) g.icon('neutron_nugget', cx, cy, 150 * (1 + 0.2 * thud(x - 0.58, 3, 8)));
   if (wrap > 0) { flowSets(g, meats.map((m, i) => icon(g, m, ...meatSpot(i), 124)), [core(g, 5)], wrap, { swirl: 0.8, burst: 0.08, late: 0.2, gain: 1 + 0.6 * wrap }); return; }
   meats.forEach((name, i) => {
-    const [a, b] = jitter[i + 160]!, x0 = 70 + (1140 * ((i * 5) % 12)) / 11, up = span(x, 0.02 + 0.06 * a, 0.5), top = 120 + 230 * b, land = 0.64 + 0.016 * i, k = rush(span(x, land - 0.24, land), 1.8), [tx, ty] = meatSpot(i);
+    const [a, b] = jitter[i + 160]!, ring = ((i * 5) % 12) * (Math.PI / 6) + 0.2, x0 = cx + Math.cos(ring) * 440, up = span(x, 0.02 + 0.06 * a, 0.5), top = cy + Math.sin(ring) * 236, land = 0.64 + 0.016 * i, k = rush(span(x, land - 0.24, land), 1.8), [tx, ty] = meatSpot(i);
     if (up <= 0) return;
     const y0 = lerp(860, top, settle(up, 2)), px = lerp(x0, tx, k), py = lerp(y0, ty, k), size = lerp(170 + 50 * b, 124, k) * (1 + 0.2 * thud(x - land, 3, 9));
     if (k > 0 && k < 1) for (let n = 1; n < 4; n++) { const q = rush(span(x - n * 0.012, land - 0.24, land), 1.8); g.icon(name, lerp(x0, tx, q), lerp(y0, ty, q), size, { a: 0.2, flat: 0.6, tint: hex('#ff8a7a'), add: 0.6 }); }
@@ -202,7 +203,7 @@ export const paintDishes = (g: Brush, u: number) => {
   paintCamera(g, u, 1);
   // 正中：上一样落定以后站小半拍，让人看清，再变成下一样；配料这时候已经在往里飞
   const hold = [0.42, 0.42, 0.42, 0.12, 0.42, 0.42, 0.38, 0.36][k]!;
-  paintSlam(g, k, x, x < hold ? 1 : 0);
+  paintSlam(g, u, k, x, x < hold ? 1 : 0);
   if (x >= hold || k === 0 || k === 2 || k === 4 || k === 6) [toCrystal, toPearl, (b: Brush, y: number) => toStew(b, u, y), (b: Brush, y: number) => toBedrock(b, u, y), toMeatballs, (b: Brush, y: number) => toFragment(b, u, y), (b: Brush, y: number) => toNeutron(b, u, y), (b: Brush, y: number) => toOne(b, u, y)][k]!(g, x);
   g.pop();
   // 砸下来那一下，整个画面被那样料的颜色照亮

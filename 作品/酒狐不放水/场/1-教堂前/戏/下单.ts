@@ -62,7 +62,7 @@ const past = (id: string, beat: number, side: number, up: number, loud = true, b
 };
 const atBlade = (id: string, beat: number): Cast => { const p = parrySpot(q(beat)); return land(id, q(beat), { at: [p[0], p[1], p[2] - aimHeight], options: fast }); };
 /** 按下「开始」时迎面压过来的那颗大火球：世界慢下来以后正好还差一点打到她。单独画在 下单-画面.tsx */
-export const looming: Cast = (() => { const f = foxAt(q(5)), [d, r] = axes(f, herAt(q(5))); return land('lavaball', slowed(q(6)) + 0.02, { at: [f[0] + d[0] * 0.2 - r[0] * 0.25, f[1] + d[1] * 0.2 - r[1] * 0.25, f[2] + 0.95], loud: false }); })();
+export const looming: Cast = (() => { const f = foxAt(q(5)), [d, r] = axes(f, herAt(q(5))); return land('lavaball', slowed(q(6)) + 0.05, { at: [f[0] + d[0] * 0.2 - r[0] * 0.25, f[1] + d[1] * 0.2 - r[1] * 0.25, f[2] + 0.95], loud: false }); })();
 
 /** 终端的光照在脸上：点一下亮一下 */
 const taps = [q(1), terminal.picked, terminal.amount[1], terminal.next, terminal.start];
