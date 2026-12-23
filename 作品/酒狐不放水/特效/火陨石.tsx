@@ -12,12 +12,12 @@ import { groundY } from '../地点/教堂外/战场.ts';
 import type { FireRock } from './火陨石项.ts';
 import type { Ribbon } from './流光项.ts';
 import { StreamRibbons } from './流光.tsx';
-import { gold, Streaks, type Streak } from './火星条.tsx';
+import { Streaks, type Streak } from './火星条.tsx';
 import { streaksOf } from './星芒.tsx';
 import { Rock } from './陨石体.tsx';
+import { gold, hues } from './颜色.ts';
 
-const flame = { core: [1, 0.86, 0.42], body: [1, 0.4, 0.05], edge: [0.62, 0.05, 0.02] } as const;
-const soot = { core: [0.1, 0.05, 0.05], body: [0.06, 0.03, 0.04], edge: [0.02, 0.01, 0.02] } as const;
+const { fire: flame, soot } = hues;
 const gravity = 13;
 
 const velocityOf = (at: (sec: number) => V3, t: number): V3 => { const h = 1 / 90; return vScale(vSub(at(t), at(t - h)), 1 / h); };
