@@ -1,20 +1,22 @@
 // 站在场地里看，世界裂开以后的样子：北半边原地不动（镜头、酒狐都跟着它），南半边照 戏/世界斩.ts 的 southPose 往外漂。
-// 每半边是一整套刚体：战场的地面和教堂、底下的剖面、网格外一直到天边的平地和断面、头顶半个地狱天，外加淌着的岩浆、半根黑曜石柱、地上断柱的碎块。两半中间只剩天外。
+// 每半边是一整套刚体：战场的地面和教堂、底下的剖面、网格外一直到天边的平地和断面、头顶半个地狱天，外加淌着的岩浆、半根黑曜石柱、地上的碎石、花瓣和断柱的碎块。两半中间只剩天外。
 // 从维度外面看的那一镜另有一份（大全景.tsx）。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { baseLight } from '../../../地点/基地/材质.ts';
 import { applyFarLook, farCutMaterial, type SlabLook } from '../../../地点/下界剖面/材质.ts';
 import { WorldHalf } from '../../../地点/下界剖面/剖面.tsx';
 import { slab } from '../../../地点/下界剖面/体素.ts';
 import { carried, unmoved, type HalfPose, type Side } from '../../../地点/下界剖面/姿态.ts';
 import { groundY, pillar } from '../../../地点/教堂外/战场.ts';
+import { Pebbles } from '../../../地点/教堂外/碎石.tsx';
+import { lightLamps } from '../../../地点/教堂外/战场景.tsx';
 import { FarPlain, farSize } from '../../../地点/教堂外/远地.tsx';
 import { Monolith } from '../../../物品/黑曜石柱.tsx';
 import { voidMaterial } from '../../../特效/星空.ts';
+import type { PetalFieldProps } from '../../../特效/花瓣.tsx';
 import { buildUnderground } from '../地下洞.ts';
 import { ageAt, cosmicClock, coverAt, lookSpan, openAt, openSec, pillarSpan, southPose } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
@@ -76,7 +78,10 @@ export const southMatrix = (t: number): THREE.Matrix4 => {
   return new THREE.Matrix4().makeBasis(x!, y!, z!).setPosition(...o);
 };
 
-/** 地上断柱的碎块跟着哪半边走（柱群.tsx 的 carry）：南半边的跟着漂走；正好压在断口沿上的滑进裂口里掉下去 */
+/** 地上的花瓣（花瓣.tsx）：刀口南边的跟着那半块地走；过了很久，越积越厚 */
+export const petals = (t: number): Pick<PetalFieldProps, 'carry' | 'pile'> => ({ carry: { edge: cutY, by: southMatrix(t) }, pile: ageAt(t) });
+
+/** 地上断柱的碎块、砸坑的碎渣跟着哪半边走（柱群.tsx、地痕.tsx 的 carry）：南半边的跟着漂走；正好压在断口沿上的滑进裂口里掉下去 */
 export const rubbleCarry = (t: number): ((at: V3) => THREE.Matrix4 | null) => {
   const south = southMatrix(t), age = Math.max(0, t - openAt), lost = new THREE.Matrix4().makeTranslation(0, -Math.min(1.6, 5 * age), -11 * age * age);
   return (at) => (Math.abs(at[1] - cutY) < 1.1 ? (at[1] < cutY ? south.clone().multiply(lost.clone().setPosition(0, Math.min(1.6, 5 * age), -11 * age * age)) : lost) : at[1] < cutY ? south : null);
@@ -92,12 +97,11 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
     sec: t, cosmicSec: clock * 5, reveal: 1 - coverAt(t), bare: 1.4, cover: 1, sear: since < 0 ? 0 : (deep ? 0.12 : 0.5) * Math.exp(-since / 0.4), exterior: deep ? 0.14 : 0.5, red: deep ? 0.34 : 1.5, lamp: deep ? 0.3 : 1, haze: 0.0011,
     spots: deep ? [{ at: [pillar.x, pillar.y + 2.6, pillar.z + 0.6], far: 11, color: [0.42, 0.3, 2.0] }, { at: [pillar.x - 4, pillar.y - 6, pillar.z + 5], far: 17, color: [1.9, 0.5, 0.1] }, { at: [pillar.x + 7, pillar.y - 7, pillar.z - 5], far: 17, color: [1.9, 0.5, 0.1] }] : undefined,
   };
-  baseLight.block.value = 3;
-  baseLight.glow.value = 1.6;
-  baseLight.floor.value = 0.1;
+  lightLamps();
   const half = (side: Side, pose: HalfPose, extra?: React.ReactNode) => (
     <WorldHalf side={side} pose={pose} look={side === 'north' && looking ? { ...look, bare: -3.5 } : look} cave={buildUnderground}>
       {extra}
+      <Pebbles half={side} />
       <FarPlain half={side} />
       <FarCut side={side} look={look} />
       <SkyShell side={side} shape={bigShell} eye={eye} heat={deep ? 0 : heat} />

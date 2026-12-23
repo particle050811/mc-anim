@@ -34,6 +34,7 @@ import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
+import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
@@ -42,12 +43,12 @@ import { ColorTrail } from '../../特效/刀迹.tsx';
 import { GroundMarks } from '../../特效/地痕.tsx';
 import { FireRocks, rockLights } from '../../特效/火陨石.tsx';
 import { burnLights } from '../../特效/炼狱火.tsx';
-import { PetalField } from '../../特效/花瓣.tsx';
+import { PetalField, type PetalFieldProps } from '../../特效/花瓣.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
@@ -57,6 +58,7 @@ import { foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世�
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
+import { sparkAt } from './戏/双刀-特效.ts';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
@@ -65,7 +67,9 @@ import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画�
 import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
-const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
+const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) })), stillMarks = marks.map((m) => ({ ...m, sec: spellSec(m.sec) }));
+/** 花瓣那只钟停过一会儿，往后比场里的秒慢这么多；问风的时候换回来 */
+const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -129,9 +133,11 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
 export type TornWorld = {
   /** 镜头退到维度外面那一镜，整个场景换成它 */
   Outside: React.FC<{ t: number; church: React.ReactNode }>;
-  /** 按南北两半画的场地、天和地底；rubbleCarry 地上断柱的碎块跟着哪半边走 */
+  /** 按南北两半画的场地、天和地底 */
   SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode }>;
+  /** 地上的断柱碎块、砸坑碎渣、花瓣各跟着自己那半边走；花瓣还越积越厚 */
   rubbleCarry: (t: number) => (at: V3) => THREE.Matrix4 | null;
+  petals: (t: number) => Pick<PetalFieldProps, 'carry' | 'pile'>;
   Extra: React.FC<{ t: number }>;
   Overlay: React.FC<{ t: number; rig: Cam }>;
 };
@@ -142,8 +148,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   const still = spellSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
-  const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
-  const blades = electric > 0 ? (['R', 'L'] as const).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
+  const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
@@ -151,7 +156,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world;
+  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
@@ -161,12 +166,12 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
-        {outside ? <outside.Outside t={t} church={<PinkChurch hide={doorHide} />} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
+        {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={<PinkChurch hide={doorHide} />} /> : <><ChurchField /><PinkChurch hide={doorHide} /></>}
+          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} />{!inChurch && <ChurchLamps />}</>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <PetalField sec={still} gusts={stillGusts} />
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[her[0], her[1], her[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
@@ -179,8 +184,8 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
-          <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={torn ? torn.rubbleCarry(t) : undefined} />
+          <GroundMarks items={marks} sec={t} carry={rubble} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} carry={rubble} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
@@ -197,3 +202,5 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
 };
 /** 正门的门扇收起来，镜头和人能从门洞过 */
 const doorHide = [[41.9, -75.1, 9.05, 45.1, -73.9, 12.2]];
+/** 从外头看的教堂：窗里点着灯 */
+const litChurch = <><PinkChurch hide={doorHide} /><ChurchLamps /></>;
