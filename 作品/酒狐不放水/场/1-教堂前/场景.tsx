@@ -31,7 +31,7 @@ import { NightfallBloom } from '@库/特效/夜幕刀光/泛光.tsx';
 import { shakeCam } from '@库/特效/震屏.ts';
 import { swordArtFrame } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
-import { FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
+import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
@@ -135,14 +135,12 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
     ...sword.lights, ...lightsAt(t),
   ];
-  // 结界的红光照着她：她一身黑，站在暗的基岩和树干前面不打光就认不出人
   const her = apollyonAt(t);
-  if (t >= b(8, 1) && t < slashAt) lights.push({ at: [her[0] - 1.6, her[1] - 1.4, her[2] + 2.4], color: '#ff8a6a', intensity: 14, distance: 8 });
   const inChurch = t < b(1);
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
-        <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} />
+        <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} />
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
@@ -163,6 +161,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           <Fox t={t} />
           <Apollyon t={t} />
+          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           <Cage t={t} />
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
