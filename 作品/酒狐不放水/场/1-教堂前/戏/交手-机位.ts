@@ -17,8 +17,6 @@ const rush = spline([
   [0, cam([44.16, -36.5, 10.32], [43.62, -37.5, 9.36], 44)], [0.28, cam([44.12, -36.62, 10.3], [43.6, -38, 9.42], 45)], [0.62, cam([43.7, -41, 10.35], [43.5, -56, 10.5], 58)], [0.95, cam([43.6, -55, 10.6], [43.5, -72, 10.7], 68)],
   [1.35, cam([43.5, -74.5, 10.6], [43.5, -95, 10.2], 70)], [1.6, cam([42.6, -90.5, 10.2], [43.6, -104, 9.6], 62)], [cue.fire + 0.02, cam([41.7, -99.2, 10.6], [45.6, -116, 9.2], 56)],
 ]);
-/** 镜头还在教堂里几成：屋里那套灯跟着暗下去，出了正门只剩外面的天光，不会在半路上跳一下 */
-export const indoorAt = (t: number) => 1 - eased(t, 1.06, 1.44);
 const [fireDir, fireSide] = axes(fireFrom, fireTo);
 const chase = (t: number) => {
   const p = fireAt(Math.min(t, cue.split)), f = foxAt(t), after = Math.max(0, t - cue.split), near = eased(t, cue.fire + 0.1, cue.split), back = 3.9;

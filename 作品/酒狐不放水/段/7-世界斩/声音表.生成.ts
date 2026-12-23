@@ -424,6 +424,12 @@ const soundTable: SoundTable = {
       "loudness": -29.8,
       "sha": "b433c5ffbd8a"
     },
+    "音效/block.respawn_anchor.deplete.1": {
+      "duration": 2.537125,
+      "peakDb": -3.7,
+      "loudness": -23.6,
+      "sha": "0aac8fd2d1c8"
+    },
     "音效/block.stone.break.1": {
       "duration": 0.5,
       "peakDb": -4.1,
@@ -567,12 +573,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.2,
       "loudness": -17.6,
       "sha": "fa478dcb5e15"
-    },
-    "音效/cataclysm.sword_stomp": {
-      "duration": 4.532146,
-      "peakDb": -0.5,
-      "loudness": -17.3,
-      "sha": "69af77045253"
     },
     "音效/create.contraption_assemble.1": {
       "duration": 0.169,
@@ -993,6 +993,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.3,
       "loudness": -12.6,
       "sha": "ec6fe52205a8"
+    },
+    "音效/entity.lightning_bolt.thunder.3": {
+      "duration": 8,
+      "peakDb": 0.2,
+      "loudness": -20.9,
+      "sha": "236cf94a6582"
     },
     "音效/entity.player.attack.knockback.1": {
       "duration": 0.538667,
@@ -1473,6 +1479,12 @@ const soundTable: SoundTable = {
       "peakDb": -6.8,
       "loudness": -24.6,
       "sha": "b3b53e71ad84"
+    },
+    "音效/诡厄巫法/goety.void_rift_open": {
+      "duration": 8.174063,
+      "peakDb": 0.6,
+      "loudness": -14.7,
+      "sha": "23bfebc83bf8"
     },
     "音效/诡厄巫法/goety.wall_erupt.1": {
       "duration": 1.239592,

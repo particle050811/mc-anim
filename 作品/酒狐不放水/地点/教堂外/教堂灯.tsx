@@ -3,6 +3,8 @@
 // 窗的位置从网格的粉玻璃面量出来的，坐标照教堂结构（x 东、y 上、z 南）。放在场景坐标那层。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
+import { useSelfLight } from '@engine/light/光照配比.ts';
+import { churchLight } from '@库/地点/粉色教堂.tsx';
 import { Builder, state } from '../基地/搭建.ts';
 import { buildMeshes } from '../基地/网格.ts';
 import { hellSkyGlsl, hellUniforms } from './地狱天.ts';
@@ -114,16 +116,29 @@ const build = () => {
   return [pane, halo, ...hung];
 };
 
-/** k：门洞里漏出来那盏灯亮几成。镜头刚冲出正门时从 0 渐到 1，免得门前的地面突然亮一下 */
-export const ChurchLamps: React.FC<{ k?: number }> = ({ k = 1 }) => {
+/** power 门口那盏亮几成；镜头还在门里时 glass 给 false：窗后头的亮片和灯笼不画，不然从里头看见 */
+export const ChurchLamps: React.FC<{ power?: number; glass?: boolean }> = ({ power = 1, glass = true }) => {
   const meshes = useMemo(build, []);
   const [dim, , star, sec] = hellUniforms.hellMood.value.toArray() as [number, number, number, number];
   const level = (1 - 0.95 * dim) * (1 - 0.86 * star) * (1 + 0.05 * Math.sin(sec * 7.3) + 0.04 * Math.sin(sec * 12.9 + 1));
   return (
     <>
-      {meshes.map((m) => <primitive key={m.name} object={m} />)}
+      {glass && meshes.map((m) => <primitive key={m.name} object={m} />)}
       {/* 门洞里漏出来的光：照亮门廊、台阶和门前那条路 */}
-      <pointLight position={[43.5, -78.6, 12.4]} color="#ff9a62" intensity={150 * level * k} distance={26} decay={1.7} />
+      <pointLight position={[43.5, -78.6, 12.4]} color="#ff9a62" intensity={150 * level * power} distance={26} decay={1.7} />
+    </>
+  );
+};
+
+const indoor = (hex: string) => new THREE.Color(hex).multiplyScalar(churchLight.skylight.strength).add(new THREE.Color(churchLight.ambient.色).multiplyScalar(churchLight.ambient.strength));
+const [indoorTop, indoorFloor] = [indoor(churchLight.skylight.天), indoor(churchLight.skylight.ground)];
+/** 教堂里的灯，数取共用的 churchLight（环境光并进半球光，算出来一样）。门外的场地不吃它（战场材质.ts 的 outdoorOnly）；镜头出了门 power 收到 0 */
+export const ChurchIndoor: React.FC<{ power: number }> = ({ power }) => {
+  useSelfLight(0.05 * (1 - power));
+  return (
+    <>
+      <hemisphereLight color={indoorTop} groundColor={indoorFloor} intensity={power} position={[0, 0, 1]} />
+      <directionalLight color={churchLight.directional.色} intensity={churchLight.directional.strength * power} position={churchLight.directional.dir} />
     </>
   );
 };
