@@ -53,7 +53,7 @@ import { moodAt } from './光色.ts';
 import { Cage } from './结界.tsx';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
-import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
+import { cosmicClock, coverAt, outsideAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
@@ -63,6 +63,7 @@ import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
+import { Outside } from './劈开/大全景.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
@@ -135,16 +136,17 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   // 结界的红光照着她：她一身黑，站在暗的基岩和树干前面不打光就认不出人
   const her = apollyonAt(t);
   if (t >= b(8, 1) && t < slashAt) lights.push({ at: [her[0] - 1.6, her[1] - 1.4, her[2] + 2.4], color: '#ff8a6a', intensity: 14, distance: 8 });
-  const inChurch = t < b(1);
+  const inChurch = t < b(1), outside = outsideAt(t);
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
-        <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} />
+        {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} />}
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
-        <group rotation={[-Math.PI / 2, 0, 0]}>
+        {/* 镜头退到维度外面那一镜，场景整个换掉 */}
+        {outside ? <Outside t={t} church={<PinkChurch hide={doorHide} />} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
           {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
           {inChurch && <ChurchLighting />}
@@ -175,7 +177,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <GlowQuads items={[...glowsAt(t), ...spark]} />
           <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
           <FxLightPool lights={lights} />
-        </group>
+        </group>}
       </ThreeCanvas>
       <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} /><SlashOverlay t={t} rig={rig} />
       {t >= b(1) && t < b(17, 1) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
