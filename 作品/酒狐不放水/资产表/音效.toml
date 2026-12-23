@@ -1,0 +1,23 @@
+[["asset"]]
+id = "音效/酒狐不放水/ambient.nether_wastes.loop"
+"category" = "音效"
+"source" = "提取:地狱环境声@f59b7cfef660"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "原版资源索引 minecraft/sounds/ambient/nether/nether_wastes/ambience.ogg（对象 sha1 68a1db001e6de7b926620b43e9080fc8110ffe1f），28.51 秒。下界荒地的底噪，教堂前整场垫底"
+
+[["asset"]]
+id = "音效/酒狐不放水/ambient.basalt_deltas.loop"
+"category" = "音效"
+"source" = "提取:地狱环境声@f59b7cfef660"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "原版资源索引 minecraft/sounds/ambient/nether/basalt_deltas/ambience.ogg（对象 sha1 bffd12a3916bea7c6db2159a724d164d35e496bf），43.21 秒。玄武岩三角洲的风，抽空那一小节和世界劈开以后露出来"
+
+[["asset"]]
+id = "音效/酒狐不放水/ambient.soul_sand_valley.loop"
+"category" = "音效"
+"source" = "提取:地狱环境声@f59b7cfef660"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "原版资源索引 minecraft/sounds/ambient/nether/soulsand_valley/ambience.ogg（对象 sha1 9a4c3dd0d2069830b6fa3f673858d3ecb0805b02），37.51 秒。灵魂沙峡谷的风，镜头进地下时垫底"
