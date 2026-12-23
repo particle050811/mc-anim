@@ -63,14 +63,15 @@ const dive = spline([
 /** 镜头落到她脚边时，脚底下那条紫线露出来：几成 */
 export const footLink = (t: number) => (t < starts.order ? smoothstep01(clamp01((t - b(18, 0)) / 0.2)) : 0);
 
-// 被发现了，她摆出那张呲牙的表情包（用户 12-23 给的图）：杖早递给了蛛腿，两手捧着腮。脸在 角色/亚波伦表情.ts，动作在 亚波伦小动作.ts
-const [herFront] = axes(perch, toOrder.fox);
-const herEyes: V3 = [px, py, groundY + perch[2] + 1.545], herGap = 0.166;
+// 被发现了，她摆出那张呲牙的表情包（用户 12-23 给的图）：杖早递给了蛛腿，两只方块手拿棱对着嘴角。脸在 角色/亚波伦表情.ts，动作在 亚波伦小动作.ts
+const [herFront, herLeft] = axes(perch, toOrder.fox), herFeet = groundY + perch[2];
+/** 她脸上一点：离身子中线往画面左边 side 格、离脚底 up 格。悬停时上下浮，这里的数是照切过来那一刻、弹开那一刻的静帧各量的 */
+const onHer = (side: number, up: number, front = 0.2): V3 => [px + herFront[0] * front + herLeft[0] * side, py + herFront[1] * front + herLeft[1] * side, herFeet + up];
+const herEyes = onHer(0.06, 1.544), herGap = 0.135;
 /** 3-05 定住半拍，镜头往后一弹，看得见蛛腿替她举着杖 */
 const grinShot = (t: number) => {
   const back = easeOutCubic(progress(t, pop, pop + 0.1)), close = facingEyes(herEyes, herGap, herFront, 30), far = 3.3 + 0.2 * progress(t, pop + 0.1, starts.order);
-  if (back <= 0) return close;
-  return lerpRig(close, cam([px + herFront[0] * far, py + herFront[1] * far, herEyes[2] - 0.2], [px, py, herEyes[2] - 0.3], 34), back);
+  return back <= 0 ? close : lerpRig(close, cam(onHer(0, 1.345, far), onHer(0, 1.245, 0), 34), back);
 };
 const grinning = (() => {
   // 从「两手捧着腮」那一拍切进来，一直到这一段完；后半截（把杖接回来）不要
@@ -81,9 +82,9 @@ const grinning = (() => {
 const glint = (t: number): GlowItem[] => {
   const u = (t - pop - 0.03) / 0.3;
   if (u <= 0 || u >= 1) return [];
-  const [, r] = axes(perch, toOrder.fox), k = Math.sin(Math.PI * Math.min(1, u * 1.6 > 1 ? 0.5 + (u - 0.625) / 0.75 : u * 0.8)), at: V3 = [px + herFront[0] * 0.2 - r[0] * 0.035, py + herFront[1] * 0.2 - r[1] * 0.035, herEyes[2] - 0.045];
-  const ray = (dx: number, dz: number, w: number): GlowItem => ({ a: [at[0] - r[0] * dx, at[1] - r[1] * dx, at[2] - dz], b: [at[0] + r[0] * dx, at[1] + r[1] * dx, at[2] + dz], w, color: [1, 0.96, 0.86], alpha: 0.95 * k, hot: 1 });
-  return [ray(0, 0.13 * k, 0.03), ray(0.1 * k, 0, 0.026), { a: at, w: 0.05 * k, color: [1, 0.98, 0.92], alpha: k, hot: 1 }];
+  const k = Math.sin(Math.PI * Math.min(1, u * 1.6 > 1 ? 0.5 + (u - 0.625) / 0.75 : u * 0.8)), at = onHer(-0.01, 1.578, 0.22);
+  const ray = (dx: number, dz: number, w: number): GlowItem => ({ a: [at[0] - herLeft[0] * dx, at[1] - herLeft[1] * dx, at[2] - dz], b: [at[0] + herLeft[0] * dx, at[1] + herLeft[1] * dx, at[2] + dz], w, color: [1, 0.96, 0.86], alpha: 0.95 * k, hot: 1 });
+  return [ray(0, 0.09 * k, 0.02), ray(0.07 * k, 0, 0.018), { a: at, w: 0.036 * k, color: [1, 0.98, 0.92], alpha: k, hot: 1 }];
 };
 
 /** 烟一散她正打着哈欠掸袖子，切走前斜眼瞥过来：砍了半天，她当没这回事 */
@@ -114,7 +115,7 @@ export const reveal: Act = {
   lights: (t) => {
     const [d, r] = axes(toOrder.fox, perch), f = toOrder.fox;
     // 鬼脸的紫光还留在她脸上，从下往上，四分之一秒退掉
-    if (t >= caught && t < caught + 0.4) return [{ at: [px + herFront[0] * 0.6, py + herFront[1] * 0.6, herEyes[2] - 0.55], color: '#a24dff', intensity: 7 * Math.exp(-(t - caught) * 9), distance: 2.4 }];
+    if (t >= caught && t < caught + 0.4) return [{ at: onHer(0, 1, 0.6), color: '#a24dff', intensity: 7 * Math.exp(-(t - caught) * 9), distance: 2.4 }];
     return t >= b(17, 1) && t < b(17, 3) ? [{ at: [f[0] + d[0] * 2 + r[0] * 1.4, f[1] + d[1] * 2 + r[1] * 1.4, groundY + 1.5], color: '#ffb490', intensity: 16, distance: 7 }] : [];
   },
   sounds: [
