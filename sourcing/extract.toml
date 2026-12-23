@@ -4414,3 +4414,18 @@
 "贴图/天陨/寄染植被/growth_mycelium2" = "src/growth_mycelium2.png"
 "贴图/天陨/寄染植被/mycelium_growths_big" = "src/mycelium_growths_big.png"
 "贴图/天陨/寄染植被/rooted_mycelium" = "src/rooted_mycelium.png"
+
+# 酒狐不放水 教堂前那一场的环境声：地狱顶上，垫在歌底下的低频风和火。取三个群系的循环（下界荒地、玄武岩三角洲、灵魂沙峡谷）和下界荒地偶尔响一下的那组。
+[["sourcing"]]
+"displayName" = "地狱环境声"
+"work" = "酒狐不放水"
+"publicVersion" = "提取"
+"source" = "Minecraft 1.20.1 原版声音（资源索引 5）"
+"license" = "Mojang EULA"
+"steps" = [
+  ["python", "{脚本}/导出音效.py", "src/音效/酒狐不放水", "ambient.nether_wastes.loop", "ambient.basalt_deltas.loop", "ambient.soul_sand_valley.loop"],
+]
+["sourcing"."artifacts"]
+"音效/酒狐不放水/ambient.nether_wastes.loop" = "src/音效/酒狐不放水/ambient.nether_wastes.loop.ogg"
+"音效/酒狐不放水/ambient.basalt_deltas.loop" = "src/音效/酒狐不放水/ambient.basalt_deltas.loop.ogg"
+"音效/酒狐不放水/ambient.soul_sand_valley.loop" = "src/音效/酒狐不放水/ambient.soul_sand_valley.loop.ogg"
