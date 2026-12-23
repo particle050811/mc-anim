@@ -50,17 +50,17 @@ export const churchLight = {
   directional: { 色: '#fff6ea', strength: 1.1, dir: [0.35, -0.6, 0.72] as V3 },
 };
 
-/** 教堂的灯：放进和 粉色教堂 同一个 Z 朝上的 group。屋里屋外同一套 */
-export const ChurchLighting: React.FC = () => {
+/** 教堂的灯：放进和 粉色教堂 同一个 Z 朝上的 group。屋里屋外同一套。k 是亮几成（镜头出门、换成外面的天光时用），不给就是全亮 */
+export const ChurchLighting: React.FC<{ k?: number }> = ({ k = 1 }) => {
   // 方块材质的自发光打底关掉：建筑和角色（实体材质没有这一项）只吃同一套灯
   useSelfLight(0);
   const { skylight, ambient, directional } = churchLight;
   return (
     <>
       {/* 天光的「上」是灯的位置方向（Z 朝上） */}
-      <hemisphereLight args={[skylight.天, skylight.ground, skylight.strength]} position={[0, 0, 1]} />
-      <ambientLight color={ambient.色} intensity={ambient.strength} />
-      <directionalLight color={directional.色} intensity={directional.strength} position={directional.dir} />
+      <hemisphereLight args={[skylight.天, skylight.ground, skylight.strength * k]} position={[0, 0, 1]} />
+      <ambientLight color={ambient.色} intensity={ambient.strength * k} />
+      <directionalLight color={directional.色} intensity={directional.strength * k} position={directional.dir} />
     </>
   );
 };

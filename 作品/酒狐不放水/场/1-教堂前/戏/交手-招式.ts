@@ -46,9 +46,9 @@ export const moves = {
   backEnd: foxPose({ pitch: -12, bend: 2, twist: -62, head: [14, 54, 0], armR: [-74, -30, 82, 2], armL: [30, 0, -70, 10], legR: [62, 58, 16], legL: [-52, 16, 16], aimR: [0.92, -0.36, 0.16, 0.36, 0.9, 0] }),
   // ── 挨那一掌 ──
   /** 打在肚子上：人折成一团，手脚甩在前面 */
-  gut: foxPose({ ground: 0, lift: 0.1, pitch: 14, bend: 50, twist: 6, head: [-26, 0, 8], armR: [-96, 0, 24, 8], armL: [-104, 0, -26, 8], legR: [84, 20, 10], legL: [66, 34, 10], aimR: [0.5, 0.84, 0.2, 0, 0.2, -0.9], ears: 0.2 }),
+  gut: foxPose({ ground: 0, lift: 0.1, pitch: 24, bend: 44, twist: 6, head: [12, 0, 10], armR: [-98, 0, 30, 8], armL: [-106, 0, -34, 8], legR: [84, 14, 12], legL: [62, 30, 10], aimR: [0.62, 0.72, 0.3, 0, 0.4, -0.9], ears: 1 }),
   /** 往后翻着飞 */
-  flung: foxPose({ ground: 0, pitch: 70, bend: -20, twist: 18, head: [-28, 10, 12], armR: [-120, 0, 72, 10], armL: [-90, 0, -78, 12], legR: [30, 60, 14], legL: [62, 40, 14], aimR: [0.9, 0.3, 0.3, 0, 0.2, -0.95], ears: 0.8 }),
+  flung: foxPose({ ground: 0, pitch: 70, bend: 4, twist: 18, head: [6, 10, 12], armR: [-120, 0, 72, 10], armL: [-90, 0, -78, 12], legR: [30, 60, 14], legL: [62, 40, 14], aimR: [0.9, 0.3, 0.3, 0, 0.2, -0.95], ears: 0.8 }),
   /** 插刀刹停：刀钉在身前，一手撑地 */
   brake: foxPose({ pitch: -26, bend: 30, twist: -14, head: [46, 10, 0], armR: [-62, 6, 6, 4], armL: [-34, 0, -42, 8], legR: [78, 118, 20], legL: [-16, 62, 20], aimR: [0.04, 0.5, -0.86, 0, -0.86, -0.5], ears: 0.7 }),
   // ── 被柱子顶上天，借势跳劈 ──
@@ -83,8 +83,8 @@ export const moves = {
   /** 半空里顺手把一颗小陨石横着切开 */
   airCut: foxPose({ ground: 0, pitch: -22, bend: 10, twist: -52, head: [24, 40, 0], armR: [-80, -20, 84, 0], armL: [30, 0, -66, 14], legR: [64, 96, 12], legL: [-34, 30, 12], aimR: [0.94, -0.3, 0.14, 0.3, 0.94, 0], ears: 0.8 }),
   // ── 从天上劈落 ──
-  /** 右手把刀高高举到身侧后上方，左手往前指着她，人往后拉满弓：两只手都举到头顶会被头挡住 */
-  skyWind: foxPose({ ground: 0, pitch: 10, bend: -22, twist: -34, head: [-2, 30, 0], armR: [-152, -30, 44, 16], armL: [-70, 10, -44, 8], legR: [34, 78, 10], legL: [-24, 56, 10], aimR: [0.22, -0.42, 0.88, 0.1, 0.9, 0.42], ears: 0.4 }),
+  /** 右手把刀高高举到身侧后上方，左臂往外张开、人往后拉满弓：两只手都举到头顶会被头挡住，左手伸在前面又挡脸 */
+  skyWind: foxPose({ ground: 0, pitch: 12, bend: -24, twist: -12, head: [2, 10, 0], armR: [-78, -22, -16, 30], armL: [63, -14, -64, 30], legR: [38, 82, 12], legL: [-26, 60, 12], aimR: [0.34, -0.42, 0.84, 0.1, 0.9, 0.42], ears: 0.4 }),
   skyDrop: foxPose({ ground: 0, pitch: -40, bend: -10, twist: 0, head: [42, 0, 0], armR: [-200, 0, 2, 30], armL: [-194, -4, -2, 36], legR: [20, 70, 8], legL: [-20, 60, 8], aimR: [0, -0.7, 0.72, 0, 0.72, 0.7], ears: 1 }),
   skyHit: foxPose({ ground: 0, pitch: -34, bend: 20, twist: 0, head: [30, 0, 0], armR: [-92, 2, -2, 6], armL: [-90, -8, 6, 12], legR: [46, 80, 10], legL: [0, 70, 10], aimR: [0, 0.96, -0.1, 0, -0.1, -0.96], ears: 1 }),
   skyEnd: foxPose({ ground: 0, pitch: -48, bend: 36, twist: 4, head: [46, 0, 0], armR: [-40, 4, -4, 4], armL: [-38, -8, 8, 10], legR: [70, 96, 12], legL: [24, 90, 12], aimR: [0.04, 0.66, -0.75, 0, -0.75, -0.66], ears: 1 }),

@@ -5,7 +5,7 @@ import { clamp01, lerpV, mulberry32 } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Shock } from '@库/特效/冲击扭曲状态.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { planHitBurst } from '@库/特效/打中计划.ts';
+import { planHitBurst, type HitBurstOptions } from '@库/特效/打中计划.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { dustColumn, dustJet, dustRing, Puff } from '@库/特效/烟尘计划.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
@@ -29,7 +29,7 @@ export const contact = {
   bat: skullAt(cue.bat), skullBack: skullAt(cue.skullBack),
   iai: add(herAt(cue.iai), 0.34, 0.1, 1.32), poke: add(herAt(cue.poke), 0.4, -0.44, 1),
   stabs: cue.stabs.map((t, i) => stabPoint(i)(t)),
-  backCut: add(herAt(cue.backCut), -0.18, -0.3, 0.98), blast: add(foxAt(cue.blast), 0.35, 0, 0.95),
+  backCut: add(herAt(cue.backCut), -0.18, -0.3, 0.98), blast: add(foxAt(cue.blast), 0.3, -0.1, 1),
   clang: add(herAt(cue.clang), -0.05, -0.08, 1.95), skyCut: add(herAt(cue.skyCut), 0, 0.2, 1.3),
 } as const;
 
@@ -41,7 +41,7 @@ export const blows: readonly Blow[] = [
   { t: cue.iai, who: 'both', kind: 'clash', strength: 1.9, at: contact.iai }, { t: cue.poke, who: 'both', kind: 'clash', strength: 1, at: contact.poke },
   ...cue.stabs.map((t, i): Blow => ({ t, who: 'fox', kind: 'clash', strength: 0.85 + 0.12 * i, at: contact.stabs[i] })),
   { t: cue.backCut, who: 'her', kind: 'hurt', strength: 1.6, at: contact.backCut }, { t: cue.blast, who: 'fox', kind: 'hurt', strength: 1.7, at: contact.blast },
-  { t: cue.clang, who: 'her', kind: 'smoke', strength: 2, at: contact.clang },
+  { t: cue.clang, who: 'her', kind: 'clash', strength: 1.45, at: contact.clang },
   ...arrowsBlocked.map((t, i): Blow => ({ t, who: 'fox', kind: 'clash', strength: 0.32, at: add(foxAt(t), 0.75 + 0.2 * (i % 2), (i % 3) * 0.5 - 0.5, 1.75) })),
   { t: cue.skyCut, who: 'her', kind: 'hurt', strength: 2.6, at: contact.skyCut },
 ];
@@ -73,20 +73,20 @@ export const landedRocks: readonly { t: number; spot: V3; size: number; seed: nu
 
 // ── 法术 ──
 const land = landing(herAt, foxAt, 100);
-/** 黑光束打在哪：从北往南横扫，扫过酒狐的时候正从她鼻尖上过去 */
+/** 黑光束打在哪：打到四十格外，平着从北往南横扫，正从滑铲的酒狐头顶上过去。光束照原版不做深度测试，画面里压到人就是盖在人身上，所以一路都得比她高 */
 export const beamEnd = cue.beam + 0.44;
-export const beamTarget = (t: number): V3 => { const k = progress(t, cue.beam, beamEnd), her = herAt(t); return [her[0] + 13, her[1] + 8 - 19 * k, g - 0.75]; };
+export const beamTarget = (t: number): V3 => { const k = progress(t, cue.beam, beamEnd), her = herAt(t); return [her[0] + 40, her[1] + 13 - 42 * k, g - 0.4]; };
 export const casts: readonly Cast[] = [
   // 追着打：落雷劈在酒狐刚让开的地方，尖牙从她右手边一路咬过去
   land('thunderbolt', cue.bolt, { at: [47.2, -124.4, g], end: cue.bolt + 0.14 }), land('biting', b(1, 2.1), { at: [49.4, -122.6, g], end: b(1, 2.9) }),
   // 从烟里横扫出来的黑光束：起点要跟着杖尖走、一路扫过去，画在 交手-画面.tsx，这里只留施法和声音
   { id: 'corruption', sec: cue.beam, target: beamTarget(cue.beam), seed: 171, end: cue.beam + 0.012, loud: true },
-  // 抡杖带出来的风刃贴着地飞出去
-  land('razor_wind', cue.sweep + 0.22, { at: [22, -119, g - 0.5], end: cue.over + 0.12 }),
+  // 抡杖带出来的风刃：原版那样子是一溜白像素团，画成月牙在下面 razorWind，这里只留声音
+  { id: 'razor_wind', sec: cue.sweep, target: [24, -118.8, g], seed: 178, end: cue.sweep + 0.012, loud: true },
   // 杖一拄，地皮掀着往外翻；柱子从里头顶出来
   { id: 'quaking', sec: cue.stomp, target: [1.6, -118, g], seed: 185, end: cue.clang, loud: true },
-  // 酒狐去砍柱子，她追着射
-  ...row(3, (i) => land('ice_spike', cue.pillarA - 0.1 + i * 0.09, { at: [10.4 - i * 1.5, -123 - i * 2, g], options: fast, loud: i === 0 })), land('soul_bolt', cue.pillarB + 0.06, { at: [4.4, -120.4, g] }),
+  // 酒狐去砍柱子，她追着打：脚后跟窜起一溜蓝火，红电抽在刚蹬开的地方，都慢一步
+  ...row(3, (i) => land('ghost_fire', cue.pillarA - 0.1 + i * 0.07, { at: [11.4 - i * 1.8, -124.3 - i * 0.8, g], end: cue.pillarB, loud: i === 0 })), land('killing', cue.pillarB - 0.1, { at: [4.9, -124.6, g], end: cue.pillarB + 0.2 }),
   // 雨
   ...row(3, (i) => land('arrow_rain', cue.ascend + 0.08 + i * 0.16, { off: [2.5, (i - 1) * 2.2], loud: i === 0 })), land('lightning', cue.leap - 0.1, { at: [10.2, -119.6, g], end: cue.leap + 0.5 }),
   land('thunderbolt', cue.steps[0] + 0.09, { off: [-1.6, 1.4, -0.8], end: cue.steps[1] }), { id: 'shocking', sec: cue.steps[2] - 0.12, target: add(foxAt(cue.steps[2]), 0, 0, -0.4), seed: 196, end: cue.steps[3] - 0.03, track: true, loud: true },
@@ -123,19 +123,28 @@ const feed = (pillars: readonly Pillar[], t: number): Ribbon[] => {
   const her = chest(herAt(cue.clang));
   return pillars.map((p, i): Ribbon => { const top = add(p.at, 0, 0, 3.1), head = Math.min(1, u * 2.4), tail = Math.max(0, head - 0.55); return { path: [lerpV(top, her, tail), lerpV(top, her, (tail + head) / 2), lerpV(top, her, head)], width: 0.1, look: 'comet', ...hues.purple, alpha: 0.8 * (1 - u ** 3), seed: 300 + i }; });
 };
+/** 抡杖带出来的三道风刃：贴着地往东飞，酒狐正从上面翻过去 */
+const razorWind = (t: number): Ribbon[] => row(3, (i): Ribbon | null => {
+  const born = cue.sweep - 0.01 + i * 0.035, age = t - born, life = 0.42;
+  if (age <= 0.012 || age > life) return null;
+  const her = herAt(cue.sweep), ahead = 0.7 + 27 * age, radius = 1.5 + 2.6 * age, z = g + 0.35 + 0.42 * i, tilt = [0.16, -0.12, 0.08][i]!;
+  return { path: row(15, (k) => { const a = (k / 14 - 0.5) * 2.3; return [her[0] + ahead - radius * (1 - Math.cos(a)), her[1] + radius * Math.sin(a), z + tilt * radius * Math.sin(a)] as V3; }), width: row(15, (k) => 0.2 * Math.cos((k / 14 - 0.5) * 2.9) ** 0.7 + 0.01), spread: [1, 0, 0.25], look: 'blade', core: [1, 0.95, 0.95], body: [1, 0.42, 0.42], edge: [0.55, 0.05, 0.16], alpha: 0.95 * (1 - age / life) ** 0.8, seed: 360 + i, flow: 9 };
+}).filter((r): r is Ribbon => r !== null);
+/** 地上卷起来的土色 */
+const dusty = { core: [1, 0.93, 0.88], body: [0.8, 0.62, 0.6], edge: [0.42, 0.26, 0.32] } as const;
 /** 砸到地上推开的一圈：贴着地，越跑越远越淡 */
 const groundRing = (t: number): Ribbon[] => {
   const age = t - cue.crash;
   if (age <= 0 || age > 0.42) return [];
-  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return { path: row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), width: row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), look: 'wind', ...(k ? hues.purple : hues.white), alpha: 0.9 * (1 - u) ** 1.2, seed: 340 + k }; });
+  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return { path: row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), width: row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), look: 'wind', ...(k ? hues.purple : dusty), alpha: (k ? 0.9 : 0.62) * (1 - u) ** 1.2, seed: 340 + k }; });
 };
 const pillarA = chest(onGround(pillarSpots.a), 1.25), pillarC = chest(onGround(pillarSpots.c), 1.5);
 export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly Ribbon[] => [
-  ...feed(pillars, t),
+  ...razorWind(t), ...feed(pillars, t),
   // 一闪断柱、突刺：人跑成一道紫光
   ...(t > cue.pillarA - 0.17 && t < cue.pillarA + 0.1 ? dashStream({ at: foxAt, lag: 0.13, width: 0.42, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 1 - clamp01((t - cue.pillarA) / 0.1) }, t) : []),
   ...(t > cue.pillarA + 0.25 && t < cue.pillarB + 0.16 ? dashStream({ at: foxAt, lag: 0.12, width: 0.5, height: 1.2, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 1 - clamp01((t - cue.pillarB - 0.04) / 0.12) }, t) : []),
-  ...cutLine({ sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.28], reach: 5.5, width: 0.13, hue: hues.purple, life: 0.34 }, t),
+  ...cutLine({ sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.28], reach: 7, width: 0.12, hue: hues.purple, life: 0.42 }, t),
   ...cue.waves.flatMap((t0, i) => flyingArc(t0 + 0.02, [-62, 28][i]!, t)),
   ...cutLine({ sec: cue.pillarC, at: pillarC, dir: [0.1, 0.72, 0.7], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2 }, t), ...cutLine({ sec: cue.pillarC + 0.015, at: pillarC, dir: [0.1, -0.8, 0.6], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2, seed: 77 }, t),
   // 从天上往下砸：头顶拖一道光
@@ -146,17 +155,20 @@ export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly R
   ...groundRing(t),
 ];
 export const starbursts: readonly Starburst[] = [
-  { sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.2], strength: 1, seed: 21 }, { sec: cue.pillarB, at: chest(onGround(pillarSpots.b), 1.9), dir: [-0.55, 0.83, 0.1], strength: 0.85, seed: 22 }, { sec: cue.pillarC, at: pillarC, dir: [1, 0, 0.2], strength: 0.6, seed: 23 },
+  // 三根柱子三种样子：第一根只有一道干净的斩线，第二根炸一小团，第三根亮得盖住镜头冲过去那几帧
+  { sec: cue.pillarB, at: chest(onGround(pillarSpots.b), 1.9), dir: [-0.38, 0.92, 0.1], strength: 0.38, seed: 22 }, { sec: cue.pillarC, at: pillarC, dir: [1, 0, 0.2], strength: 0.6, seed: 23 },
   { sec: cue.skyCut, at: contact.skyCut, strength: 2, seed: 24 },
 ];
+/** 砸地那种带一撮原版的白像素烟，离镜头近了像花屏；地上另有自己的尘土，这里去掉 */
+const smokeless = (o: HitBurstOptions) => ({ ...planHitBurst(o), smoke: [] });
 /** 不算打中的几下：骷髅头炸在她盾上、陨石砸地、半空切石头、砸地 */
 export const bursts = [
-  planHitBurst({ kind: 'shield', at: contact.skullBack, sec: cue.skullBack, strength: 1.7, dir: [-1, 0, 0.2], ground: g, seed: 601, invert: false, cracks: false }),
-  ...landed.map((r) => planHitBurst({ kind: 'impact', at: add(r.spot, 0, 0, 0.35), sec: r.t, strength: 0.7 + 0.5 * r.size, dir: [0, 0, -1], ground: g, seed: 610 + r.seed, invert: false, cracks: false, flash: 0.7, light: { scale: 1.2, distance: 12 } })),
-  planHitBurst({ kind: 'impact', at: [43.5, -113.5, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
+  smokeless({ kind: 'shield', at: contact.skullBack, sec: cue.skullBack, strength: 1.7, dir: [-1, 0, 0.2], ground: g, seed: 601, invert: false, cracks: false }),
+  ...landed.map((r) => smokeless({ kind: 'impact', at: add(r.spot, 0, 0, 0.35), sec: r.t, strength: 0.7 + 0.5 * r.size, dir: [0, 0, -1], ground: g, seed: 610 + r.seed, invert: false, cracks: false, flash: 0.7, light: { scale: 1.2, distance: 12 } })),
+  smokeless({ kind: 'impact', at: [43.5, -113.5, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
 ];
 /** 刀砍在她头上那一下：一圈紫的荡开，看得出有东西挡着 */
-export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1] }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35 }, { at: [43.5, -113.5, g + 0.3], sec: cue.crash, radius: 6.5, strength: 1.3, rim: 0.3 }];
+export const shocks: readonly Shock[] = [{ at: contact.clang, sec: cue.clang, radius: 2.6, strength: 1.1, rim: 0.9, rimColor: [0.62, 0.26, 1] }, { at: contact.blast, sec: cue.blast, radius: 3.4, strength: 1.2, rim: 0.35 }, { at: [43.5, -113.5, g + 0.3], sec: cue.crash, radius: 4.6, strength: 1.3, rim: 0.16 }];
 
 // ── 烟尘、花瓣、地痕 ──
 const grit = [0.42, 0.33, 0.36] as const, soot = [0.2, 0.1, 0.27] as const;
@@ -215,12 +227,11 @@ export const lightsAt = (t: number): readonly FxLight[] => {
   const out: FxLight[] = [], put = (at: V3, color: string, intensity: number, distance: number) => { if (intensity > 0.4) out.push({ at, color, intensity, distance }); };
   const charging = progress(t, cue.fire - 0.5, cue.fire);
   if (t < cue.fire) put(fireAt(cue.fire), '#ff8a3c', 26 * charging ** 2, 9);
-  if (t >= cue.fire && t < cue.split) put(fireAt(t), '#ff8a3c', 60, 15);
+  if (t >= cue.fire && t < cue.split) put(fireAt(t), '#ff8a3c', 40, 15);
   if (t >= cue.split) put(add(fireAt(cue.split), 0, 0, 0.3), '#ffb060', flash(t, cue.split, 90, 0.13), 14);
   if (t >= skullFrom && t < cue.skullBack) put(skullAt(t), '#5ab0ff', 16, 7);
   if (t >= cue.beam && t < cue.iai) put(add(foxAt(t), -0.6, -0.2, 1.7), '#9a4cff', 16 * (1 - clamp01((t - cue.iai + 0.18) / 0.1)), 7);
   put(contact.clang, '#a050ff', flash(t, cue.clang, 46, 0.12), 9);
-  for (const r of rocks) if (r.from > cue.split && t >= r.from && t < r.to) put(r.at(t), '#ff8a3c', 11 * r.size * (r.cutAt !== undefined && t > r.cutAt ? Math.exp(-(t - r.cutAt) * 4) : 1), 9);
   for (const t0 of cue.waves) if (t > t0 && t < cue.pillarC) put(lerpV(waveFrom(t0), target, progress(t, t0, cue.pillarC)), '#b266ff', 24, 8);
   return out;
 };

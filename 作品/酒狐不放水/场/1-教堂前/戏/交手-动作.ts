@@ -32,7 +32,7 @@ export const foxPoseKeys: readonly FoxKey[] = [
   at(cue.sweep - 0.1, moves.crouch, 'out'), at(cue.sweep, moves.vault, 'out'), at(cue.over, moves.flip, 'linear'), at(b(3, 2.42), { ...moves.land, ground: 0.6 }, 'linear'), at(b(3, 2.6), moves.land, 'out'),
   at(cue.backCut - 0.07, moves.land), at(cue.backCut, moves.backHit, 'in'), at(cue.backCut + 0.1, moves.backEnd, 'out'), at(cue.backCut + 0.2, moves.backEnd),
   // 一掌打在肚子上，倒翻一圈，插刀刹停
-  at(cue.blast - 0.06, moves.guardRight), at(cue.blast + 0.03, moves.gut, 'snap'), at(cue.blast + 0.12, moves.gut), at(cue.blast + 0.21, { ...moves.flung, pitch: 170 }, 'in'), at(cue.blast + 0.31, overBack, 'linear'), at(cue.blast + 0.31, { ...overBack, pitch: -26 }), at(cue.blast + 0.36, moves.brake, 'out'),
+  at(cue.blast - 0.06, moves.guardRight), at(cue.blast + 0.03, moves.gut, 'snap'), at(cue.blast + 0.16, moves.gut), at(cue.blast + 0.25, { ...moves.flung, pitch: 150 }, 'in'), at(cue.blast + 0.35, overBack, 'linear'), at(cue.blast + 0.35, { ...overBack, pitch: -26 }), at(cue.blast + 0.4, moves.brake, 'out'),
   // 脚底下顶起来，借势跳劈，「当」的一声
   at(cue.launch + 0.02, moves.brake), at(cue.launch + 0.11, moves.tossed, 'out'), at(cue.launch + 0.2, moves.tossed), at(cue.clang - 0.17, moves.chopWind), at(cue.clang - 0.07, moves.chopWind), at(cue.clang, moves.chopHit, 'in'), at(cue.clang + 0.08, moves.recoil, 'snap'), at(cue.clang + 0.15, moves.recoil),
   at(cue.realize, moves.realizeLook), at(cue.realize + 0.12, moves.realizeTurn), at(cue.pillarA - 0.22, moves.realizeTurn),
@@ -112,6 +112,9 @@ export const foxFaceKeys: readonly FaceKey[] = [
   { t: cue.stabs[0], face: 'strain', sec: 0.06 }, { t: cue.over, face: 'smug' }, { t: cue.backCut - 0.06, face: 'shout' }, { t: cue.blast, face: 'hurt', sec: 0.04 }, { t: cue.blast + 0.4, face: 'fierce' }, { t: cue.launch + 0.02, face: 'shock', sec: 0.05 }, { t: cue.clang - 0.16, face: 'shout' }, { t: cue.clang + 0.05, face: 'puzzled', sec: 0.06 },
   { t: cue.realize + 0.05, face: { ...foxFaces.smug, look: [0.9, 0.05] }, sec: 0.08 }, { t: cue.pillarA - 0.12, face: 'fierce' }, { t: cue.pillarB - 0.1, face: 'shout' }, { t: cue.pillarC + 0.1, face: 'focus' }, { t: cue.leap, face: 'fierce' }, { t: b(6, 2.9), face: 'cold', sec: 0.2 }, { t: b(6, 3.6), face: 'shout' }, { t: cue.crash + 0.06, face: 'strain', sec: 0.06 }, { t: cue.hollow + 0.12, face: 'puzzled' },
 ];
+/** 她：远远地放法术时懒得正眼看；骷髅头被抽回来吓一跳；近身让人逼急了才瞪眼；砍在头上眼皮都不抬；第三根柱子碎了是真慌 */
 export const herFaceKeys: readonly HerFaceKey[] = [
-  { t: 0, face: 'calm' }, { t: cue.skullBack - 0.1, face: 'shock' }, { t: cue.beam, face: 'calm' }, { t: cue.backCut, face: 'shock', sec: 0.05 }, { t: cue.blast - 0.1, face: 'calm' }, { t: cue.stomp, face: 'smirk' }, { t: cue.clang + 0.1, face: 'side' }, { t: cue.pillarA, face: 'calm' }, { t: cue.pillarC, face: 'shock' }, { t: b(5, 3.4), face: 'calm' }, { t: cue.skyCut - 0.12, face: 'shock' }, { t: cue.vanish - 0.1, face: 'smirk' },
+  { t: 0, face: 'bored' }, { t: cue.fire - 0.3, face: 'calm' }, { t: cue.bolt, face: 'bored' }, { t: cue.skullBack - 0.12, face: 'shock', sec: 0.05 }, { t: cue.beam, face: 'glare' }, { t: cue.iai - 0.02, face: 'strain', sec: 0.04 }, { t: cue.swallow + 0.05, face: 'glare' },
+  { t: cue.sweep + 0.14, face: 'calm' }, { t: cue.backCut, face: 'hurt', sec: 0.04 }, { t: cue.backCut + 0.24, face: 'glare', sec: 0.08 }, { t: cue.stomp - 0.1, face: 'smirk' }, { t: cue.clang - 0.2, face: 'bored' }, { t: cue.realize + 0.1, face: 'smirk' }, { t: cue.pillarA + 0.02, face: 'glare', sec: 0.06 },
+  { t: cue.pillarC - 0.02, face: 'shock', sec: 0.05 }, { t: b(5, 3.3), face: 'glare' }, { t: b(6, 1.4), face: 'calm' }, { t: cue.skyCut - 0.14, face: 'shock', sec: 0.05 }, { t: cue.skyCut, face: 'hurt', sec: 0.04 }, { t: cue.crash + 0.12, face: 'strain', sec: 0.06 }, { t: cue.vanish - 0.13, face: 'smirk', sec: 0.08 },
 ];

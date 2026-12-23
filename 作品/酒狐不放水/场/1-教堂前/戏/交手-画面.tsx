@@ -138,12 +138,21 @@ const motes = (t: number): GlowItem[] => {
   const age = t - cue.vanish;
   if (age < 0 || age > 0.75) return [];
   const at = herAt(cue.vanish - 0.01);
-  return row(60, (i): GlowItem | null => {
-    const rand = mulberry32(760 + i * 7), life = 0.3 + 0.45 * rand(), a = rand() * Math.PI * 2, out = 1.5 + 5 * rand(), up = 1 + 5 * rand(), curl = (rand() - 0.5) * 5;
-    if (age > life) return null;
-    const p = (s: number): V3 => { const r = (out / 3) * (1 - Math.exp(-3 * s)) + 0.2; return [at[0] + Math.cos(a + curl * s) * r, at[1] - 0.6 + Math.sin(a + curl * s) * r, at[2] + 0.3 + up * s - 2 * s * s]; };
-    return { a: p(Math.max(0, age - 0.05)), b: p(age), w: 0.028, color: i % 3 ? [0.72, 0.3, 1] : [1, 0.22, 0.3], alpha: 1 - age / life, hot: 0.4 };
+  // 她头朝南仰躺着：从整个身子上冒出来，不是从一个点上喷
+  return row(90, (i): GlowItem | null => {
+    const rand = mulberry32(760 + i * 7), born = 0.16 * rand() ** 2, life = 0.25 + 0.4 * rand(), own = age - born, a = rand() * Math.PI * 2, out = 0.6 + 2.6 * rand(), up = 0.6 + 3.4 * rand(), curl = (rand() - 0.5) * 7, from: V3 = [at[0] + (rand() - 0.5) * 0.7, at[1] + 0.5 - 1.9 * rand(), at[2] + 0.15 + 0.8 * rand()];
+    if (own < 0 || own > life) return null;
+    const p = (s: number): V3 => { const r = (out / 3) * (1 - Math.exp(-3 * s)); return [from[0] + Math.cos(a + curl * s) * r, from[1] + Math.sin(a + curl * s) * r, from[2] + up * s - 1.5 * s * s]; };
+    return { a: p(Math.max(0, own - 0.035)), b: p(own), w: 0.012 + 0.012 * rand(), color: i % 3 ? [0.72, 0.3, 1] : [1, 0.22, 0.3], alpha: Math.min(1, own / 0.04) * (1 - own / life), hot: 0.35 };
   }).filter((g): g is GlowItem => g !== null);
+};
+
+/** 升到半空放箭雨、放陨石：背后一团暗红的火光，黑衣服在黑天里才看得出轮廓 */
+const aura = (t: number): GlowItem[] => {
+  const k = clamp01((t - cue.ascend - 0.12) / 0.16) * clamp01((cue.steps[1] - t) / 0.3);
+  if (k <= 0) return [];
+  const her = herAt(t), fox = foxAt(t), d = vNorm([her[0] - fox[0], her[1] - fox[1], her[2] - fox[2]]), at = vMad([her[0], her[1], her[2] + 1.1], d, 1.4), beat = 1 + 0.08 * Math.sin(t * 31);
+  return [{ a: at, w: 2.5 * beat, color: [1, 0.16, 0.08], alpha: 0.5 * k, hot: 0 }, { a: at, w: 1.25 * beat, color: [1, 0.42, 0.16], alpha: 0.45 * k, hot: 0.1 }];
 };
 
 /** 最重那下的反色：先白底黑影一帧，再黑底一帧 */
@@ -160,7 +169,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Beam t={t} />
       <FirePuffs puffs={fires} sec={t} />
       {sweeps.length > 0 && <StreamRibbons items={sweeps} sec={t} />}
-      <GlowQuads items={[...charge.glows, ...glint(t), ...motes(t)]} />
+      <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t)]} />
       <InvertFlash state={invertFrameAt(heaviest, t)} />
     </>
   );

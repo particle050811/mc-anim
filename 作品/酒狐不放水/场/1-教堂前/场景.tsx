@@ -56,6 +56,7 @@ import { spellSec } from './戏/蓄势.ts';
 import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
+import { indoorAt } from './戏/交手-机位.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
@@ -139,7 +140,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
     ...sword.lights, ...rockLights(rocks, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
   ];
   const her = apollyonAt(t);
-  const inChurch = t < b(1);
+  const indoor = indoorAt(t);
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
@@ -151,8 +152,8 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
           {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
-          {inChurch && <ChurchLighting />}
-          {inChurch && <LyingSteve />}
+          {indoor > 0 && <ChurchLighting k={indoor} />}
+          {indoor > 0 && <LyingSteve />}
           <PetalField sec={still} gusts={stillGusts} />
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
