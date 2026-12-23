@@ -1117,7 +1117,7 @@
 "贴图/特效/聚变堆芯" = "聚变堆芯.png"
 
 # 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里；
-# AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）和无尽物品那层流动星空用的十张小图（着色器 cosmic.fsh 照抄在 作品/酒狐不放水/特效/星空.ts）。
+# AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）。
 [["sourcing"]]
 "displayName" = "无尽拔刀剑"
 "work" = "酒狐不放水"
@@ -1225,11 +1225,9 @@
 "license" = "MIT"
 "steps" = [
   ["导出模型", "{jar:avaritia}", "无尽.贴图", "infinity_catalyst=assets/avaritia/textures/item/resource/infinity/infinity_catalyst.png", "infinity_ingot=assets/avaritia/textures/item/resource/infinity/infinity_ingot.png"],
-  ["导出模型", "{jar:avaritia}", "星空.贴图", "assets/avaritia/textures/misc/cosmic/cosmic_*.png"],
 ]
 ["sourcing"."artifacts"]
 "贴图/物品/无尽/*" = "无尽.贴图/*.png"
-"贴图/特效/无尽星空/*" = "星空.贴图/*.png"
 
 # 「合成」那一段 2D 动画（作品/酒狐不放水/场/1-教堂前/合成/）用的贴图。配料照 Re:Avaritia 1.4.5 的配方取：无尽催化剂 = 基岩、水晶矩阵锭、中子锭、寰宇肉丸、超级煲、终望珍珠、唱片残片、永恒奇点，
 # 再往下一层是肉丸的 12 种肉、超级煲的 26 种菜、珍珠和晶格的料；八种作物走神秘农业的种子 → 作物 → 精华。产线那组是方块贴图：耕地、作物、有机灌注器、物流管道、中子态素收集器，和各样料身后的墙。

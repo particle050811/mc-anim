@@ -128,16 +128,6 @@
 {"id":"贴图/物品/无尽/infinity_catalyst","lib":"store","sha256":"defe19eb5387e430fb5716ca5efac84ff6c3aba46e7a0a3d4da1d4bb4750f906","size":7012,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_ingot","lib":"store","sha256":"62704f1ddeded55900406d15044d5261a4becce2fc9cfca27cdd267e859525da","size":3981,"suffix":".png"}
 {"id":"贴图/物品/无尽拔刀剑","lib":"store","sha256":"0602d601b9e380bcc1dc74bba465540b1b267a6400f77190165b69ba9a6d34ba","size":284174,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_0","lib":"store","sha256":"928e656df066af3e83153cdc68e60bd8dc836f26e34075ebb9e15cf1359f1a2c","size":2872,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_1","lib":"store","sha256":"d37a025b90f8fa8e32a128d78d30ef310a94d6912d896104e9421d301a179b26","size":2822,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_2","lib":"store","sha256":"d6f596b400ead9ff784f0b37524aae1a0bddaa008c817718e48c3d0a0e6c9bd5","size":3434,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_3","lib":"store","sha256":"3b514b7b71228b8fe2c197b1a65df9e511536060977e03c401fc204a8b29bc97","size":2863,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_4","lib":"store","sha256":"822fcac999d5c00205a0fdf51cc22cb4603cdd1f039ce50a2f50631f0b774447","size":2861,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_5","lib":"store","sha256":"56aa1276e338478af2b41a7759a8f03b49e0d4fe5d78e5fd67b1fa396b159fa2","size":2850,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_6","lib":"store","sha256":"bb649469cc6a8b2672dca752a18f74da474d150511eb36eebd2382c79b259d5e","size":4255,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_7","lib":"store","sha256":"5bf5a2555bb449acc02da8b59c06a4685f32b94e1c50d6845e08bc6771ae3473","size":3019,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_8","lib":"store","sha256":"856dc24cefc6e5846a623df93cb834aaeb044d2dba5dd79e62f85003a3d6b0a3","size":3003,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_9","lib":"store","sha256":"edd5af826d848f30bbbeb1dbf012842b3c6887b4301ac86cc04a7065ed3f302a","size":3357,"suffix":".png"}
 {"id":"贴图/特效/聚变堆芯","lib":"store","sha256":"4454d05fccd4cf6aa765efe4bcda48c22dfb8de94cdc977029f70b089514d7d4","size":366,"suffix":".png"}
 {"id":"贴图/生物/下界过客/僵尸猪灵","lib":"store","sha256":"04e811b83e80f2f7b3b420aaea6b5a8f32f10e88ea8f578806cd3c4f58470532","size":2935,"suffix":".png"}
 {"id":"贴图/生物/下界过客/岩浆怪","lib":"store","sha256":"08cda24dcf8b906d3435d5c7df2844233774be5182d9621aa0622a2f01928ae0","size":1571,"suffix":".png"}
