@@ -4,7 +4,7 @@ import { clamp01, easeOutQuad, lerp, smoothstep01 } from '@engine/core/数学.ts
 import type { V3 } from '@engine/core/坐标.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { mulMat3 } from '@engine/anim/BVH.ts';
-import { boneMatrix, boneRot, carryAt, hangLoose, keepHold, limbBones, limbPose, mixLimbs, mixRot, onFace, pixel, plantLimbs, pointArms, pointAt, pointLimbs, reachTo, restOf, stirLimbs, wristTo, type Bones, type LimbGoal, type Place, type Side, type Torso } from './亚波伦骨架.ts';
+import { alongFace, boneMatrix, boneRot, carryAt, hangLoose, keepHold, limbBones, limbPose, mixLimbs, mixRot, onFace, pixel, plantLimbs, pointArms, pointLimbs, poleFor, reachTo, restOf, stirLimbs, wristTo, type Bones, type LimbGoal, type Place, type Side, type Torso } from './亚波伦骨架.ts';
 
 export type HerPose = Bones;
 export type Stance = {
@@ -23,6 +23,8 @@ export type Stance = {
   left?: V3;
   hold?: number;
   elbowL?: V3;
+  /** 手是个方块，正面朝哪：右手、左手。拿棱、拿角对着什么的时候才用，不写就随小臂 */
+  fronts?: readonly [V3, V3];
   /** 大腿往前抬、膝弯：右腿两个、左腿两个 */
   legs?: readonly [number, number, number, number];
   /** 整个身子再往前倒、往左倒（度）、挪几格，加在演出系统给的倾斜上 */
@@ -30,38 +32,45 @@ export type Stance = {
   shift?: V3;
   /** 蛛腿：写右边的数，左边镜像；两边不一样就分开给 */
   limbs?: LimbGoal | Partial<Record<Side, LimbGoal>>;
-  /** 帽子往前压几度 */
+  /** 帽子往前压几度；头往领口里缩几格 */
   hat?: number;
+  tuck?: number;
   /** 杖交给蛛腿：捏着杖的那一点、杖尖朝哪；右手就空出来了，axis 不起作用 */
   carry?: { grip: V3; axis: V3 };
-  /** 伸出食指，指尖停在哪 */
-  point?: Partial<Record<Side, V3>>;
 };
 const facing = (look: NonNullable<Stance['look']>) => boneMatrix([-look[1], look[0], look[2] ?? 0]);
-export const stance = ({ torso = {}, hip, look = [0, 0], hand, axis, slide = 0, elbow = [0.6, -0.5, -0.7], left, hold, elbowL = [-0.6, -0.5, -0.7], legs, tilt, shift, limbs, hat, carry, point }: Stance): HerPose => {
+export const stance = ({ torso = {}, hip, look = [0, 0], hand, axis, slide = 0, elbow = [0.6, -0.5, -0.7], left, hold, elbowL = [-0.6, -0.5, -0.7], fronts, legs, tilt, shift, limbs, hat, tuck, carry }: Stance): HerPose => {
   const UpBody = { rot: [torso.bend ?? 0, torso.turn ?? 0, torso.side ?? 0] }, frame = boneMatrix(UpBody.rot), face = facing(look);
-  const arm: Record<string, BonePose> = { UpBody, ...reachTo('R', { torso: frame, at: hand, pole: elbow }) };
+  const arm: Record<string, BonePose> = { UpBody, ...reachTo('R', { torso: frame, at: hand, pole: elbow, front: fronts?.[0] }) };
   const held: HerPose = { ...arm, ...wristTo(arm, axis), slide: { pos: [slide] }, hold: { pos: hold === undefined ? [0, 0, ...elbowL] : [hold, 1, ...elbowL] } };
   return {
-    ...keepHold(held), ...(left && hold === undefined ? reachTo('L', { torso: frame, at: left, pole: elbowL }) : {}),
-    Head: { rot: boneRot(mulMat3([frame[0], frame[3], frame[6], frame[1], frame[4], frame[7], frame[2], frame[5], frame[8]], face)) },
+    ...keepHold(held), ...(left && hold === undefined ? reachTo('L', { torso: frame, at: left, pole: elbowL, front: fronts?.[1] }) : {}),
+    Head: { rot: boneRot(mulMat3([frame[0], frame[3], frame[6], frame[1], frame[4], frame[7], frame[2], frame[5], frame[8]], face)), ...(tuck ? { pos: [0, -tuck / pixel, 0] } : {}) },
     ...(hip === undefined ? {} : { DownBody: { rot: [0, hip, 0] } }),
     ...(legs ? { RightLeg: { rot: [-legs[0], 0, 4] }, RightLowerLeg: { rot: [legs[1], 0, 0] }, LeftLeg: { rot: [-legs[2], 0, -4] }, LeftLowerLeg: { rot: [legs[3], 0, 0] } } : {}),
     ...(tilt || shift ? { MAllBody: { rot: [tilt?.[0] ?? 0, 0, tilt?.[1] ?? 0], pos: shift ? [-shift[0] / pixel, shift[2] / pixel, -shift[1] / pixel] : [0, 0, 0] } } : {}),
     ...(limbs ? limbPose('knee' in limbs ? { R: limbs, L: limbs } : limbs, frame) : {}),
     ...(hat ? { mao: { rot: [-hat, 0, 0] } } : {}),
     ...(carry ? carryAt(frame, carry.grip, carry.axis) : {}),
-    ...(point ? pointAt(frame, point) : {}),
   };
 };
 
-/** 杖在蛛腿手里，两手举到腮边，食指点着两颊外侧。头怎么歪手就怎么跟；poke 是指尖戳进去几格 */
-export const cheekPose = (look: NonNullable<Stance['look']>, poke = 0): HerPose => {
-  const torso: Torso = { bend: 3, side: (look[2] ?? 0) * 0.3 }, frame = boneMatrix([torso.bend!, 0, torso.side!]), at = (side: number, out: number, front: number, up: number) => onFace(frame, facing(look), [side * out, front, up]);
-  return stance({
-    torso, look, hand: at(1, 0.265, 0.16, -0.05), axis: [0.1, 0.9, 0.3], elbow: [1, -0.2, -0.5], left: at(-1, 0.265, 0.16, -0.05), elbowL: [-1, -0.2, -0.5],
-    limbs: { R: limbsCarry }, carry: carrySpot, point: { R: at(1, 0.158 - poke, 0.13, 0.065), L: at(-1, 0.158 - poke, 0.13, 0.065) },
-  });
+/** 两手举到嘴角两边时方块怎么拿：手心在脸上哪儿（离正中往外、往前、往上，从脖子根量，格）、小臂往哪伸、方块的正面朝哪。照脸自己的方向写右手的，左手镜像 */
+type CheekHold = Readonly<Record<'hand' | 'fore' | 'front', V3>>;
+export const cheekHolds = {
+  /** 一条棱冲着嘴角：正面看是个菱形，尖正对着嘴角 */
+  edge: { hand: [0.145, 0.195, 0.037], fore: [-0.57, 0.2, 0.8], front: [0, 1, 0] },
+  /** 一个角冲着嘴角：看得见三个面 */
+  corner: { hand: [0.157, 0.2, 0.045], fore: [-0.45, 0.25, 0.85], front: [-1, 1, 0.2] },
+  /** 平面贴着腮 */
+  flat: { hand: [0.139, 0.198, 0.012], fore: [0.05, 0.15, 1], front: [-0.15, 1, 0] },
+} as const satisfies Record<string, CheekHold>;
+/** 杖在蛛腿手里，两手举到嘴角两边，方块挨着脸颊把腮往上顶；下巴往领口里缩，像耸着肩；手染成脸的肤色。头怎么歪手就怎么跟 */
+export const cheekPose = (look: NonNullable<Stance['look']>, hold: CheekHold = cheekHolds.edge): HerPose => {
+  const torso: Torso = { bend: 2, side: (look[2] ?? 0) * 0.3 }, frame = boneMatrix([torso.bend!, 0, torso.side!]), face = facing(look), tuck = 0.026;
+  const own = (side: Side, [x, y, z]: V3): V3 => [side === 'R' ? x : -x, y, z], at = (side: Side) => { const [x, y, z] = own(side, hold.hand); return onFace(frame, face, [x, y, z - tuck]); };
+  const elbow = (side: Side) => poleFor(side, frame, at(side), alongFace(face, own(side, hold.fore))), front = (side: Side) => alongFace(face, own(side, hold.front));
+  return { bare: { pos: [1] }, ...stance({ torso, look, tuck, hand: at('R'), axis: carrySpot.axis, elbow: elbow('R'), left: at('L'), elbowL: elbow('L'), fronts: [front('R'), front('L')], limbs: { R: limbsCarry }, carry: carrySpot }) };
 };
 
 // ── 蛛腿的几种摆法 ──
@@ -158,8 +167,8 @@ export const herPoses = {
   /** 把杖递到身侧，右边三根爪捏上来；handedOver 是蛛腿已经捏住、手还没松开。再接 cheeks 或者别的两手空着的姿势 */
   handOver: stance(givingWand),
   handedOver: stance({ ...givingWand, carry: carrySpot }),
-  /** 两手举到腮边指着自己的脸，杖在蛛腿手里 */
-  cheeks: cheekPose([0, -2, 6]),
+  /** 呲牙：两手举到嘴角两边，杖在蛛腿手里。头往她自己右肩歪一点（照用户指的那张表情包） */
+  cheeks: cheekPose([0, 0, -5]),
   // ── 挨着砍也不当回事的小动作（一整套带表情的在 亚波伦小动作.ts） ──
   /** 杖尖点住对方的刀，另一只手背在身后 */
   pinBlade: stance({ torso: { bend: 6, turn: -26 }, hip: -10, look: [0, -16, 4], hand: [0.2, 0.5, 1.16], axis: [-0.12, 0.8, -0.6], slide: 0.3, left: [-0.14, -0.24, 0.98], elbowL: [-1, -0.4, 0] }),
@@ -192,7 +201,7 @@ const eases = { inOut: smoothstep01, linear: (x: number) => x, snap: (x: number)
 const triple = (x: number | readonly number[] | undefined, none: number): readonly number[] => (x === undefined ? [none, none, none] : typeof x === 'number' ? [x, x, x] : x);
 const mixList = (p: readonly number[], q: readonly number[], k: number) => p.map((v, j) => lerp(v, q[j] ?? v, k));
 /** 这几样记的是一个地方加「几成」，几成在第几个数 */
-const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], point: [3, 7], floor: [1] };
+const shareAt: Readonly<Record<string, readonly number[]>> = { aim: [3], touch: [3], grab: [3], carry: [6], floor: [1] };
 /** 一根骨骼在两个姿势之间：转角走近路，位移、大小匀着变 */
 const mixBone = (bone: string, p: BonePose, q: BonePose, k: number): BonePose => {
   if (bone === 'limbs') return { pos: mixLimbs(p.pos, q.pos, k) };

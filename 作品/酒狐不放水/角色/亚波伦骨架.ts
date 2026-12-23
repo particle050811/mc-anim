@@ -52,22 +52,30 @@ const intoTorso = (p: V3, torso: Mat3): V3 => vAdd(waist, mulMat3Vec(transpose(t
 const outOfTorso = (p: V3, torso: Mat3): V3 => toBody(vAdd(waist, mulMat3Vec(torso, vSub(p, waist))));
 const dirIntoTorso = (d: V3, torso: Mat3): V3 => mulMat3Vec(transpose(torso), toPixel(d));
 
-/** 脸上一点在身体坐标里哪儿：p 从脖子根量，照脸自己的方向往右、往前、往上几格；face 是脸的朝向（身体坐标） */
-export const onFace = (torso: Mat3, face: Mat3, p: V3): V3 => vAdd(outOfTorso(neck, torso), toBody(mulMat3Vec(face, toPixel(p))));
+/** 照脸自己的方向往右、往前、往上 → 身体坐标的方向；face 是脸的朝向（身体坐标） */
+export const alongFace = (face: Mat3, d: V3): V3 => toBody(mulMat3Vec(face, toPixel(d)));
+/** 脸上一点在身体坐标里哪儿：p 从脖子根量（格） */
+export const onFace = (torso: Mat3, face: Mat3, p: V3): V3 => vAdd(outOfTorso(neck, torso), alongFace(face, p));
 
-/** 让一只手的手心够到 target（上身像素坐标），肘往 pole 那边拐。够不到就伸直指着它 */
-const reachIn = (side: Side, target: V3, pole: V3): Record<string, BonePose> => {
-  const { shoulder, upper: e, hand: h, rest, bones } = armOf[side], to = vSub(target, shoulder);
+/** 让一只手的手心够到 target（上身像素坐标），肘往 pole 那边拐。够不到就伸直指着它。twist 是小臂连手绕自己那根轴拧几度 */
+const reachIn = (side: Side, target: V3, pole: V3, twist = 0): Record<string, BonePose> => {
+  const { shoulder, upper: e, hand, rest, bones } = armOf[side], to = vSub(target, shoulder), roll = axisRotation('Y', twist), h = mulMat3Vec(roll, hand);
   // 肘弯 a 度时手心离肩多远：|e|² + |h|² + 2(e·Rx(a)h)，解出 a
   const b = e[1] * h[1] + e[2] * h[2], c = e[2] * h[1] - e[1] * h[2], want = (vDot(to, to) - vDot(e, e) - vDot(h, h)) / 2 - e[0] * h[0];
   const flex = clamp(deg(Math.atan2(c, b) + Math.acos(clamp(want / Math.hypot(b, c), -1, 1))), 0, 150);
   const local = vAdd(e, mulMat3Vec(axisRotation('X', flex), h));
-  return { [bones[0]]: { rot: boneRot(mulMat3(frame(to, pole), transpose(frame(local, e))), rest) }, [bones[1]]: { rot: [-flex, 0, 0] } };
+  return { [bones[0]]: { rot: boneRot(mulMat3(frame(to, pole), transpose(frame(local, e))), rest) }, [bones[1]]: { rot: twist ? boneRot(mulMat3(axisRotation('X', flex), roll)) : [-flex, 0, 0] } };
 };
 /** 手臂的正解：前臂的朝向、手心（上身像素坐标） */
 const handIn = (side: Side, bones: Bones): { fore: Mat3; at: V3 } => {
   const { shoulder, upper, hand, rest, bones: [arm, foreArm] } = armOf[side], up = boneMatrix(bones[arm]?.rot, rest), fore = mulMat3(up, boneMatrix(bones[foreArm]?.rot));
   return { fore, at: vAdd(vAdd(shoulder, mulMat3Vec(up, upper)), mulMat3Vec(fore, hand)) };
+};
+/** 手是个方块：够到 target 的同时把它的正面拧到朝着 front（和小臂垂直的那部分）。手心不在小臂的轴上，拧了位置会差一点，多来两遍 */
+const reachTurned = (side: Side, target: V3, pole: V3, front: V3): Record<string, BonePose> => {
+  let twist = 0, arm = reachIn(side, target, pole);
+  for (let i = 0; i < 3; i++) { const [x, , z] = mulMat3Vec(transpose(handIn(side, arm).fore), front); arm = reachIn(side, target, pole, (twist += deg(Math.atan2(-x, -z)))); }
+  return arm;
 };
 /** 右手腕怎么转，杖才朝 dir（上身坐标里的方向）。杖和小臂垂直最像攥着，越顺着小臂越像从袖子里长出来 */
 const wristFor = (fore: Mat3, dir: V3): V3 => { const d = vNorm(mulMat3Vec(transpose(fore), dir)); return [-deg(Math.asin(clamp(d[1], -1, 1))), -deg(Math.atan2(-d[0], -d[2])), 0]; };
@@ -78,15 +86,18 @@ export const wandReach = (slide = 0) => ({ tip: 0.7 * (1 + slide), tail: 0.7 * (
 export type Torso = { bend?: number; turn?: number; side?: number };
 export type ArmGoal = {
   torso: Mat3;
-  /** 手心在哪（身体坐标，格）、肘往哪边拐 */
+  /** 手心在哪（身体坐标，格）、肘往哪边拐；front 是手这个方块的正面朝哪，不写就随小臂 */
   at: V3;
   pole: V3;
+  front?: V3;
 };
-export const reachTo = (side: Side, { torso, at, pole }: ArmGoal) => reachIn(side, intoTorso(at, torso), dirIntoTorso(pole, torso));
+export const reachTo = (side: Side, { torso, at, pole, front }: ArmGoal) => { const goal = [side, intoTorso(at, torso), dirIntoTorso(pole, torso)] as const; return front ? reachTurned(...goal, dirIntoTorso(front, torso)) : reachIn(...goal); };
+/** 肘往哪边拐，小臂才顺着 fore（从肘往手的方向）伸到 at */
+export const poleFor = (side: Side, torso: Mat3, at: V3, fore: V3): V3 => vSub(vAddScaled(at, vNorm(fore), -vLen(armOf[side].hand) * pixel), outOfTorso(armOf[side].shoulder, torso));
 /** 右手握着杖，杖尖朝 axis */
 export const wristTo = (bones: Bones, axis: V3): Record<string, BonePose> => ({ RightHand: { rot: wristFor(handIn('R', bones).fore, dirIntoTorso(axis, torsoOf(bones))) } });
 
-/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少；carry 杖交给蛛腿拿着：[握点 x、y、z, 杖尖朝哪 x、y、z, 交出去几成]（上身像素坐标）；point 伸着的食指：[指尖停在哪 x、y、z, 伸出几成]，右手四个数、左手四个数（上身像素坐标） */
+/** 招式表里几样不是真骨骼、借骨骼表的位置记的数：slide 右手握点往杖尾挪多少；hold 左手也攥着杖：[离右手几格（正 = 往杖尖）, 攥得多紧 0～1, 肘往哪边拐 x、y、z]；limbs 蛛腿各关节；aim 蛛腿对准场景里的一点：[x、y、z, 转几成 0～1, 哪一边（1 右、−1 左、0 两边）]，touch 杖尖、grab 左手同样写法、不分边；hair 头发另外甩多少；carry 杖交给蛛腿拿着：[握点 x、y、z, 杖尖朝哪 x、y、z, 交出去几成]（上身像素坐标）；bare 手染成脸的肤色几成 */
 export const slideOf = (bones: Bones) => bones.slide?.pos?.[0] ?? 0;
 /** 左手也攥着杖的，两个姿势之间过渡时手不能离开杖：按这一刻杖在哪重新够一次 */
 export const keepHold = (bones: Bones): Bones => {
@@ -99,13 +110,6 @@ export const keepHold = (bones: Bones): Bones => {
 };
 /** 杖不在手里、由蛛腿拿着：握点在哪、杖尖朝哪（身体坐标）。交接时两头之间慢慢过去 */
 export const carryAt = (torso: Mat3, grip: V3, axis: V3): Bones => ({ carry: { pos: [...intoTorso(grip, torso), ...vNorm(dirIntoTorso(axis, torso)), 1] } });
-/** 伸出食指，指尖停在哪（身体坐标） */
-export const pointAt = (torso: Mat3, tips: Partial<Record<Side, V3>>): Bones => ({ point: { pos: (['R', 'L'] as const).flatMap((side) => (tips[side] ? [...intoTorso(tips[side], torso), 1] : [...intoTorso([side === 'R' ? 0.3 : -0.3, 0.3, 1.2], torso), 0])) } });
-/** 伸着的食指从手心到指尖（以腰为原点的上身像素坐标，就是 UpBody 骨骼自己的坐标），伸出几成 */
-export const pointing = (bones: Bones): { from: V3; to: V3; out: number }[] => (['R', 'L'] as const).flatMap((side, i) => {
-  const [x, y, z, out = 0] = bones.point?.pos?.slice(i * 4, i * 4 + 4) ?? [];
-  return out > 0.02 ? [{ from: vSub(handIn(side, bones).at, waist), to: vSub([x!, y!, z!], waist), out }] : [];
-});
 export type WandLine = { /** 右手心 */ hand: V3; /** 杖上的握点：在手里就是右手心，蛛腿拿着就是蛛腿捏着的地方 */ grip: V3; /** 杖尖 */ tip: V3; /** 杖尾 */ tail: V3; /** 从杖尾指向杖尖 */ axis: V3; /** 左手心 */ left: V3 };
 /** 这一套骨骼下杖和手在哪（身体坐标）。纯模块里定打中点用；画面里要准的用 她的演出.ts 的 wandAt */
 export const wandLine = (bones: Bones): WandLine => {
