@@ -6,8 +6,8 @@ export const faceCell = 0.03, mouthCenter = [-0.09, 0.78, -3.05] as const;
 const line = 0x9f636e, corner = 0x86505c, dark = 0x4b1826, deep = 0x34101b, tongue = 0xb95c6c, teeth = 0xf1e8e4, gap = 0xb9a3a6;
 /** wide × high 格；at 给第几列（0 = 画面左边，她的右边）、第几行的颜色，null 不画 */
 export type FaceArt = { wide: number; high: number; at: (col: number, row: number) => number | null };
-/** drop 是中心比原来那条线低几格 */
-export type MouthArt = FaceArt & { drop: number };
+/** drop 是中心比原来那条线低几格；牙单独一张，自己带一点亮，红光底下还是白的 */
+export type MouthArt = FaceArt & { drop: number; teeth?: FaceArt['at'] };
 /** 椭圆的口：外圈一层唇线，里面深，舌头在下面 */
 const round = (wide: number, high: number, drop: number): MouthArt => ({
   wide, high, drop,
@@ -21,20 +21,20 @@ const stroke = (wide: number, high: number, bend: (u: number) => number): MouthA
   wide, high, drop: 0,
   at: (col, row) => { const u = col / (wide - 1), top = Math.round(high - 3 - bend(u)); return row >= top && row < top + 3 ? (u > 0.86 || u < 0.08 ? corner : line) : null; },
 });
+/** 露着牙的嘴：edge 给这一列（−1～1）从第几行到第几行，一圈唇线，里面是牙，中间一道缝，每颗 pitch 格宽 */
+const teethIn = (wide: number, high: number, drop: number, pitch: number, edge: (u: number) => readonly [number, number]): MouthArt => {
+  const zone = (col: number, row: number) => { const [top, bottom] = edge(((col + 0.5) / wide) * 2 - 1), y = row + 0.5; return y < top || y > bottom ? 'out' : y < top + 1.3 || y > bottom - 1.3 || col < 1 || col > wide - 2 ? 'lip' : Math.abs(y - (top + bottom) / 2) < 0.6 ? 'gap' : (col + 0.5 - wide / 2 + pitch * 20) % pitch < 1 ? 'seam' : 'tooth'; };
+  return { wide, high, drop, at: (col, row) => { const z = zone(col, row); return z === 'lip' ? line : z === 'gap' ? deep : null; }, teeth: (col, row) => { const z = zone(col, row); return z === 'tooth' ? teeth : z === 'seam' ? gap : null; } };
+};
 export const mouthArt: Readonly<Record<Exclude<HerMouth, 'line'>, MouthArt>> = {
   smirk: stroke(34, 14, (u) => 10.6 * u ** 2.2),
   frown: stroke(26, 9, (u) => 5.6 * (1 - (2 * u - 1) ** 2)),
   gasp: round(19, 25, 6),
   yawn: round(27, 33, 7),
   /** 咬着牙：一排牙，中间一道缝 */
-  grit: {
-    wide: 28, high: 12, drop: 1,
-    at: (col, row) => {
-      const edge = Math.min(col, 27 - col), round2 = edge < 1 ? 3 : edge < 2 ? 2 : edge < 3 ? 1 : 0;
-      if (row < round2 || row > 11 - round2) return null;
-      return row <= round2 + 0 || row >= 11 - round2 || edge < 1 ? line : row === 5 || row === 6 ? deep : col % 5 === 2 ? gap : teeth;
-    },
-  },
+  grit: teethIn(28, 12, 1, 5, (u) => { const inset = Math.max(0, Math.abs(u) * 14 - 11); return [inset, 12 - inset]; }),
+  /** 呲着牙笑：嘴角往两边咧上去，一口白牙 */
+  grin: teethIn(74, 31, 2, 9, (u) => { const sag = 1 - u * u; return [1 + 7.5 * sag, 5.5 + 25 * sag ** 0.7]; }),
 };
 
 /** 瞪大的右眼（左眼镜像）：中心在头骨骼坐标的哪儿，离鼻梁 bend 以外脸往后拐，每往外一像素退 slope */
