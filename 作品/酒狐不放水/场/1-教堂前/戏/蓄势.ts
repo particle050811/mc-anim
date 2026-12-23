@@ -100,6 +100,7 @@ const lights = (t: number): FxLight[] => {
     ...(t >= stopAt && t < closeUps.nose ? ([[-1, -1.4, 1.5, '#cfe0ff', 24], [1.3, -0.9, 1.3, '#8ff0ea', 7]] as const).map(([e, n, up, color, intensity]) => ({ at: near(e, n, up), color, intensity: intensity * smoothstep01((t - stopAt - 0.04) / 0.2), distance: 3 })) : []),
     // 剑身上的青光映着她的脸；眼睛那一镜，符文环的光从下往上扫过去
     ...(t >= closeUps.nose && t < closeUps.ring ? [{ at: near(1, -0.35, 1.12), color: '#8ff0ea', intensity: 0.9, distance: 2.4 }] : []),
+    ...(t >= closeUps.ring && t < closeUps.eyes ? [{ at: near(0.05, 0.95, 1.05), color: '#c6d6ff', intensity: 0.6, distance: 1.6 }] : []),
     ...(t >= closeUps.eyes && t < closeUps.thumb ? [{ at: near(1.05, lerp(0.95, -0.35, sweep), lerp(0.7, 1.25, sweep)), color: '#c6d6ff', intensity: 0.75 + 0.35 * Math.sin(Math.PI * sweep), distance: 2.2 }] : []),
     ...(leak > 0.01 ? [{ at: near(-0.1, 0.4, 0.82), color: '#bcd0ff', intensity: (t < closeUps.figure ? 0.32 : 0.2) * leak, distance: 1.6 }] : []),
   ];
@@ -179,7 +180,7 @@ export const brace: Act = {
     { name: '6-03乙', from: sinkFrom, cam: (t) => { const k = progress(t, sinkFrom, waveFrom), drop = smoothstep01(progress(t, b(31, 3.06), b(31, 3.46))); return cam(near(2.5 - 0.35 * k, 1.05 - 0.1 * k, lerp(0.95, 0.62, drop)), near(lerp(0.05, 0.25, drop), 0.05, lerp(1.2, 0.92, drop)), 38); } },
     { name: '6-04', from: waveFrom, cam: (t) => { const k = progress(t, waveFrom, closeUps.nose), [x, y, z] = wallCam.pos; return cam([x - 0.55 + 0.7 * k, y - 0.35 + 0.45 * k, z - 0.05 + 0.1 * k], wallCam.tgt, wallCam.fov); } },
     { name: '6-05', from: closeUps.nose, cam: (t) => { const k = progress(t, closeUps.nose, closeUps.ring); return cam(near(1.55 - 0.05 * k, -1.15 + 0.07 * k, 1.1), near(0.74 - 0.03 * k, 0.12, 1.02), 37); } },
-    { name: '6-06', from: closeUps.ring, cam: (t) => { const k = progress(t, closeUps.ring, closeUps.eyes); return cam(near(lerp(-0.68, -0.54, k), lerp(0.71, 0.74, k), lerp(1.13, 1.05, k)), near(-0.05, 0.2, 0.75), 42); } },
+    { name: '6-06', from: closeUps.ring, cam: (t) => { const k = progress(t, closeUps.ring, closeUps.eyes); return cam(near(lerp(0.48, 0.32, k), lerp(0.93, 0.87, k), lerp(0.86, 0.8, k)), near(0.02, 0.21, 0.71), 35, -6); } },
     { name: '6-07', from: closeUps.eyes, cam: (t) => { const k = progress(t, closeUps.eyes, closeUps.thumb); return cam(near(1.25 - 0.05 * k, 0.62 - 0.02 * k, 1.1), near(0.56, 0.13, 1.03), 19); } },
     { name: '6-08', from: closeUps.thumb, cam: (t) => { const k = progress(t, closeUps.thumb, closeUps.figure); return cam(near(-0.32 + 0.02 * k, 0.98 - 0.05 * k, 0.96), near(-0.08, 0.19, 0.76), 30, 24); } },
     { name: '6-09', from: closeUps.figure, cam: (t) => { const k = progress(t, closeUps.figure, toCut.t); return cam(near(1.9 + 0.08 * k, 2.4 + 0.1 * k, 0.3), near(0.62, 0, 1), 50); } },

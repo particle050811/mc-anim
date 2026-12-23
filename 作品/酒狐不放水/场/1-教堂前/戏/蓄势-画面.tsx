@@ -15,6 +15,7 @@ import { closeUps, spellSec } from './蓄势.ts';
 import { SpellWall } from './蓄势-法术阵.tsx';
 import { near, stopAt, wallEnd } from './蓄势-法术阵项.ts';
 import { WaistBlade } from './蓄势-腰刀.tsx';
+import { cutIn } from './世界斩.ts';
 export { SpellWall };
 
 // ── 停在半空的花瓣 ──
@@ -65,13 +66,13 @@ type Veil = { from: number; at: V3; radius: number; rest: number; color: number 
 const veils: readonly Veil[] = [
   { from: stopAt, at: near(0.1, 0.1, 0.8), radius: 0.34, rest: 0.5, color: 0.62 },
   { from: closeUps.nose, at: near(0.7, 0.12, 1.02), radius: 1.2, rest: 0.4, color: 0.8 },
-  { from: closeUps.ring, at: near(0.05, 0.25, 0.7), radius: 1, rest: 0.3, color: 0.75 },
+  { from: closeUps.ring, at: near(-0.02, 0.3, 0.72), radius: 1, rest: 0.34, color: 0.85 },
   { from: closeUps.eyes, at: near(0.56, 0.13, 1.03), radius: 1.05, rest: 0.4, color: 0.9 },
   { from: closeUps.thumb, at: near(-0.05, 0.22, 0.75), radius: 1.15, rest: 0.36, color: 0.85 },
   { from: closeUps.figure, at: near(0.1, 0.1, 1.2), radius: 1.5, rest: 0.55, color: 0.75 },
 ];
 export const Overlay: React.FC<{ t: number; rig: Cam }> = ({ t, rig }) => {
-  if (t < stopAt || t >= toCut.t) return null;
+  if (t < stopAt || t >= cutIn) return null;
   const veil = [...veils].reverse().find((s) => t >= s.from)!, k = easeOutCubic(clamp01((t - stopAt) / 0.16)), seen = projectToPicture(makeCamera(rig, 16, 9), veil.at, 1, 1);
   const place = `ellipse ${((veil.radius * 100 * 9) / 16).toFixed(2)}% ${(veil.radius * 100).toFixed(2)}% at ${(seen.x * 100).toFixed(2)}% ${(seen.y * 100).toFixed(2)}%`;
   // 从中心往外一路匀着暗下去，不留一圈看得见的边；暗的地方带一点冷
