@@ -20,6 +20,7 @@ import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
+import type { CageMove } from '../../../特效/结界轨.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
@@ -32,7 +33,7 @@ export type Shot = { name: string; from: number; cam: (t: number) => Cam };
 /** 一发法术。sec 出手的时刻；track 目标跟着酒狐走；end 画到这一刻为止；loud 出不出声（一片连着放的隔几发响一声） */
 export type Cast = { id: string; sec: number; target: V3; seed: number; options?: SpellOptions; end?: number; track?: boolean; loud?: boolean };
 /** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤 */
-export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number };
+export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number; /** 火星、烟、震屏这一段自己另画，这里只要声音 */ plain?: boolean };
 /** 打击停顿：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来 */
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
@@ -59,6 +60,8 @@ export type FoxPart = {
   /** 在朝向、位置上再加的：原地转圈（度）、离地（格） */
   spin?: (a: number) => number;
   lift?: (a: number) => number;
+  /** 惯性、提前量用几成（酒狐惯性.ts，照走位和姿势自动加的）：0 = 照编排原样，不写 = 1 */
+  inertia?: (a: number) => number;
   trails?: readonly Trail[];
   /** 拖残影的几段和残影的颜色 */
   ghosts?: readonly { span: Span; tint: string }[];
@@ -73,6 +76,8 @@ export type HerPart = {
   cuts?: readonly number[];
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
+  /** 懒得看她时脸朝哪（度，0 朝北、正 = 往左转）；不给就朝西南慢慢晃 */
+  idle?: (t: number) => number;
   /** 不画她的几段（瞬移走了） */
   gone?: readonly Span[];
 };
@@ -101,6 +106,10 @@ export type Act = {
   whirls?: readonly Whirl[];
   rocks?: readonly FireRock[];
   marks?: readonly GroundMark[];
+  /** 她那圈结界的线这一刻亮几成（0～1）；不给就按远近两档 */
+  cage?: (t: number) => number;
+  /** 柱子连着她的紫线这一刻亮几成，默认 1；近身镜头里压暗，免得横在两个人脸前 */
+  links?: (t: number) => number;
   /** 立在地面上的黑曜石柱 */
   pillars?: readonly Pillar[];
   ribbons?: (t: number) => readonly Ribbon[];
@@ -108,5 +117,8 @@ export type Act = {
   lights?: (t: number) => readonly FxLight[];
   /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
   burns?: readonly CageBurn[];
+  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算，线和火共用。
+   * 画面还没有读它：接的时候 结界.tsx 里写死跟着她的那两套数、只管亮度的 cage 一起换掉，近景压暗写成 { act: 'dim' } */
+  cageMoves?: readonly CageMove[];
   sounds?: readonly SceneSound[];
 };

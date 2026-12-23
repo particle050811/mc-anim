@@ -6,8 +6,7 @@ import { rad } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { type BedrockModel, BedrockModelView, type BonePose } from '@engine/model/基岩模型.tsx';
 import { png } from '@engine/model/贴图.ts';
-import { JIUHU, jiuhuStandBones } from '@库/角色/九胡.tsx';
-import { standPose } from '@库/角色/骨架姿势.ts';
+import { JIUHU } from '@库/角色/九胡.tsx';
 import foxModel from 'asset:模型/角色/九胡';
 import foxSkin from 'asset:贴图/角色/九胡';
 import { DualSheath } from '../物品/双刀/双刀.tsx';
@@ -17,31 +16,26 @@ import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale
 import { faceBones, type FoxFace } from './酒狐表情.ts';
 import { FoxFaceMesh } from './酒狐脸.tsx';
 import type { Aim, FoxPose } from './酒狐姿势.ts';
-import { earFold, foxStance, foxTrunk } from './酒狐骨骼.ts';
+import { foxFlow, skirtKey } from './酒狐飘动.ts';
+import { foxBones, foxStance, sleevePivot } from './酒狐骨骼.ts';
+import { FoxSkirt } from './酒狐裙面.tsx';
+import { skirtBones } from './酒狐裙子.ts';
 
 /** 九胡的模型带贴图，跳舞那段直接按骨骼摆也用它 */
 export const foxModelData = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
-/** 姿势 → 模型骨骼。tail 是尾巴轻摆的相位 */
-export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
-  const legs = { ...standPose([0, 0, 0]), legR: p.legR[0], legL: p.legL[0], headPitch: p.head[0], headYaw: p.head[1] };
-  const bones = jiuhuStandBones(legs, tail, Math.max(0, p.bend), 0, 0);
-  return {
-    ...bones,
-    ...foxTrunk(p),
-    RightArm: { rot: [p.armR[0], -p.armR[1], p.armR[2]] },
-    RightForeArm: { rot: [-p.armR[3], 0, 0] },
-    LeftArm: { rot: [p.armL[0], -p.armL[1], p.armL[2]] },
-    LeftForeArm: { rot: [-p.armL[3], 0, 0] },
-    RightLeg: { rot: [-p.legR[0], 0, p.legR[2]] },
-    RightLowerLeg: { rot: [p.legR[1], 0, 0] },
-    LeftLeg: { rot: [-p.legL[0], 0, -p.legL[2]] },
-    LeftLowerLeg: { rot: [p.legL[1], 0, 0] },
-    Left_ear: { rot: earFold(p, 'L') },
-    Right_ear: { rot: earFold(p, 'R') },
-  };
+export { foxBones, foxStance };
+/** 小臂那根骨骼上，袖子垂下来的是第几块（手臂外侧的花边、手不算） */
+const cuff = new Set([2, 3, 5, 6, 8, 9, 10, 11, 12]);
+/** 会飘的身子：裙子的硬片拿掉，换成一整圈布（酒狐裙面.tsx）；袖子垂下来的那片单独成一根骨骼，绕着小臂甩 */
+export const flowingModel: BedrockModel = {
+  ...foxModelData,
+  bones: foxModelData.bones.flatMap((b) => {
+    if (skirtBones.includes(b.name)) return [{ ...b, cubes: [] }];
+    if (b.name !== 'RightForeArm' && b.name !== 'LeftForeArm') return [b];
+    const [x, y, z] = sleevePivot, right = b.name === 'RightForeArm';
+    return [{ ...b, cubes: b.cubes!.filter((_, i) => !cuff.has(i)) }, { name: right ? 'RightSleeve' : 'LeftSleeve', parent: b.name, pivot: [right ? x : -x, y, z], cubes: b.cubes!.filter((_, i) => cuff.has(i)) }];
+  }),
 };
-
-export { foxStance };
 const bladeAim = (a: Aim): BladeAim => ({ tip: [a[0], a[1], a[2]], edge: [a[3], a[4], a[5]] });
 
 /** 哪只手拿着刀 */
@@ -71,18 +65,21 @@ const sheathAt = (which: DualBladeKey, side: 1 | -1, drawn: boolean, glow: numbe
   </group>
 );
 
+/** 无尽拔刀剑的鞘挂在左腰哪儿：上身骨骼的坐标（模型像素）、绕竖轴转几度、鞘口往上抬几度 */
+export const infinitySheathSeat = { at: [-4.6, -1.2, -2.6], turn: -10, tilt: 24 } as const;
 /** 无尽拔刀剑带鞘挂在左腰（居合、收刀）：鞘口朝前上 */
 const infinitySheath = (drawn: boolean, runes: number, turn: number) => (
-  <group position={[-4.6, -1.2, -2.6]} rotation={[0, rad(-10), 0]}>
-    <group rotation={[rad(24), 0, 0]} scale={foxBladeScale}>
+  <group position={infinitySheathSeat.at} rotation={[0, rad(infinitySheathSeat.turn), 0]}>
+    <group rotation={[rad(infinitySheathSeat.tilt), 0, 0]} scale={foxBladeScale}>
       <InfinityBlade sheath blade={!drawn} runes={drawn ? 0 : runes} runeTurn={turn} />
     </group>
   </group>
 );
 
-export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; weapon?: FoxWeapon; /** 无尽拔刀剑的符文环：亮多少、转到几弧度 */ runes?: readonly [number, number]; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 表情；不给就是平常那张脸 */ face?: FoxFace; /** 头发、尾巴这些跟着动的骨骼（酒狐飘动.ts 的 foxFlow），盖在姿势上面 */ flow?: Record<string, BonePose>; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
+export type FightingFoxProps = { loc: V3; yaw: number; pose: FoxPose; hold?: FoxHold; weapon?: FoxWeapon; /** 无尽拔刀剑的符文环：亮多少、转到几弧度 */ runes?: readonly [number, number]; tail?: number; glow?: number; /** 腰上的鞘画不画 */ sheaths?: boolean; /** 表情；不给就是平常那张脸 */ face?: FoxFace; /** 头发、尾巴、袖子、裙子这些跟着动的（酒狐飘动.ts 的 foxFlow），盖在姿势上面；不给就是没风、站定了垂着的样子 */ flow?: Record<string, BonePose>; /** 另外挂的东西 */ attach?: Record<string, React.ReactNode> };
 export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, face, flow, attach }) => {
-  const bones = foxBones(pose, tail), worn = { ...bones, ...flow, ...(face ? faceBones(face) : {}) }, stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
+  const loose = useMemo(() => flow ?? foxFlow(() => ({ loc, yaw, pose }), 0), [flow, loc, yaw, pose]);
+  const bones = foxBones(pose, tail), worn = { ...bones, ...loose, ...(face ? faceBones(face) : {}) }, stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
   const [lit, turn] = runes;
   const waist = useMemo(
     () => (weapon === 'infinity' ? (sheaths ? { UpperBody: infinitySheath(hold !== 'none', lit, turn) } : {}) : sheaths ? { UpperBody: <>{sheathAt(foxHandBlade.R, 1, hold !== 'none', glow)}{sheathAt(foxHandBlade.L, -1, hold === 'both', glow)}</> } : {}),
@@ -92,7 +89,7 @@ export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold =
   return (
     <group position={[stance.loc[0]!, stance.loc[1]!, stance.loc[2]!]} rotation={[0, 0, rad(yaw)]}>
       <group rotation={[rad(pose.pitch), 0, 0]}>
-        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={worn} attach={{ ...waist, ...inHand, ...(face ? { Head: <FoxFaceMesh face={face} /> } : {}), ...attach }} />
+        <BedrockModelView model={flowingModel} scale={JIUHU.scale} pose={worn} attach={{ UpBody: <FoxSkirt nodes={loose[skirtKey]!.pos!} />, ...waist, ...inHand, ...(face ? { Head: <FoxFaceMesh face={face} /> } : {}), ...attach }} />
       </group>
     </group>
   );

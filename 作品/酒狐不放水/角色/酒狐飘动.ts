@@ -1,24 +1,34 @@
-// 酒狐身上跟着动的东西：长发、侧发、刘海、耳朵、尾巴、腰前蝴蝶结的飘带。身子怎么动是编排给的，这些照物理往后拖、停下来荡几下再收住。
-// 做法：每一节当成一根一头钉在上一节末端的小棍，弹回它该在的方向，被风和自己跑起来的风吹着；从前 1.4 秒走到这一刻，步子对齐全局的 1/60 秒，所以只看时间，单独算任何一帧都一样。
+// 酒狐身上跟着动的东西：长发、侧发、刘海、耳朵、尾巴、腰前蝴蝶结的飘带、袖子垂下来的那片、裙子（酒狐裙子.ts）。身子怎么动是编排给的，这些照物理往后拖、停下来荡几下再收住。
+// 做法：每一节当成一根一头钉在上一节末端的小棍，弹回它该在的方向，被风和自己跑起来的风吹着。从前一两秒走到这一刻，起点和步子都对齐全局的钟，所以只看时间，单独算任何一帧都一样；
+// 走过的每一步存着，连着出图、画残影时接着走就行。
 // 一节接一节地传，下一节总比上一节晚，像鞭子。喂进去的速度先压到 speedCap 以内：真按七十米每秒、姿势两三帧甩过去那么算，头发会甩穿脑袋、一帧一个样。
 // 位置一下跳出去（瞬移、换场）就连人带头发整个搬过去，不甩。
 import * as THREE from 'three';
-import { clamp01, lerp, mod, rad, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, mod, rad, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import type { BonePose } from '@engine/model/基岩模型.tsx';
+import type { BedrockBone, BonePose } from '@engine/model/基岩模型.tsx';
 import { boneEuler } from '@engine/model/基岩骨骼.ts';
+import { boneMatrixTable } from '@engine/model/连续弯曲.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
-import { earFold, foxStance, foxTrunk } from './酒狐骨骼.ts';
+import foxModel from 'asset:模型/角色/九胡';
+import { earFold, foxBones, foxStance, sleevePivot } from './酒狐骨骼.ts';
 import type { FoxPose } from './酒狐姿势.ts';
+import { carryCloth, clothOnBody, copyCloth, freshCloth, stepCloth, type Cloth, type Limb, type SkirtBody } from './酒狐裙子.ts';
 
 export type FoxMoment = { loc: V3; yaw: number; pose: FoxPose };
+/** 这一刻的身子：站在哪，模型原点（前后倾绕着转的那一点）比脚下那点挪开多少，朝哪、倾多少，全身骨骼；头发往哪垂（度），弯腰几度，耳朵塌多少，腾空了多少，脚下是不是地面 */
+type Figure = { loc: V3; root: V3; yaw: number; pitch: number; bones: Readonly<Record<string, BonePose>>; heading: number; bend: number; ears: readonly [R: V3, L: V3]; aloft: number; onGround: boolean };
+const figureOf = ({ loc, yaw, pose }: FoxMoment): Figure => ({
+  loc, root: foxStance([0, 0, 0], yaw, pose).loc as V3, yaw, pitch: pose.pitch, bones: foxBones(pose), heading: yaw + pose.twist * 0.6 + pose.head[1] * 0.6,
+  bend: Math.max(0, pose.bend), ears: [earFold(pose, 'R'), earFold(pose, 'L')], aloft: 1 - clamp01(pose.ground), onGround: pose.ground > 0.5 || pose.lift < -0.1,
+});
 
-/** 往前算多久、多长一个采样、一个采样里走几小步 */
-const memorySec = 1.4, sampleSec = 1 / 60, substeps = 3;
+/** 一个采样多长、里面走几小步；每隔 block 个采样换一个起点，起点至少在 memory 个采样以前 */
+const sampleSec = 1 / 60, substeps = 3, memory = 90, block = 30;
 /** 喂进去的速度上限；一个采样里超过这么快、转过这么多就当成瞬移 */
 const speedCap = 10, cutSpeed = 150, cutTurn = Math.cos(rad(60) / 2);
 
-type Anchor = 'head' | 'body' | 'chest';
+type Anchor = 'head' | 'body' | 'chest' | 'armR' | 'armL';
 type Px = readonly [number, number, number];
 type Link = {
   bone: string;
@@ -54,8 +64,10 @@ type Chain = {
   /** 跑起来不再往上翘，顺着来路拉直（0～1）；同时左右甩几度（用户在别的片子里要过九胡跑步甩尾巴） */
   stream?: number;
   wag?: number;
-  /** 不自己算，跟着第一条（正中那束长发）走，慢半拍、散开一点：一头长发是一整片，三束各飞各的像长了几根刺 */
-  beside?: boolean;
+  /** 不自己算，跟着第一条（正中那束长发）走，慢半拍；风从背后来、从脚下来的时候往两边散开（她右边 1、左边 −1）。一头长发是一整片，三束各飞各的像长了几根刺 */
+  beside?: 1 | -1;
+  /** 只能绕这一根轴转（上一节的坐标）：袖子绕着小臂 */
+  hinge?: Px;
 };
 
 const mirrored = (p: Px): Px => [-p[0], p[1], p[2]];
@@ -74,6 +86,8 @@ const ribbon: readonly Link[] = [
   { bone: 'bowR1', pivot: [-0.64835, 24.34341, -2.84306], stiff: 120, damp: 4, air: 6, quick: 15, hang: 0.5, limit: [40, 30, 3, 78], sway: 2.5, flutter: 5 },
   { bone: 'bowR2', pivot: [-1.14835, 21.44341, -3.14306], end: [-1.4, 18.2, -4.1], stiff: 90, damp: 3, air: 6.4, quick: 18, hang: 0.4, limit: [35, 30, 10, 60], sway: 3, flutter: 9 },
 ];
+/** 袖子垂下来的那片：绕着小臂转，手臂平举就垂到下面，手臂垂着就贴在里侧 */
+const sleeve: Link = { bone: 'RightSleeve', pivot: sleevePivot, end: [1.48, sleevePivot[1], sleevePivot[2]], stiff: 130, damp: 5, air: 4.6, quick: 20, hang: 0, limit: [130, 130, 130, 130], sway: 1.5, flutter: 5 };
 const chains: readonly Chain[] = [
   {
     anchor: 'head', arm: 0.25, phase: 0, rate: 6.5, keepBehind: true, stream: 0.75,
@@ -82,8 +96,8 @@ const chains: readonly Chain[] = [
       { ...strand[1]!, bone: 'LongHair2', pivot: [0, 26.20952, 5.93164], rest: [10, 0, 0], end: [0, 19.4, 6.4], limit: [30, 30, 42, 28], sway: 3.5 },
     ],
   },
-  { anchor: 'head', arm: 0.25, phase: 0.5, rate: 7.1, beside: true, links: longHair },
-  { anchor: 'head', arm: 0.25, phase: -0.5, rate: 6.9, beside: true, links: longHair.map((l) => mirrorLink(l, l.bone.replace('Right', 'Left'))) },
+  { anchor: 'head', arm: 0.25, phase: 0.5, rate: 7.1, beside: 1, links: longHair },
+  { anchor: 'head', arm: 0.25, phase: -0.5, rate: 6.9, beside: -1, links: longHair.map((l) => mirrorLink(l, l.bone.replace('Right', 'Left'))) },
   { anchor: 'head', arm: 0.25, phase: 0.6, rate: 8.3, stream: 0.5, links: [sideHair] },
   { anchor: 'head', arm: 0.25, phase: 1.9, rate: 8.7, stream: 0.5, links: [mirrorLink(sideHair, 'LeftSideHair')] },
   { anchor: 'head', arm: 0.25, phase: 3.1, rate: 9.1, links: [{ bone: 'Bangs', pivot: [0, 38.61244, -4.05233], end: [0, 34.6, -4.9], stiff: 420, damp: 9, air: 5, quick: 12, hang: 0.25, limit: [9, 9, 3, 32], sway: 1, flutter: 2.5 }] },
@@ -103,6 +117,8 @@ const chains: readonly Chain[] = [
   },
   { anchor: 'chest', arm: 0.2, phase: 0.8, rate: 8.1, links: ribbon },
   { anchor: 'chest', arm: 0.2, phase: 2.1, rate: 7.7, links: [mirrorLink(ribbon[0]!, 'bowL1'), mirrorLink(ribbon[1]!, 'bowL2')] },
+  { anchor: 'armR', arm: 0.2, phase: 1.1, rate: 6.3, hinge: [0, 1, 0], links: [sleeve] },
+  { anchor: 'armL', arm: 0.2, phase: 2.6, rate: 6.8, hinge: [0, 1, 0], links: [mirrorLink(sleeve, 'LeftSleeve')] },
 ];
 
 // ── 模型坐标：文件的 x 反过来；骨骼里 Y 朝上、正面 −Z（基岩模型.tsx 文件头） ──
@@ -113,7 +129,8 @@ const boneQuat = (rot: readonly number[]) => new THREE.Quaternion().setFromEuler
 /** 一节算好的常量：静止时在上一节坐标里朝哪（dir）、自带的转、到下一节关节的位移、偏转用的两根轴、站直时在模型里朝哪 */
 type Rod = Link & { q: THREE.Quaternion; dir: THREE.Vector3; next: THREE.Vector3; side: THREE.Vector3; out: THREE.Vector3; bind: THREE.Vector3; length: number };
 type Rig = Omit<Chain, 'links'> & { root: THREE.Vector3; rods: readonly Rod[] };
-const anchorPivot: Record<Anchor, Px> = { head: [0, 31.7, 0], body: [0, 19.7, 0], chest: [0, 23.9644, 0] };
+const anchorBone: Record<Anchor, string> = { head: 'Head', body: 'UpBody', chest: 'UpperBody', armR: 'RightForeArm', armL: 'LeftForeArm' };
+const modelBones = (foxModel as unknown as { bones: readonly BedrockBone[] }).bones, pivotOf = (bone: string) => modelBones.find((b) => b.name === bone)!.pivot;
 const rigs: readonly Rig[] = chains.map(({ links, ...chain }) => {
   const bound = new THREE.Quaternion();
   const rods = links.map((l, i): Rod => {
@@ -124,24 +141,29 @@ const rigs: readonly Rig[] = chains.map(({ links, ...chain }) => {
     bound.multiply(q);
     return { ...l, q, dir, next, side, out, bind, length: Math.max(1, next.length()) * px };
   });
-  return { ...chain, root: between(anchorPivot[chain.anchor], links[0]!.pivot), rods };
+  return { ...chain, root: between(pivotOf(anchorBone[chain.anchor]), links[0]!.pivot), rods };
 });
 
-/** 一个采样：三处挂点相对脚底的位置和朝向、脚底在哪、脸朝哪 */
-type Sample = { p: Record<Anchor, THREE.Vector3>; q: Record<Anchor, THREE.Quaternion>; loc: V3; heading: number; pose: FoxPose };
+/** 一个采样：几处挂点相对脚下那一点的位置和朝向、裙子要的身子 */
+type Sample = { p: Record<Anchor, THREE.Vector3>; q: Record<Anchor, THREE.Quaternion>; skirt: SkirtBody; fig: Figure };
 const upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const zAxis = new THREE.Vector3(0, 0, 1), xAxis = new THREE.Vector3(1, 0, 0);
-const sampleOf = (m: FoxMoment): Sample => {
-  const stance = foxStance([0, 0, 0], m.yaw, m.pose), trunk = foxTrunk(m.pose);
-  const q = new THREE.Quaternion().setFromAxisAngle(zAxis, rad(m.yaw)).multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, rad(m.pose.pitch))).multiply(upright);
-  const p = new THREE.Vector3(...(stance.loc as V3));
-  const step = (offset: THREE.Vector3, rot: readonly number[]) => { p.add(offset.multiplyScalar(px).applyQuaternion(q)); q.multiply(boneQuat(rot)); };
-  step(new THREE.Vector3(0, 25, 0), trunk.AllBody.rot);
-  step(new THREE.Vector3(0, 19.7 - 25, 0), trunk.UpBody.rot);
-  const body = { p: p.clone(), q: q.clone() };
-  const chest = { p: new THREE.Vector3(0, (23.9644 - 19.7) * px, 0).applyQuaternion(q).add(p), q: body.q };
-  step(new THREE.Vector3(0, 31.7 - 19.7, 0), trunk.Head.rot);
-  return { p: { head: p, body: body.p, chest: chest.p }, q: { head: q, body: body.q, chest: chest.q }, loc: m.loc, heading: m.yaw + m.pose.twist * 0.6 + m.pose.head[1] * 0.6, pose: m.pose };
+const anchors = Object.keys(anchorBone) as Anchor[], legBones = ['RightLeg', 'RightLowerLeg', 'RightFoot', 'LeftLeg', 'LeftLowerLeg', 'LeftFoot'] as const;
+/** 腿的中线比关节往里偏一点（像素） */
+const legInset = 0.33;
+const sampleOf = (fig: Figure): Sample => {
+  const matrixOf = boneMatrixTable(modelBones, [...Object.values(anchorBone), ...legBones], fig.bones), place = new THREE.Quaternion().setFromAxisAngle(zAxis, rad(fig.yaw)).multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, rad(fig.pitch))).multiply(upright);
+  const p = {} as Sample['p'], q = {} as Sample['q'], scale = new THREE.Vector3(), root = new THREE.Vector3(...fig.root);
+  for (const a of anchors) {
+    p[a] = new THREE.Vector3();
+    q[a] = new THREE.Quaternion();
+    matrixOf(anchorBone[a]).decompose(p[a], q[a], scale);
+    p[a].multiplyScalar(px).applyQuaternion(place).add(root);
+    q[a].premultiply(place);
+  }
+  const joint = (bone: string, side: 1 | -1): V3 => new THREE.Vector3(-side * legInset, 0, 0).applyMatrix4(matrixOf(bone)).applyQuaternion(place).addScaledVector(root, 1 / px).toArray();
+  const limbs = ([['Right', 1], ['Left', -1]] as const).flatMap(([n, side]): Limb[] => { const [hip, knee, ankle] = [joint(`${n}Leg`, side), joint(`${n}LowerLeg`, side), joint(`${n}Foot`, side)]; return [{ from: hip, to: knee }, { from: knee, to: ankle }]; });
+  return { p, q, fig, skirt: { p: p.body.clone().divideScalar(px), q: q.body, bend: fig.bend, limbs, aloft: fig.aloft, floor: fig.onGround ? 0 : -1e4 } };
 };
 /** 和 b 同一个朝向、离 a 最近的度数 */
 const nearest = (a: number, b: number) => a + mod(b - a + 180, 360) - 180;
@@ -170,9 +192,11 @@ const fresh = (): Tip => ({ x: vec(), v: vec(), aim: vec(), rest: vec(), d: vec(
 /** 后背的表面离脊柱多远（像素），头发末端不许比这更靠里 */
 const backSkin = 3.4;
 type Body = { p: THREE.Vector3; q: THREE.Quaternion };
+/** 这一步的风：吹得多紧（0～1），头发顺着哪边拉直，往两边散开多少，她的左手边 */
+type Blow = { pull: number; spread: number; left: THREE.Vector3; floor: number };
 
-/** 走一小步。base：第一节关节算到哪了（压过速度的），real：它真在哪（相对脚底，算会不会钻进后背用）；h 秒 */
-const stepChain = (rig: Rig, tips: Tip[], lead: readonly Tip[], q: THREE.Quaternion, heading: number, base: THREE.Vector3, real: THREE.Vector3, body: Body, h: number, pull: number) => {
+/** 走一小步。base：第一节关节算到哪了（压过速度的），real：它真在哪（相对脚底，算会不会钻进后背、地里用）；h 秒 */
+const stepChain = (rig: Rig, tips: Tip[], lead: readonly Tip[], q: THREE.Quaternion, heading: number, base: THREE.Vector3, real: THREE.Vector3, body: Body, h: number, { pull, spread, left, floor }: Blow) => {
   joint.copy(base);
   parent.copy(q);
   q2.setFromAxisAngle(zAxis, rad(heading)).multiply(upright);
@@ -181,12 +205,18 @@ const stepChain = (rig: Rig, tips: Tip[], lead: readonly Tip[], q: THREE.Quatern
     const r = rig.rods[i]!, tip = tips[i]!, L = rig.arm;
     // 该朝哪：跟着上一节的、和自己往下垂的，按 hang 混；跑起来往身后拉直
     target.copy(r.dir).applyQuaternion(parent);
+    if (rig.hinge) {
+      // 绕着一根轴转的：往下垂，轴竖着的时候没有哪边算下，就停在原来那边
+      v3.set(...rig.hinge).applyQuaternion(parent);
+      v1.copy(zAxis).addScaledVector(v3, -zAxis.dot(v3));
+      target.multiplyScalar(0.22).sub(v1).normalize();
+    }
     if (r.hang > 0) target.lerp(v1.copy(r.bind).applyQuaternion(q2), r.hang).normalize();
     if (rig.stream) target.lerp(wake, rig.stream * pull * Math.min(1, 0.55 + 0.25 * i)).normalize();
     tip.rest.copy(target);
     if (rig.beside) {
       // 正中那束偏了多少，照样偏过去；晚一点到
-      target.applyQuaternion(q1.setFromUnitVectors(lead[i]!.rest, lead[i]!.d));
+      target.applyQuaternion(q1.setFromUnitVectors(lead[i]!.rest, lead[i]!.d)).addScaledVector(left, -rig.beside * spread * (i ? 0.55 : 1)).normalize();
       if (!tip.ready) { tip.d.copy(target); tip.ready = true; }
       v1.copy(tip.d).lerp(target, 1 - Math.exp(-h * (20 - 5 * i))).normalize();
     } else {
@@ -201,9 +231,12 @@ const stepChain = (rig: Rig, tips: Tip[], lead: readonly Tip[], q: THREE.Quatern
       const swung = tip.d.angleTo(v1), most = r.quick * h;
       if (swung > most) v1.lerpVectors(tip.d, v1, most / swung).normalize();
     }
-    // 夹在能去的范围里；头发末端不许钻进后背
+    // 夹在能去的范围里；头发末端不许钻进后背，谁都不许扎进地里
+    if (rig.hinge) { v3.set(...rig.hinge).applyQuaternion(parent); v1.addScaledVector(v3, -v1.dot(v3)).normalize(); }
     q1.copy(parent).invert();
     confine(r, v1.applyQuaternion(q1)).applyQuaternion(parent);
+    const under = floor + (rig.stream ? 0.09 : 0.03) - (joint.z + off.z + v1.z * r.length);
+    if (under > 0 && !rig.hinge) { v1.z += under / r.length; v1.normalize(); }
     if (rig.keepBehind) {
       v4.copy(joint).add(off).addScaledVector(v1, r.length).sub(body.p).applyQuaternion(q1.copy(body.q).invert());
       const y = v4.y / px + 19.7, need = backSkin * px - v4.z;
@@ -243,67 +276,107 @@ const deg = 180 / Math.PI;
 /** 耳朵自己抖一下：几秒一次，左右不一起 */
 const twitch = (t: number, side: number) => { const every = 3.4, slot = Math.floor((t + side * 1.3) / every), u = (t + side * 1.3) / every - slot, at = 0.2 + 0.6 * (Math.abs(Math.sin((slot + side * 7) * 12.9898) * 43758.5453) % 1), x = (u - at) * every; return x < 0 || x > 0.24 ? 0 : Math.sin((x / 0.24) * Math.PI * 2) * (1 - x / 0.24); };
 
-/** 这一刻头发、尾巴、耳朵、飘带各转多少，盖在姿势的骨骼上。stateAt 给任意一刻的站位；t 场里的秒；windAt 那一刻的风（格/秒，场景坐标），不给就是没风 */
-export const foxFlow = (stateAt: (t: number) => FoxMoment, t: number, windAt?: (t: number) => V3): Record<string, BonePose> => {
-  const first = Math.floor((t - memorySec) / sampleSec), last = Math.floor(t / sampleSec + 1e-6);
-  const tips = rigs.map((r) => r.rods.map(fresh));
-  const rootOf = (s: Sample, rig: Rig) => vec().copy(rig.root).multiplyScalar(px).applyQuaternion(s.q[rig.anchor]).add(s.p[rig.anchor]);
-  let from = sampleOf(stateAt(first * sampleSec)), now = first * sampleSec, speed = 0, roots = rigs.map((r) => rootOf(from, r));
-  const bases = roots.map((r) => r.clone()), q = quat(), real = vec(), body: Body = { p: vec(), q: quat() };
-  for (let n = first + 1; n <= last + 1; n++) {
-    const end = Math.min(t, n * sampleSec), span = end - now;
-    if (span < 1e-6) break;
-    const to = sampleOf(stateAt(end)), nextRoots = rigs.map((r) => rootOf(to, r));
-    travel.set(to.loc[0] - from.loc[0], to.loc[1] - from.loc[1], to.loc[2] - from.loc[2]).divideScalar(span);
-    const raw = travel.length();
-    if (raw > cutSpeed || Math.abs(from.q.body.dot(to.q.body)) < cutTurn) rigs.forEach((rig, c) => carry(rig, tips[c]!, from.q[rig.anchor], to.q[rig.anchor], bases[c]!));
-    else {
-      // 迎面的气流 = 风减去她自己的速度：站着吹大风和自己跑起来是一回事
-      const blow = windAt?.(end) ?? still3;
-      flow.set(blow[0], blow[1], blow[2]).sub(travel);
-      if (flow.length() > 0.1) wake.copy(flow).normalize().addScaledVector(zAxis, 0.12).normalize();
-      const pace = capped(flow).length(), pull = smoothstep01((pace - 3) / 6), h = span / substeps;
-      wind.copy(capped(v1.copy(travel))).add(flow);
-      // 挂点怎么走：走位加上身子自己的摆动，一起压到上限以内；跑步一颠一颠的上下几乎不传过去，不然尾巴每一步都甩过头顶
-      const drive = rigs.map((_, c) => {
-        pull3.copy(nextRoots[c]!).sub(roots[c]!).divideScalar(span);
-        const v = travel.clone().add(pull3.set(pull3.x * 0.7, pull3.y * 0.7, pull3.z * lerp(0.7, 0.06, pull)));
-        return capped(v);
-      });
-      for (let k = 1; k <= substeps; k++) {
-        const u = k / substeps;
-        body.p.copy(from.p.body).lerp(to.p.body, u);
-        body.q.copy(from.q.body).slerp(to.q.body, u);
-        const heading = lerp(from.heading, nearest(from.heading, to.heading), u);
-        rigs.forEach((rig, c) => {
-          q.copy(from.q[rig.anchor]).slerp(to.q[rig.anchor], u);
-          stepChain(rig, tips[c]!, tips[0]!, q, heading, bases[c]!.addScaledVector(drive[c]!, h), real.copy(roots[c]!).lerp(nextRoots[c]!, u), body, h, pull);
-        });
-      }
-      speed += (pace - speed) * (1 - Math.exp(-span * 9));
-    }
-    from = to;
-    roots = nextRoots;
-    now = end;
+/** 走到某一刻的全部状态 */
+type Sim = { at: number; from: Sample; tips: Tip[][]; bases: THREE.Vector3[]; roots: THREE.Vector3[]; speed: number; airborne: number; carried: THREE.Vector3; cloth: Cloth };
+const rootOf = (s: Sample, rig: Rig) => vec().copy(rig.root).multiplyScalar(px).applyQuaternion(s.q[rig.anchor]).add(s.p[rig.anchor]);
+const start = (from: Sample, at: number): Sim => { const roots = rigs.map((r) => rootOf(from, r)); return { at, from, roots, bases: roots.map((r) => r.clone()), tips: rigs.map((r) => r.rods.map(fresh)), speed: 0, airborne: from.fig.onGround ? 0 : 1, carried: vec(), cloth: freshCloth(from.skirt) }; };
+const copyTip = (t: Tip): Tip => ({ x: t.x.clone(), v: t.v.clone(), aim: t.aim.clone(), rest: t.rest.clone(), d: t.d.clone(), ready: t.ready });
+const q = quat(), real = vec(), body: Body = { p: vec(), q: quat() }, fore = vec(), left = vec();
+/** 走到 end 那一刻：身子到了 to，刮着 blow。原来那份不动，返回新的 */
+const advance = (prev: Sim, to: Sample, end: number, blow: V3): Sim => {
+  const { from } = prev, span = end - prev.at, sim: Sim = { ...prev, at: end, from: to, roots: rigs.map((r) => rootOf(to, r)), bases: prev.bases.map((b) => b.clone()), tips: prev.tips.map((c) => c.map(copyTip)), cloth: copyCloth(prev.cloth) };
+  travel.set(to.fig.loc[0] - from.fig.loc[0], to.fig.loc[1] - from.fig.loc[1], to.fig.loc[2] - from.fig.loc[2]).divideScalar(span);
+  if (travel.length() > cutSpeed || Math.abs(from.q.body.dot(to.q.body)) < cutTurn) {
+    rigs.forEach((rig, c) => carry(rig, sim.tips[c]!, from.q[rig.anchor], to.q[rig.anchor], sim.bases[c]!));
+    carryCloth(sim.cloth, from.skirt, to.skirt);
+    return sim;
   }
-  // 换成骨骼转角：再叠上站着的轻摆、跑起来的抖
+  // 迎面的气流 = 风减去她自己的速度：站着吹大风和自己跑起来是一回事
+  flow.set(blow[0], blow[1], blow[2]).sub(travel);
+  if (flow.length() > 0.1) wake.copy(flow).normalize().addScaledVector(zAxis, 0.12).normalize();
+  const pace = capped(flow).length(), pull = smoothstep01((pace - 3) / 6), h = span / substeps;
+  // 风从背后来：头发过不了后脑勺，往上扬、往两边散开；从脚下往上来也散
+  fore.set(0, 0, -1).applyQuaternion(to.q.body);
+  left.set(-1, 0, 0).applyQuaternion(to.q.body);
+  const behind = smoothstep(0.15, 0.7, flow.dot(fore) / speedCap), above = smoothstep(0.25, 0.85, flow.z / speedCap);
+  if (behind > 0) wake.addScaledVector(fore, -wake.dot(fore) * 0.85 * behind).addScaledVector(zAxis, 0.75 * behind).normalize();
+  const gust: Blow = { pull, spread: 0.1 * pull + 0.85 * behind * pull + 0.5 * above, left, floor: to.fig.onGround ? 0 : -1e3 };
+  const drift = capped(v1.copy(travel)).clone();
+  stepCloth(sim.cloth, from.skirt, to.skirt, end, span, [flow.x / px, flow.y / px, flow.z / px], [(drift.x - prev.carried.x) / span / px, (drift.y - prev.carried.y) / span / px, (drift.z - prev.carried.z) / span / px]);
+  sim.carried = drift;
+  wind.copy(drift).add(flow);
+  // 挂点怎么走：走位加上身子自己的摆动，一起压到上限以内；跑步一颠一颠的上下几乎不传过去，不然尾巴每一步都甩过头顶
+  const drive = rigs.map((_, c) => {
+    pull3.copy(sim.roots[c]!).sub(prev.roots[c]!).divideScalar(span);
+    return capped(travel.clone().add(pull3.set(pull3.x * 0.7, pull3.y * 0.7, pull3.z * lerp(0.7, 0.06, pull))));
+  });
+  for (let k = 1; k <= substeps; k++) {
+    const u = k / substeps;
+    body.p.copy(from.p.body).lerp(to.p.body, u);
+    body.q.copy(from.q.body).slerp(to.q.body, u);
+    const heading = lerp(from.fig.heading, nearest(from.fig.heading, to.fig.heading), u);
+    rigs.forEach((rig, c) => {
+      q.copy(from.q[rig.anchor]).slerp(to.q[rig.anchor], u);
+      stepChain(rig, sim.tips[c]!, sim.tips[0]!, q, heading, sim.bases[c]!.addScaledVector(drive[c]!, h), real.copy(prev.roots[c]!).lerp(sim.roots[c]!, u), body, h, gust);
+    });
+  }
+  sim.speed += (pace - sim.speed) * (1 - Math.exp(-span * 9));
+  sim.airborne += ((to.fig.onGround ? 0 : 1) - sim.airborne) * (1 - Math.exp(-span * 10));
+  return sim;
+};
+
+type FigureAt = (t: number) => Figure;
+type WindAt = (t: number) => V3;
+const calm: WindAt = () => [0, 0, 0];
+/** 算过的：哪个身子、哪股风 → 哪个起点 → 从起点起每个采样的状态 */
+const walked = new WeakMap<object, WeakMap<WindAt, Map<number, Sim[]>>>();
+const flowOf = (figureAt: FigureAt, who: object, t: number, windAt: WindAt): Record<string, BonePose> => {
+  const last = Math.floor(t / sampleSec + 1e-6), first = Math.floor((last - memory) / block) * block;
+  const byWind = walked.get(who) ?? new WeakMap<WindAt, Map<number, Sim[]>>(), runs = byWind.get(windAt) ?? new Map<number, Sim[]>();
+  walked.set(who, byWind.set(windAt, runs));
+  let run = runs.get(first);
+  if (!run) {
+    if (runs.size > 5) runs.delete(runs.keys().next().value!);
+    runs.set(first, (run = [start(sampleOf(figureAt(first * sampleSec)), first * sampleSec)]));
+  }
+  while (run.length <= last - first) { const end = (first + run.length) * sampleSec; run.push(advance(run[run.length - 1]!, sampleOf(figureAt(end)), end, windAt(end))); }
+  const whole = run[last - first]!, now = t - whole.at > 1e-6 ? advance(whole, sampleOf(figureAt(t)), t, windAt(t)) : whole;
+  return bonesOf(now, t);
+};
+/** 换成骨骼转角：再叠上站着的轻摆、跑起来的抖、腾空时尾巴自己甩 */
+const bonesOf = ({ from, tips, speed, airborne, cloth }: Sim, t: number): Record<string, BonePose> => {
   const out: Record<string, BonePose> = {}, fast = smoothstep01(clamp01((speed - 3.5) / 5)), still = 1 - 0.8 * fast;
   rigs.forEach((rig, c) => {
     parent.copy(from.q[rig.anchor]);
     rig.rods.forEach((r, i) => {
       const tip = tips[c]![i]!, wave = t * rig.rate * Math.PI * 2 - i * 1.15 + rig.phase * 2;
-      const idle = r.sway * still * Math.sin(t * 1.4 - i * 0.6 + rig.phase) + (rig.wag ?? 0) * fast * Math.sin(t * 14 - i * 0.75), shake = r.flutter * fast;
+      const idle = r.sway * still * Math.sin(t * 1.4 - i * 0.6 + rig.phase) + (rig.wag ?? 0) * fast * Math.sin(t * 14 - i * 0.75) + (rig.wag ?? 0) * 1.3 * airborne * Math.sin(t * 7.5 - i * 0.55), shake = r.flutter * fast;
       v1.copy(tip.d).applyQuaternion(q1.copy(parent).invert());
       v2.copy(v1);
       v1.addScaledVector(r.side, rad(idle + shake * Math.sin(wave))).addScaledVector(r.out, rad(shake * 0.7 * Math.sin(wave * 0.83 + 1.3) + idle * 0.25)).normalize();
+      if (rig.hinge) v1.addScaledVector(v3.set(...rig.hinge), -v1.dot(v3)).normalize();
       q2.setFromUnitVectors(r.dir, confine(r, v1));
       const isEar = r.aim !== undefined, right = r.bone.startsWith('Right');
-      const fold = isEar ? earFold(from.pose, right ? 'R' : 'L') : undefined, flick = isEar ? twitch(t, right ? 1 : 0) * 13 * still : 0;
+      const fold = isEar ? from.fig.ears[right ? 0 : 1] : undefined, flick = isEar ? twitch(t, right ? 1 : 0) * 13 * still : 0;
       const turn = fold ? boneQuat([r.rest![0] + fold[0], r.rest![1] + fold[1], r.rest![2] + fold[2] + (right ? -flick : flick)]) : r.q;
       const e = new THREE.Euler().setFromQuaternion(q1.copy(q2).multiply(turn), 'ZYX'), rest = r.rest ?? [0, 0, 0];
       out[r.bone] = { rot: [-e.x * deg - rest[0], -e.y * deg - rest[1], e.z * deg - rest[2]] };
       parent.multiply(q2.setFromUnitVectors(r.dir, v2)).multiply(r.q);
     });
   });
+  out[skirtKey] = { pos: [...clothOnBody(cloth, from.skirt)] };
   return out;
+};
+/** 裙子的布点夹在骨骼表里一起传（模型里没有这根骨骼，画模型时不认它），酒狐.tsx 拿去画布 */
+export const skirtKey = 'SkirtCloth';
+
+const figures = new WeakMap<object, FigureAt>();
+/**
+ * 这一刻头发、尾巴、耳朵、飘带、袖子各转多少，和裙子的布点，盖在姿势的骨骼上。stateAt 给任意一刻的站位；t 场里的秒；windAt 那一刻的风（格/秒，场景坐标），不给就是没风。
+ * stateAt、windAt 每次传同一个函数，连着出图时接着上一帧往下算；每次现写一个箭头函数，结果一样，只是每帧都从一两秒前算起
+ */
+export const foxFlow = (stateAt: (t: number) => FoxMoment, t: number, windAt: WindAt = calm): Record<string, BonePose> => {
+  const figureAt = figures.get(stateAt) ?? ((x: number) => figureOf(stateAt(x)));
+  figures.set(stateAt, figureAt);
+  return flowOf(figureAt, stateAt, t, windAt);
 };

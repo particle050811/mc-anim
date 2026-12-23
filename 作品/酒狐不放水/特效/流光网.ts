@@ -17,6 +17,9 @@ export const looks: Record<RibbonLook, { id: number; tile: number; flow: number;
 /** 网格比带子的标称宽度宽这么多倍：边外面还有散开的细丝和一圈光 */
 export const margin = 1.35;
 
+/** 贴着地走的带子：埋到 floor 以下的一截收成零宽。柔光那一遍不认地面，留着会透出一层虚影 */
+export const grounded = (floor: number, path: readonly V3[], width: (k: number) => number): { path: V3[]; width: number[] } => ({ path: path.map((p): V3 => [p[0], p[1], Math.max(floor, p[2])]), width: path.map((p, k) => width(k) * smoothstep(-0.35, 0, p[2] - floor)) });
+
 /** 一条带子里和镜头无关的部分：取匀了的点、每点的半宽和摊开的方向、离尾巴多远 */
 export type Strip = { ribbon: Ribbon; points: readonly V3[]; half: readonly number[]; spread: readonly V3[] | null; along: readonly number[]; length: number; widest: number; phase: number };
 const fract = (x: number) => x - Math.floor(x);

@@ -100,8 +100,8 @@ const buildStage = (b: Builder) => {
 
 // ---------- 庭院和方尖碑 ----------
 
-/** 尖啸方尖碑：方尖碑下面是诅咒之笼，再往下四层高头骨，一层 8、16、24、32 个，像信标底座那样摊开。活埋亚波伦的那个头位留空，由段里摆人 */
-export const buriedSkull = { x: obelisk.x, z: obelisk.z + 4 } as const;
+/** 尖啸方尖碑：方尖碑下面是诅咒之笼，再往下四层高头骨，一层 8、16、24、32 个，像信标底座那样摊开。活埋亚波伦的那个头位留空，由段里摆人；它在正面那一排偏东两格，正中让给跳舞的酒狐 */
+export const buriedSkull = { x: obelisk.x + 2, z: obelisk.z + 4 } as const;
 const buildObelisk = (b: Builder) => {
   b.part = '方尖碑';
   const y = level.court + 1, { x: cx, z: cz } = obelisk;

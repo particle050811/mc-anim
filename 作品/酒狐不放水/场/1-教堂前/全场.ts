@@ -1,11 +1,12 @@
 // 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { rad } from '@engine/core/数学.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
-import type { FoxMoment } from '../../角色/酒狐飘动.ts';
+import { withInertia } from '../../角色/酒狐惯性.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
+import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
 import { clash } from './戏/交手.ts';
@@ -15,7 +16,7 @@ import { order } from './戏/下单.ts';
 import { catchBlade } from './戏/接刀.ts';
 import { brace } from './戏/蓄势.ts';
 import { slashAt, worldCut } from './戏/世界斩.ts';
-import { chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
+import { actionClock, chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
 import type { Act, Shot, Span } from './戏/类型.ts';
 
 export const acts: readonly Act[] = [clash, dual, reveal, order, catchBlade, brace, worldCut];
@@ -38,30 +39,26 @@ export const apollyonYaw = (t: number) => {
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);
     if (apollyonCuts.some((c) => (s < c) !== (t < c))) continue;
-    const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = 0.75 + 0.3 * Math.sin(s * 1.3);
+    const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]), idle = act.her.idle ? rad(act.her.idle(s) - 90) : 0.75 + 0.3 * Math.sin(s * 1.3);
     x += (1 - lazy) * ((q[0] - p[0]) / (d + 1.5)) - lazy * Math.cos(idle);
     y += (1 - lazy) * ((q[1] - p[1]) / (d + 1.5)) - lazy * Math.sin(idle);
   }
   return headingOf(x, y);
 };
 export const apollyonGone = all((a) => a.her.gone);
+/** 她那圈结界的线亮几成；这一段没说就是 undefined */
+export const cageAt = (t: number) => actAt(t).cage?.(t);
+/** 柱子连着她的紫线亮几成；她不在场就没有 */
+export const linksAt = (t: number) => (within(apollyonGone, t) ? 0 : actAt(t).links?.(t) ?? 1);
 
 // ── 酒狐的动作 ──
-const stops = all((a) => a.stops);
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
-export const actionSec = (t: number): number => {
-  for (const [s, hold] of stops) {
-    const u = t - s, total = hold * 2.5;
-    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
-  }
-  return t;
-};
-const poseTrack = foxTrack(all((a) => a.fox.poses));
-/** 这一刻的酒狐：a 是动作的钟（actionSec 换过的） */
-export const foxStateAt = (a: number): FoxMoment => {
-  const act = actAt(a), p = foxAt(a);
-  return { loc: [p[0], p[1], p[2] + (act.fox.lift?.(a) ?? 0)], yaw: foxYaw(a) + (act.fox.spin?.(a) ?? 0), pose: poseTrack(a) };
-};
+export const actionSec = actionClock(all((a) => a.stops));
+const foxFeet: PosAt = (a) => { const p = foxAt(a); return [p[0], p[1], p[2] + (actAt(a).fox.lift?.(a) ?? 0)]; };
+/** 打中的时刻：刀要碰在排好的地方，前后这几帧不加惯性 */
+const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) => x.t), ...all((a) => a.fox.trails).filter((x) => x.to - x.from < 0.3).map((x) => (x.from + x.to) / 2)];
+/** 这一刻的酒狐：a 是动作的钟（actionSec 换过的）。排好的走位和姿势上再补惯性、提前量（酒狐惯性.ts） */
+export const foxStateAt = withInertia(foxFeet, (a) => foxYaw(a) + (actAt(a).fox.spin?.(a) ?? 0), foxTrack(all((a) => a.fox.poses)), { cuts: foxCuts, exact: contacts, amount: (a) => actAt(a).fox.inertia?.(a) ?? 1, leftArm: (a) => (actAt(a).fox.gear(a).hold === 'R' ? 1 : 0) });
 export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
 export const foxGear = (t: number) => actAt(t).fox.gear(t);
 export const trails = all((a) => a.fox.trails);
@@ -90,7 +87,7 @@ export const healthAt = (t: number) => {
 };
 export const bursts = [
   ...all((a) => a.bursts),
-  ...blows.map((x, i) => {
+  ...blows.filter((x) => !x.plain).map((x, i) => {
     const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
     return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
@@ -106,7 +103,7 @@ export const windAt = (t: number): V3 => actAt(t).wind?.(t) ?? [-0.8, 0.5 + 0.3 
 export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
-export const marks = all((a) => a.marks);
+export const marks = [...all((a) => a.marks), ...pillarMarks(pillars)];
 export const cageBurns = all((a) => a.burns);
 /** 每一刻现算的特效：各段自己决定几时有，所以全问一遍（一段的余波可以拖进下一段） */
 export const ribbonsAt = (t: number) => acts.flatMap((a) => a.ribbons?.(t) ?? []);
