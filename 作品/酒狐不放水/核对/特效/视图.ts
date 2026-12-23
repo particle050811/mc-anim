@@ -1,7 +1,7 @@
 // 特效核对的视图表（纯数据，段.ts 也读）：一秒一个视图，一秒里那一种特效从头放两三遍，酒狐站在旁边当比例尺。坐标照场景约定（Z 朝上，单位格），原点在地面上。
 import type { CheckShot } from '@engine/段/核对段.ts';
 
-export type EffectName = 'arcs' | 'lines' | 'looks' | 'stream' | 'burst' | 'hit' | 'whirl' | 'whirlRun' | 'trail' | 'rock' | 'rockCut';
+export type EffectName = 'arcs' | 'lines' | 'looks' | 'stream' | 'burst' | 'hit' | 'whirl' | 'whirlRun' | 'trail' | 'rock' | 'rockCut' | 'spark' | 'sparkRun';
 export type View = CheckShot & { name: string; note: string; effect: EffectName; /** 酒狐站在哪，不给就不画 */ fox?: readonly [number, number] };
 
 export const views: readonly View[] = [
@@ -16,4 +16,6 @@ export const views: readonly View[] = [
   { name: '刀迹', note: 'ColorTrail：每 0.5 秒一刀，右手紫、左手蓝，照真实刀位', effect: 'trail', eye: [-1.6, -5.6, 1.7], target: [0, 0, 1.15], fov: 38 },
   { name: '火陨石', note: '直径 3.2、1.8、1.2 格，斜着砸过去', effect: 'rock', eye: [0, -12, 3.4], target: [0, 0, 3.2], fov: 44, fox: [-3.6, 0] },
   { name: '火陨石：迎面劈开', note: '直径 2.4 格，0.45 秒竖着一刀，两半从两边过去', effect: 'rockCut', eye: [1.1, -4.6, 1.9], target: [-0.1, 2, 1.5], fov: 58, fox: [0, 0] },
+  { name: '刀上的电', note: 'bladeSpark：右手紫、左手蓝，strength 1，外加旋风', effect: 'spark', eye: [0, -6.4, 1.9], target: [0, 0, 1.75], fov: 42 },
+  { name: '刀上的电：近看', note: '右手那把，不加旋风', effect: 'sparkRun', eye: [-1.7, -2.6, 1.9], target: [-1.15, 0, 1.75], fov: 42 },
 ];
