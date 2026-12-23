@@ -1,4 +1,5 @@
 // 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
+import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
@@ -100,6 +101,8 @@ export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.imp
 export const arts = all((a) => a.arts);
 export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars)];
 export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars)];
+/** 这一刻的风 */
+export const windAt = (t: number): V3 => actAt(t).wind?.(t) ?? [-0.8, 0.5 + 0.3 * Math.sin(t * 0.7), 0];
 export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
