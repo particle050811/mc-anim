@@ -1,4 +1,5 @@
 {"id":"贴图/方块附加/方块表","lib":"store","sha256":"b655ce3a727a8c1f7804c91861c2548eaacf9b7677a4da114242c35945bede6e","size":982093,"suffix":".png"}
+{"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith","lib":"store","sha256":"d7d738e435678b8aadf9f351a01349744cc1d72c7c9514c61195be9514838836","size":2287,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_chain","lib":"store","sha256":"d483ae4bdef5f95be782d6b0a5431a3cb04cae96f75f64c48930a36fcdc7720e","size":123,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_1","lib":"store","sha256":"b8ab881502f1039f9514305aeebc385c7d73371415f20ef045809139214521fe","size":433,"suffix":".png"}
@@ -6,6 +7,9 @@
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3","lib":"store","sha256":"9abf3fb5b60f653e9caa22d6c898e27ff3d3d69e0d3a2a0b33bc4c0af962aba7","size":3042,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_glow","lib":"store","sha256":"18b1b8a5f73881dce6fb4c65131e3dbd771d02f220cd47c074dcff6926a01271","size":612,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_shield","lib":"store","sha256":"904bd88596881a9c458d9191dc024a23eb314c4ad7b6e786da29f9b4047add61","size":3712,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/full","lib":"store","sha256":"f97329ad309f82e81c494e24c613b59d529433e53520640f90da6c4cf6aa0a5f","size":840,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_1","lib":"store","sha256":"ee3675fd88566724fde88253aa92c55bfd810ed872abce87bca1d07ea9142164","size":741,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_2","lib":"store","sha256":"384928674889115f235dfbf9b7f69093061308bfa19a162dc7a8e757b81db16c","size":890,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_catalyst","lib":"store","sha256":"defe19eb5387e430fb5716ca5efac84ff6c3aba46e7a0a3d4da1d4bb4750f906","size":7012,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_ingot","lib":"store","sha256":"62704f1ddeded55900406d15044d5261a4becce2fc9cfca27cdd267e859525da","size":3981,"suffix":".png"}
 {"id":"贴图/物品/无尽拔刀剑","lib":"store","sha256":"0602d601b9e380bcc1dc74bba465540b1b267a6400f77190165b69ba9a6d34ba","size":284174,"suffix":".png"}

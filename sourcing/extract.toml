@@ -1098,6 +1098,34 @@
 ["sourcing"."artifacts"]
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
 
+# 亚波伦的「机枪箭」：手里换成天启长弓（goety_revelation:bow_of_revelation），射死亡之箭（DeathArrow，画法同原版箭，只换贴图）。
+# 弓只取拉弦的两张和满弦烧起来的那张，都是 24×24、一层；没拉的那张贴图上没有弦，没取。手持多大、朝哪由 作品/酒狐不放水/物品/天启长弓.tsx 定。
+[["sourcing"]]
+"displayName" = "天启长弓"
+"work" = "酒狐不放水"
+"requires" = ["goety_revelation"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法启示录 Goety: Revelation 2.3.6"
+"license" = "All Rights Reserved"
+"steps" = [
+  ["导出模型", "{jar:goety_revelation}", "天启长弓.贴图", "pulling_1=assets/goety_revelation/textures/item/combat/bow_of_revelation_pulling_1.png", "pulling_2=assets/goety_revelation/textures/item/combat/bow_of_revelation_pulling_2.png", "full=assets/goety_revelation/textures/item/combat/bow_of_revelation_full.png"],
+]
+["sourcing"."artifacts"]
+"贴图/物品/天启长弓/*" = "天启长弓.贴图/*.png"
+
+[["sourcing"]]
+"displayName" = "死亡之箭"
+"work" = "酒狐不放水"
+"requires" = ["goety"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法 Goety 2.5.60.6"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:goety}", "死亡之箭.png", "death_arrow=assets/goety/textures/entity/projectiles/death_arrow.png"],
+]
+["sourcing"."artifacts"]
+"贴图/法术/死亡之箭" = "死亡之箭.png"
+
 [["sourcing"]]
 "displayName" = "AE终端界面"
 "work" = "酒狐不放水"
