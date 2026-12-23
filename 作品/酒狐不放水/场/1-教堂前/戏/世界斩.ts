@@ -21,7 +21,7 @@ const [px, py] = perch, sx = slashSpot[0];
 /** 出刀的那一刻：重拍 */
 export const slashAt = toCut.t;
 /** 镜头切到出刀那一镜：比重拍早一帧 */
-const cutIn = slashAt - 0.02;
+export const cutIn = slashAt - 0.02;
 /** 白线从天到地：重拍后第 3 帧，刀正撩过半路，一帧就全在 */
 export const lineAt = slashAt + 0.045;
 /** 世界裂开的那一下：第三拍。在这以前安静，响的都从这里起 */
@@ -88,10 +88,10 @@ export const engulfWidth = (t: number) => {
 
 // ── 酒狐 ──
 /** 一刀撩到头顶：刀竖着指天，正在刀口那个面上，天上的白线像是从刀尖长出来的。腿还是蓄势那个弓步，身子跟着直起来。胳膊往外让开，不挡脸 */
-const skyward: FoxPose = { ...coiled, pitch: -12, lift: 0.05, bend: 4, twist: -26, lean: 0, head: [16, 22, 0], armR: [-176, 0, -16, 4], armL: [50, 6, -8, 44], legR: [92, 76, 10], legL: [-34, 8, 8], aimR: [0.08, 0.1, 0.99, 0, -0.99, 0.1], ears: 0 };
+const skyward: FoxPose = { ...coiled, pitch: -12, bend: 4, twist: -26, lean: 0, head: [16, 22, 0], armR: [-176, 0, -16, 4], armL: [50, 6, -8, 44], legR: [92, 76, 10], legL: [-34, 8, 8], aimR: [0.08, 0.1, 0.99, 0, -0.99, 0.1], ears: 0 };
 /** 路上两个样子：刀先平着往前抽出去，再往上撩。不写这两个，刀会从背后绕上去 */
 const drawn: FoxPose = { ...coiled, pitch: -21, bend: 15, twist: 4, head: [36, -6, 0], armR: [-84, 22, 0, 16], aimR: [0.12, 0.97, -0.2, 0, 0.2, 0.97] };
-const rising: FoxPose = { ...coiled, pitch: -16, lift: 0.07, bend: 8, twist: -14, head: [26, 10, 0], armR: [-128, 8, 4, 6], legR: [98, 81, 10], legL: [-32, 8, 8], aimR: [0.06, 0.74, 0.67, 0, -0.67, 0.74] };
+const rising: FoxPose = { ...coiled, pitch: -16, bend: 8, twist: -14, head: [26, 10, 0], armR: [-128, 8, 4, 6], legR: [98, 81, 10], legL: [-32, 8, 8], aimR: [0.06, 0.74, 0.67, 0, -0.67, 0.74] };
 /** 劲往回弹一点，定住 */
 const poised: FoxPose = { ...skyward, bend: 0, twist: -20, armR: [-168, 0, -20, 10], aimR: [0.10, 0.2, 0.97, 0, -0.97, 0.2] };
 /** 站直，刀垂到身侧、刀尖朝外：天在她面前裂开，她不动 */
