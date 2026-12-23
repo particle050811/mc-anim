@@ -8,16 +8,15 @@ import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { GirlYaBoLunCreature, holdWandPose, raisedPose, stand } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { boneMatrix, fingers, limbBones, limbTips, slideOf, toPixel, toScene, torsoOf, wandLine, type Bones, type Finger, type Side } from './亚波伦骨架.ts';
 import { gestureSec, herGesture, herPin, type HerGestureName } from './亚波伦小动作.ts';
-import { grabAt, herPoses, herTrack, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
+import { faceCell, mouthArt, mouthCenter, toonEye } from './亚波伦脸型.ts';
+import { grabAt, herPoses, herTrack, plantAt, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
 
 const model = GirlYaBoLunCreature.getModel({}), scale = GirlYaBoLunCreature.definition.scale!, names = Object.keys(herPoses) as HerPoseName[];
 const place = { loc: [3, -5, 2], yaw: 37 } as const, base: Bones = { ...raisedPose.站, MAllBody: { rot: [9, 0, -6] } };
 const posed = (pose: Parameters<typeof herTrack>[0][number]['pose']) => herTrack([{ t: 0, pose }])(0, base, place);
-/** 真模型里一根骨骼（像素坐标）上的一点在场景里哪儿 */
-const onBone = (bones: Bones, name: string, p: V3): V3 => {
-  const at = new THREE.Matrix4().makeTranslation(...place.loc).multiply(new THREE.Matrix4().makeRotationZ((place.yaw * Math.PI) / 180)).multiply(skeletonMatrix(model, name, bones as Record<string, BonePose>, scale));
-  return new THREE.Vector3(...p).applyMatrix4(at).toArray();
-};
+/** 真模型里一根骨骼（像素坐标）摆在场景里哪儿 */
+const boneAt = (bones: Bones, name: string) => new THREE.Matrix4().makeTranslation(...place.loc).multiply(new THREE.Matrix4().makeRotationZ((place.yaw * Math.PI) / 180)).multiply(skeletonMatrix(model, name, bones as Record<string, BonePose>, scale));
+const onBone = (bones: Bones, name: string, p: V3): V3 => new THREE.Vector3(...p).applyMatrix4(boneAt(bones, name)).toArray();
 const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
 
 // 头、帽子、上身、裙子各用一块简单的形状代替，看杖扎进去多深（像素，一像素 0.044 格）
@@ -73,6 +72,11 @@ describe('亚波伦的招式', () => {
     expect(Math.min(...fingers.map((f) => apart(toScene(one.R[f], bones, place), target)))).toBeLessThan(0.2);
   });
 
+  it('蛛腿扎到地上：离地多高爪尖都落在地面，前后左右不动', () => {
+    const free = posed('skid'), floor = place.loc[2] - 0.7, bones = posed(plantAt(floor)), tips = (b: Bones) => { const t = limbTips(b); return fingers.flatMap((f) => [t.L[f], t.R[f]]).map((p) => toScene(p, b, place)); };
+    for (const [i, p] of tips(bones).entries()) { expect(p[2]).toBeCloseTo(floor); expect(apart(p.slice(0, 2), tips(free)[i]!.slice(0, 2))).toBeLessThan(0.01); }
+  });
+
   it('杖交给蛛腿：接的前后杖不跳，右边三根爪的尖都贴着杖身', () => {
     const [before, after, held] = (['handOver', 'handedOver', 'cheeks'] as const).map(posed), [a, b] = [wandLine(before!), wandLine(after!)];
     expect(apart(a.tip, b.tip)).toBeLessThan(0.01);
@@ -80,6 +84,18 @@ describe('亚波伦的招式', () => {
     for (const bones of [before!, held!]) {
       const { grip, axis } = wandLine(bones), tips = limbTips(bones).R;
       for (const f of fingers) { const d = minus(tips[f], grip), along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]; expect(Math.sqrt(Math.max(0, apart(tips[f], grip) ** 2 - along ** 2)), f).toBeLessThan(0.09); }
+    }
+  });
+
+  it('呲牙：两只方块手各拿一条棱对着嘴角，不盖住嘴和 Q 版的眼，也不扎进脸里', () => {
+    const bones = posed('cheeks'), head = boneAt(bones, 'Head').invert(), { grin } = mouthArt, corner = (grin.wide / 2) * faceCell, [eyeX, eyeY] = toonEye.center;
+    for (const [bone, out] of [['RightForeArm', 1], ['LeftForeArm', -1]] as const) {
+      const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [-6.67, -4.6].map((y) => new THREE.Vector3(...onBone(bones, bone, [-0.08 + 1.25 * x, y, 0.5 + 1.25 * z])).applyMatrix4(head))));
+      const off = corners.map((p) => (p.x - mouthCenter[0]) * out), tip = Math.min(...off);
+      expect(tip - corner, `${bone} 离嘴角`).toBeGreaterThan(0.3);
+      expect(tip - corner, `${bone} 离嘴角`).toBeLessThan(1.1);
+      expect(Math.max(...corners.map((p) => p.z)), `${bone} 扎进脸里`).toBeLessThan(-2.8);
+      for (const a of corners) for (const c of corners) for (let i = 0; i <= 8; i++) { const p = a.clone().lerp(c, i / 8); expect(Math.hypot(((p.x - mouthCenter[0]) * out - eyeX) / 0.84, (p.y - eyeY) / 0.95), `${bone} 盖住眼睛`).toBeGreaterThan(0.95); }
     }
   });
 
