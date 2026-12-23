@@ -1176,6 +1176,20 @@
 ["sourcing"."artifacts"]
 "贴图/粒子/樱花/*" = "樱花瓣.贴图/*.png"
 
+# 结算那场飘的、落在地上的红叶：原版 tinted_leaves 粒子的贴图（particles/tinted_leaves.json，5×5 灰度，染色用）。12 张是同一片叶子的四个朝向、三档明暗，只要一张。
+[["sourcing"]]
+"displayName" = "落叶-酒狐不放水"
+"work" = "酒狐不放水"
+"requires" = ["client-1.21.11"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.21.11"
+"license" = "Mojang EULA"
+"steps" = [
+  ["导出模型", "{jar:client-1.21.11}", "落叶.贴图", "leaf_0=assets/minecraft/textures/particle/leaf_0.png"],
+]
+["sourcing"."artifacts"]
+"贴图/粒子/落叶/*" = "落叶.贴图/*.png"
+
 [["sourcing"]]
 "displayName" = "闹鬼骷髅头"
 "work" = "酒狐不放水"

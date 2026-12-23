@@ -1336,3 +1336,11 @@ id = "贴图/粒子/樱花/cherry_9"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_9.png）"
+
+[["asset"]]
+id = "贴图/粒子/落叶/leaf_0"
+"category" = "贴图"
+"source" = "提取:落叶-酒狐不放水@1473c9489ac5"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（落叶.贴图/leaf_0.png）"

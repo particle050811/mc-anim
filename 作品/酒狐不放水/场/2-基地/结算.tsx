@@ -25,6 +25,7 @@ import { foxDance } from '../../角色/酒狐舞.ts';
 import { level, obelisk } from '../../地点/基地/布局.ts';
 import { buriedSkull } from '../../地点/基地/神社.ts';
 import { BaseCanvas, page } from './画布.tsx';
+import { AutumnAir, slantLight, SlantSky } from './秋光.tsx';
 import timeline from './时间线.ts';
 
 const ground = level.court + 1, cell = (x: number, z: number, y = ground): V3 => [x + 0.5, -(z + 0.5), y];
@@ -111,12 +112,11 @@ const danceFace = faceTrack([
 ]);
 
 export const Settlement: React.FC<{ t: number }> = ({ t }) => {
-  const face = danceFace(t - danceAt);
+  const face = danceFace(t - danceAt), rig = camAt(t);
   return (
-    <BaseCanvas rig={camAt(t)} mood="day" sec={t}>
-      <ShriekRings p={top} sec={t - 0.12} scale={2.4} rise={1.6} glow={1.6} />
-      <pointLight position={[top[0], top[1] - 0.8, top[2] + 1.4]} color="#5ff2e4" intensity={26 * Math.exp(-((t - 0.12) % 1) * 1.4) * (t < 4 ? 1 : 0.25)} distance={14} decay={1.6} />
-      <pointLight position={[buried[0] - 0.4, buried[1] - 1.6, ground + 1]} color="#ffd9b0" intensity={3.2} distance={4} decay={1.4} />
+    <BaseCanvas rig={rig} mood="day" sec={t} light={slantLight} sky={<SlantSky eye={rig.pos} />}>
+      <AutumnAir t={t} rig={rig} fox={foxSpot} buried={buried} danceAt={danceAt} closeAt={danceAt + 9.7} grinAt={grinAt} />
+      <ShriekRings p={top} sec={t - 0.12} scale={4.2} rise={0.9} glow={1.6} />
       <Buried t={t} />
       <GlowQuads items={glint(t)} />
       <group position={foxSpot} rotation={[0, 0, rad(180)]}>
