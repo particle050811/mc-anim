@@ -1214,6 +1214,18 @@
 "purpose" = "基地：耙纹碎石、物品架"
 
 [["mods"]]
+"id" = "endless_sword"
+"displayName" = "无尽拔刀剑 Endless Sword"
+"file" = "EndlessSword-1.20.1-b5.jar"
+"version" = "1.20.1-b5"
+"dest" = "缓存/mods/EndlessSword-1.20.1-b5.jar"
+"sha256" = "29ae9c1dc6706558c5237e319a93d12ebeec9c5340598f0778dcc544a8ddf324"
+"sha1" = "76ec456246388ba8d3a6e2d69484d39112d0e5fe"
+"license" = { "代码" = "MIT", "资源" = "MIT", "原文" = "MIT", "依据" = "GitHub yuoft/EndlessSword 的 gradle.properties 写 mod_license=MIT" }
+"sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/endlesssword/files/8703856"
+"purpose" = "《酒狐不放水》：无尽拔刀剑的模型（用户 12-22 指定 BV1Sf4y1u7aF 里那把，模型照原样）"
+
+[["mods"]]
 "id" = "noita-wak"
 "displayName" = "Noita 原数据包"
 "file" = "data.wak"

@@ -1,0 +1,10 @@
+# 资产表：模型。人写；anim extract --register 自动追加取材产物。
+# 字段和取值见 assets/README.md。
+
+[["asset"]]
+id = "模型/物品/无尽拔刀剑"
+"category" = "模型"
+"source" = "提取:无尽拔刀剑@29ae9c1dc670"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（无尽拔刀剑.模型.json）"
