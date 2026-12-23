@@ -174,7 +174,8 @@ export const worldCut: Act = {
   wind: (t) => (t < slashAt ? [0, 0, 0] : t < openAt ? [0, 0, 0] : t < b(36) ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
   // 刀光：一大道圆弧，从左腰底下撩过身前到头顶，弧头跟着刀尖走
   ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0865, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 128, radius: 1.95, width: 0.3, hue: hues.blue, tail: hues.white, swing: 0.085, linger: 0.3, seed: 71 }, t)),
-  impacts: [{ sec: openAt, strength: 0.07, durationSec: 1.5 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
+  // 身后那一镜看的是一百多格外的天边，震屏的平移跟着看点的远近放大，照默认的给会让跟前的酒狐一帧横跳两三格，所以只留一点点
+  impacts: [{ sec: openAt, strength: 0.05, durationSec: 1.3, freq: 15, translate: 0.006 }, { sec: pillarCut, strength: 0.03, durationSec: 0.5 }],
   lights,
   // 先静后响：出刀只有刀出鞘一声尖的，轰的一下留给第二拍世界裂开；镜头一退到维度外面，响的全抽走，只剩歌。
   // 第二拍上叠了六样，各自的峰值是照混出来的总峰值定的：合起来约 −1 dBFS，再加就削波
