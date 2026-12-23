@@ -10,7 +10,7 @@ export const looks: Record<RibbonLook, { id: number; tile: number; flow: number;
   blade: { id: 0, tile: 9, flow: 5, shape: (u) => (u < 0.68 ? Math.sin((u / 0.68) * (Math.PI / 2)) ** 0.85 : Math.sqrt(Math.max(0, 1 - ((u - 0.68) / 0.32) ** 2))) },
   wind: { id: 1, tile: 7, flow: 3, shape: (u) => Math.max(0, Math.sin(Math.PI * u)) ** 0.7 },
   comet: { id: 2, tile: 10, flow: 16, shape: (u) => 0.1 + 0.9 * u ** 0.85 },
-  fire: { id: 3, tile: 3.2, flow: 7, shape: (u) => 0.12 + 0.88 * u ** 0.7 },
+  fire: { id: 3, tile: 5.5, flow: 9, shape: (u) => 0.12 + 0.88 * u ** 0.7 },
   beam: { id: 4, tile: 12, flow: 10, shape: (u) => Math.max(0, Math.sin(Math.PI * u)) ** 0.45 },
   bolt: { id: 5, tile: 3, flow: 0, shape: (u) => 1 - 0.75 * u },
 };
@@ -119,12 +119,12 @@ export const stripBuffers = (vertices: number): StripBuffers => ({
   index: new Uint32Array(Math.ceil(vertices / columns.length) * (columns.length - 1) * 6),
 });
 
-/** 挡在那个人前面几成（0 没挡、1 正挡着） */
-const inFront = (p: V3, eye: V3, veil: NonNullable<Ribbon['veil']>): number => {
-  const to = vSub(veil.at, eye), far = vLen(to), axis = vScale(to, 1 / (far || 1)), v = vSub(p, eye), depth = vDot(v, axis);
-  if (depth < 0.05) return 1;
-  const off = vLen(vMad(vScale(v, far / depth), axis, -far));
-  return smoothstep(0.05, 0.5, (far - depth) / veil.radius) * (1 - smoothstep(0.55, 1.05, off / veil.radius));
+/** 对着那个人：透明度乘几成（挡在前面的淡）、颜色乘几成（绕到后面的暗）、柔光乘几成（正对着他的不加：柔光没有深度，后面的光会盖到脸上） */
+const veiled = (p: V3, eye: V3, { at, radius, keep = 0.25, back = 1 }: NonNullable<Ribbon['veil']>): readonly [alpha: number, shade: number, glow: number] => {
+  const to = vSub(at, eye), far = vLen(to), axis = vScale(to, 1 / (far || 1)), v = vSub(p, eye), depth = vDot(v, axis), nearer = (far - depth) / radius;
+  const off = depth < 0.05 ? 0 : vLen(vMad(vScale(v, far / depth), axis, -far));
+  const over = 1 - smoothstep(0.55, 1.05, off / radius);
+  return [1 - (1 - keep) * smoothstep(0.05, 0.5, nearer) * over, 1 - (1 - back) * smoothstep(-0.2, 1.1, -nearer), 1 - 0.85 * over];
 };
 /** 把带子写进顶点数组，远的先写。eye 是镜头在哪（场景坐标）。返回用了几个索引 */
 export const writeStrips = (strips: readonly Strip[], eye: V3, out: StripBuffers): number => {
@@ -133,14 +133,14 @@ export const writeStrips = (strips: readonly Strip[], eye: V3, out: StripBuffers
   for (const { s } of sorted) {
     const r = s.ribbon, { side, left, right, lean } = unfold(s, eye), seed = fract((r.seed ?? 0) * 0.754877);
     s.points.forEach((p, i) => {
-      const wide = s.half[i]! * margin, alpha = r.alpha * (r.veil ? 1 - (1 - (r.veil.keep ?? 0.25)) * inFront(p, eye, r.veil) : 1);
+      const wide = s.half[i]! * margin, [clear, shade, halo] = r.veil ? veiled(p, eye, r.veil) : [1, 1, 1];
       columns.forEach((across, c) => {
         out.position.set(p, 3 * v);
         out.aOff.set(vScale(side[i]!, across < 0 ? -Math.min(wide, left[i]!) : Math.min(wide, right[i]!)), 3 * v);
         out.aRib.set([s.length - s.along[i]!, s.along[i]! / s.length, across * margin, seed], 4 * v);
-        out.aLook.set([looks[r.look].id, alpha, s.widest, s.length], 4 * v);
-        out.aFlow.set([s.phase, r.burn ?? 0, lean, r.glow ?? 1], 4 * v);
-        out.aCore.set(r.core, 3 * v); out.aBody.set(r.body, 3 * v); out.aEdge.set(r.edge, 3 * v);
+        out.aLook.set([looks[r.look].id, r.alpha * clear, s.widest, s.length], 4 * v);
+        out.aFlow.set([s.phase, r.burn ?? 0, lean, (r.glow ?? 1) * halo], 4 * v);
+        out.aCore.set(vScale(r.core, shade), 3 * v); out.aBody.set(vScale(r.body, shade), 3 * v); out.aEdge.set(vScale(r.edge, shade), 3 * v);
         if (i && c) { const q = v - columns.length; out.index.set([q - 1, q, v, q - 1, v, v - 1], m); m += 6; }
         v++;
       });
