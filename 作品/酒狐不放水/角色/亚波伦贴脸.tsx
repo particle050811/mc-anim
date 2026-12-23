@@ -9,7 +9,8 @@ const lit = (emissive: string, emissiveIntensity: number) => new THREE.MeshStand
 /** Q 版眼珠和她平时的眼珠一样自己亮（模型里的 ysmGlow 骨骼） */
 const iris = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 const skin = lit('#000000', 0), white = lit('#c6c4da', 0.42), tooth = lit('#b4c0dc', 0.62), ivory = lit('#000000', 0);
-ivory.color.setScalar(1.12);
+// 红光、紫光底下牙和脸都被染成一个色：底色乘到 1 以上，明度才差得出 6 左右；平光下是 (249, 233, 217)，不到纯白
+ivory.color.setScalar(1.6);
 /** 头的骨骼坐标：X 往她右手边、正面 −Z，单位像素。at 给一格的角摆在脸上哪儿（离正中往她右边、往上几像素） */
 const build = ({ wide, high, at }: FaceArt, put: (x: number, y: number) => readonly [number, number, number]) => {
   const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = [], paint = new THREE.Color();
