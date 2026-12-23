@@ -37,9 +37,11 @@ describe('亚波伦的招式', () => {
   it('杖尖、杖尾、左手：和真模型的骨骼正解对得上', () => {
     for (const name of names) {
       const bones = posed(name), real = holdWandPose({ pose: { loc: [...place.loc], yaw: place.yaw }, sec: 0, act: stand, bonePose: bones as Record<string, BonePose>, gripOffset: slideOf(bones) }), mine = wandLine(bones);
-      // 杖头比杖身的中轴偏半个像素，差这一点不算
-      expect(apart(toScene(mine.tip, bones, place), real.tip), `${name} 杖尖`).toBeLessThan(0.03);
-      expect(apart(toScene(mine.tail, bones, place), real.tail), `${name} 杖尾`).toBeLessThan(0.03);
+      // 杖头比杖身的中轴偏半个像素，差这一点不算；杖在蛛腿手里的不归这里管
+      if (!bones.carry) {
+        expect(apart(toScene(mine.tip, bones, place), real.tip), `${name} 杖尖`).toBeLessThan(0.03);
+        expect(apart(toScene(mine.tail, bones, place), real.tail), `${name} 杖尾`).toBeLessThan(0.03);
+      }
       expect(apart(toScene(mine.left, bones, place), onBone(bones, 'LeftForeArm', [0.08, -5.78, 0.5])), `${name} 左手`).toBeLessThan(0.01);
     }
   });
@@ -71,6 +73,16 @@ describe('亚波伦的招式', () => {
     expect(Math.min(...fingers.map((f) => apart(toScene(one.R[f], bones, place), target)))).toBeLessThan(0.2);
   });
 
+  it('杖交给蛛腿：接的前后杖不跳，右边三根爪的尖都贴着杖身', () => {
+    const [before, after, held] = (['handOver', 'handedOver', 'cheeks'] as const).map(posed), [a, b] = [wandLine(before!), wandLine(after!)];
+    expect(apart(a.tip, b.tip)).toBeLessThan(0.01);
+    expect(apart(a.tail, b.tail)).toBeLessThan(0.01);
+    for (const bones of [before!, held!]) {
+      const { grip, axis } = wandLine(bones), tips = limbTips(bones).R;
+      for (const f of fingers) { const d = minus(tips[f], grip), along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]; expect(Math.sqrt(Math.max(0, apart(tips[f], grip) ** 2 - along ** 2)), f).toBeLessThan(0.09); }
+    }
+  });
+
   it('杖尖点到、左手够到场景里的一点：不管身子怎么斜', () => {
     const inFront = (x: number, y: number, z: number) => toScene([x, y, z], base, place);
     for (const target of [inFront(0.1, 1.3, 0.8), inFront(-0.3, 1.1, 1.5), inFront(0.5, 1.2, 1.1)]) { const bones = posed(touchAt(target)); expect(apart(toScene(wandLine(bones).tip, bones, place), target)).toBeLessThan(0.01); }
@@ -87,7 +99,7 @@ describe('亚波伦的招式', () => {
   });
 
   it('小动作：关键点照时间排好，起止都交还给演出系统，给了总长就整套匀着变；杖不穿身', () => {
-    for (const name of ['dust', 'yawnDust', 'brim', 'nails', 'yawn', 'hairFlip', 'doze', 'shrug'] as const satisfies readonly HerGestureName[]) {
+    for (const name of ['dust', 'yawnDust', 'brim', 'nails', 'yawn', 'hairFlip', 'doze', 'shrug', 'grin'] as const satisfies readonly HerGestureName[]) {
       const g = herGesture(name, 10), quick = herGesture(name, 10, gestureSec(name) / 2), last = g.moves.length - 1;
       expect([g.moves[0]!.pose, g.moves[last]!.pose, g.moves[0]!.t, g.moves[last]!.t], name).toEqual(['free', 'free', 10, g.until]);
       expect(quick.moves[last]!.t).toBeCloseTo(10 + gestureSec(name) / 2);
