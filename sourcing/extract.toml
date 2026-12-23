@@ -1099,6 +1099,19 @@
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
 
 [["sourcing"]]
+"displayName" = "闹鬼骷髅头"
+"work" = "酒狐不放水"
+"requires" = ["goety"]
+"publicVersion" = "提取"
+"source" = "诡厄巫法 Goety 2.5.60.6"
+"license" = "MIT"
+"steps" = [
+  ["导出模型", "{jar:goety}", "闹鬼骷髅头.贴图", "skull=assets/goety/textures/entity/servants/haunted_skull/skull.png"],
+]
+["sourcing"."artifacts"]
+"贴图/法术/闹鬼骷髅头/*" = "闹鬼骷髅头.贴图/*.png"
+
+[["sourcing"]]
 "displayName" = "AE终端界面"
 "work" = "酒狐不放水"
 "requires" = ["ae2"]

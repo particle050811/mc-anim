@@ -224,3 +224,11 @@ id = "贴图/特效/无尽星空/cosmic_9"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"
+
+[["asset"]]
+id = "贴图/法术/闹鬼骷髅头/skull"
+"category" = "贴图"
+"source" = "提取:闹鬼骷髅头@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（闹鬼骷髅头.贴图/skull.png）"
