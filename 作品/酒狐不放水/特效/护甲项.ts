@@ -21,8 +21,8 @@ export type ArmorLook = {
   hits: readonly ArmorHit[];
   /** 纹路滚到哪，单位是贴图的宽、高 */
   scroll: readonly [u: number, v: number];
-  /** 世界斩的白线穿过去以后几秒、剥落完要几秒；断面过 at 这一点、朝 normal */
-  cut?: { age: number; sec: number; at: V3; normal: V3 };
+  /** 被世界斩的白线劈成两半：断口亮起来以后几秒、剥落了几成、从头剥到完要几秒；断面过 at 这一点、朝 normal */
+  cut?: { age: number; peel: number; sec: number; at: V3; normal: V3 };
 };
 
 export type ArmorSource = {
@@ -93,7 +93,8 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
   // 真砍中的不算：那时候身上没有护甲
   const landed = blows.filter((x) => x.who === 'her' && x.kind !== 'hurt').map((x) => ({ t: x.t, at: x.at ?? contactAt(x.t), power: Math.min(1.6, 1 + 0.35 * x.strength), jolt: 0.3 * clamp01(x.strength - 1.2) }));
   const steady = clock(steadyAt);
-  const cutAt = slash.sec, leaves = gone.find(([from]) => from >= cutAt)?.[0] ?? Infinity, cutSec = Math.min(peelSec, leaves - cutAt);
+  // 线一穿过去就断开；要是接着切了一镜给她近景，断口的白光重来一遍，剥落也等到那一镜再走，不然观众看不到。她被光吞掉之前剥完
+  const cutAt = slash.sec, leaves = gone.find(([from]) => from >= cutAt)?.[0] ?? Infinity, seenAt = shotStarts.findLast((s) => s > cutAt && s < leaves - 0.2) ?? cutAt, cutSec = Math.min(peelSec, leaves - seenAt);
 
   /** 只看柱子：亮到哪、多亮 */
   const base = (t: number): Pick<ArmorLook, 'front' | 'gain' | 'above' | 'edge'> | null => {
@@ -109,7 +110,7 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
   };
 
   return (t) => {
-    if (t >= cutAt + cutSec || gone.some((s) => within(s, t))) return null;
+    if (t >= seenAt + cutSec || gone.some((s) => within(s, t))) return null;
     const now = base(t);
     if (!now) return null;
     const here = her(t), recent = landed.filter((x) => t >= x.t && t < x.t + hitSec);
@@ -122,7 +123,7 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
       hits: recent.slice(-maxHits).map((x) => { const then = her(x.t); return { at: [x.at[0] + here[0] - then[0], x.at[1] + here[1] - then[1], x.at[2] + here[2] - then[2]], age: t - x.t, power: x.power }; }),
       // 照原版的公式：一刻加 0.02、0.01，合每秒 0.4、0.2。往上爬，左右来回三个贴图宽
       scroll: [3 * Math.cos(0.4 * (s - steady)), 0.2 * s],
-      cut: t >= cutAt ? { age: t - cutAt, sec: cutSec, at: slash.at, normal: slash.normal } : undefined,
+      cut: t >= cutAt ? { age: t - (t < seenAt ? cutAt : seenAt), peel: clamp01((t - seenAt) / cutSec), sec: cutSec, at: slash.at, normal: slash.normal } : undefined,
     };
   };
 };

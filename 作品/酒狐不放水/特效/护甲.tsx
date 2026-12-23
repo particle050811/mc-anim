@@ -25,7 +25,7 @@ const unit = GirlYaBoLunCreature.definition.scale!;
 const height = 44.6 * unit;
 /** 盖在烟尘团（20）上面，烟里也透得出纹；流光（24 起）、光片（30）照样盖住它 */
 const order = 22;
-const hitSlots = 6, shardCount = 160;
+const hitSlots = 6, shardCount = 420;
 
 type Shell = { model: BedrockModel; hat: THREE.BufferGeometry; points: ShellPoint[] };
 let made: Shell | undefined;
@@ -47,7 +47,7 @@ uniform float uBoots;
 uniform vec4 uHits[${hitSlots}]; // 落点、多重（0 = 这一格空着）
 uniform float uAges[${hitSlots}];
 uniform vec4 uCut; // 断面的朝向、离原点几格
-uniform vec2 uPeel; // 断开以后几秒（负数 = 没断）、几秒剥完
+uniform vec2 uPeel; // 断口亮起来以后几秒（负数 = 没断）、剥落了几成
 const vec2 weave = vec2(${weaveSize[0]}.0, ${weaveSize[1]}.0);
 // 格子里头是平的，只在格边留一个屏幕像素宽的过渡；一个屏幕像素盖住好几格的地方（侧着看的面）由 mipmap 抹匀，动起来不闪
 vec3 weaveAt(vec2 rest, float size) {
@@ -73,9 +73,10 @@ if (uPeel.x >= 0.0) {
   float d = dot(vAt, uCut.xyz) - uCut.w;
   vec2 cell = floor(rest * weave / (2.0 * uLevel.x));
   rest.y += sign(d) * uLevel.x / weave.y;
-  float left = 0.65 * min(abs(d) / 0.7, 1.0) + 0.35 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - uPeel.x / uPeel.y;
-  m = left < 0.0 ? 0.0 : m + 1.2 * smoothstep(0.12, 0.0, left);
-  fill += left < 0.0 ? vec3(0.0) : vec3(1.0, 0.86, 1.0) * exp(-uPeel.x / 0.05) * bump(d / 0.05);
+  float left = 0.65 * min(abs(d) / 0.7, 1.0) + 0.35 * fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - uPeel.y;
+  m = left < 0.0 ? 0.0 : m + 1.2 * smoothstep(0.12, 0.0, left) * step(0.001, uPeel.y);
+  // 从白退到紫，不经过灰
+  fill += left < 0.0 ? vec3(0.0) : pow(vec3(exp(-uPeel.x / 0.09) * bump(d / 0.06)), vec3(1.8, 3.0, 1.0));
 }
 // 压暗时往蓝紫里收：三色照同一个比例乘，浅的那种线会发灰、像贴了胶带；场子里到处是红光橙光，蓝留多一点纹才跳得出来
 vec3 lines = pow(mix(weaveAt(rest, uLevel.x), weaveAt(rest, uLevel.y), uLevel.z), vec3(1.35)), haze = uHaze * textureLod(map, rest / uLevel.x + uScroll, 2.6).rgb;
@@ -129,17 +130,19 @@ const Shards: React.FC<{ cut: NonNullable<ArmorLook['cut']>; pose: Readonly<Reco
     m.multiplyMatrices(place, boneAt(p.bone));
     at.copy(p.at).applyMatrix4(m);
     // 和着色器里那一格剥落的时刻同一个算法
-    const d = normal.dot(corner.subVectors(at, from)), age = cut.age - (0.65 * Math.min(1, Math.abs(d) / 0.7) + 0.35 * r0) * cut.sec, life = 0.25 + 0.3 * r1;
+    const d = normal.dot(corner.subVectors(at, from)), age = (cut.peel - 0.65 * Math.min(1, Math.abs(d) / 0.7) - 0.35 * r0) * cut.sec, life = 0.25 + 0.3 * r1;
     if (age < 0 || age >= life) return;
     out.copy(p.out).transformDirection(m);
-    at.addScaledVector(out, age * (0.8 + 1.8 * r2)).addScaledVector(normal, Math.sign(d) * age * (0.6 + 2.2 * r3));
-    at.z += age * (0.9 * r4) - 1.6 * age * age;
+    // 往两边散，不往上飘：上头是脸
+    at.addScaledVector(out, age * (0.3 + 1.2 * r2)).addScaledVector(normal, Math.sign(d) * age * (0.6 + 2.4 * r3));
+    at.z -= age * 0.5 * r4 + 2.2 * age * age;
     turn.set(9 * r1 * age + 6 * r2, 11 * r3 * age + 6 * r0, 7 * r4 * age);
-    const k = 1 - age / life, half = size * unit * (0.55 + 0.45 * k), bright = (0.8 + 0.6 * k) ** 2.2;
+    // 刚剥下来最亮，暗下去的时候往蓝紫里收，同着色器里的线
+    const k = 1 - age / life, half = size * unit * (0.35 + 0.35 * r1) * (0.4 + 0.6 * k), dim = k ** 0.8;
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) {
       corner.set(x * half, y * half, 0).applyEuler(turn).add(at);
       pos.setXYZ(n, corner.x, corner.y, corner.z);
-      color.setXYZ(n++, (r2 < 0.5 ? 0.6 : 0.75) * bright, (r2 < 0.5 ? 0.01 : 0.19) * bright, 0.96 * bright);
+      color.setXYZ(n++, (r2 < 0.5 ? 0.6 : 0.75) * dim ** 2.2, (r2 < 0.5 ? 0 : 0.19) * dim ** 2.2, 0.96 * dim ** 1.4);
     }
   });
   pos.needsUpdate = color.needsUpdate = true;
@@ -180,7 +183,7 @@ export const Armor: React.FC<{ look: ArmorLook | null; body: Pick<GirlYaBoLunPro
   u.uBoots.value = look.boots;
   u.uHits.value.forEach((slot, i) => { const hit = look.hits[i]; if (hit) slot.set(hit.at[0], hit.at[2], -hit.at[1], hit.power); else slot.set(0, 0, 0, 0); u.uAges.value[i] = hit?.age ?? 0; });
   const { cut } = look;
-  u.uPeel.value.set(cut ? cut.age : -1, cut?.sec ?? 1);
+  u.uPeel.value.set(cut ? cut.age : -1, cut?.peel ?? 0);
   if (cut) u.uCut.value.set(cut.normal[0], cut.normal[2], -cut.normal[1], cut.normal[0] * cut.at[0] + cut.normal[1] * cut.at[1] + cut.normal[2] * cut.at[2]);
   const { model, hat } = shell(), bones = blendLayers([{ skeleton: animSkeletonTable(sec, act) }, { skeleton: bonePose ?? act.wandHoldPose }], 'TLM');
   const place = cut && new THREE.Matrix4().makeTranslation(...loc).multiply(new THREE.Matrix4().makeRotationZ(yaw)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).scale(new THREE.Vector3(unit, unit, unit));
@@ -189,7 +192,7 @@ export const Armor: React.FC<{ look: ArmorLook | null; body: Pick<GirlYaBoLunPro
       <group ref={ref} position={loc} rotation={[0, 0, yaw]}>
         <BedrockModelView model={model} scale={unit} pose={bones} bendChains={girlBendChains} attach={{ [hatBone]: <mesh geometry={hat} material={material} /> }} />
       </group>
-      {cut && place && <Shards cut={cut} pose={bones} place={place} size={size * 1.4} />}
+      {cut && place && <Shards cut={cut} pose={bones} place={place} size={size} />}
     </>
   );
 };

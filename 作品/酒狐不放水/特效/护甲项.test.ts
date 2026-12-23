@@ -39,11 +39,17 @@ describe('护甲几时亮', () => {
     expect(armorAt(15.05)!.hits).toMatchObject([{ at: [1, 0, 1] }]);
     expect(armorAt(5.85)).toBeNull();
   });
-  it('白线穿过去开始剥落，她被吞掉之前剥完', () => {
+  it('白线穿过去就断开、剥落，她被吞掉之前剥完', () => {
     expect(armorAt(19.9)!.cut).toBeUndefined();
-    expect(armorAt(20.1)!.cut).toMatchObject({ sec: 0.45 });
+    expect(armorAt(20.09)!.cut!.peel).toBeCloseTo(0.2);
     expect(armorAt(20.46)).toBeNull();
-    expect(planArmor({ ...source, gone: [[6, 8], [20.3, 30]] })(20.1)!.cut!.sec).toBeCloseTo(0.3);
+    expect(planArmor({ ...source, gone: [[6, 8], [20.3, 30]] })(20.15)!.cut!.peel).toBeCloseTo(0.5);
+  });
+  it('线穿过以后切了近景：先只断开，剥落等到那一镜', () => {
+    const close = planArmor({ ...source, shotStarts: [0, 20.2], gone: [[6, 8], [20.6, 30]] });
+    expect(close(20.19)!.cut).toMatchObject({ peel: 0 });
+    expect(close(20.4)!.cut!.peel).toBeCloseTo(0.5);
+    expect(close(20.4)!.cut!.age).toBeCloseTo(0.2);
   });
   it('编排挪了，护甲跟着挪', () => {
     const later = planArmor({ ...source, pillars: source.pillars.map((p) => ({ ...p, riseAt: p.riseAt + 0.5, breakAt: p.breakAt! + 0.5 })) });

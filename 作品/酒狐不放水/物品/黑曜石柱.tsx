@@ -113,6 +113,6 @@ export const MonolithLink: React.FC<{ from: V3; to: V3; sec: number; strength?: 
   m.texture.repeat.set(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 2, 1);
   m.texture.offset.set((-1.2 * sec) % 1, 0);
   m.chain.opacity = Math.min(1, strength);
-  m.chain.color.setScalar(1.8 * Math.max(1, strength));
+  m.chain.color.setScalar(1.5 * Math.max(1, strength));
   return strength <= 0 ? null : <mesh geometry={m.geometry} material={m.chain} renderOrder={14} frustumCulled={false} />;
 };
