@@ -65,6 +65,7 @@ import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-�
 import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
+const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -87,7 +88,7 @@ const Fox: React.FC<{ t: number }> = ({ t }) => {
         <Afterimage sec={t} position={(x) => foxAt(actionSec(x))} minSpeed={24} fullSpeed={46} opacity={0.34} tint={ghost.tint} tintMix={0.6}
           render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} />; }} />
       )}
-      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={foxFlow((x) => foxStateAt(actionSec(x)), t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
+      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={foxFlow((x) => foxStateAt(actionSec(x)), t < slashAt ? spellSec(t) : t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
       {trails.map((tr, i) => (t < tr.from - 0.02 || t > tr.to + 0.3 ? null : (
         <ColorTrail key={i} sec={t} from={tr.from} to={tr.to} color={tr.color} visibleSec={0.12} bladeAt={(x) => { const g = foxStateAt(actionSec(x)); return foxBladeAt(g.loc, g.yaw, g.pose, tr.hand, tr.weapon ?? 'dual') as { root: V3; tip: V3 }; }} />
       )))}
@@ -124,6 +125,8 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
 };
 export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
+  // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
+  const still = spellSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
@@ -149,7 +152,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <PetalField sec={t} gusts={gusts} />
+          <PetalField sec={still} gusts={stillGusts} />
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
               <Monolith sec={t} split={splitAt(t)} />
@@ -170,7 +173,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
-          <StreamRibbons items={ribbonsAt(t)} sec={t} />
+          <StreamRibbons items={ribbonsAt(t)} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={[...glowsAt(t), ...spark]} />
           <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
