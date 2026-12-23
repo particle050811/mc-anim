@@ -8052,6 +8052,30 @@ id = "音效/诡厄巫法/goety.abyss_prepare_spell.4"
 "note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.abyss_prepare_spell.4.ogg）"
 
 [["asset"]]
+id = "音效/诡厄巫法/goety.apostle_cast_spell.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.apostle_cast_spell.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.apostle_teleport.1"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.apostle_teleport.1.ogg）"
+
+[["asset"]]
+id = "音效/诡厄巫法/goety.apostle_teleport.2"
+"category" = "音效"
+"source" = "提取:亚波伦法术音效@d3769bf82ceb"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（src/音效/诡厄巫法/goety.apostle_teleport.2.ogg）"
+
+[["asset"]]
 id = "音效/诡厄巫法/goety.apostle_prepare_spell.1"
 "category" = "音效"
 "source" = "提取:亚波伦法术音效@154ae1f767f8"

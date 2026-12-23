@@ -913,8 +913,11 @@
 {"id":"音效/诡厄巫法/goety.abyss_prepare_spell.2","duration":2.554739,"lib":"store","loudness":-16.8,"peakDb":-0.4,"sha256":"b38a5b8e8ede2c12e05979d98adfa7f15978bf31c2abcb6fdd8d182716fb0c6c","size":19833,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.abyss_prepare_spell.3","duration":2.59458,"lib":"store","loudness":-16.2,"peakDb":-0.6,"sha256":"588824f0d73227c0c36d2072b03ac8d2fd5e3756e5b65e6667626577ac922510","size":20214,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.abyss_prepare_spell.4","duration":3.189025,"lib":"store","loudness":-16.8,"peakDb":-0.3,"sha256":"bc496c00616e55ce0728d088866a2ce3944fb9cedd01b424d7b3d81d53488d48","size":21378,"suffix":".ogg"}
+{"id":"音效/诡厄巫法/goety.apostle_cast_spell.1","duration":1.691995,"lib":"store","loudness":-11.9,"peakDb":0.1,"sha256":"497795f7a0acf1e28094547b3880491db6d045838cbda4f9cc0155f30aa1aa02","size":25370,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_prepare_spell.1","duration":3.871746,"lib":"store","loudness":-10.1,"peakDb":0.5,"sha256":"29c8a8dd5c2c4a97e5eefb843cd82c053c373e7e3ea68f14184b67a5aa72a895","size":86341,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.apostle_prepare_spell.2","duration":3.871746,"lib":"store","loudness":-17.1,"peakDb":-3.7,"sha256":"975dcc01209442ae84851133ec27ae2084b09bfc010cf514ce075ae4bb12ac45","size":84533,"suffix":".ogg"}
+{"id":"音效/诡厄巫法/goety.apostle_teleport.1","duration":0.915714,"lib":"store","loudness":-21.7,"peakDb":-0.1,"sha256":"22ea617abb6797d10040baaa64bc4d6e7debc7f08840f1f21e55b5b69c555bbb","size":10010,"suffix":".ogg"}
+{"id":"音效/诡厄巫法/goety.apostle_teleport.2","duration":0.523265,"lib":"store","loudness":-13.3,"peakDb":0.5,"sha256":"af6d05f3202d0ae1292b8c12600244a4b1da07ae6f757ab719ed6a8f1bed9244","size":7442,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.biomine_spawn.1","duration":3.931723,"lib":"store","loudness":-16.6,"peakDb":-0.3,"sha256":"300b2394a734ad3cf791e92f3d26b9964276efba18e456966cc33fe0ac047447","size":31796,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.biomine_spawn.2","duration":3.860612,"lib":"store","loudness":-16.9,"peakDb":0.1,"sha256":"b9071eecc0530498ceecd0a9ebef8e7cdf2ee28b862c7e81c6036d18d60eeff2","size":31599,"suffix":".ogg"}
 {"id":"音效/诡厄巫法/goety.biomine_spawn.3","duration":3.980907,"lib":"store","loudness":-15.8,"peakDb":0.1,"sha256":"0371765bf675169ced9a73ce48b2ec74edeeb7b0b9a0b8e770ae116293dcdc89","size":32831,"suffix":".ogg"}

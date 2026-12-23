@@ -1,6 +1,7 @@
 // 两个人在教堂门口的走位和每一下打中（纯数据）。时刻一律写小节、拍，换成秒用 b(小节, 拍)。站人的地面 z 7，这里的高度写离地几格，出口处加上。
 // 用户在上一部定过、这里照守：打斗要每秒 20～30 格起，不回合制，不站着绕镜头；法术从杖尖出手、连着放。
 import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, smoothstep01 } from '@engine/core/数学.ts';
 import { barAt } from '../../配乐/雨爱.ts';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { facing, headingOf, moveTrack, type MoveKey, type PosAt } from './轨.ts';
@@ -40,12 +41,12 @@ const apollyonKeys = lift([
   { t: b(2, 1), p: [38.5, -105.5, 1.9], ease: 'smooth', hop: 0.8 },
   { t: b(2, 3.2), p: [43.5, -107.6, 0.4], ease: 'smooth' },
   { t: b(3, 0), p: [43.5, -107.6, 0.3], ease: 'linear' },
-  { t: b(3, 1), p: [46.4, -102.6, 0.5] },
-  { t: b(3, 3), p: [46.8, -102.2, 0.5], ease: 'linear' },
-  { t: b(3, 3.7), p: [48.6, -98.8, 3], ease: 'fling' },
-  { t: b(4, 0), p: [46.4, -102.4, 1.2] },
-  { t: b(4, 1), p: [47.4, -101, 2.2], ease: 'smooth' },
-  { t: b(5, 0), p: [46, -101.5, 7], ease: 'smooth' },
+  { t: b(3, 1), p: [38.6, -104.4, 0.5] },
+  { t: b(3, 3), p: [38.2, -103.9, 0.5], ease: 'linear' },
+  { t: b(3, 3.7), p: [33.8, -100.6, 3], ease: 'fling' },
+  { t: b(4, 0), p: [37.2, -103.7, 1.2] },
+  { t: b(4, 1), p: [36.2, -102.4, 2.2], ease: 'smooth' },
+  { t: b(5, 0), p: [38, -102.5, 7], ease: 'smooth' },
   { t: b(5, 2), p: [43.5, -108, 15.5], ease: 'smooth' },
   { t: b(6, 1), p: [40, -111.5, 17], ease: 'smooth' },
   { t: b(7, 0), p: [43.5, -112, 15.8], ease: 'smooth' },
@@ -98,16 +99,17 @@ const foxKeys = lift([
   { t: b(1, 2), p: [34, -126.5, 0], ease: 'linear', bow: -1 },
   { t: b(1, 3), p: [46.5, -124.5, 0], bow: -1.6 },
   { t: b(2, 0), p: [53, -119.5, 0], ease: 'linear' },
-  { t: b(2, 1), p: [50, -115.8, 0], bow: 1.2 },
-  { t: b(2, 2), p: [46.6, -113.6, 1.4], ease: 'smooth', hop: 1.6 },
-  { t: b(3, 0), p: [43.5, -109.1, 0], ease: 'drop', hop: 1 },
-  { t: b(3, 1), p: [43.8, -108.2, 0], ease: 'fling' },
-  { t: b(3, 2.7), p: [46.2, -103.9, 0] },
-  { t: b(3, 3.6), p: [47.2, -102.4, 0.5], ease: 'fling' },
-  { t: b(4, 0), p: [46.6, -103.8, 0.2], ease: 'smooth' },
-  { t: b(4, 2), p: [37.5, -118, 0], ease: 'fling', hop: 2.4 },
-  { t: b(4, 3.4), p: [36.6, -119.4, 0], ease: 'fling' },
-  { t: b(5, 1), p: [31, -128, 0], bow: -1.4 },
+  { t: b(2, 1), p: [60, -111.5, 0], ease: 'linear', bow: -1 },
+  { t: b(2, 2), p: [54.5, -103, 2.6], ease: 'linear', bow: -1.4 },
+  { t: b(2, 3), p: [50, -101.6, 4.4], ease: 'smooth' },
+  { t: b(3, 0), p: [44.9, -107.1, 0], ease: 'drop' },
+  { t: b(3, 1), p: [44.5, -107, 0], ease: 'fling' },
+  { t: b(3, 2.7), p: [39.5, -104.6, 0] },
+  { t: b(3, 3.6), p: [37.4, -103, 0.5], ease: 'fling' },
+  { t: b(4, 0), p: [38.5, -104.6, 0.2], ease: 'smooth' },
+  { t: b(4, 2), p: [46.5, -118.5, 0], ease: 'fling', hop: 2.4 },
+  { t: b(4, 3.4), p: [47.3, -120, 0], ease: 'fling' },
+  { t: b(5, 1), p: [43, -130, 0], bow: 1.4 },
   ...meteorSteps.map((m): MoveKey => ({ t: m.t, p: m.p, ease: 'smooth', hop: 1.1 })),
   { t: b(7, 0), p: [43.4, -112.5, 28], ease: 'fling', hop: 0.6 },
   { t: b(7, 1), p: [43.5, -113, 16.4], ease: 'drop' },
@@ -185,18 +187,21 @@ const approach: PosAt = (t) => {
 export const foxCuts = [b(24, 0)];
 
 const slashFacing = -90;
-const foxTurn = facing(foxAt, (t) => (t >= b(29, 2) ? [200, py, groundY] : apollyonAt(t)), foxCuts);
+/** 被打飞、重斩后滑出去、边退边躲、绕着刀闪：脸一直冲着她，不顺着退的方向转身 */
+const eyesOnHer: readonly (readonly [number, number])[] = [[b(3, 2.6), b(5, 0)], [b(7, 2), b(10, 0)], [c0, b(21, 2)], [b(26, 1), b(30, 2)]];
+const foxTurn = facing(foxAt, (t) => (t >= b(29, 2) ? [200, py, groundY] : apollyonAt(t)), foxCuts, { locked: eyesOnHer });
 export const foxYaw = (t: number) => (t >= b(30, 2) ? slashFacing : foxTurn(t));
 /** 她一直朝着酒狐；挨了世界斩以后不再跟着转 */
 export const apollyonYaw = (t: number) => {
-  // 酒狐从她身上穿过去那几下，朝向取前后一小段的平均，不会一帧转半圈
+  // 平时跟着酒狐转；双刀那一段她懒得跟，慢慢转到朝西南站着，由着酒狐在身边穿来穿去
+  const lazy = smoothstep01(clamp01((t - b(11, 0)) / 0.8)) * smoothstep01(clamp01((b(15, 3) - t) / 0.7));
   let [x, y] = [0, 0];
-  for (let i = -6; i <= 6; i++) {
-    const s = Math.min(t + i * 0.05, b(33, 0));
+  for (let i = -8; i <= 8; i++) {
+    const s = Math.min(t + i * 0.045, b(33, 0));
     if ((s < vanishSec + 0.02) !== (t < vanishSec + 0.02)) continue;
     const p = apollyonAt(s), q = foxAt(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    x += (q[0] - p[0]) / (d + 1.5);
-    y += (q[1] - p[1]) / (d + 1.5);
+    x += (1 - lazy) * ((q[0] - p[0]) / (d + 1.5)) - lazy * Math.cos(0.75 + 0.3 * Math.sin(s * 1.3));
+    y += (1 - lazy) * ((q[1] - p[1]) / (d + 1.5)) - lazy * Math.sin(0.75 + 0.3 * Math.sin(s * 1.3));
   }
   return headingOf(x, y);
 };

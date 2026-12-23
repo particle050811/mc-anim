@@ -41,13 +41,13 @@ export const velocity = (at: PosAt, t: number, h = 1 / 90): V3 => {
 };
 /** 面朝 (dx, dy) 的朝向（度，0 朝北、正 = 往左转） */
 export const headingOf = (dx: number, dy: number) => (Math.atan2(-dx, dy) * 180) / Math.PI;
-/** 朝向：跑得快时顺着跑，慢下来就转向对手；前后各看一小段取平均，不会一帧转过去。cuts 是瞬移的时刻，不跨过去看 */
-export const facing = (at: PosAt, target: PosAt, cuts: readonly number[] = [], span = 0.07) => (t: number): number => {
+/** 朝向：跑得快时顺着跑，慢下来就转向对手；前后各看一小段取平均，不会一帧转过去。cuts 是瞬移的时刻，不跨过去看；locked 这几段里不管跑多快都面朝对手 */
+export const facing = (at: PosAt, target: PosAt, cuts: readonly number[] = [], { locked = [], span = 0.09 }: { locked?: readonly (readonly [number, number])[]; span?: number } = {}) => (t: number): number => {
   let [x, y] = [0, 0];
-  for (let i = -3; i <= 3; i++) {
-    const s = t + (i / 3) * span;
+  for (let i = -4; i <= 4; i++) {
+    const s = t + (i / 4) * span;
     if (cuts.some((c) => (c > t && c <= s) || (c <= t && c > s))) continue;
-    const v = velocity(at, s), p = at(s), q = target(s), speed = Math.hypot(v[0], v[1]), w = smoothstep01(clamp01((speed - 7) / 9));
+    const v = velocity(at, s), p = at(s), q = target(s), speed = Math.hypot(v[0], v[1]), w = locked.some(([a, z]) => s >= a && s < z) ? 0 : smoothstep01(clamp01((speed - 7) / 9));
     const [tx, ty] = [q[0] - p[0], q[1] - p[1]], d = Math.hypot(tx, ty) || 1;
     x += w * (v[0] / (speed || 1)) + (1 - w) * (tx / d);
     y += w * (v[1] / (speed || 1)) + (1 - w) * (ty / d);

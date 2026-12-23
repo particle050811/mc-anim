@@ -29,8 +29,8 @@ const parts = () => {
   return (shared = { blade: objGeometry(model.groups.blade!, toBlade), runes: objGeometry(model.groups.blade_luminous!, toBlade), sheath: objGeometry(model.groups.sheath!, toBlade), texture });
 };
 
-export type InfinityBladeProps = { /** 刀身露出多少（0～1，从刀尖那头长出来）；拼刀时用 */ grown?: number; runes?: number; runeTurn?: number; sheath?: boolean; blade?: boolean; glow?: number };
-export const InfinityBlade: React.FC<InfinityBladeProps> = ({ runes = 1, runeTurn = 0, sheath = false, blade = true, glow = 1 }) => {
+export type InfinityBladeProps = { /** 只画这个平面（世界坐标）正面那一侧：拼刀时刀身一格格长出来 */ clip?: THREE.Plane; runes?: number; runeTurn?: number; sheath?: boolean; blade?: boolean; glow?: number };
+export const InfinityBlade: React.FC<InfinityBladeProps> = ({ clip, runes = 1, runeTurn = 0, sheath = false, blade = true, glow = 1 }) => {
   const p = parts();
   const materials = useMemo(() => {
     const body = new THREE.MeshStandardMaterial({ map: p.texture, roughness: 0.42, metalness: 0.15, emissive: '#ffffff', emissiveMap: p.texture, emissiveIntensity: 0.5, side: THREE.DoubleSide });
@@ -39,6 +39,7 @@ export const InfinityBlade: React.FC<InfinityBladeProps> = ({ runes = 1, runeTur
   }, [p]);
   materials.body.emissiveIntensity = 0.25 + 0.5 * glow;
   materials.light.opacity = Math.min(1, runes);
+  materials.body.clippingPlanes = clip ? [clip] : null;
   return (
     <>
       {blade && <mesh geometry={p.blade} material={materials.body} />}

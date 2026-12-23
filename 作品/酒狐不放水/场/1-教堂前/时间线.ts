@@ -1,19 +1,16 @@
 // 1-教堂前 的场时间线：从教堂里救人那一镜一直到星空褪完，全长跟着《雨爱》走，场里的秒就是歌里的秒。镜号对 分镜.md。纯模块。
 // 时刻都是 Agent 按歌的小节排的。基地里开产线那一镜（4-02）在 段/4-产线，画面在那边，这条时间线只给它留出位置，歌不断。
 import { defineSceneTimeline } from '@engine/段/窗口段.ts';
-import { parseSongGrid, type SongMoment } from '@engine/段/歌网格.ts';
+import { parseSongGrid } from '@engine/段/歌网格.ts';
 import { barSec, beatGrid } from '../../配乐/雨爱.ts';
 import { sounds } from './声音.ts';
 
 const at = (bar: number, beat = 0) => ({ 在: { beat: bar * 4 + beat } });
 
-export default defineSceneTimeline<
-  'opening' | 'clash' | 'dual' | 'reveal' | 'order' | 'factory' | 'back' | 'forge' | 'silence' | 'slash' | 'fade' | 'end',
-  SongMoment
->({
+export default defineSceneTimeline({
   scene: '1-教堂前',
   resolveTime: parseSongGrid(beatGrid),
-  duration: beatGrid.firstBeat + barSec * 41,
+  duration: beatGrid.firstBeat + barSec * 41 + 0.1,
   events: {
     opening: { 在: { sec: 0 }, basis: '歌一进来就是人声，前两拍弱起' },
     clash: { ...at(1), basis: '1-02 冲阵' },
