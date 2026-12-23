@@ -13,4 +13,6 @@ export type FireRock = {
   /** 几时被劈开、刀往哪个方向劈过去；碎块接着往前飞、落地 */
   cutAt?: number;
   cutDir?: V3;
+  /** 地面高，两半和碎块落到这儿停住；不给是战场的基岩顶面 */
+  ground?: number;
 };

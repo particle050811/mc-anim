@@ -14,6 +14,8 @@ import { FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { ColorTrail } from '../../特效/刀迹.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import type { Ribbon, RibbonLook } from '../../特效/流光项.ts';
+import { FireRocks } from '../../特效/火陨石.tsx';
+import type { FireRock } from '../../特效/火陨石项.ts';
 import { Whirls } from '../../特效/旋风.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import type { Starburst } from '../../特效/星芒项.ts';
@@ -52,6 +54,15 @@ const burstsOf: Partial<Record<EffectName, readonly Starburst[]>> = {
 
 /** 跑的那一格：人一直往右跑，场景整个往左挪，镜头不用动 */
 const runAt = (t: number): V3 => [26 * t, 0.6 * Math.sin(t * 5), 0.15];
+const flyBy = (p: V3, v: V3) => (t: number): V3 => [p[0] + v[0] * t, p[1] + v[1] * t, p[2] + v[2] * t];
+const rocks: Partial<Record<EffectName, readonly FireRock[]>> = {
+  rock: [
+    { from: -1, to: 2, at: flyBy([7, 3, 7], [-11, -3, -6]), size: 3.2, seed: 2, ground: 0 },
+    { from: -1, to: 2, at: flyBy([-1, 1, 6.6], [-6, -2, -7]), size: 1.8, seed: 3, ground: 0 },
+    { from: -1, to: 2, at: flyBy([3.5, -2, 4.6], [-7, -1, -5]), size: 1.2, seed: 4, ground: 0 },
+  ],
+  rockCut: [{ from: -1, to: 2, at: flyBy([0.2, 15.5, 6.2], [-0.3, -30, -9.6]), size: 2.4, seed: 7, cutAt: 0.45, cutDir: [0.15, 0, -1], ground: 0 }],
+};
 const whirl = (at: (t: number) => V3) => ({ from: -1, to: 2, at, radius: 1.5, height: 3.4, color: '#5fe8b8', seed: 4 });
 
 /** 两刀：横斩、双刀剪，照正片的写法（预备、甩出去、收势） */
@@ -80,6 +91,7 @@ const picture: React.FC = () => {
           {v.effect === 'whirlRun' && <group position={[-26 * t, 0, 0]}><FightingFox loc={runAt(t)} yaw={-90} pose={foxRun(t * 4, 26, dualRunHands)} hold="both" /><Whirls items={[whirl(runAt)]} sec={t} /></group>}
           {v.effect === 'trail' && <Swings t={t} />}
           {v.effect === 'stream' && <FightingFox loc={eight(t)} yaw={headingOf(eight(t + 0.01)[0] - eight(t)[0], eight(t + 0.01)[1] - eight(t)[1])} pose={foxRun(t * 4, 30, dualRunHands)} hold="both" />}
+          <FireRocks items={rocks[v.effect] ?? []} sec={t} />
           <StreamRibbons items={ribbonsOf[v.effect]?.(t) ?? []} sec={sec} />
           <Starbursts items={burstsOf[v.effect] ?? []} sec={t} />
         </ZUp>

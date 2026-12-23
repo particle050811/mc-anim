@@ -94,6 +94,8 @@ export type Act = {
   arts?: readonly SwordArt[];
   puffs?: readonly Puff[];
   gusts?: readonly Gust[];
+  /** 刮的风（格/秒，场景坐标）：头发、尾巴、花瓣都跟着；不给就是平常的微风 */
+  wind?: (t: number) => V3;
   starbursts?: readonly Starburst[];
   whirls?: readonly Whirl[];
   rocks?: readonly FireRock[];
