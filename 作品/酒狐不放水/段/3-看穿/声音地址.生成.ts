@@ -15,16 +15,16 @@ import sound9 from "asset:音效/block.tuff.break.3";
 import sound10 from "asset:音效/cataclysm.remnant_stomp";
 import sound11 from "asset:音效/entity.blaze.burn";
 import sound12 from "asset:音效/entity.blaze.shoot";
-import sound13 from "asset:音效/entity.firework_rocket.large_blast";
-import sound14 from "asset:音效/entity.generic.explode.3";
-import sound15 from "asset:音效/entity.generic.explode.4";
-import sound16 from "asset:音效/entity.ghast.shoot";
-import sound17 from "asset:音效/entity.lightning_bolt.impact.1";
-import sound18 from "asset:音效/entity.player.attack.nodamage.2";
-import sound19 from "asset:音效/entity.warden.heartbeat.1";
-import sound20 from "asset:音效/entity.warden.heartbeat.2";
-import sound21 from "asset:音效/entity.warden.heartbeat.3";
-import sound22 from "asset:音效/entity.warden.heartbeat.4";
+import sound13 from "asset:音效/entity.experience_orb.pickup";
+import sound14 from "asset:音效/entity.firework_rocket.large_blast";
+import sound15 from "asset:音效/entity.generic.explode.3";
+import sound16 from "asset:音效/entity.generic.explode.4";
+import sound17 from "asset:音效/entity.ghast.shoot";
+import sound18 from "asset:音效/entity.lightning_bolt.impact.1";
+import sound19 from "asset:音效/entity.player.attack.nodamage.2";
+import sound20 from "asset:音效/entity.warden.heartbeat.1";
+import sound21 from "asset:音效/entity.warden.heartbeat.2";
+import sound22 from "asset:音效/entity.warden.heartbeat.3";
 import sound23 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
 import sound24 from "asset:音效/诡厄巫法/goety.fire_breath_start";
 import sound25 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
@@ -47,16 +47,16 @@ const soundUrl: SoundUrl = {
     "音效/cataclysm.remnant_stomp": sound10,
     "音效/entity.blaze.burn": sound11,
     "音效/entity.blaze.shoot": sound12,
-    "音效/entity.firework_rocket.large_blast": sound13,
-    "音效/entity.generic.explode.3": sound14,
-    "音效/entity.generic.explode.4": sound15,
-    "音效/entity.ghast.shoot": sound16,
-    "音效/entity.lightning_bolt.impact.1": sound17,
-    "音效/entity.player.attack.nodamage.2": sound18,
-    "音效/entity.warden.heartbeat.1": sound19,
-    "音效/entity.warden.heartbeat.2": sound20,
-    "音效/entity.warden.heartbeat.3": sound21,
-    "音效/entity.warden.heartbeat.4": sound22,
+    "音效/entity.experience_orb.pickup": sound13,
+    "音效/entity.firework_rocket.large_blast": sound14,
+    "音效/entity.generic.explode.3": sound15,
+    "音效/entity.generic.explode.4": sound16,
+    "音效/entity.ghast.shoot": sound17,
+    "音效/entity.lightning_bolt.impact.1": sound18,
+    "音效/entity.player.attack.nodamage.2": sound19,
+    "音效/entity.warden.heartbeat.1": sound20,
+    "音效/entity.warden.heartbeat.2": sound21,
+    "音效/entity.warden.heartbeat.3": sound22,
     "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound23,
     "音效/诡厄巫法/goety.fire_breath_start": sound24,
     "音效/诡厄巫法/goety.thunderbolt.1": sound25,
