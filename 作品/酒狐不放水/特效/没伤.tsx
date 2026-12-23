@@ -1,5 +1,5 @@
 // 没伤着的那几刀 `UnhurtHits`：画 没伤项.ts 的每一条，放在场景坐标那层。
-// 烟一团团朝着镜头画：边上翻卷、有受光面和背光面，老了从稀的地方往里蚀碎，不是整团变淡，所以看得出是烟。颜色是画面数值，不吃场景灯：天是红的，照着画就成了红烟，和火分不开。
+// 烟一团团朝着镜头画：边上翻卷、有受光面和背光面，老了从稀的地方往里蚀碎，不是整团变淡，所以看得出是烟。颜色是画面数值，不吃场景灯：天是红的，照着画就成了红烟，和火分不开；明暗跟着场景走（明暗.ts），刚喷出来那两三帧被刀光照亮。
 // 挡在脸和镜头之间的让开；贴着镜头的淡掉。团往镜头这边算近半个身位，不然被身子切出直边。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -8,6 +8,7 @@ import { beforeProject, type BeforeProject } from '@engine/core/稳定排序.ts'
 import { groundY } from '../地点/教堂外/战场.ts';
 import { Streaks } from './火星条.tsx';
 import { strokeTexture } from './流光.tsx';
+import { sceneLight } from './明暗.ts';
 import { billowsOf, glintsOf, type Billow, type Unhurt } from './没伤项.ts';
 
 /** 一次最多让开几张脸 */
@@ -53,6 +54,7 @@ const fragmentShader = /* glsl */ `
 uniform sampler2D map;
 uniform int faceCount;
 uniform float ground;
+uniform float scene;
 varying vec2 vAt;
 varying vec4 vLook;
 varying float vLit;
@@ -82,7 +84,7 @@ void main() {
   // 光从左上来，底下和背后暗一档
   float light = 0.5 + 0.5 * dot( n, normalize( vec3( -0.42, 0.78, 0.46 ) ) );
   vec3 c = mix( vec3( 0.4, 0.37, 0.41 ), vec3( 0.9, 0.89, 0.92 ), smoothstep( 0.25, 0.95, light ) );
-  c = mix( c, vec3( 1.0 ), 0.5 * vLit );
+  c = mix( c * scene, vec3( 1.0 ), 0.5 * vLit );
   gl_FragColor = vec4( c * a, a );
 }`;
 
@@ -94,7 +96,7 @@ const build = (room: number) => {
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   for (const [name, size] of Object.entries(sizes)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(room * size), size));
   const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: strokeTexture() }, faces: { value: Array.from({ length: most }, () => new THREE.Vector3()) }, faceCount: { value: 0 }, ground: { value: 0 } }, vertexShader, fragmentShader,
+    uniforms: { map: { value: strokeTexture() }, faces: { value: Array.from({ length: most }, () => new THREE.Vector3()) }, faceCount: { value: 0 }, ground: { value: 0 }, scene: { value: 1 } }, vertexShader, fragmentShader,
     transparent: true, depthTest: true, depthWrite: false, toneMapped: false, fog: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
@@ -122,6 +124,7 @@ const Billows: React.FC<{ items: readonly Billow[]; faces: readonly V3[]; ground
   mesh.renderOrder = 21;
   geometry.instanceCount = items.length;
   material.uniforms.ground!.value = ground;
+  material.uniforms.scene!.value = sceneLight();
   material.uniforms.faceCount!.value = Math.min(most, faces.length);
   faces.slice(0, most).forEach((p, i) => (material.uniforms.faces!.value as THREE.Vector3[])[i]!.set(...p));
   return items.length ? <primitive object={mesh} /> : null;
