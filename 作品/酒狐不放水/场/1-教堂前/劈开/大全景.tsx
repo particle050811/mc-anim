@@ -12,6 +12,8 @@ import { slab } from '../../../地点/下界剖面/体素.ts';
 import type { SlabLook } from '../../../地点/下界剖面/材质.ts';
 import { voidMaterial } from '../../../特效/星空.ts';
 import { buildUnderground } from '../地下洞.ts';
+import { hellUniforms } from '../../../地点/教堂外/地狱天.ts';
+import { SkyShell, smallShell } from './天壳.tsx';
 import { cosmicClock, openAt, outsidePose, outsideSpan } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
 import { Shards, type Shard } from './碎块.tsx';
@@ -24,6 +26,8 @@ export const VoidDome: React.FC<{ clock: number; gain?: number }> = ({ clock, ga
 };
 
 const cutY = -slab.cutZ;
+/** 天壳上的颜色照站在场地里看出去的那样贴 */
+const skyEye: V3 = [40, cutY, slab.y1 + 2];
 /** 刀口的亮边：每半边断面的四条棱，刚切开最亮，慢慢凉下去 */
 const rimLines = (pose: HalfPose, heat: number): GlowItem[] => {
   const [w, e, lo, hi] = [slab.x0, slab.x1, slab.y0, slab.y1], at = (x: number, z: number) => carried([x, cutY, z], pose);
@@ -53,7 +57,9 @@ const shardsAt = (t: number): Shard[] => {
 
 export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, church }) => {
   const clock = cosmicClock(t), since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
-  const look: SlabLook = { sec: t, cosmicSec: clock * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.25, exterior: 0.62, red: 1.7, haze: 0.0004 };
+  const look: SlabLook = { sec: t, cosmicSec: clock * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
+  // 这一镜不画 天光.tsx，地狱天的那几个数自己给：火光照着、沾一点星空的冷
+  hellUniforms.hellMood.value.set(0, 0.75, 0.22, t);
   baseLight.block.value = 2;
   baseLight.glow.value = 1;
   baseLight.floor.value = 0.1;
@@ -65,8 +71,8 @@ export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, c
       <directionalLight color="#fff0ec" intensity={3.4} position={key} castShadow shadow-mapSize={[4096, 4096]} shadow-camera-left={-300} shadow-camera-right={300} shadow-camera-top={220} shadow-camera-bottom={-220} shadow-camera-near={1} shadow-camera-far={900} shadow-normalBias={0.9} />
       <hemisphereLight args={['#a9a8ff', '#6a3038', 0.75]} />
       <group rotation={[-Math.PI / 2, 0, 0]}>
-        <WorldHalf side="north" wide pose={poses.north} look={look} cave={buildUnderground}>{church}<LavaFalls side="north" since={since} sec={t} /></WorldHalf>
-        <WorldHalf side="south" wide pose={poses.south} look={look} cave={buildUnderground}><LavaFalls side="south" since={since} sec={t} /></WorldHalf>
+        <WorldHalf side="north" wide pose={poses.north} look={look} cave={buildUnderground}>{church}<LavaFalls side="north" since={since} sec={t} /><SkyShell side="north" shape={smallShell} eye={skyEye} heat={heat} /></WorldHalf>
+        <WorldHalf side="south" wide pose={poses.south} look={look} cave={buildUnderground}><LavaFalls side="south" since={since} sec={t} /><SkyShell side="south" shape={smallShell} eye={skyEye} heat={heat} /></WorldHalf>
         <Shards items={shardsAt(t)} />
         <GlowQuads items={[...rimLines(poses.north, heat), ...rimLines(poses.south, heat)]} />
       </group>
