@@ -1,5 +1,5 @@
 // 结算这一场的光和空气：`SlantSky` 是天和太阳，`AutumnAir` 是方尖碑的青光、补脸的灯和红叶。
-// 时辰是白天，下午三四点（基地白天的样子用户看过，不改成傍晚）：太阳在画面左边略偏后，头骨朝镜头的面和正殿正面都在阴里，跳舞的她受光、跳出来。方向是拿基地的方块算过日照挑的。
+// 时辰是白天，下午三四点（基地白天的样子用户看过，不改成傍晚）：太阳在画面左边略偏后，头骨朝镜头的面和正殿正面都在阴里，跳舞的她受光、跳出来。方向是拿基地的方块算过日照挑的：再往南偏，左边石灯笼的影子就压到她脚下，和她自己的影子连成一横条。
 // 天用渐变蓝天加「只开云」那条路：开了大气，three 的雾就不算数，院子和后山分不出远近。
 // 青光：每声尖啸一波，从碑顶顺着四层头骨往下淌，波头扫过哪一排，那一排的眼窝就亮起来；第一波赶在镜头前头，到埋着的那个头时她正好睁眼。
 import { useThree } from '@react-three/fiber';
@@ -21,13 +21,13 @@ import { baseData, type BaseLight } from '../../地点/基地/场景.tsx';
 import { RedLeaves } from './红叶.tsx';
 
 const ground = level.court + 1;
-const sun = azimuthToVec(275, 24);
+const sun = azimuthToVec(284, 24);
 /** 方块光和灯笼：点亮，当点缀 */
 export const slantLight: BaseLight = { block: 2.6, glow: 1.7, floor: 0.12 };
 
 // ── 天和太阳 ──
 const lin = (hex: string) => new THREE.Color(hex).toArray();
-const [top, horizon, halo, sunlight] = [SKY.top, SKY.horizon, SKY.sunGlow, '#ffe2b4'].map(lin) as [number[], number[], number[], number[]];
+const [top, horizon, halo, sunlight] = [SKY.top, SKY.horizon, SKY.sunGlow, '#ffdca6'].map(lin) as [number[], number[], number[], number[]];
 /** 和 SkyDome 白天那支同一条渐变：远处的云往这个颜色里融 */
 const skyAt = (d: number[]) => {
   const k = smoothstep(-0.02, 0.45, d[2]!), s = Math.max(0, d[0]! * sun[0] + d[1]! * sun[1] + d[2]! * sun[2]) ** 6;
@@ -47,15 +47,15 @@ export const SlantSky: React.FC<{ eye: V3 }> = ({ eye }) => {
         <CloudOnlyAtmosphere sun={sun} skyAt={skyAt} light={cloudLight} ambient={cloudShade} skyKey="结算斜阳" />
         <PhotonClouds seaY={0} />
         <group position={eye}><SkyDome sun={sun} /></group>
-        <ShadowMainLight lightDir={sun} normalize 色="#ffe2b4" strength={9} shadowFar={420} splitDist={300} />
-        <hemisphereLight args={['#bfd3f4', '#8b7c62', 0.62]} position={[0, 0, 1]} />
+        <ShadowMainLight lightDir={sun} normalize 色="#ffd592" strength={10} shadowFar={420} splitDist={300} />
+        <hemisphereLight args={['#bfd3f4', '#96835f', 0.68]} position={[0, 0, 1]} />
         <ambientLight color="#dfe6f5" intensity={0.12} />
       </group>
     </>
   );
 };
 
-// ── 青光：叠在碑座那一堆方块上的一层加色，只画波扫到的地方 ──
+// ── 青光：叠在碑座那一堆方块上的一层。波扫到的地方加亮；头骨本来是全场最白的，顺手在这一层压下去，别跟她的脸抢 ──
 /** 碑顶在哪；波从这里起，往下掉几格加上往外走几格就是走了多远 */
 const crown: V3 = [obelisk.x + 0.5, -(obelisk.z + 0.5), ground + 5];
 /** 第一声在 0.12 秒，之后每秒一声；波头每秒走几格：第一波 1.42 秒到埋着的那个头 */
@@ -78,7 +78,7 @@ void main() {
   vRect = vec4( ( col + inset.x ) / atlasGrid.x, ( row + inset.y ) / atlasGrid.y, ( col + 1.0 - inset.x ) / atlasGrid.x, ( row + 1.0 - inset.y ) / atlasGrid.y );
   vAt = position;
   vFace = normal;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position + normal * 0.004, 1.0 );
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position + normal * 0.0015, 1.0 );
   #include <logdepthbuf_vertex>
 }`;
 const fragmentShader = /* glsl */ `
@@ -109,7 +109,9 @@ void main() {
   vec2 inner = abs( abs( fract( vAt.xy ) - 0.5 ) - 0.25 );
   eye *= step( abs( vFace.x ) > 0.5 ? inner.x : inner.y, 0.02 );
   vec3 cyan = vec3( 0.20, 0.92, 0.86 );
-  gl_FragColor = vec4( cyan * glow * ( 0.10 + 0.62 * paint ) + vec3( 0.42, 1.0, 0.95 ) * eye * min( 1.0, after.x + after.y + after.z ), 1.0 );
+  // 透明度那一格写底下的画面留几成：头骨在阴里的面留得少，朝天、朝太阳的留得多
+  float bone = smoothstep( 0.36, 0.46, max( paint.r, paint.g ) ), sunny = max( step( 0.5, vFace.z ), step( vFace.x, -0.5 ) );
+  gl_FragColor = vec4( cyan * glow * ( 0.10 + 0.62 * paint ) + vec3( 0.42, 1.0, 0.95 ) * eye * min( 1.0, after.x + after.y + after.z ), 1.0 - bone * mix( 0.36, 0.14, sunny ) );
 }`;
 
 const buildTiers = () => {
@@ -119,7 +121,7 @@ const buildTiers = () => {
     for (let z = obelisk.z - reach; z <= obelisk.z + reach; z++) for (let x = obelisk.x - reach; x <= obelisk.x + reach; x++) { const s = grid.get(x, y, z); if (s) b.put(x, y, z, s); }
   const { rows, cols, cell, original } = blockAtlas();
   const uniforms = { map: { value: original }, atlasGrid: { value: new THREE.Vector4(cols, rows, 0.5 / cell, 0) }, crown: { value: new THREE.Vector3(...crown) }, head: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3() } };
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const meshes = buildMeshes({ grid: b }).parts.map(({ 种类: kind, geometry }) => { const m = new THREE.Mesh(geometry, material); m.name = `青光-${kind}`; return m; });
   return { meshes, uniforms };
 };
@@ -130,7 +132,7 @@ const wavesAt = (t: number, danceAt: number, closeAt: number) => {
   return Array.from({ length: waveMax }, (_, i) => {
     const k = latest - i, from = firstWave + k;
     if (k < 0) return { head: 0, gain: 0 };
-    return { head: (t - from) * waveSpeed, gain: from < danceAt - 0.3 ? (k === 0 ? 1 : 0.8) : from < closeAt - 0.6 ? 0.22 : 0.5 };
+    return { head: (t - from) * waveSpeed, gain: from < danceAt - 0.3 ? (k === 0 ? 1 : 0.8) : from < closeAt - 0.6 ? 0.18 : 0.36 };
   });
 };
 
@@ -160,7 +162,9 @@ export const AutumnAir: React.FC<AutumnAirProps> = ({ t, rig, fox, buried, dance
         const k = clamp01((head - 1.6) / (far - 1.6));
         return <pointLight key={i} position={[crown[0], lerp(crown[1] - 1.2, buried[1] - 0.9, k), lerp(crown[2] - 0.6, ground + 1, k)]} color="#5ff2e4" intensity={9 * gain * smoothstep(0, 1.2, head) * (1 - smoothstep(far - 0.5, far + 2.4, head))} distance={5.5} decay={1.5} />;
       })}
-      <pointLight position={lamp} color="#ffe9d2" intensity={grin ? 0 : 0.75} distance={2.6} decay={1.5} />
+      <pointLight position={lamp} color="#ffe9d2" intensity={grin ? 0 : 0.95} distance={2.6} decay={1.5} />
+      {/* 晒亮的石板往上映的暖光：床和史蒂夫朝镜头的一面全在阴里，不给就是一团黑。灯埋在地面底下，石板自己吃不到 */}
+      <pointLight position={[fox[0] - 2.2, fox[1] - 1, ground - 0.5]} color="#ffdcb0" intensity={grin ? 0 : 2.6} distance={5} decay={1.2} />
       <pointLight position={[buried[0] - 0.35, buried[1] - 1.5, ground + (grin ? 0.7 : 1)]} color="#ffd9b0" intensity={grin ? 3.6 : 3.2} distance={4} decay={1.4} />
       <RedLeaves t={t} rig={rig} fox={fox} buried={buried} danceAt={danceAt} />
     </>
