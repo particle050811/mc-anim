@@ -43,7 +43,7 @@ export const blows: readonly Blow[] = [
   { t: cue.backCut, who: 'her', kind: 'hurt', strength: 1.6, at: contact.backCut }, { t: cue.blast, who: 'fox', kind: 'hurt', strength: 1.7, at: contact.blast },
   { t: cue.clang, who: 'her', kind: 'clash', strength: 1.45, at: contact.clang },
   ...arrowsBlocked.map((t, i): Blow => ({ t, who: 'fox', kind: 'clash', strength: 0.32, at: add(foxAt(t), 0.75 + 0.2 * (i % 2), (i % 3) * 0.5 - 0.5, 1.75) })),
-  { t: cue.skyCut, who: 'her', kind: 'hurt', strength: 2.6, at: contact.skyCut },
+  { t: cue.skyCut, who: 'her', kind: 'hurt', strength: 2.6, at: contact.skyCut, plain: true },
 ];
 
 // ── 陨石 ──
@@ -88,7 +88,7 @@ export const casts: readonly Cast[] = [
   // 酒狐去砍柱子，她追着打：脚后跟窜起一溜蓝火，红电抽在刚蹬开的地方，都慢一步
   ...row(3, (i) => land('ghost_fire', cue.pillarA - 0.1 + i * 0.07, { at: [11.4 - i * 1.8, -124.3 - i * 0.8, g], end: cue.pillarB, loud: i === 0 })), land('killing', cue.pillarB - 0.1, { at: [4.9, -124.6, g], end: cue.pillarB + 0.2 }),
   // 雨
-  ...row(3, (i) => land('arrow_rain', cue.ascend + 0.08 + i * 0.16, { off: [2.5, (i - 1) * 2.2], loud: i === 0 })), land('lightning', cue.leap - 0.1, { at: [10.2, -119.6, g], end: cue.leap + 0.5 }),
+  ...row(3, (i) => land('arrow_rain', cue.ascend + 0.08 + i * 0.16, { off: [2.5, (i - 1) * 2.2], loud: i === 0 })),
   land('thunderbolt', cue.steps[0] + 0.09, { off: [-1.6, 1.4, -0.8], end: cue.steps[1] }), { id: 'shocking', sec: cue.steps[2] - 0.12, target: add(foxAt(cue.steps[2]), 0, 0, -0.4), seed: 196, end: cue.steps[3] - 0.03, track: true, loud: true },
 ];
 
@@ -154,15 +154,18 @@ export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly R
   ...cutArc({ sec: cue.hollow, center: chest(foxAt(cue.hollow), 0.95), from: [-1, 0.3, 0], axis: [0, 0, 1], sweepDeg: 210, radius: 2.5, width: 0.3, hue: hues.purple }, t).map((r) => ({ ...r, veil: { at: chest(foxAt(t), 1.25), radius: 0.8, keep: 0.12 } })),
   ...groundRing(t),
 ];
+const burstSec = cue.skyCut + 0.052;
 export const starbursts: readonly Starburst[] = [
   // 三根柱子三种样子：第一根只有一道干净的斩线，第二根炸一小团，第三根亮得盖住镜头冲过去那几帧
   { sec: cue.pillarB, at: chest(onGround(pillarSpots.b), 1.9), dir: [-0.38, 0.92, 0.1], strength: 0.38, seed: 22 }, { sec: cue.pillarC, at: pillarC, dir: [1, 0, 0.2], strength: 0.6, seed: 23 },
-  { sec: cue.skyCut, at: contact.skyCut, strength: 2, seed: 24 },
+  // 最重那下：先定三帧剪影（交手-画面.tsx 的 impactFrame），火星、星芒再一起炸开
+  { sec: burstSec, at: contact.skyCut, strength: 2, seed: 24 },
 ];
 /** 砸地那种带一撮原版的白像素烟，离镜头近了像花屏；地上另有自己的尘土，这里去掉 */
 const smokeless = (o: HitBurstOptions) => ({ ...planHitBurst(o), smoke: [] });
-/** 不算打中的几下：骷髅头炸在她盾上、陨石砸地、半空切石头、砸地 */
+/** 不算打中的几下：骷髅头炸在她盾上、陨石砸地、半空切石头、砸地；加上晚三帧才炸的最重那下 */
 export const bursts = [
+  planHitBurst({ kind: 'blade', at: contact.skyCut, sec: burstSec, strength: 2.6, dir: norm([0, -1, 0.25]), ground: g, seed: 645, invert: false, cracks: false, debris: true, flash: 0.85 }),
   smokeless({ kind: 'shield', at: contact.skullBack, sec: cue.skullBack, strength: 1.7, dir: [-1, 0, 0.2], ground: g, seed: 601, invert: false, cracks: false }),
   ...landed.map((r) => smokeless({ kind: 'impact', at: add(r.spot, 0, 0, 0.35), sec: r.t, strength: 0.7 + 0.5 * r.size, dir: [0, 0, -1], ground: g, seed: 610 + r.seed, invert: false, cracks: false, flash: 0.7, light: { scale: 1.2, distance: 12 } })),
   smokeless({ kind: 'impact', at: [43.5, -113.9, g + 0.2], sec: cue.crash, strength: 2.4, dir: [0, 0, -1], ground: g, seed: 640, invert: false, cracks: false, flash: 0.5 }),
@@ -206,7 +209,7 @@ export const marks: readonly GroundMark[] = [
   ...landed.map((r): GroundMark => ({ sec: r.t, at: r.spot, kind: 'scorch', size: 0.7 + 0.7 * r.size, seed: r.seed })), { sec: cue.bolt, at: [47.2, -124.4, g], kind: 'scorch', size: 1.1, seed: 5 },
   { sec: cue.iai - 0.3, at: onGround([15.6, -120.9, 0]), kind: 'slash', size: 6, dir: [-1, 0.1, 0], hold: 2.4 }, { sec: cue.launch - 0.06, at: onGround([3.2, -118.1, 0]), kind: 'slash', size: 3.4, dir: [-1, 0, 0], hold: 3 },
   ...row(3, (i): GroundMark => ({ sec: cue.pillarA - 0.1 + i * 0.09, at: [10.4 - i * 1.5, -123 - i * 2, g], kind: 'frost', size: 1.2, seed: 60 + i })),
-  { sec: cue.crash, at: [43.5, -114, g], kind: 'scorch', size: 2.8, seed: 9 }, { sec: cue.crash, at: [43.5, -114, g], kind: 'sweep', size: 6, dir: [0, -1, 0] }, { sec: cue.hollow, at: onGround([43.4, -115.2, 0]), kind: 'slash', size: 5, dir: [1, 0.2, 0], hold: 4 },
+  { sec: cue.crash, at: [43.5, -114.2, g], kind: 'crater', size: 2, seed: 9 }, { sec: cue.crash, at: [43.5, -114, g], kind: 'sweep', size: 6, dir: [0, -1, 0] }, { sec: cue.hollow, at: onGround([43.4, -115.2, 0]), kind: 'slash', size: 5, dir: [1, 0.2, 0], hold: 4 },
 ];
 
 // ── 光 ──

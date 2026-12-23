@@ -38,9 +38,9 @@ export const shots: readonly Shot[] = [
     const f = followed(foxAt, t, 0.1, -Infinity, cue.blast - 0.05), her = followed(herAt, t, 0.1), c = mix(f, her, 0.5), k = eased(t, b(3, 1.4), cue.backCut), a = lerp(-98, -52, k) * (Math.PI / 180), r = lerp(4.1, 3.6, k);
     return cam([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, g + lerp(0.6, 1.05, k)], [c[0], c[1], g + 1.2 + Math.max(0, f[2] - g) * 0.25], 54, lerp(-4, 4, k));
   } },
-  { name: '1-09 一掌推飞', from: cue.blast - 0.05, cam: (t) => { const f = foxAt(t), k = eased(t, cue.blast + 0.02, cue.blast + 0.13); return cam(mix([16.6, -122.1, g + 0.85], add(f, 2.4, -1.35, 0.35), k), mix([16.3, -118.45, g + 1.45], add(f, -0.1, 0, 1.28), k), lerp(50, 56, k), -5 + 9 * k); } },
+  { name: '1-09 一掌推飞', from: cue.blast - 0.05, cam: (t) => { const f = foxAt(t), k = eased(t, cue.blast + 0.02, cue.blast + 0.13); return cam(mix([16.6, -122.1, g + 0.85], add(f, 2.5, -1.45, 0.75), k), mix([16.3, -118.45, g + 1.45], add(f, -0.05, 0, 1.12), k), lerp(50, 56, k), -5 + 9 * k); } },
   { name: '1-10 拄杖', from: cue.stomp - 0.16, cam: (t) => { const k = easeOutCubic(progress(t, cue.stomp, cue.stomp + 0.2)); return cam([13.1 - 0.4 * k, -119.7, g + 0.45], [16.5, -118.3, g + 1.45], 52, 3); } },
-  { name: '1-11 从脚底下顶起来', from: cue.stomp + 0.045, cam: (t) => { const f = followed(foxAt, t, 0.05), k = eased(t, cue.launch + 0.06, cue.clang - 0.12), late = followed(foxAt, t - 0.05, 0.05); return cam([4.6 + 1.7 * k, -121.2, Math.max(g + 0.6, lerp(late[2] - 0.7, f[2] + 1.1, k))], [f[0] + 0.1, f[1], f[2] + lerp(0.6, 1.1, k)], 52, 5); } },
+  { name: '1-11 从脚底下顶起来', from: cue.stomp + 0.045, cam: (t) => { const f = followed(foxAt, t, 0.05), k = eased(t, cue.launch + 0.06, cue.clang - 0.12), late = followed(foxAt, t - 0.05, 0.05); return cam([f[0] + 2.4 + 0.2 * k, -119.8 - 0.9 * k, Math.max(g + 0.6, lerp(late[2] + 0.75, f[2] + 1.1, k))], [f[0] + 0.1, f[1], f[2] + lerp(0.95, 1.1, k)], 52, 5); } },
   // 从高一点的地方正对着她的脸：刀砍在帽子上眼皮都不抬，两条紫线从画面底下两边汇到她胸口；人弹开以后甩过去看酒狐的脸
   { name: '1-12 当的一声、看懂了', from: cue.clang - 0.1, cam: (t) => {
     const f = foxAt(Math.max(t, cue.clang)), k = eased(t, cue.clang + 0.13, cue.clang + 0.27), close = progress(t, cue.clang + 0.27, cue.pillarA - 0.19);
@@ -49,7 +49,7 @@ export const shots: readonly Shot[] = [
   // 迎着她的刀：人从柱子左后方冲过来，一刀斩穿，停在镜头跟前，柱子在她背后往下滑
   { name: '1-13 一闪断柱', from: cue.pillarA - 0.19, cam: (t) => { const k = eased(t, cue.pillarA - 0.02, cue.pillarA + 0.14); return cam([0.8 - 0.3 * k, -127.35 - 0.2 * k, g + 0.6], mix([7, -125.6, g + 1.35], [4.5, -127.35, g + 1.15], k), lerp(31, 50, eased(t, cue.pillarA - 0.17, cue.pillarA + 0.02)), -4 + 7 * k); } },
   // 从第二根柱子后面往回看：人横成一条线，刀尖冲着镜头捅穿过来
-  { name: '1-14 突刺穿柱', from: cue.pillarA + 0.19, cam: (t) => { const f = foxAt(t), k = eased(t, cue.pillarB - 0.05, cue.pillarB + 0.12); return cam([1.95 + 0.2 * k, -114.5, g + 0.75], [lerp(2.55, f[0] + 0.6, k * 0.6), lerp(-119.5, -117, k), g + lerp(1.45, 1.3, k)], lerp(35, 58, eased(t, cue.pillarA + 0.2, cue.pillarB - 0.02)), 4 - 8 * k); } },
+  { name: '1-14 突刺穿柱', from: cue.pillarA + 0.19, cam: (t) => { const f = foxAt(t), k = eased(t, cue.pillarB - 0.05, cue.pillarB + 0.12); return cam([1.95 + 0.2 * k, -114.5, g + lerp(0.75, 1.2, k)], [lerp(2.55, f[0] + 0.6, k * 0.6), lerp(-119.5, -117, k), g + lerp(1.6, 2.3, k)], lerp(35, 58, eased(t, cue.pillarA + 0.2, cue.pillarB - 0.02)), 4 - 8 * k); } },
   { name: '1-15 十字刀气', from: cue.pillarB + 0.1, cam: (t) => { const f = followed(foxAt, t, 0.08), k = progress(t, cue.pillarB + 0.1, cue.waves[1] + 0.04); return cam([f[0] + 2.9 + 0.5 * k, f[1] - 1.5, g + 0.7], add(f, 0.1, 0, 1.15), 52, -5); } },
   // 藏在第三根柱子后面看十字刀气飞过来；炸开那一下从碎块旁边冲过去，停在她脸前
   { name: '1-16 从柱子后面冲到她脸前', from: cue.waves[1] + 0.04, cam: (t) => {
@@ -59,10 +59,10 @@ export const shots: readonly Shot[] = [
   // 她在半空、酒狐在地上，中间隔着血条：两个人一左一右错开
   { name: '1-17 雨', from: cue.ascend + 0.05, cam: (t) => {
     const f = followed(foxAt, t, 0.1), her = add(followed(herAt, t, 0.1), 0, 0, 1), [d, r] = axes(f, her), eye: V3 = [f[0] - d[0] * 3 + r[0] * 2.5, f[1] - d[1] * 3 + r[1] * 2.5, g + 0.5];
-    const yaw = Math.atan2(her[1] - eye[1], her[0] - eye[0]) + (15 * Math.PI) / 180, pitch = Math.atan2(her[2] - eye[2], Math.hypot(her[0] - eye[0], her[1] - eye[1])) - (12.5 * Math.PI) / 180;
+    const yaw = Math.atan2(her[1] - eye[1], her[0] - eye[0]) + (15 * Math.PI) / 180, pitch = Math.atan2(her[2] - eye[2], Math.hypot(her[0] - eye[0], her[1] - eye[1])) - (10.5 * Math.PI) / 180;
     return cam(eye, add(eye, Math.cos(yaw) * Math.cos(pitch) * 5, Math.sin(yaw) * Math.cos(pitch) * 5, Math.sin(pitch) * 5), 62, -6);
   } },
-  { name: '1-18 踩着流星', from: cue.leap - 0.02, cam: (t) => { const f = followed(foxAt, t, 0.1), k = progress(t, cue.leap, b(6, 1.4)); return cam([f[0] - 1.4 + 2.6 * k, f[1] - 3, f[2] + 1.6], add(f, 0.45, 0.2, 0.8), 58, 9 - 15 * k); } },
+  { name: '1-18 踩着流星', from: cue.leap - 0.02, cam: (t) => { const f = followed(foxAt, t, 0.1), k = progress(t, cue.leap, b(6, 1.4)); return cam([f[0] + 1.65 + 0.8 * k, f[1] - 2.35 + 0.4 * k, f[2] + 1.4 - 0.5 * k], add(f, 0.12, 0.1, 1.12), 58, 9 - 15 * k); } },
   { name: '1-19 越过她头顶、举刀', from: b(6, 1.4), cam: (t) => {
     const f = followed(foxAt, t, 0.08), her = followed(herAt, t, 0.16), k = eased(t, b(6, 1.7), b(6, 2.5)), low = add(her, 3.4, -4.6, 3), turn = eased(t, b(6, 2.4), b(6, 3.7));
     // 举刀那几帧人放低一点，刀尖不钻到血条后面去

@@ -35,7 +35,7 @@ export const moves = {
   leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [-60, 0, -50, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
   // ── 连格蛛腿：四下四个架法 ──
   guardRight: foxPose({ pitch: -10, bend: 10, twist: -26, head: [12, 24, 0], armR: [-78, -6, 30, 74], armL: [-40, 0, -30, 70], legR: [-16, 40, 14], legL: [44, 56, 14], aimR: [0.3, 0.32, 0.9, 0.9, 0.3, -0.3] }),
-  guardLeft: foxPose({ pitch: -12, bend: 14, twist: 34, head: [14, -30, 0], armR: [-98, 46, -16, 66], armL: [24, 0, -46, 30], legR: [40, 58, 14], legL: [-22, 40, 14], aimR: [-0.4, 0.38, -0.84, -0.9, 0.2, 0.4] }),
+  guardLeft: foxPose({ pitch: -12, bend: 14, twist: 34, head: [26, -30, 0], armR: [-98, 46, -16, 66], armL: [24, 0, -46, 30], legR: [40, 58, 14], legL: [-22, 40, 14], aimR: [-0.4, 0.38, -0.84, -0.9, 0.2, 0.4] }),
   guardHigh: foxPose({ pitch: -4, bend: 4, twist: 4, head: [16, -4, 0], armR: [-112, -64, 0, 12], armL: [-96, 40, 10, 50], legR: [40, 80, 18], legL: [22, 76, 18], aimR: [-0.92, 0.24, 0.3, 0.1, 0.2, 0.97] }),
   guardLow: foxPose({ pitch: -14, bend: 18, twist: -20, head: [24, 18, 0], armR: [-27, -37, -1, 80], armL: [-30, 0, -46, 40], legR: [-26, 44, 16], legL: [52, 72, 16], aimR: [-0.62, 0.66, -0.2, 0.4, 0.6, 0.6] }),
   // ── 翻过头顶，落在背后 ──
@@ -46,13 +46,13 @@ export const moves = {
   backEnd: foxPose({ pitch: -12, bend: 2, twist: -62, head: [14, 54, 0], armR: [-74, -30, 82, 2], armL: [30, 0, -70, 10], legR: [62, 58, 16], legL: [-52, 16, 16], aimR: [0.92, -0.36, 0.16, 0.36, 0.9, 0] }),
   // ── 挨那一掌 ──
   /** 打在肚子上：人折成一团，手脚甩在前面 */
-  gut: foxPose({ ground: 0, lift: 0.1, pitch: 24, bend: 44, twist: 6, head: [12, 0, 10], armR: [-98, 0, 30, 8], armL: [-106, 0, -34, 8], legR: [84, 14, 12], legL: [62, 30, 10], aimR: [0.62, 0.72, 0.3, 0, 0.4, -0.9], ears: 1 }),
+  gut: foxPose({ ground: 0, lift: 0.1, pitch: 14, bend: 42, twist: 8, head: [26, -14, 12], armR: [-66, 0, 48, 6], armL: [-80, 0, -52, 8], legR: [62, 8, 14], legL: [36, 34, 12], aimR: [0.8, 0.5, -0.2, 0.1, -0.5, -0.85], ears: 1 }),
   /** 往后翻着飞 */
   flung: foxPose({ ground: 0, pitch: 70, bend: 4, twist: 18, head: [6, 10, 12], armR: [-120, 0, 72, 10], armL: [-90, 0, -78, 12], legR: [30, 60, 14], legL: [62, 40, 14], aimR: [0.9, 0.3, 0.3, 0, 0.2, -0.95], ears: 0.8 }),
   /** 插刀刹停：刀钉在身前，一手撑地 */
   brake: foxPose({ pitch: -26, bend: 30, twist: -14, head: [46, 10, 0], armR: [-62, 6, 6, 4], armL: [-34, 0, -42, 8], legR: [78, 118, 20], legL: [-16, 62, 20], aimR: [0.04, 0.5, -0.86, 0, -0.86, -0.5], ears: 0.7 }),
   // ── 被柱子顶上天，借势跳劈 ──
-  tossed: foxPose({ ground: 0, pitch: 34, bend: -30, twist: -16, head: [-30, 14, 0], armR: [40, 0, 70, 20], armL: [30, 0, -74, 20], legR: [-10, 46, 14], legL: [36, 80, 14], aimR: [0.7, -0.3, -0.64, 0, 0.6, -0.8], ears: 1 }),
+  tossed: foxPose({ ground: 0, pitch: -16, bend: 26, twist: 14, head: [40, -24, 8], armR: [14, 0, 84, 24], armL: [26, 0, -88, 30], legR: [34, 66, 16], legL: [-14, 54, 16], aimR: [0.8, 0.1, -0.5, 0, -0.5, -0.8], ears: 1 }),
   chopWind: foxPose({ ground: 0, pitch: 8, bend: -26, twist: -4, head: [10, 4, 0], armR: [-184, 0, 4, 52], armL: [-176, -4, -4, 58], legR: [70, 104, 10], legL: [22, 96, 10], aimR: [0.04, -0.9, 0.42, 0, 0.42, 0.9], ears: 0.4 }),
   chopHit: foxPose({ ground: 0, pitch: -14, bend: 14, twist: 0, head: [6, 0, 0], armR: [-106, 2, -2, 8], armL: [-104, -8, 6, 14], legR: [52, 84, 10], legL: [10, 74, 10], aimR: [0, 0.98, 0.18, 0, 0.18, -0.98] }),
   /** 刀被弹回来，整条手臂震麻 */
@@ -75,9 +75,9 @@ export const moves = {
   // ── 箭雨里往上跳 ──
   crouch: foxPose({ pitch: -20, bend: 30, twist: -16, head: [52, 14, 0], armR: [44, 0, 34, 20], armL: [50, 0, -36, 14], legR: [70, 112, 14], legL: [36, 104, 14], aimR: [0.5, -0.8, -0.1, 0, 0.1, -1], ears: 0.5 }),
   /** 蹬出去：一条腿蹬直，人拉成一条线 */
-  spring: foxPose({ ground: 0, pitch: -14, bend: -6, twist: -20, head: [30, 16, 0], armR: [30, 0, 30, 10], armL: [-140, 0, -20, 20], legR: [86, 104, 8], legL: [-22, 6, 8], aimR: [0.36, -0.82, -0.4, 0, 0.4, -0.9], ears: 0.8 }),
+  spring: foxPose({ ground: 0, pitch: -14, bend: -6, twist: -20, head: [30, 10, 0], armR: [30, 0, 30, 10], armL: [-84, 0, -74, 16], legR: [86, 104, 8], legL: [-22, 6, 8], aimR: [0.36, -0.82, -0.4, 0, 0.4, -0.9], ears: 0.8 }),
   springL: foxPose({ ground: 0, pitch: -16, bend: -4, twist: 26, head: [30, -20, 0], armR: [-60, 10, 30, 30], armL: [40, 0, -50, 16], legR: [-20, 8, 8], legL: [90, 108, 8], aimR: [0.6, 0.1, 0.8, 0.5, 0.7, -0.4], ears: 0.8 }),
-  step: foxPose({ ground: 0, pitch: -16, bend: 30, twist: 0, head: [40, 0, 0], armR: [30, 0, 56, 16], armL: [24, 0, -60, 16], legR: [80, 116, 12], legL: [62, 108, 12], aimR: [0.7, -0.6, 0.2, 0, 0.3, 0.9], ears: 0.7 }),
+  step: foxPose({ ground: 0, pitch: -16, bend: 28, twist: 0, head: [56, -14, 0], armR: [30, 0, 56, 16], armL: [24, 0, -60, 16], legR: [80, 116, 12], legL: [62, 108, 12], aimR: [0.7, -0.6, 0.2, 0, 0.3, 0.9], ears: 0.7 }),
   /** 半空拧身 */
   corkscrew: foxPose({ ground: 0, pitch: -36, bend: 8, twist: 40, head: [40, -30, 0], armR: [-70, -10, 84, 0], armL: [-60, 0, -80, 6], legR: [18, 34, 10], legL: [-16, 60, 10], aimR: [0.98, 0.16, 0.1, 0.16, -0.98, 0] }),
   /** 半空里顺手把一颗小陨石横着切开 */

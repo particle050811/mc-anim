@@ -16,6 +16,8 @@ const run = runner(foxAt, 0, b(8)), legs = (pose: FoxPose) => upperBody(run, pos
 /** 往后翻一整圈落地：转到 330 度就是前倾 30 度，换成 brake 的写法接着走 */
 const overBack: FoxPose = { ...moves.brake, ground: 0, pitch: 334 };
 const spinArrows = whirl(cue.pillarC + 0.24, 4.4);
+/** 侧面对打的那一镜，酒狐的脸也往镜头（她的左手边）偏一点 */
+const toLens = (p: FoxPose): FoxPose => ({ ...p, head: [p.head[0], p.head[1] + 26, p.head[2]] });
 export const foxPoseKeys: readonly FoxKey[] = [
   at(0, run),
   // 一刀两半，从两半中间冲出来，顺手拨开两把飞剑
@@ -24,8 +26,8 @@ export const foxPoseKeys: readonly FoxKey[] = [
   // 转身一圈抽回去，接着跑
   at(cue.bat - 0.26, run), at(cue.bat - 0.13, moves.batWind, 'out'), at(cue.bat - 0.06, moves.batWind, 'linear'), at(cue.bat, moves.batHit, 'in'), at(cue.bat + 0.1, moves.batEnd, 'out'), at(cue.bat + 0.18, moves.batEnd), at(cue.bat + 0.34, run),
   // 滑铲：躺平、纳刀；弹起来居合、燕返、平突
-  at(cue.slide - 0.06, run), at(cue.slide + 0.07, moves.slideIn, 'out'), at(cue.slide + 0.2, moves.slideIn), at(cue.slide + 0.3, moves.slideSheath), at(cue.iai - 0.16, moves.slideSheath), at(cue.iai - 0.07, moves.iaiCoil, 'out'), at(cue.iai, moves.iaiHit, 'in'), at(cue.iai + 0.08, moves.iaiEnd, 'out'), at(cue.swallow - 0.07, moves.iaiEnd),
-  at(cue.swallow, moves.returnHit, 'in'), at(cue.swallow + 0.07, moves.returnEnd, 'out'), at(cue.poke - 0.07, moves.pokeWind, 'inOut'), at(cue.poke, moves.pokeHit, 'in'), at(cue.poke + 0.08, moves.pokeHit), at(cue.jab - 0.02, moves.leanBack, 'out'), at(cue.jab + 0.07, moves.leanBack),
+  at(cue.slide - 0.06, run), at(cue.slide + 0.07, moves.slideIn, 'out'), at(cue.slide + 0.2, moves.slideIn), at(cue.slide + 0.3, moves.slideSheath), at(cue.iai - 0.16, moves.slideSheath), at(cue.iai - 0.07, moves.iaiCoil, 'out'), at(cue.iai, toLens(moves.iaiHit), 'in'), at(cue.iai + 0.08, toLens(moves.iaiEnd), 'out'), at(cue.swallow - 0.07, toLens(moves.iaiEnd)),
+  at(cue.swallow, toLens(moves.returnHit), 'in'), at(cue.swallow + 0.07, toLens(moves.returnEnd), 'out'), at(cue.poke - 0.07, toLens(moves.pokeWind), 'inOut'), at(cue.poke, toLens(moves.pokeHit), 'in'), at(cue.poke + 0.08, toLens(moves.pokeHit)), at(cue.jab - 0.02, moves.leanBack, 'out'), at(cue.jab + 0.07, moves.leanBack),
   // 连格四下，一下一个架法
   ...([moves.guardRight, moves.guardLeft, moves.guardHigh, moves.guardLow] as const).flatMap((pose, i) => [at(cue.stabs[i]! - 0.02, pose, 'out'), at(cue.stabs[i]! + 0.045, pose)]),
   // 起跳，翻过头顶，拧半圈落在背后，回手就是一刀
@@ -87,8 +89,12 @@ export const herBars: readonly PerformanceBar[] = [
 /** 蛛腿四下各刺向哪：离酒狐脚底往东、往北、往上几格，正是她那一下架刀的地方 */
 export const stabTargets: readonly V3[] = [[-0.88, 0.42, 1.6], [-0.6, -0.5, 0.9], [-0.62, 0.05, 1.58], [-0.86, 0.1, 0.5]];
 export const stabPoint = (i: number) => (t: number): V3 => add(foxAt(t), ...stabTargets[i]!);
-/** 双脚落地沉下来架刀：杖正好横在胸口高 */
-const braced: HerPose = { ...herPoses.block, MAllBody: { rot: herPoses.block.MAllBody.rot, pos: [0, -4.2, 0] } };
+/** 双脚落地沉下来架刀：杖横在胸口高，杖头朝北（镜头在南边，朝南就挡住她的脸） */
+const braced: HerPose = { ...stance({ torso: { bend: 4, turn: 8 }, look: [34, -2], hand: [0.34, 0.48, 1.18], axis: [-1, 0.04, 0.14], slide: 0.3, hold: 0.56, elbow: [0.7, -0.2, -1], elbowL: [-0.7, -0.2, -1], legs: [14, 30, -14, 26], tilt: [-6, 0], shift: [0, 0, -0.18] }), limbs: herPoses.block.limbs };
+/** 杖竖在右前方把平突拨开：攥着杖头底下，杖头只到下巴，不挡脸 */
+const parry: HerPose = stance({ torso: { bend: 4, turn: 26 }, hip: 10, look: [36, 0], hand: [0.34, 0.54, 0.92], axis: [0.12, 0.1, 1], slide: -0.36, hold: -0.4, elbow: [0.8, -0.6, -0.2], elbowL: [-0.4, 0.8, -0.6], legs: [12, 28, -12, 26] });
+/** 往后让刀，脸往镜头这边偏一点：正侧面只看得见鬓发 */
+const lean: HerPose = { ...herPoses.reel, Head: { rot: [herPoses.reel.Head.rot![0], herPoses.reel.Head.rot![1] + 30, herPoses.reel.Head.rot![2]] } };
 /** 仰面朝天压在地上：两手把杖横着往上撑住刀，下巴收着瞪他，膝盖蜷着，蛛腿往两边撑地。杖离脸远一点，从上面看下来脸不挡 */
 const pinned: HerPose = stance({
   torso: { bend: 6 }, look: [0, -44], hand: [0.36, 0.52, 1.08], axis: [1, 0.02, 0.08], slide: -0.2, hold: -0.62, elbow: [0.9, -0.2, -0.5], elbowL: [-0.9, -0.2, -0.5], legs: [62, 88, 40, 74], tilt: [-80, 0], shift: [0, 0, -0.88],
@@ -102,7 +108,7 @@ export const herMoveKeys: readonly HerKey[] = [
   // 蛛腿合拢挡住抽回来的骷髅头
   { t: cue.skullBack - 0.07, pose: 'legShield', ease: 'out' }, { t: cue.skullBack + 0.1, pose: 'legShield' }, { t: cue.beam - 0.02, pose: 'free' },
   // 横杖架住居合、仰身让过燕返、竖杖把平突拨开、杖尾戳回去
-  { t: cue.iai - 0.14, pose: 'free' }, { t: cue.iai - 0.03, pose: braced, ease: 'out' }, { t: cue.iai + 0.1, pose: braced }, { t: cue.swallow - 0.02, pose: 'reel', ease: 'out' }, { t: cue.swallow + 0.07, pose: 'reel' }, { t: cue.poke - 0.01, pose: 'blockRight', ease: 'out' }, { t: cue.poke + 0.06, pose: 'blockRight' }, { t: cue.jab - 0.07, pose: 'sweepWind', ease: 'out' }, { t: cue.jab, pose: 'butt', ease: 'snap' }, { t: cue.jab + 0.06, pose: 'butt' },
+  { t: cue.iai - 0.14, pose: 'free' }, { t: cue.iai - 0.03, pose: braced, ease: 'out' }, { t: cue.iai + 0.1, pose: braced }, { t: cue.swallow - 0.02, pose: lean, ease: 'out' }, { t: cue.swallow + 0.07, pose: lean }, { t: cue.poke - 0.01, pose: parry, ease: 'out' }, { t: cue.poke + 0.06, pose: parry }, { t: cue.jab - 0.07, pose: 'sweepWind', ease: 'out' }, { t: cue.jab, pose: 'butt', ease: 'snap' }, { t: cue.jab + 0.06, pose: 'butt' },
   // 蛛腿一下接一下
   ...cue.stabs.flatMap((t, i): HerKey[] => [{ t: t - 0.07, pose: 'legCoil', ease: 'out' }, { t, pose: stabAt(stabPoint(i)), ease: 'snap' }, { t: t + 0.025, pose: stabAt(stabPoint(i)) }]),
   // 抡杖扫腿，扫空了收不住，往前一个趔趄；背后挨一刀；转身一掌

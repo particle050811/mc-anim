@@ -7,7 +7,7 @@
 // 3  狐：右架、垂刀左架、横刀上架、低架，翻越头顶、回手横斩。她：蛛腿四连刺、抡杖扫腿。法：剃刀风
 // 4  狐：插刀刹停、借柱跳劈。她：转身推掌、拄杖。法：震地、三根黑曜石柱
 // 5  狐：一闪断柱、蹬柱突刺、十字刀气、抡刀挡箭。法：幽灵火、索命、箭雨、流星雨
-// 6  狐：踩四颗流星、半空横切、拧身越顶、单手举刀。法：闪电、雷霆、震撼
+// 6  狐：踩四颗流星、半空横切、拧身越顶、单手举刀。法：雷霆、震撼
 // 7  狐：天降劈落、骑压摁刀、横扫（砍空）。她：举杖架头顶、躺着横杖顶刀。法：瞬移
 // 用户在上一部定过、这里照守：打斗每秒 20～30 格起，不回合制，不站着绕镜头；法术从杖尖出手、连着放。
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
@@ -35,6 +35,8 @@ export const clash: Act = {
     gear: (t) => ({ hold: t >= cue.slide + 0.26 && t < cue.iai - 0.045 ? 'none' : 'R', weapon: 'dual', sheaths: true }),
   },
   her: { at: herAt, bars: herBars, moves: herMoveKeys, faces: herFaceKeys, lookAt: herLook, cuts: [cue.vanish + 0.02], gone: [[cue.vanish, b(8) + 0.01]] },
+  // 最后一根碎了线就断干净：这时镜头正顺着线看她，缩回去的那截会糊在她胸口
+  links: (t) => 1 - progress(t, cue.pillarC, cue.pillarC + 0.05),
   shots, blows, stops, pillars, casts, arts, bursts, shocks, rocks, starbursts, puffs, gusts, marks,
   ribbons: ribbonsOf(pillars), glows: glowsAt, lights: lightsAt,
   health: [[cue.backCut, 0.93], [cue.skyCut, toDual.health]],

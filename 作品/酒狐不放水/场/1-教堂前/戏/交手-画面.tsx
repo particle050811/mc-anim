@@ -11,7 +11,7 @@ import { faceMaterial } from '@库/法术/演出/零件/材质.ts';
 import { MinecraftSpace, ModelPart, type EntityModelData } from '@库/法术/演出/零件/实体.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { invertFrameAt, planHitBurst } from '@库/特效/打中计划.ts';
+import type { InvertState } from '@库/特效/打中计划.ts';
 import { InvertFlash } from '@库/特效/反色帧.tsx';
 import { DustPuffs, FirePuffs, fireBurst } from '@库/特效/烟尘团.tsx';
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
@@ -24,7 +24,7 @@ import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { hues, type Hue } from '../../../特效/斩光.ts';
 import { limbTipsAt, wandAt, wandTipAt } from '../她的演出.ts';
-import { actionSec, foxStateAt } from '../全场.ts';
+import { actionSec, foxStateAt, shotAt } from '../全场.ts';
 import { b } from './交接.ts';
 import { beamEnd, beamTarget, contact, landedRocks, vanishSmoke } from './交手-特效.ts';
 import { cue, foxAt, herAt, skullAt, skullFrom } from './交手-走位.ts';
@@ -156,8 +156,15 @@ const aura = (t: number): GlowItem[] => {
   return [{ a: at, w: 2.5 * beat, color: [1, 0.16, 0.08], alpha: 0.5 * k, hot: 0 }, { a: at, w: 1.25 * beat, color: [1, 0.42, 0.16], alpha: 0.45 * k, hot: 0.1 }];
 };
 
-/** 最重那下的反色：先白底黑影一帧，再黑底一帧 */
-const heaviest = [planHitBurst({ kind: 'blade', at: contact.skyCut, sec: cue.skyCut, strength: 2.6, seed: 1, invert: true, invertFrames: ['invert', 'invert', 'threshold'], cracks: false, debris: false })];
+/** 最重那下定住的头三帧：按亮度过成黑白两色，两个人身后垫一团白，只剩剪影。星芒等这三帧过了再炸，不然整个糊成一团 */
+const impactFrames: readonly InvertState[] = [{ mode: 'threshold', threshold: 0.86 }, { mode: 'invert', threshold: 0.86 }, { mode: 'threshold', threshold: 0.86 }];
+const impactFrame = (t: number) => impactFrames[Math.floor((t - cue.skyCut) * 60 + 1e-6)] ?? null;
+const backlight = (t: number): GlowItem[] => {
+  if (!impactFrame(t)) return [];
+  const eye = shotAt(t).cam(t).pos, at = contact.skyCut;
+  const behind = vMad(at, vNorm(vSub(at, eye)), 2.2);
+  return [7, 4.5].map((w) => ({ a: behind, w, color: [1, 1, 1], alpha: 1, hot: 1 }));
+};
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
   if (t >= b(8)) return null;
@@ -171,8 +178,8 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <FirePuffs puffs={fires} sec={t} />
       <ParticleNearFade.Provider value={[0.3, 0.9]}><DustPuffs puffs={vanishSmoke} sec={t} /></ParticleNearFade.Provider>
       {sweeps.length > 0 && <StreamRibbons items={sweeps} sec={t} />}
-      <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t)]} />
-      <InvertFlash state={invertFrameAt(heaviest, t)} />
+      <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t), ...backlight(t)]} />
+      <InvertFlash state={impactFrame(t)} />
     </>
   );
 };
