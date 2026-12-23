@@ -11,6 +11,7 @@
 //   场内起秒 闭包里有 engine/light/大气/云.ts 的段（云随风：风按场钟走，engine/段/时间.tsx 的 useSceneClockSec）：本段在场时间线上的起秒
 //           （engine/段/出帧.ts 的 sceneStartSecTable，页面同一个函数算）。前面同一场的段改了长短，这段的云跟着变；没有这一项的段不写这个键
 //   缺字节  闭包里 import 的资产字节不在数据根（公开仓库只带 随仓库.toml 的段要用的）、打进的是占位的（分发/缺字节.ts）：记这些 id；都在就不写这个键
+// pictureKey 画面钥匙：去掉声音定义（去声音.ts）后的代码根，加上别的影响画面的项。不进指纹，只记在 .指纹.json 里；钥匙和渲过的一版相同就是只改了声音，出片沿用那版画面（验收/沿用画面.ts）
 // 指纹 = 项按键排序后的 JSON 的 sha256；.指纹.json 另存 明细（路径 → 模块哈希、asset id → sha），不进指纹，只给 anim stale 说明是哪个文件变了。
 import crypto from 'node:crypto';
 import { terrainPolicies, type TerrainRecord } from '../世界/版本.ts';
@@ -38,14 +39,16 @@ export type FingerprintItem = {
   sceneStartSec?: number;
   缺字节?: string[];
 };
-export type SegFingerprint = { segment: string; fingerprint: string; algorithm: typeof MERKLE_ALGORITHM; items: FingerprintItem; detail: MerkleDetail };
+export type SegFingerprint = { segment: string; fingerprint: string; algorithm: typeof MERKLE_ALGORITHM; items: FingerprintItem; detail: MerkleDetail; pictureKey?: string };
 export { lockedVersion };
 
 /** 决定像素和声音的包，不管闭包里直接引没引都记版本 */
 const keyDependencies = ['remotion', '@remotion/bundler', '@remotion/renderer', '@remotion/media', '@remotion/three', 'three', 'react', 'react-dom', 'webpack', 'esbuild'];
 /** 外壳入口是所选作品的 index.ts（和 渲.ts 的 entryPoint 同一个） */
 const shellEntry = () => relativeToCodeRoot(path.join(workRoot(), 'index.ts'));
-const bundleRuleFiles = ['pipeline/资产/webpack.ts', 'pipeline/资产/ogg解码.cjs', 'pipeline/资产/媒体字面量.cjs', 'pipeline/资产/方块表编译.cjs'];
+/** 只管声音怎么解码的打包规则 */
+export const oggRuleFile = 'pipeline/资产/ogg解码.cjs';
+const bundleRuleFiles = ['pipeline/资产/webpack.ts', oggRuleFile, 'pipeline/资产/媒体字面量.cjs', 'pipeline/资产/方块表编译.cjs'];
 /** 闭包里有它的段记场内起秒（云随风） */
 export const sceneClockModule = 'engine/light/大气/云.ts';
 
@@ -90,6 +93,13 @@ const skipImport = (importer: string, target: string) => path.basename(importer)
 
 /** 段的默克尔入口：画面、段.ts、设置.ts、外壳 */
 const segEntries = (s: SegInfo) => [relativeToCodeRoot(s.画面), relativeToCodeRoot(s.segmentFile), 'engine/段/设置.ts', shellEntry()];
+
+/** 画面钥匙：指纹的各项里去掉只影响声音的（代码换成去声音后的根、私有配乐、ogg 解码规则） */
+const pictureKeyOf = (items: FingerprintItem, roots: readonly string[]) => {
+  const { privateMusic: _music, bundleRules, ...rest } = items;
+  const { [oggRuleFile]: _ogg, ...pictureRules } = bundleRules;
+  return sha(stableJson({ ...rest, code: roots, bundleRules: pictureRules }));
+};
 
 export type FingerprintTask = { segment: SegInfo; renderSettings: Record<string, unknown> };
 
@@ -143,7 +153,10 @@ const computeGroupFingerprints = async (tasks: readonly FingerprintTask[], allSe
     }
     const missing = Object.keys(detail.asset).filter((id) => lockMissing.has(id)).sort();
     if (missing.length) fingerprintItems.缺字节 = missing;
-    return { segment: s.key, fingerprint: sha(stableJson(fingerprintItems)), algorithm: MERKLE_ALGORITHM, items: fingerprintItems, detail: detail };
+    // 打进占位的、画面自己读声音的不给钥匙
+    const soundless = missing.length ? null : merkleTree.soundlessOf(segEntries(s));
+    const pictureKey = soundless && !soundless.readers.length ? pictureKeyOf(fingerprintItems, soundless.root) : undefined;
+    return { segment: s.key, fingerprint: sha(stableJson(fingerprintItems)), algorithm: MERKLE_ALGORITHM, items: fingerprintItems, detail: detail, ...(pictureKey ? { pictureKey } : {}) };
   });
 };
 

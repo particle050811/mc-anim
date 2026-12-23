@@ -13,6 +13,7 @@ import { esbuildAliasPlugin, esbuildAssetPlugin, nonCodeLoaders, type AssetRecor
 import { workRoot } from '../环境/作品.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
 import { stripBasis } from './去依据.ts';
+import { isGeneratedSoundFile, readsSound, stripSound } from './去声音.ts';
 
 export const MERKLE_ALGORITHM = 'merkle-v1';
 const sha = (x: crypto.BinaryLike) => crypto.createHash('sha256').update(x).digest('hex');
@@ -87,7 +88,11 @@ export type MerkleDetail = { modules: Record<string, string>; asset: Record<stri
 export type MerkleResult = { root: string[]; detail: MerkleDetail };
 export type MerkleOptions = { /** 这条边不跟进去，换成固定占位（外壳到 清单.ts） */ skip?: (importer: string, target: string) => boolean };
 /** 一次打包得到的全图：按任意一组入口取结果，和只拿这组入口单独打包算的一样（指纹.test.ts 有等值测试） */
-export type MerkleGraph = { 取: (entries: string[]) => MerkleResult };
+export type MerkleGraph = {
+  取: (entries: string[]) => MerkleResult;
+  /** 去掉声音定义（去声音.ts）后这组入口各自的哈希；readers 是去掉以后还在读声音的模块，有的话这几个哈希不能当「画面没变」的凭据 */
+  soundlessOf: (entries: string[]) => { root: string[]; readers: string[] };
+};
 
 /** 入口（相对代码根）各自的默克尔哈希，和一份「路径 → 模块哈希」的明细（只给解释差异用） */
 export const computeMerkle = async (entries: string[], options: MerkleOptions = {}): Promise<MerkleResult> => (await buildMerkleGraph(entries, options)).取(entries);
@@ -146,7 +151,6 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
     thisRound = newEntries;
   }
 
-  const moduleHashes = new Map<string, string>();
   const leafHash = (t: Target): string | undefined => {
     if (t.namespaceName === 'anim-资产') return `asset:${assets.get(t.path)}`;
     if (t.external) return `npm:${pkgName(t.path)}@${lockedVersion(pkgName(t.path))}${t.path.slice(pkgName(t.path).length)}`;
@@ -158,28 +162,26 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
   // 每个代码模块：规范化文本、说明符位置和对应目标
   type ModuleRecord = { text: string; loader: Loader; 引用: { start: number; end: number; target: Target }[] };
   const modules = new Map<string, ModuleRecord>();
-  const readModule = async (f: string): Promise<ModuleRecord> => {
-    const cached = modules.get(f);
-    if (cached) return cached;
-    const loader = codeLoaders[path.extname(f)]!;
-    const sourceText = stripBasis(await normalizeSource(fs.readFileSync(f, 'utf8'), loader, tsconfigOpts));
-    const relPath = path.relative(root, f).split(path.sep).join('/');
-    if (/\bimport\(\s*`/.test(sourceText)) throw new Error(`${relPath}：import() 的说明符要写字面量，不能用模板字符串`);
-    if (/\bimport\.meta\.webpackContext\b|\brequire\.context\b/.test(sourceText) && path.basename(f) !== '注册.tsx') throw new Error(`${relPath}：webpackContext 只许在作品的 注册.tsx 里用（指纹按代码文本记它的参数）`);
+  const relPath = (f: string) => path.relative(root, f).split(path.sep).join('/');
+  const specifiersOf = (f: string) => {
     const bySpecifier = new Map<string, Target>();
     for (const e of edgesByImporter.get(f) ?? []) {
       const prevTarget = bySpecifier.get(e.specifier);
-      if (prevTarget && stableKey(prevTarget) !== stableKey(e.target)) throw new Error(`${relPath}：同一个说明符 ${e.specifier} 解析到了两个目标`);
+      if (prevTarget && stableKey(prevTarget) !== stableKey(e.target)) throw new Error(`${relPath(f)}：同一个说明符 ${e.specifier} 解析到了两个目标`);
       bySpecifier.set(e.specifier, e.target);
     }
+    return bySpecifier;
+  };
+  /** 文本里各说明符的位置和对应目标；seenFiles 是找到的说明符 */
+  const locateRefs = (f: string, sourceText: string, bySpecifier: Map<string, Target>) => {
     const refs: ModuleRecord['引用'] = [];
     const seenFiles = new Set<string>();
     for (const imp of ts.preProcessFile(sourceText, true, true).importedFiles) {
       const end = imp.pos + imp.fileName.length + 2;
       const q = sourceText[imp.pos];
-      if ((q !== '"' && q !== "'") || sourceText[end - 1] !== q || sourceText.slice(imp.pos + 1, end - 1) !== imp.fileName) throw new Error(`${relPath}：说明符 ${imp.fileName} 的位置对不上`);
+      if ((q !== '"' && q !== "'") || sourceText[end - 1] !== q || sourceText.slice(imp.pos + 1, end - 1) !== imp.fileName) throw new Error(`${relPath(f)}：说明符 ${imp.fileName} 的位置对不上`);
       const t = bySpecifier.get(imp.fileName);
-      if (!t) throw new Error(`${relPath}：规范化文本里的说明符 ${imp.fileName} 不在 esbuild 的依赖图里（tsconfig 两边不一致？）`);
+      if (!t) throw new Error(`${relPath(f)}：规范化文本里的说明符 ${imp.fileName} 不在 esbuild 的依赖图里（tsconfig 两边不一致？）`);
       refs.push({ start: imp.pos, end: end, target: t });
       seenFiles.add(imp.fileName);
     }
@@ -188,21 +190,32 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
       const startIndex = m.index! + m[0].indexOf(m[1]! + m[2]!);
       refs.push({ start: startIndex, end: startIndex + m[2]!.length + 2, target: { path: targetPath, namespaceName: 'file', external: false } });
     }
-    const missing = [...bySpecifier.keys()].filter((s) => !seenFiles.has(s));
-    if (missing.length) throw new Error(`${relPath}：esbuild 依赖图里的说明符 ${missing.join('、')} 在规范化文本里找不到（tsconfig 两边不一致？）`);
     refs.sort((a, b) => a.start - b.start);
+    return { refs, seenFiles };
+  };
+  const readModule = async (f: string): Promise<ModuleRecord> => {
+    const cached = modules.get(f);
+    if (cached) return cached;
+    const loader = codeLoaders[path.extname(f)]!;
+    const sourceText = stripBasis(await normalizeSource(fs.readFileSync(f, 'utf8'), loader, tsconfigOpts));
+    if (/\bimport\(\s*`/.test(sourceText)) throw new Error(`${relPath(f)}：import() 的说明符要写字面量，不能用模板字符串`);
+    if (/\bimport\.meta\.webpackContext\b|\brequire\.context\b/.test(sourceText) && path.basename(f) !== '注册.tsx') throw new Error(`${relPath(f)}：webpackContext 只许在作品的 注册.tsx 里用（指纹按代码文本记它的参数）`);
+    const bySpecifier = specifiersOf(f);
+    const { refs, seenFiles } = locateRefs(f, sourceText, bySpecifier);
+    const missing = [...bySpecifier.keys()].filter((s) => !seenFiles.has(s));
+    if (missing.length) throw new Error(`${relPath(f)}：esbuild 依赖图里的说明符 ${missing.join('、')} 在规范化文本里找不到（tsconfig 两边不一致？）`);
     const m = { text: sourceText, loader, 引用: refs };
     modules.set(f, m);
     return m;
   };
 
   const follow = (f: string, t: Target) => t.namespaceName === 'file' && !t.external && codeLoaders[path.extname(t.path)] && !options.skip?.(f, t.path);
-  const substituteImports = (f: string, m: ModuleRecord, inCycle?: Set<string>) => {
+  const substituteImports = (f: string, m: ModuleRecord, hashes: Map<string, string>, inCycle?: Set<string>) => {
     let out = '';
     let i = 0;
     for (const r of m.引用) {
       const leaf = leafHash(r.target);
-      const h = leaf ?? (options.skip?.(f, r.target.path) ? '略' : inCycle?.has(r.target.path) ? '环' : moduleHashes.get(r.target.path)!);
+      const h = leaf ?? (options.skip?.(f, r.target.path) ? '略' : inCycle?.has(r.target.path) ? '环' : hashes.get(r.target.path)!);
       out += `${m.text.slice(i, r.start)}"«${h}»"`;
       i = r.end;
     }
@@ -237,69 +250,82 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
   }
   await Promise.all([...reachableCode].map((f) => readModule(f)));
 
-  // Tarjan：强连通分量按依赖在前的顺序出来，依次算哈希
-  const indexByKey = new Map<string, number>();
-  const indexByFingerprint = new Map<string, number>();
-  const stack: string[] = [];
-  const onStack = new Set<string>();
-  let n = 0;
-  const visit = async (f: string): Promise<void> => {
-    indexByKey.set(f, n);
-    indexByFingerprint.set(f, n++);
-    stack.push(f);
-    onStack.add(f);
-    const m = await readModule(f);
-    for (const r of m.引用) {
-      if (!follow(f, r.target)) continue;
-      const g = r.target.path;
-      if (!indexByKey.has(g)) {
-        await visit(g);
-        indexByFingerprint.set(f, Math.min(indexByFingerprint.get(f)!, indexByFingerprint.get(g)!));
-      } else if (onStack.has(g)) indexByFingerprint.set(f, Math.min(indexByFingerprint.get(f)!, indexByKey.get(g)!));
+  /** 从各入口走一遍图，算出每个模块的哈希。Tarjan：强连通分量按依赖在前的顺序出来，依次算 */
+  const hashModules = (records: Map<string, ModuleRecord>): Map<string, string> => {
+    const hashes = new Map<string, string>();
+    const indexByKey = new Map<string, number>();
+    const indexByFingerprint = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    let n = 0;
+    const visit = (f: string): void => {
+      indexByKey.set(f, n);
+      indexByFingerprint.set(f, n++);
+      stack.push(f);
+      onStack.add(f);
+      const m = records.get(f)!;
+      for (const r of m.引用) {
+        if (!follow(f, r.target)) continue;
+        const g = r.target.path;
+        if (!indexByKey.has(g)) {
+          visit(g);
+          indexByFingerprint.set(f, Math.min(indexByFingerprint.get(f)!, indexByFingerprint.get(g)!));
+        } else if (onStack.has(g)) indexByFingerprint.set(f, Math.min(indexByFingerprint.get(f)!, indexByKey.get(g)!));
+      }
+      if (indexByFingerprint.get(f) !== indexByKey.get(f)) return;
+      const component: string[] = [];
+      for (;;) {
+        const g = stack.pop()!;
+        onStack.delete(g);
+        component.push(g);
+        if (g === f) break;
+      }
+      const selfLoop = component.length === 1 && m.引用.some((r) => follow(f, r.target) && r.target.path === f);
+      if (component.length === 1 && !selfLoop) {
+        hashes.set(f, sha(`anim-${MERKLE_ALGORITHM}\0${m.loader}\0${substituteImports(f, m, hashes)}`));
+        return;
+      }
+      const inCycle = new Set(component);
+      const texts = component.map((g) => `${records.get(g)!.loader}\0${substituteImports(g, records.get(g)!, hashes, inCycle)}`).sort();
+      const h = sha(`anim-${MERKLE_ALGORITHM}-环\0${texts.join('\0')}`);
+      for (const g of component) hashes.set(g, h);
+    };
+    for (const e of entries) {
+      const f = path.resolve(root, e);
+      if (codeLoaders[path.extname(f)] && !indexByKey.has(f)) visit(f);
     }
-    if (indexByFingerprint.get(f) !== indexByKey.get(f)) return;
-    const component: string[] = [];
-    for (;;) {
-      const g = stack.pop()!;
-      onStack.delete(g);
-      component.push(g);
-      if (g === f) break;
-    }
-    const selfLoop = component.length === 1 && m.引用.some((r) => follow(f, r.target) && r.target.path === f);
-    if (component.length === 1 && !selfLoop) {
-      moduleHashes.set(f, sha(`anim-${MERKLE_ALGORITHM}\0${m.loader}\0${substituteImports(f, m)}`));
-      return;
-    }
-    const inCycle = new Set(component);
-    const texts = component.map((g) => `${modules.get(g)!.loader}\0${substituteImports(g, modules.get(g)!, inCycle)}`).sort();
-    const h = sha(`anim-${MERKLE_ALGORITHM}-环\0${texts.join('\0')}`);
-    for (const g of component) moduleHashes.set(g, h);
+    return hashes;
   };
-  for (const e of entries) {
-    const f = path.resolve(root, e);
-    if (codeLoaders[path.extname(f)] && !indexByKey.has(f)) await visit(f);
-  }
+  const moduleHashes = hashModules(modules);
+  /** 沿跟进的边（遵守 options.skip）从这些文件能走到的代码模块 */
+  const closureOf = (records: Map<string, ModuleRecord>, files: readonly string[]) => {
+    const followed = new Set<string>();
+    const toFollow = files.filter((f) => codeLoaders[path.extname(f)]);
+    while (toFollow.length) {
+      const f = toFollow.pop()!;
+      if (followed.has(f)) continue;
+      followed.add(f);
+      for (const r of records.get(f)!.引用) if (follow(f, r.target)) toFollow.push(r.target.path);
+    }
+    return followed;
+  };
 
-  const relPath = (f: string) => path.relative(root, f).split(path.sep).join('/');
   const fileHashes = new Map<string, string>();
   const fileSha = (f: string) => {
     let h = fileHashes.get(f);
     if (h === undefined) fileHashes.set(f, (h = `file:${sha(fs.readFileSync(f))}`));
     return h;
   };
-  const merkleOf = (entries: string[]): MerkleResult => {
+  const entryFiles = (entries: string[]) => {
     const absPaths = entries.map((e) => path.resolve(root, e));
     for (const f of absPaths) if (codeLoaders[path.extname(f)] && !moduleHashes.has(f)) throw new Error(`${relPath(f)} 不在建图时给的入口里`);
+    return absPaths;
+  };
+  const merkleOf = (entries: string[]): MerkleResult => {
+    const absPaths = entryFiles(entries);
     const rootHashes = absPaths.map((f) => (codeLoaders[path.extname(f)] ? moduleHashes.get(f)! : fileSha(f)));
     // 跟进的闭包（进哈希的代码模块）
-    const followed = new Set<string>();
-    const toFollow = absPaths.filter((f) => codeLoaders[path.extname(f)]);
-    while (toFollow.length) {
-      const f = toFollow.pop()!;
-      if (followed.has(f)) continue;
-      followed.add(f);
-      for (const r of modules.get(f)!.引用) if (follow(f, r.target)) toFollow.push(r.target.path);
-    }
+    const followed = closureOf(modules, absPaths);
     // 单独打包时 esbuild 读到的文件和 asset:（边全跟，加原文的 new URL）
     const readFiles = new Set<string>();
     const usedAssets = new Set<string>();
@@ -322,7 +348,35 @@ export const buildMerkleGraph = async (allEntries: string[], options: MerkleOpti
     const assetRegistry = [...usedAssets].sort().map((id) => [id, assets.get(id)!] as const);
     return { root: rootHashes, detail: { modules: moduleDetail, asset: Object.fromEntries(assetRegistry) } };
   };
-  return { 取: merkleOf };
+
+  // 去掉声音定义的那一份图，用到才算
+  let soundless: { records: Map<string, ModuleRecord>; hashes: Map<string, string> } | undefined;
+  const readerCache = new Map<string, boolean>();
+  const soundlessRecord = (f: string, m: ModuleRecord): ModuleRecord => {
+    if (isGeneratedSoundFile(f)) return { text: 'export default 0;\n', loader: m.loader, 引用: [] };
+    const text = stripSound(m.text);
+    return text === m.text ? m : { text, loader: m.loader, 引用: locateRefs(f, text, specifiersOf(f)).refs };
+  };
+  const soundlessOf = (entries: string[]) => {
+    const absPaths = entryFiles(entries);
+    soundless ??= (() => {
+      const records = new Map([...modules].map(([f, m]) => [f, soundlessRecord(f, m)] as const));
+      return { records, hashes: hashModules(records) };
+    })();
+    const { records, hashes } = soundless;
+    const reads = (f: string) => {
+      let r = readerCache.get(f);
+      if (r === undefined) {
+        const targets = specifiersOf(f);
+        readerCache.set(f, (r = readsSound(records.get(f)!.text, (specifier) => targets.get(specifier)?.path)));
+      }
+      return r;
+    };
+    // engine 里读 sound 的是段框架自己放声音的代码，不算画面读声音
+    const readers = [...closureOf(records, absPaths)].filter((f) => !relPath(f).startsWith('engine/') && !isGeneratedSoundFile(f) && reads(f)).map(relPath).sort();
+    return { root: absPaths.map((f) => (codeLoaders[path.extname(f)] ? hashes.get(f)! : fileSha(f))), readers };
+  };
+  return { 取: merkleOf, soundlessOf };
 };
 
 const stableKey = (t: Target) => `${t.namespaceName}:${t.external}:${t.path}`;

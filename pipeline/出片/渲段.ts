@@ -1,6 +1,6 @@
 // 渲段：唯一的出片路（用户 11-06「要改 改成直接出带字幕的成片」「那个 render 不用了 可以直接删了吧」，决策/0014）。
 // 每段渲出来就是成片的一截（段产物.ts）：画面按成片参数直接压成 <指纹>.mp4；声音 <指纹>.wav 和画面同一遍出（separateAudioTo，决策/0015）；成片只接不重压（拼成片.ts）。
-// 指纹对得上就不渲（✓ 已是最新）。要渲的每段排队过一次渲染闸（任务种 render，耗时表标签 render:<作品>/<段>:<级别>），闸里依次：
+// 指纹对得上就不渲（✓ 已是最新）；只改了声音的沿用旧画面、重混声音（♪，验收/沿用画面.ts，2026-12-23）。要渲的每段排队过一次渲染闸（任务种 render，耗时表标签 render:<作品>/<段>:<级别>），闸里依次：
 //   画面、声音同一遍出（Remotion 直出，核帧数 = 输出窗帧数）→ 从这两份派生段签（验收/段签.ts，verify 的签名、首尾小图、声音.flac）→ 删同段同级别的旧产物（缓存/钉.ts）。
 // 删旧只在主检出做（worktree 渲的是没合并的改动，「旧」很可能还是 main 的当前指纹）；命中「已是最新」的也清一遍（worktree 里渲的合进来后第一次出片走这里）。
 // 段目录下 本机地形.txt 写的区段包本机没有就跳过这段（用户 10-31 定，不让一条批量渲染死在核对段上）。
@@ -14,18 +14,19 @@ import { dataRoot } from '../环境/配置.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
-import { registerTempFile } from '../闸/闸.ts';
+import { lazyPassGate, registerTempFile } from '../闸/闸.ts';
 import { recordTiming, timingEstimator, type RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage } from '../运行记录/阶段.ts';
 import type { DetailCollector } from '../运行记录/渲染明细.ts';
 import { deleteOld, hasOldToDelete } from '../缓存/钉.ts';
 import { deriveSegStamp } from '../验收/段签.ts';
 import { driftHint } from '../验收/取段签.ts';
+import { adoptSamePicture, soundOnlyChange } from '../验收/沿用画面.ts';
 import { segRenderEnv } from '../渲/地形注入.ts';
 import { withPagePlan, wholeSegFrames } from '../渲/加载计划.ts';
 import { startWholeMeasure, recordMeasuredFrames } from '../渲/地形用量.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
-import { writeFingerprint, markUsed } from '../渲/母版.ts';
+import { writeFingerprint, markUsed, rememberPictureKey } from '../渲/母版.ts';
 import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, renderLabel, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
@@ -53,6 +54,31 @@ const writeTo = async (file: string, segKey: string, fingerprint: string, render
   }
 };
 
+/** 只改了声音的段：沿用画面一样的旧切片、重混声音，一两秒一段。返回做成的，没做成的留给后面照常渲 */
+const adoptSoundOnly = async (segments: readonly SegArtifact[], runRecord: RunRecord, backend: RenderBackend): Promise<Set<SegArtifact>> => {
+  const done = new Set<SegArtifact>();
+  const waitGate = lazyPassGate(backend.passGate);
+  await backend.perResourcePackGroup(workRoot(), segments, (r) => r.segment.key, async (group) => {
+    const cache = new AudioDecodeCache();
+    try {
+      for (const r of group) {
+        try {
+          const adopted = await adoptSamePicture(r, { waitGate, cache });
+          if (!adopted) continue;
+          console.log(`♪ ${r.segment.key}：画面和 ${adopted.from.slice(0, 16)} 一样，沿用它的切片，${adopted.soundChanged ? '只重混了声音' : '声音重混出来也一样'}（${adopted.sec.toFixed(1)} 秒，没重渲）`);
+          runRecord.artifacts.push(r.画面, r.sound);
+          done.add(r);
+        } catch (e) {
+          runRecord.log('警告', `${r.segment.key} 只改了声音，但沿用旧画面没做成（${(e as Error).message.split('\n')[0]}），照常重渲`);
+        }
+      }
+    } finally {
+      cache.clear();
+    }
+  });
+  return done;
+};
+
 /** 低优先批量渲染默认按 2×核数（与 告警.ts 整机过载线一致）守段间准入；显式传 --load-limit 0 可关、>0 可覆盖 */
 const resolveFilmLoadLimit = (explicit?: number) => explicit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
 
@@ -70,11 +96,15 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
   // 先补字节再算指纹：空数据根时指纹的「缺字节」项要按补完的算，不然产物落在错的指纹下、下次认不出
   await measureStage(opts.runRecord.stage, totalLabel, '准备', async () => fillBytesAndReport(workRoot(), dataRoot()));
   const outputs = await measureStage(opts.runRecord.stage, totalLabel, '算指纹', () => segmentProducts(allSegments, segments, level));
-  const toRender = outputs.filter((r) => opts.rerender || !fs.existsSync(r.画面) || !fs.existsSync(r.sound));
+  const missing = (r: SegArtifact) => !fs.existsSync(r.画面) || !fs.existsSync(r.sound);
+  const soundOnly = opts.rerender ? [] : outputs.filter((r) => missing(r) && soundOnlyChange(r));
+  const adopted = soundOnly.length ? await measureStage(opts.runRecord.stage, totalLabel, '重混声音', () => adoptSoundOnly(soundOnly, opts.runRecord, backend)) : null;
+  const toRender = outputs.filter((r) => opts.rerender || missing(r));
   const cachedOutputs = outputs.filter((r) => !toRender.includes(r));
   for (const r of cachedOutputs) {
-    console.log(`✓ ${r.segment.key}：已是最新（画面 ${r.pictureFingerprint.fingerprint.slice(0, 16)}、声音 ${r.soundFingerprint.fingerprint.slice(0, 16)}）`);
+    if (!adopted?.has(r)) console.log(`✓ ${r.segment.key}：已是最新（画面 ${r.pictureFingerprint.fingerprint.slice(0, 16)}、声音 ${r.soundFingerprint.fingerprint.slice(0, 16)}）`);
     for (const fp of new Set(currentFingerprints(r))) markUsed(masterDir(r.segment.key), fp);
+    rememberPictureKey(r.pictureFingerprint);
   }
   // 命中的也清旧；有要删的才过闸
   const toClean = cachedOutputs.filter((r) => hasOldToDelete('母版', r.segment.key, level, currentFingerprints(r)));

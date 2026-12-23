@@ -39,6 +39,21 @@ export type RenderCommit = { commit: string; dirty: boolean };
 export const writeFingerprint = (fp: SegFingerprint, dir = masterDir(fp.segment), renderCommit?: RenderCommit | null) =>
   atomicWrite(fingerprintFile(fp.segment, fp.fingerprint, dir), JSON.stringify({ ...fp, computedAt: new Date().toISOString(), ...(renderCommit ? { renderCommit } : {}) }, null, 2) + '\n');
 
+/** 给已有的 .指纹.json 补画面钥匙（2026-12-23 以前的记录没有；去声音的认法改过也重写）：指纹一样就是同一批输入。修改时间照旧，历史按它排先后 */
+export const rememberPictureKey = (fp: SegFingerprint, dir = masterDir(fp.segment)) => {
+  const file = fingerprintFile(fp.segment, fp.fingerprint, dir);
+  if (!fp.pictureKey || !fs.existsSync(file)) return;
+  try {
+    const record = JSON.parse(fs.readFileSync(file, 'utf8')) as SegFingerprint;
+    if (record.fingerprint !== fp.fingerprint || record.pictureKey === fp.pictureKey) return;
+    const { atime, mtime } = fs.statSync(file);
+    atomicWrite(file, JSON.stringify({ ...record, pictureKey: fp.pictureKey }, null, 2) + '\n');
+    fs.utimesSync(file, atime, mtime);
+  } catch {
+    // 补不上只是下次改声音要照常重渲
+  }
+};
+
 /** 这段之前渲过的指纹（新的在前），anim stale 拿最近一份比差异 */
 export const fingerprintHistory = (segKey: string, dir = masterDir(segKey)): (SegFingerprint & { computedAt?: string; renderCommit?: RenderCommit })[] => {
   if (!fs.existsSync(dir)) return [];

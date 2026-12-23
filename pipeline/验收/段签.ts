@@ -88,7 +88,8 @@ export type ReuseDiffSummary = {
 
 export type SourceProof = { key: string; hashes: string[] };
 
-/** 自：直接沿用的那个指纹；原渲：真渲出这份母版的指纹（连着认过几次也指到头）；帧：比过的帧；比法：哪种比法、哪套门槛；tier/acceptedWithinThreshold/diff 为 2026-11-30 分档放行新增，可选以兼容旧段签 */
+/** 自：直接沿用的那个指纹；原渲：真渲出这份母版的指纹（连着认过几次也指到头）；帧：比过的帧（只改了声音、靠画面钥匙沿用的是空的）；比法：哪种比法、哪套门槛；
+ *  tier/acceptedWithinThreshold/diff 为 2026-11-30 分档放行新增，soundRemixed（声音照登记时的代码重混过，没有就是沿用旧 wav）为 2026-12-23 新增，都可选以兼容旧段签 */
 export type ReuseRecord = {
   sourceProof?: SourceProof;
   sourceProofHit?: boolean;
@@ -102,6 +103,7 @@ export type ReuseRecord = {
   tier?: ReuseTier;
   acceptedWithinThreshold?: boolean;
   diff?: ReuseDiffSummary;
+  soundRemixed?: boolean;
 };
 
 export type MasterSnapshot = { byteSha: string; size: number; modifiedAt: number };
@@ -194,6 +196,20 @@ export const readSegStampHistory = (segKey: string, fingerprint: string, work = 
   });
 };
 
+/** wav 的 PCM 无损存成 FLAC，解回来的 PCM sha 一起交回：和 wav 自己的对得上才收 */
+export const encodeSoundFlac = async (wav: string, flac: string): Promise<{ pcmSha: string; sha: string; size: number }> => {
+  await runCmd(lowPriority([config('ffmpeg'), '-v', 'error', '-nostdin', '-y', '-i', wav, '-map', '0:a:0', '-c:a', 'flac', flac]), { quiet: true });
+  const [pcmSha, sha] = await Promise.all([
+    (async () => {
+      const h = crypto.createHash('sha256');
+      for await (const c of audioStream(flac)) h.update(c);
+      return h.digest('hex');
+    })(),
+    fileSha(flac),
+  ]);
+  return { pcmSha, sha, size: fs.statSync(flac).size };
+};
+
 const tempName = (dir: string, fileName: string) => {
   const ext = path.extname(fileName);
   return path.join(dir, `${path.basename(fileName, ext)}.写入中-${process.pid}${ext}`);
@@ -217,7 +233,6 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
     soundSource ? fileSnapshot(soundSource) : Promise.resolve(undefined),
   ]);
   timer('段签：算字节');
-  const ffmpeg = config('ffmpeg');
   const tempFiles: string[] = [];
   const cleanups: (() => void)[] = [];
   const trackTemp = (f: string) => {
@@ -228,20 +243,11 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
     const thumbFile = tempName(dir, '首尾.gray');
     trackTemp(thumbFile);
     const audioSource = soundSource;
-    const encodeFlac = async (): Promise<{ tmp: string; pcm: string; sha: string; size: number } | null> => {
+    const encodeFlac = async () => {
       if (!audioSource || !hasAudioTrack(audioSource)) return null;
       const tmp = tempName(dir, soundFileName);
       trackTemp(tmp);
-      await runCmd(lowPriority([ffmpeg, '-v', 'error', '-nostdin', '-y', '-i', audioSource, '-map', '0:a:0', '-c:a', 'flac', tmp]), { quiet: true });
-      const [pcm, flacSha] = await Promise.all([
-        (async () => {
-          const h = crypto.createHash('sha256');
-          for await (const c of audioStream(tmp)) h.update(c);
-          return h.digest('hex');
-        })(),
-        fileSha(tmp),
-      ]);
-      return { tmp, pcm, sha: flacSha, size: fs.statSync(tmp).size };
+      return { tmp, ...(await encodeSoundFlac(audioSource, tmp)) };
     };
     const [{ signature: signature }, flacResult] = await Promise.all([
       scanMaster(pictureMp4, { headTailThumb: thumbFile, sound: soundSource }),
@@ -255,8 +261,8 @@ export const makeSegStamp = async (pictureMp4: string, soundSource: string | nul
     let soundRecord: SegStamp['sound'] = null;
     let soundTempFile: string | null = null;
     if (audioSource && signature.audioSha) {
-      if (!flacResult || flacResult.pcm !== signature.audioSha) {
-        throw new Error(`${audioSource} 的声音存成 FLAC 再解回来对不上（PCM sha ${(flacResult?.pcm ?? '').slice(0, 12)}，原来 ${signature.audioSha.slice(0, 12)}）`);
+      if (!flacResult || flacResult.pcmSha !== signature.audioSha) {
+        throw new Error(`${audioSource} 的声音存成 FLAC 再解回来对不上（PCM sha ${(flacResult?.pcmSha ?? '').slice(0, 12)}，原来 ${signature.audioSha.slice(0, 12)}）`);
       }
       soundTempFile = flacResult.tmp;
       soundRecord = { file: soundFileName, sha: flacResult.sha, size: flacResult.size };

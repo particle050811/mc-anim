@@ -18,7 +18,7 @@ const { writeFingerprint, fingerprintHistory } = await import('../渲/母版.ts'
 const { segPicturePath, segSoundPath, pairedSoundFingerprint } = await import('../渲/段产物.ts');
 const { runBundledFfmpeg } = await import('../渲/自带ffmpeg.ts');
 const { scanKey } = await import('../缓存/钉.ts');
-const { MICRO_DIFF_MAX, pickFrames, stillCannotProve, comparePng, evaluateReuseFrames, recheckCommand, findOldVersion, registerReuse, hasNewFingerprint } = await import('./认指纹.ts');
+const { MICRO_DIFF_MAX, pickFrames, stillCannotProve, comparePng, evaluateReuseFrames, recheckCommand, findOldVersion, registerReuse, hasNewFingerprint, soundInputsChanged } = await import('./认指纹.ts');
 const { cloneFile } = await import('../环境/去重.ts');
 type SegFingerprint = import('../指纹/指纹.ts').SegFingerprint;
 type FingerprintItem = import('../指纹/指纹.ts').FingerprintItem;
@@ -90,6 +90,18 @@ describe('静帧证明不了', () => {
     expect(stillCannotProve(makeFingerprintItems(), makeFingerprintItems({ privateMusic: { musicA: 'sha' } }))[0]).toContain('私有配乐');
     expect(stillCannotProve(makeFingerprintItems(), makeFingerprintItems({ bundleRules: { ...makeFingerprintItems().bundleRules, 'pipeline/资产/ogg解码.cjs': 'o2' } }))[0]).toContain('ogg解码');
     expect(stillCannotProve(makeFingerprintItems(), makeFingerprintItems({ 缺字节: ['甲'] }))[0]).toContain('缺字节');
+  });
+
+  it('声音能重混的段：私有配乐、ogg 解码不拦，别的照拦；不能重混的段看声音的输入变没变', () => {
+    const soundOnly = makeFingerprintItems({ privateMusic: { musicA: 'sha' }, bundleRules: { ...makeFingerprintItems().bundleRules, 'pipeline/资产/ogg解码.cjs': 'o2' } });
+    expect(stillCannotProve(makeFingerprintItems(), soundOnly)).toHaveLength(2);
+    expect(stillCannotProve(makeFingerprintItems(), soundOnly, true)).toEqual([]);
+    expect(stillCannotProve(makeFingerprintItems(), makeFingerprintItems({ 缺字节: ['甲'] }), true)).toHaveLength(1);
+    const detail = (modules: Record<string, string>, asset: Record<string, string>) => ({ detail: { modules, asset } });
+    const base = detail({ '段/甲/声音表.生成.ts': '1', '段/甲/画面.tsx': '1' }, { '音效/雷': '1', '贴图/雪': '1' });
+    expect(soundInputsChanged(base, detail({ '段/甲/声音表.生成.ts': '1', '段/甲/画面.tsx': '2' }, { '音效/雷': '1', '贴图/雪': '2' }))).toBe(false);
+    expect(soundInputsChanged(base, detail({ '段/甲/声音表.生成.ts': '2', '段/甲/画面.tsx': '1' }, { '音效/雷': '1', '贴图/雪': '1' }))).toBe(true);
+    expect(soundInputsChanged(base, detail({ '段/甲/声音表.生成.ts': '1', '段/甲/画面.tsx': '1' }, { '音效/雷': '2', '贴图/雪': '1' }))).toBe(true);
   });
 });
 
@@ -257,7 +269,7 @@ describe('找旧版、登记沿用', () => {
     expect(await matchesSlice(oldVersion!.segStamp, fixture.画面, fixture.sound)).toBe(true);
     expect((await findOldVersion(segKey, second.pictureFingerprint, { frameCount: 47, waitGate: letThrough, work: work })).unused.join()).toContain('48 帧');
 
-    const r = registerReuse(segKey, oldVersion!, second, { reason: '搬函数', frame: [0, 47], commit: 'abc', sourceCommit: '源头提交', level: '视频' }, work);
+    const r = registerReuse(segKey, oldVersion!, second, { reason: '搬函数', frame: [0, 47], commit: 'abc', renderCommit: { commit: '源头提交', dirty: false }, level: '视频' }, work);
     expect(r.master).toBe(second.画面);
     expect(r.sound).toBe(second.sound);
     expect(hasNewFingerprint(segKey, second, work)).toBe('切片在');
@@ -281,7 +293,7 @@ describe('找旧版、登记沿用', () => {
     const artifactC = makeArtifact('丙');
     const { oldVersion: oldVersionForThird } = await findOldVersion(segKey, artifactC.pictureFingerprint, { frameCount: 48, waitGate: letThrough, work: work });
     expect(oldVersionForThird!.fingerprint).toBe(second.pictureFingerprint.fingerprint);
-    const r2 = registerReuse(segKey, oldVersionForThird!, artifactC, { reason: '再搬', frame: [0], commit: 'def', sourceCommit: '源头提交', level: '视频' }, work);
+    const r2 = registerReuse(segKey, oldVersionForThird!, artifactC, { reason: '再搬', frame: [0], commit: 'def', renderCommit: { commit: '源头提交', dirty: false }, level: '视频' }, work);
     expect(readSegStamp(segKey, artifactC.pictureFingerprint.fingerprint, work)!.reuse).toMatchObject({ reusedFrom: second.pictureFingerprint.fingerprint, origRender: fixture.pictureFingerprint.fingerprint });
 
     // 旧指纹的切片、wav、段签删掉（gc 回收旧指纹）：沿用的照样对得上
@@ -344,7 +356,7 @@ describe('找旧版、登记沿用', () => {
       block8: 1.0,
       blockVerdict: '容差内' as const,
     };
-    registerReuse(tieredKey, ov1!, microTarget, { reason: '浮点舍入', frame: [0, 24, 47], commit: 'c1', sourceCommit: 'src1', level: '视频', tier: '微差', diff: diffSummary }, work);
+    registerReuse(tieredKey, ov1!, microTarget, { reason: '浮点舍入', frame: [0, 24, 47], commit: 'c1', renderCommit: { commit: 'src1', dirty: false }, level: '视频', tier: '微差', diff: diffSummary }, work);
     const microStamp = readSegStamp(tieredKey, microTarget.pictureFingerprint.fingerprint, work)!;
     expect(microStamp.reuse).toMatchObject({ tier: '微差', diff: diffSummary });
     expect(microStamp.reuse?.acceptedWithinThreshold).toBeUndefined();
@@ -355,14 +367,14 @@ describe('找旧版、登记沿用', () => {
     const withinTarget = makeTieredArtifact('分档阈值内');
     const { oldVersion: ov2 } = await findOldVersion(tieredKey, withinTarget.pictureFingerprint, { frameCount: 48, waitGate: letThrough, work });
     const withinDiff = { ...diffSummary, maxDiff: 8, overallMaxDiff: 8, block16: 7.5, blockVerdict: '看一眼' as const };
-    registerReuse(tieredKey, ov2!, withinTarget, { reason: '确认可接受', frame: [0, 24, 47], commit: 'c2', sourceCommit: 'src1', level: '视频', tier: '阈值内', acceptedWithinThreshold: true, diff: withinDiff }, work);
+    registerReuse(tieredKey, ov2!, withinTarget, { reason: '确认可接受', frame: [0, 24, 47], commit: 'c2', renderCommit: { commit: 'src1', dirty: false }, level: '视频', tier: '阈值内', acceptedWithinThreshold: true, diff: withinDiff }, work);
     const withinStamp = readSegStamp(tieredKey, withinTarget.pictureFingerprint.fingerprint, work)!;
     expect(withinStamp.reuse).toMatchObject({ tier: '阈值内', acceptedWithinThreshold: true, diff: withinDiff, origRender: baseVer.pictureFingerprint.fingerprint });
 
     // 旧段签 JSON（无 tier / acceptedWithinThreshold / diff 字段）照常读取、校验通过且可继续沿用
     const legacyTarget = makeTieredArtifact('旧版段签');
     const { oldVersion: ov3 } = await findOldVersion(tieredKey, legacyTarget.pictureFingerprint, { frameCount: 48, waitGate: letThrough, work });
-    registerReuse(tieredKey, ov3!, legacyTarget, { reason: '旧方式认', frame: [0, 47], commit: 'oldc', sourceCommit: 'src1', level: '视频' }, work);
+    registerReuse(tieredKey, ov3!, legacyTarget, { reason: '旧方式认', frame: [0, 47], commit: 'oldc', renderCommit: { commit: 'src1', dirty: false }, level: '视频' }, work);
     const legacyStamp = readSegStamp(tieredKey, legacyTarget.pictureFingerprint.fingerprint, work)!;
     expect(segStampComplete(legacyStamp)).toBe(true);
     expect(legacyStamp.reuse?.tier).toBeUndefined();
