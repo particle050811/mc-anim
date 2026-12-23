@@ -28,6 +28,7 @@ import sound22 from "asset:音效/诡厄巫法/goety.vex_vapor.1";
 import sound23 from "asset:音效/诡厄巫法/goety.void_prepare_spell.1";
 import sound24 from "asset:音效/诡厄巫法/goety.void_prepare_spell.3";
 import sound25 from "asset:音效/诡厄巫法/goety.void_prepare_spell.4";
+import sound26 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -57,6 +58,7 @@ const soundUrl: SoundUrl = {
     "音效/诡厄巫法/goety.void_prepare_spell.1": sound23,
     "音效/诡厄巫法/goety.void_prepare_spell.3": sound24,
     "音效/诡厄巫法/goety.void_prepare_spell.4": sound25,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound26,
   },
   表: soundTable,
 };

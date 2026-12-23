@@ -26,7 +26,7 @@ const within = (spans: readonly Span[], t: number) => spans.some(([p, q]) => t >
 // ── 站位 ──
 export const foxAt: PosAt = (t) => actAt(t).fox.at(t);
 export const apollyonAt: PosAt = (t) => actAt(t).her.at(t);
-const foxCuts = [...all((a) => a.fox.cuts), order.to];
+export const foxCuts = [...all((a) => a.fox.cuts), order.to];
 export const apollyonCuts = [...all((a) => a.her.cuts), order.to];
 const foxTurn = facing(foxAt, (t) => (actAt(t).fox.lookAt ?? apollyonAt)(t), foxCuts, { locked: all((a) => a.fox.eyesOn) });
 export const foxYaw = (t: number) => { const own = actAt(t).fox.yaw; return own ? own(t) : foxTurn(t); };
