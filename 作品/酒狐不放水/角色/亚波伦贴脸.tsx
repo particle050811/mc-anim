@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { wideOf, type HerFacePose, type HerMouth } from './亚波伦表情.ts';
 import { eyeRim, eyeWhite, faceCell, irisGlow, mouthArt, mouthCenter, wideEye, type FaceArt } from './亚波伦脸型.ts';
 
-// 和脸一样受光、受影子，帽檐的阴影里不会亮出来一块。眼白自己再亮一点：红光底下它和皮肤分不开，近黑那一小节也要看得见
-const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), white = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: '#c6c4da', emissiveIntensity: 0.42 });
+// 和脸一样受光、受影子，帽檐的阴影里不会亮出来一块。眼白和牙自己再亮一点：红光底下它们和皮肤分不开，近黑那一小节也要看得见
+const lit = (emissive: string, emissiveIntensity: number) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive, emissiveIntensity });
+const skin = lit('#000000', 0), white = lit('#c6c4da', 0.42), tooth = lit('#b4c0dc', 0.62);
 /** 头的骨骼坐标：X 往她右手边、正面 −Z，单位像素。at 给一格的角摆在脸上哪儿（离正中往她右边、往上几像素） */
 const build = ({ wide, high, at }: FaceArt, put: (x: number, y: number) => readonly [number, number, number]) => {
   const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = [], paint = new THREE.Color();
@@ -26,10 +27,14 @@ const build = ({ wide, high, at }: FaceArt, put: (x: number, y: number) => reado
   return g;
 };
 const [mouthX, mouthY, mouthZ] = mouthCenter, [eyeX, eyeY, eyeZ] = wideEye.center;
-const mouths = Object.fromEntries(Object.entries(mouthArt).map(([name, art]) => [name, build(art, (x, y) => [mouthX + x, mouthY + y - art.drop * faceCell, mouthZ])])) as Record<Exclude<HerMouth, 'line'>, THREE.BufferGeometry>;
+type Piece = { geometry: THREE.BufferGeometry; material: THREE.Material };
+const mouths = Object.fromEntries(Object.entries(mouthArt).map(([name, art]): [string, Piece[]] => {
+  const put = (x: number, y: number) => [mouthX + x, mouthY + y - art.drop * faceCell, mouthZ] as const;
+  return [name, [{ geometry: build(art, put), material: skin }, ...(art.teeth ? [{ geometry: build({ ...art, at: art.teeth }, put), material: tooth }] : [])]];
+})) as Record<Exclude<HerMouth, 'line'>, Piece[]>;
 /** 眼的两片：高低以眼睛正中为 0，好绕着正中睁开。side 1 是右眼、−1 是左眼 */
 const eyeOn = (side: 1 | -1) => (x: number, y: number): readonly [number, number, number] => { const across = eyeX + side * x; return [side * across, y, eyeZ + Math.max(0, across - wideEye.bend) * wideEye.slope]; };
-const eyes = ([1, -1] as const).flatMap((side) => [{ geometry: build(eyeRim, eyeOn(side)), material: skin }, { geometry: build(eyeWhite, eyeOn(side)), material: white }]);
+const eyes = ([1, -1] as const).flatMap((side): Piece[] => [{ geometry: build(eyeRim, eyeOn(side)), material: skin }, { geometry: build(eyeWhite, eyeOn(side)), material: white }]);
 
 /** 眼珠上的亮：一个椭圆，按底下的颜色翻倍地加（不是盖一层紫，瞳孔不会发灰） */
 const glowing = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...irisGlow.gain, THREE.SRGBColorSpace), blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
@@ -44,7 +49,7 @@ export const faceAttach = ({ mouth, lid }: Pick<HerFacePose, 'mouth' | 'lid'>): 
     ...irises,
     Head: (
       <>
-        {mouth !== 'line' && <mesh geometry={mouths[mouth]} material={skin} receiveShadow />}
+        {mouth !== 'line' && mouths[mouth].map((m, i) => <mesh key={i} {...m} receiveShadow />)}
         {wide > 0 && <group position={[0, eyeY, 0]} scale={[1, 0.72 + 0.28 * wide, 1]}>{eyes.map((e, i) => <mesh key={i} {...e} receiveShadow />)}</group>}
       </>
     ),

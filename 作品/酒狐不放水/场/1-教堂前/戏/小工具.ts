@@ -1,7 +1,7 @@
 // 写戏用的小工具（纯函数）：机位、出刀的关键姿态、跑步、倒推法术出手的时刻、月牙。各段共用，不带任何一段自己的数。
 import { fovToLens, rigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, lerpV } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
@@ -9,9 +9,10 @@ import { vCross } from '@库/特效/拔刀剑剑技/共用.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { groundY } from '../../../地点/教堂外/战场.ts';
 import { foxPoses, foxRun, type Ease, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
+import { foxCadence } from '../../../角色/酒狐步态.ts';
 import { velocity, type MoveKey, type PosAt } from '../轨.ts';
 import { onGround } from './交接.ts';
-import type { Cast, Trail } from './类型.ts';
+import type { Cast, Stop, Trail } from './类型.ts';
 
 export const aspect = 16 / 9;
 export const purple: Rgb = [0.7, 0.36, 1], blue: Rgb = [0.24, 0.68, 1], white: Rgb = [0.92, 0.95, 1];
@@ -63,14 +64,22 @@ export const breathe = (name: FoxPoseName, amp: number) => (t: number): FoxPose 
   const p = foxPoses[name] as FoxPose, k = Math.sin(t * 7.2);
   return { ...p, bend: p.bend + amp * k, head: [p.head[0] - amp * 0.7 * k, p.head[1], p.head[2]], armR: [p.armR[0] + amp * 0.5 * k, p.armR[1], p.armR[2], p.armR[3]], armL: [p.armL[0] - amp * 0.5 * k, p.armL[1], p.armL[2], p.armL[3]] };
 };
+/** 打击停顿的钟：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
+export const actionClock = (stops: readonly Stop[]) => (t: number): number => {
+  for (const [s, hold] of stops) {
+    const u = t - s, total = hold * 2.5;
+    if (u > 0 && u < total) return s + (u < hold ? u * 0.06 : lerp(hold * 0.06, total, smoothstep01((u - hold) / (total - hold)) * 0.5 + ((u - hold) / (total - hold)) * 0.5));
+  }
+  return t;
+};
 /** 跑步的姿势：步子按她的速度积分，快就倒得快。from、to 是要跑步的那几秒 */
 export const runner = (at: PosAt, from: number, to: number, hands?: Parameters<typeof foxRun>[2]) => {
   const rate = 120, phases = new Float32Array(Math.ceil((to - from) * rate) + 2);
   const speedAt = (t: number) => { const v = velocity(at, t); return Math.min(40, Math.hypot(v[0], v[1])); };
-  for (let i = 1; i < phases.length; i++) phases[i] = phases[i - 1]! + Math.min(4.6, 1.4 + speedAt(from + i / rate) * 0.1) / rate;
+  for (let i = 1; i < phases.length; i++) phases[i] = phases[i - 1]! + foxCadence(speedAt(from + i / rate)) / rate;
   return (t: number): FoxPose => {
     const x = clamp01((t - from) / (to - from)) * (phases.length - 2), i = Math.min(phases.length - 2, Math.floor(x));
-    return foxRun(lerp(phases[i]!, phases[i + 1]!, x - i), Math.min(32, speedAt(t)), hands);
+    return foxRun(lerp(phases[i]!, phases[i + 1]!, x - i), speedAt(t), hands);
   };
 };
 /** 一刀的刀迹：打中前后各一小段 */

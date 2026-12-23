@@ -18,12 +18,13 @@ import { faceBones, type FoxFace } from './酒狐表情.ts';
 import { FoxFaceMesh } from './酒狐脸.tsx';
 import type { Aim, FoxPose } from './酒狐姿势.ts';
 import { earFold, foxStance, foxTrunk } from './酒狐骨骼.ts';
+import { foxLegs } from './酒狐腿.ts';
 
 /** 九胡的模型带贴图，跳舞那段直接按骨骼摆也用它 */
 export const foxModelData = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
 /** 姿势 → 模型骨骼。tail 是尾巴轻摆的相位 */
 export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
-  const legs = { ...standPose([0, 0, 0]), legR: p.legR[0], legL: p.legL[0], headPitch: p.head[0], headYaw: p.head[1] };
+  const { R, L } = foxLegs(p), legs = { ...standPose([0, 0, 0]), legR: R.thigh, legL: L.thigh, headPitch: p.head[0], headYaw: p.head[1] };
   const bones = jiuhuStandBones(legs, tail, Math.max(0, p.bend), 0, 0);
   return {
     ...bones,
@@ -32,10 +33,12 @@ export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
     RightForeArm: { rot: [-p.armR[3], 0, 0] },
     LeftArm: { rot: [p.armL[0], -p.armL[1], p.armL[2]] },
     LeftForeArm: { rot: [-p.armL[3], 0, 0] },
-    RightLeg: { rot: [-p.legR[0], 0, p.legR[2]] },
-    RightLowerLeg: { rot: [p.legR[1], 0, 0] },
-    LeftLeg: { rot: [-p.legL[0], 0, -p.legL[2]] },
-    LeftLowerLeg: { rot: [p.legL[1], 0, 0] },
+    RightLeg: { rot: [-R.thigh, 0, R.out] },
+    RightLowerLeg: { rot: [R.knee, 0, 0] },
+    RightFoot: { rot: [...R.foot] },
+    LeftLeg: { rot: [-L.thigh, 0, -L.out] },
+    LeftLowerLeg: { rot: [L.knee, 0, 0] },
+    LeftFoot: { rot: [...L.foot] },
     Left_ear: { rot: earFold(p, 'L') },
     Right_ear: { rot: earFold(p, 'R') },
   };
