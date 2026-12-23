@@ -8,3 +8,11 @@ id = "模型/物品/无尽拔刀剑"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（无尽拔刀剑.模型.json）"
+
+[["asset"]]
+id = "模型/生物/下界过客"
+"category" = "模型"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.json）"
