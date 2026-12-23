@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, mulberry32 } from '@engine/core/数学.ts';
+import { clamp01, lerpV, mulberry32 } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
@@ -11,7 +11,7 @@ import stoneTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith'
 import glowTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_glow';
 import crackTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3';
 import { MonolithLink } from '../物品/黑曜石柱.tsx';
-import { risenAt, type Pillar } from './柱群项.ts';
+import { fallSec, risenAt, type Pillar } from './柱群项.ts';
 
 const px = 1 / 16, wide = 14, tall = 50;
 /** 横着切两刀、竖着切九刀；像素数加起来是整根 */
@@ -34,33 +34,63 @@ const faces = (c: Chunk) => {
 const shape = chunks.map(faces);
 const vertsPer = 36;
 
-/** 断口：各块从哪一层起掉下来。slice 斜着切，别的参差不齐 */
-const cutRow = (p: Pillar, c: Chunk, rand: number) => (p.style === 'slice' ? 3.2 + (c.col[0] - 1) * 0.9 + (c.col[1] - 1) * 0.5 : p.style === 'topple' ? 0.4 + rand * 0.8 : p.style === 'pierce' ? 2.4 + rand * 1.4 : 0.6 + rand * 1.9);
 const gravity = 26;
 /** 抛出去 → 落地弹一下 → 躺住 */
 const tumble = (from: V3, v: V3, rest: number, age: number): { p: V3; spin: number } => {
-  const land = (z: number, vz: number) => (vz + Math.sqrt(Math.max(0, vz * vz + 2 * gravity * Math.max(0, z - rest)))) / gravity;
-  const t1 = land(from[2], v[2]), a = Math.min(age, t1), p: V3 = [from[0] + v[0] * a, from[1] + v[1] * a, from[2] + v[2] * a - 0.5 * gravity * a * a];
+  const t1 = (v[2] + Math.sqrt(Math.max(0, v[2] * v[2] + 2 * gravity * Math.max(0, from[2] - rest)))) / gravity, a = Math.min(age, t1);
+  const p: V3 = [from[0] + v[0] * a, from[1] + v[1] * a, Math.max(rest, from[2] + v[2] * a - 0.5 * gravity * a * a)];
   if (age <= t1) return { p, spin: age };
   const up = Math.max(0, gravity * t1 - v[2]) * 0.26, t2 = (2 * up) / gravity, e = Math.min(age - t1, t2);
   return { p: [p[0] + v[0] * 0.34 * e, p[1] + v[1] * 0.34 * e, rest + up * e - 0.5 * gravity * e * e], spin: t1 + e * 0.4 };
 };
 
-const pose = (p: Pillar, c: Chunk, i: number, sec: number): THREE.Matrix4 | null => {
-  const m = new THREE.Matrix4(), k = risenAt(p, sec), center: V3 = [((c.lo[0] + c.hi[0]) / 2) * px, ((c.lo[1] + c.hi[1]) / 2) * px, ((c.lo[2] + c.hi[2]) / 2) * px];
-  const age = p.breakAt === undefined ? -1 : sec - p.breakAt, rand = mulberry32(p.seed * 131 + i * 17);
-  const r = [rand(), rand(), rand(), rand(), rand(), rand()] as const;
-  if (age < 0 || c.row + 0.5 < cutRow(p, c, r[0])) {
-    const hit = Math.max(0, ...(p.chips ?? []).map((t) => (sec >= t ? Math.exp(-(sec - t) * 16) : 0)), age >= 0 ? Math.exp(-age * 14) : 0), d = p.breakDir ?? [1, 0, 0];
-    return m.makeTranslation(p.at[0] + d[0] * 0.05 * hit, p.at[1] + d[1] * 0.05 * hit, p.at[2] - (1 - k) * (tall * px + 0.05));
+/** 整块先当一个硬东西动（滑、倒），到 end 秒摔散。返回的是它自己的坐标（原点在柱底中心）里的变换；null = 这一块留在桩上 */
+type Rigid = { at: (age: number) => THREE.Matrix4; end: number; kick: number; lift: number; wild: number } | null;
+const about = (pivot: V3, axis: V3, angle: number) => new THREE.Matrix4().makeTranslation(...pivot).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...axis), angle)).multiply(new THREE.Matrix4().makeTranslation(-pivot[0], -pivot[1], -pivot[2]));
+const quarter = Math.PI / 2, half = (wide / 2) * px;
+const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
+  const style = p.style ?? 'burst', side: V3 = [-d[1], d[0], 0], h = c.row / 9;
+  const cx = ((c.lo[0] + c.hi[0]) / 2) * px, cy = ((c.lo[1] + c.hi[1]) / 2) * px, along = cx * d[0] + cy * d[1], across = cx * side[0] + cy * side[1], end = fallSec[style];
+  const still = (kick: number, lift: number, wild: number): Rigid => ({ at: () => new THREE.Matrix4(), end: 0, kick, lift, wild });
+  if (style === 'burst') return c.row + 0.5 < 0.6 + r[0]! * 1.9 ? null : still(7 + r[1]! * 9, 2 + r[2]! * 7, 9);
+  if (style === 'slice') {
+    // 断口斜着，顺着刀走的方向往下滑
+    if (c.row + 0.5 < 3.4 - along * 4.4 + r[0]! * 0.4) return null;
+    return { at: (a) => new THREE.Matrix4().makeTranslation(d[0] * 5.4 * a * a, d[1] * 5.4 * a * a, -5.6 * a * a).multiply(about([d[0] * half, d[1] * half, 1.2], side, 0.8 * (a / end) ** 2)), end, kick: 1.6, lift: 0.6, wild: 3 };
   }
-  const d = p.breakDir ?? [1, 0, 0], h = c.row / 9, out: V3 = [(c.col[0] - 1) * 1.6, (c.col[1] - 1) * 1.6, 0], size = Math.min(c.hi[0] - c.lo[0], c.hi[2] - c.lo[2]) * px;
-  // 炸开的快而散；切断、塌下来的上半截先整块滑一段再散
-  const kick = p.style === 'burst' || !p.style ? 7 + r[1] * 9 : p.style === 'topple' ? 3 + h * 7 : 2.2 + r[1] * 2.4, lift = p.style === 'burst' || !p.style ? 2 + r[2] * 7 : p.style === 'pierce' ? 0.5 + r[2] * 2 : 0.4 + h * 1.2;
-  const { p: q, spin } = tumble([p.at[0] + center[0], p.at[1] + center[1], p.at[2] + center[2]], [d[0] * kick + out[0] * (0.6 + r[3]), d[1] * kick + out[1] * (0.6 + r[4]), lift], p.at[2] + size * 0.42, age);
-  const wild = p.style === 'burst' || !p.style ? 9 : 3.4;
-  m.makeRotationFromEuler(new THREE.Euler((r[3] - 0.5) * wild * spin, (r[4] - 0.5) * wild * spin, (r[5] - 0.5) * wild * spin));
-  return new THREE.Matrix4().makeTranslation(...q).multiply(m).multiply(new THREE.Matrix4().makeTranslation(-center[0], -center[1], -center[2]));
+  if (style === 'pierce') {
+    if (c.row < 2 || (c.row === 2 && r[0]! < 0.6)) return null;
+    if (c.row <= 4) return still(9 + r[1]! * 9, 1 + r[2]! * 3, 9);
+    // 中间打空了，上半截直直掉下来，再往来刀那边歪倒
+    return { at: (a) => { const drop = Math.min(0.95, 0.5 * gravity * a * a), late = Math.max(0, a - 0.24); return new THREE.Matrix4().makeTranslation(0, 0, -drop).multiply(about([-d[0] * half, -d[1] * half, 1.9], side, -1.1 * (late / (end - 0.24)) ** 2)); }, end, kick: 1.4, lift: 0.5, wild: 3 };
+  }
+  if (style === 'topple') return c.row + 0.5 < 0.3 + r[0]! * 0.7 ? null : { at: (a) => about([d[0] * half, d[1] * half, 0.1], side, quarter * (a / end) ** 2), end, kick: 1 + 3 * h, lift: 1.2 * h, wild: 4 };
+  if (style === 'split') {
+    if (c.row === 0) return null;
+    const s = across + (r[0]! - 0.5) * 0.1 >= 0 ? 1 : -1, axis: V3 = [-side[1] * s, side[0] * s, 0];
+    return { at: (a) => new THREE.Matrix4().makeTranslation(side[0] * s * 0.5 * a, side[1] * s * 0.5 * a, 0).multiply(about([side[0] * s * half, side[1] * s * half, 0.3], axis, quarter * (a / end) ** 2.4)), end, kick: 1.2, lift: 0.8, wild: 3 };
+  }
+  // dice：从上往下一片片切开，左右错着滑出去
+  const slab = Math.floor((c.row + 1) / 2), wait = (4 - slab) * 0.05, s = slab % 2 ? 1 : -1;
+  if (slab === 0) return null;
+  return { at: (a) => { const u = Math.max(0, a - wait); return new THREE.Matrix4().makeTranslation(side[0] * s * 3.4 * u + d[0] * 1.6 * u, side[1] * s * 3.4 * u + d[1] * 1.6 * u, -Math.min(0.12, u)); }, end: end - wait * 0.4, kick: 0.6, lift: 0.4, wild: 2.4 };
+};
+
+const pose = (p: Pillar, c: Chunk, i: number, sec: number): THREE.Matrix4 => {
+  const k = risenAt(p, sec), d = p.breakDir ?? [1, 0, 0], age = p.breakAt === undefined ? -1 : sec - p.breakAt, rand = mulberry32(p.seed * 131 + i * 17), r = [rand(), rand(), rand(), rand(), rand(), rand()];
+  const base = new THREE.Matrix4().makeTranslation(...p.at), rigid = age < 0 ? null : motion(p, c, d, r);
+  if (!rigid) {
+    const hit = Math.max(0, ...(p.chips ?? []).map((t) => (sec >= t ? Math.exp(-(sec - t) * 16) : 0)), age >= 0 ? Math.exp(-age * 14) : 0);
+    return base.multiply(new THREE.Matrix4().makeTranslation(d[0] * 0.05 * hit, d[1] * 0.05 * hit, -(1 - k) * (tall * px + 0.05)));
+  }
+  if (age < rigid.end) return base.multiply(rigid.at(age));
+  // 摔散：接着刚才的速度往外飞
+  const center = new THREE.Vector3(((c.lo[0] + c.hi[0]) / 2) * px, ((c.lo[1] + c.hi[1]) / 2) * px, ((c.lo[2] + c.hi[2]) / 2) * px), last = rigid.at(rigid.end);
+  const q = center.clone().applyMatrix4(last), before = center.clone().applyMatrix4(rigid.at(Math.max(0, rigid.end - 0.02))), size = Math.min(c.hi[0] - c.lo[0], c.hi[2] - c.lo[2]) * px;
+  const speed = rigid.end > 0 ? 0.42 / 0.02 : 0, spray = rigid.end > 0 ? 3.4 : 11, v: V3 = [(q.x - before.x) * speed + d[0] * rigid.kick + (r[3]! - 0.5) * spray, (q.y - before.y) * speed + d[1] * rigid.kick + (r[4]! - 0.5) * spray, rigid.lift * (0.5 + r[2]!) + (rigid.end > 0 ? 1.4 * r[1]! : 0)];
+  const { p: at, spin } = tumble([p.at[0] + q.x, p.at[1] + q.y, Math.max(p.at[2] + size * 0.42, p.at[2] + q.z)], v, p.at[2] + size * 0.42, age - rigid.end);
+  const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((r[3]! - 0.5) * rigid.wild * spin, (r[4]! - 0.5) * rigid.wild * spin, (r[5]! - 0.5) * rigid.wild * spin));
+  return new THREE.Matrix4().makeTranslation(...at).multiply(turn).multiply(new THREE.Matrix4().extractRotation(last)).multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
 };
 
 const load = (file: Parameters<typeof png>[0]) => {
@@ -86,25 +116,27 @@ const sparks = (p: Pillar, sec: number): GlowItem[] => {
 };
 
 export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number }> = ({ items, sec, to, link = 1 }) => {
-  const live = items.filter((p) => sec >= p.riseAt), count = items.length * chunks.length * vertsPer;
-  const { geometry, stone, shine, crack } = useMemo(() => {
-    const g = new THREE.BufferGeometry(), attr = (n: number, size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size);
-    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['wound', 1]] as const) g.setAttribute(name, attr(count, size));
+  const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
+  // 挨过刀的排前面：裂纹那一遍只画到它们为止
+  const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
+  const { geometry, cracks, stone, shine, crack } = useMemo(() => {
+    const g = new THREE.BufferGeometry(), only = new THREE.BufferGeometry(), attr = (n: number, size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size);
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const a = attr(count, size); g.setAttribute(name, a); only.setAttribute(name, a); }
     const stoneMap = load(stoneTexture);
     return {
       geometry: g,
+      cracks: only,
       stone: new THREE.MeshStandardMaterial({ map: stoneMap, emissive: '#ffffff', emissiveMap: stoneMap, emissiveIntensity: 0.4, roughness: 0.5, metalness: 0.1 }),
       shine: new THREE.MeshBasicMaterial({ map: load(glowTexture), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1 }),
       crack: new THREE.MeshBasicMaterial({ map: load(crackTexture), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     };
   }, [count]);
-  let n = 0;
+  let n = 0, hurt = 0;
   const pos = geometry.getAttribute('position') as THREE.BufferAttribute, nor = geometry.getAttribute('normal') as THREE.BufferAttribute, uv = geometry.getAttribute('uv') as THREE.BufferAttribute;
   const a = new THREE.Vector3(), normal = new THREE.Matrix3();
-  for (const p of live)
+  for (const p of live) {
     chunks.forEach((c, i) => {
       const m = pose(p, c, i, sec);
-      if (!m) return;
       normal.setFromMatrix4(m);
       for (const f of shape[i]!)
         for (const k of [0, 1, 2, 0, 2, 3]) {
@@ -116,19 +148,22 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
           n++;
         }
     });
+    if (wounded(p)) hurt = n;
+  }
   pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = true;
   geometry.setDrawRange(0, n);
+  cracks.setDrawRange(0, hurt);
   shine.color.setScalar(1.3 + 0.4 * Math.sin(sec * 5));
   if (!live.length) return null;
-  const cracked = live.some((p) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt));
   return (
     <>
       <mesh geometry={geometry} material={stone} castShadow receiveShadow frustumCulled={false} />
       <mesh geometry={geometry} material={shine} renderOrder={12} frustumCulled={false} />
-      {cracked && <mesh geometry={geometry} material={crack} renderOrder={13} frustumCulled={false} />}
+      {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {
-        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.12);
-        return <MonolithLink key={i} from={[p.at[0], p.at[1], p.at[2] + tall * px * risenAt(p, sec)]} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 - gone)} />;
+        // 断了以后线头往她那边抽回去
+        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * risenAt(p, sec)];
+        return gone >= 1 ? null : <MonolithLink key={i} from={lerpV(top, to, gone)} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 + gone)} />;
       })}
       <GlowQuads items={live.flatMap((p) => sparks(p, sec))} />
     </>

@@ -58,12 +58,14 @@ import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
+import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
-import { Shaft } from './竖井.tsx';
+import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
+const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -86,7 +88,7 @@ const Fox: React.FC<{ t: number }> = ({ t }) => {
         <Afterimage sec={t} position={(x) => foxAt(actionSec(x))} minSpeed={24} fullSpeed={46} opacity={0.34} tint={ghost.tint} tintMix={0.6}
           render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} />; }} />
       )}
-      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={foxFlow((x) => foxStateAt(actionSec(x)), t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
+      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={foxFlow((x) => foxStateAt(actionSec(x)), t < slashAt ? spellSec(t) : t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
       {trails.map((tr, i) => (t < tr.from - 0.02 || t > tr.to + 0.3 ? null : (
         <ColorTrail key={i} sec={t} from={tr.from} to={tr.to} color={tr.color} visibleSec={0.12} bladeAt={(x) => { const g = foxStateAt(actionSec(x)); return foxBladeAt(g.loc, g.yaw, g.pose, tr.hand, tr.weapon ?? 'dual') as { root: V3; tip: V3 }; }} />
       )))}
@@ -123,7 +125,9 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
 };
 export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
-  const mood = moodAt(t), slash = t - slashAt, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
+  // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
+  const still = spellSec(t);
+  const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
   const spark = electric > 0 ? (['R', 'L'] as const).flatMap((h) => { const e = foxBladeAt(s.loc, s.yaw, s.pose, h); return bladeSpark(e.root, e.tip, t, h === 'R' ? purple : blue, electric); }) : [];
@@ -138,26 +142,25 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
-        <FieldSky {...mood} dim={underground && slash < 0 ? 0.9 : mood.dim} sec={t} />
+        <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} />
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         <group rotation={[-Math.PI / 2, 0, 0]}>
-          <ChurchField cut={cut} />
-          <PinkChurch hide={doorHide} />
+          {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
+          {buried ? <Underground sec={t} /> : <><ChurchField cut={cut} /><PinkChurch hide={doorHide} /></>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
-          <PetalField sec={t} gusts={gusts} />
-          <Shaft open={underground && slash < 0} />
+          <PetalField sec={still} gusts={stillGusts} />
           {(underground || slash > 0) && (
             <group position={[pillar.x, -pillar.z, pillar.y]}>
               <Monolith sec={t} split={splitAt(t)} />
-              <pointLight position={[-1.4, -1.2, 2.2]} color="#a45cff" intensity={40} distance={16} decay={1.6} />
+              {!buried && <pointLight position={[-1.4, -1.2, 2.2]} color="#a45cff" intensity={40} distance={16} decay={1.6} />}
             </group>
           )}
-          {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[her[0], her[1], her[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : 0} />}
-          {underground && slash < 0 && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
+          {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height]} to={[her[0], her[1], her[2] + 0.4]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
+          {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           <Fox t={t} />
           <Apollyon t={t} />
           <Cage t={t} />
@@ -170,7 +173,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
-          <StreamRibbons items={ribbonsAt(t)} sec={t} />
+          <StreamRibbons items={ribbonsAt(t)} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={[...glowsAt(t), ...spark]} />
           <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
@@ -178,7 +181,7 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
         </group>
       </ThreeCanvas>
       <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} /><SlashOverlay t={t} rig={rig} />
-      {t >= b(1) && (t < b(16, 2.3) || (t >= b(17) && t < b(17, 1.6))) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
+      {t >= b(1) && t < b(17, 1) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
     </AbsoluteFill>
   );
 };
