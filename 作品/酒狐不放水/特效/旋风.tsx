@@ -3,14 +3,17 @@
 // 每股气流按种子和出生的时刻算（出生时人跑多快定它怎么走），任意一帧单独算结果一样。挡在人前面的一截淡掉，别把她糊住。
 import React from 'react';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, lerpV, mulberry32, smoothstep } from '@engine/core/数学.ts';
+import { clamp, clamp01, lerp, lerpV, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { hexRgb, type Rgb } from '@库/特效/命中火花状态.ts';
 import { vCross, vLen, vMad, vNorm, vScale, vSub } from '@库/特效/向量.ts';
+import { groundY } from '../地点/教堂外/战场.ts';
 import type { Whirl } from './旋风项.ts';
 import type { Ribbon } from './流光项.ts';
 import { StreamRibbons } from './流光.tsx';
 
 const strands = 92, hoops = 12;
+/** 人浮得再高，风最多往脚底下垂这么长 */
+const hang = 2.6;
 const white: Rgb = [1, 1, 1];
 /** 一格一格往回看，位置突然跳开的（瞬移、换场）不连过去 */
 const jump = 9;
@@ -46,7 +49,7 @@ export const whirlRibbons = (w: Whirl, sec: number): Ribbon[] => {
     const place = (s: number): V3 => {
       const x = s - born, k = x / life, c = w.at(s - 0.34 * x), a = a0 + turn * x;
       const h = clamp01(low + climb * k), r = w.radius * wide * (0.6 + 0.8 * h ** 1.15) * (0.8 + 0.3 * k);
-      const still: V3 = [r * Math.cos(a), r * Math.sin(a), 0.08 + h * w.height], q = w.radius * wide * (0.62 + 0.75 * k);
+      const still: V3 = [r * Math.cos(a), r * Math.sin(a), 0.08 + h * w.height - clamp(c[2] - (w.ground ?? groundY), 0, hang) * (1 - h) ** 1.6], q = w.radius * wide * (0.62 + 0.75 * k);
       // 从她前头一格起，绕着跑的方向往后转
       const moving = vMad(vMad(vMad([0, 0, 1.12], ahead, 1), e1, q * Math.cos(a)), e2, q * 0.8 * Math.sin(a)), o = lerpV(still, moving, run);
       return [c[0] + o[0], c[1] + o[1], c[2] + o[2]];
@@ -61,7 +64,7 @@ export const whirlRibbons = (w: Whirl, sec: number): Ribbon[] => {
     const long = path.reduce((sum, p, k) => sum + (k ? vLen(vSub(p, path[k - 1]!)) : 0), 0), alpha = lerp(0.6, 1, rand()) * fade * smoothstep(0.3, 1.1, long), width = Math.min(thick, 0.11 * long);
     out.push(paint(path, width, alpha, tone, i + round * 31));
     // 粗的笔触里头再划两三道细而亮的
-    if (thick > 0.085 * w.radius * (1 + run)) for (let k = 0; k < 3; k++) { const off = (rand() - 0.5) * 1.1 * width, skip = Math.floor(rand() * 4); out.push({ ...paint(path.slice(skip, 13 - Math.floor(rand() * 3)).map((p): V3 => [p[0], p[1], p[2] + off]), width * lerp(0.1, 0.2, rand()), alpha, 1, i + round * 31 + k), core: lerpV(base, white, 0.75), body: lerpV(base, white, 0.35), glow: 1 }); }
+    if (thick > 0.085 * w.radius * (1 + run)) for (let k = 0; k < 3; k++) { const off = (rand() - 0.5) * 1.1 * width, skip = Math.floor(rand() * 4); out.push({ ...paint(path.slice(skip, 13 - Math.floor(rand() * 3)).map((p): V3 => [p[0], p[1], p[2] + off]), width * lerp(0.1, 0.2, rand()), alpha, 1, i + round * 31 + k), core: lerpV(base, white, 0.75), body: lerpV(base, white, 0.35), glow: 1, lift: 0.1 }); }
   }
   return out;
 };

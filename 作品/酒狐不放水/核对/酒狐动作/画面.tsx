@@ -2,15 +2,14 @@
 import React from 'react';
 import { rad } from '@engine/core/数学.ts';
 import { CheckGround, useCheckView } from '@engine/段/核对画面.tsx';
-import { FightingFox, type FoxHold } from '../../角色/酒狐.tsx';
+import { FightingFox } from '../../角色/酒狐.tsx';
 import { faceTrack } from '../../角色/酒狐表情.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
-import { foxPose, foxPoses, type FoxPoseName } from '../../角色/酒狐姿势.ts';
+import { foxPose } from '../../角色/酒狐姿势.ts';
 import { CellSheet, type Cell } from './格子.tsx';
 import { breeze } from './示范.ts';
 import { views } from './视图.ts';
 
-const holdOf = (n: FoxPoseName): FoxHold => (/^(dual|cross|spin|pant)/.test(n) ? 'both' : /^(iai|tablet|hopBack|noto)$/.test(n) ? 'none' : 'R');
 const ground = <CheckGround size={40} color="#6d7078" />;
 
 /** 大致同战场上的光：暗，脸上一盏偏冷的正光，背后和脚下是红的 */
@@ -43,7 +42,7 @@ const picture: React.FC = () => {
       })} />
     );
   }
-  return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map((n): Cell => ({ title: n, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={foxPoses[n]} hold={holdOf(n)} glow={0.4} /></> }))} />;
+  return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map(([title, pose, hold]): Cell => ({ title, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={pose} hold={hold} glow={0.4} /></> }))} />;
 };
 
 export default picture;
