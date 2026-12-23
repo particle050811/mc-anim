@@ -18,6 +18,7 @@ import { church, ChurchLighting, PinkChurch } from '@库/地点/粉色教堂.tsx
 import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
+import { nearFadeContext } from '@库/法术/演出/零件/面片.tsx';
 import { spellDuration } from '@库/法术/演出/接口.ts';
 import { HitBursts } from '@库/特效/打中.tsx';
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
@@ -106,6 +107,7 @@ function wandNearCast(c: (typeof casts)[number]): V3 {
   const p = apollyonAt(c.sec);
   return [p[0], p[1], p[2] + 1.5];
 }
+const spellFade = [1.6, 3.6] as const;
 const Spells: React.FC<{ t: number }> = ({ t }) => {
   const s = spellSec(t);
   return (
@@ -177,7 +179,8 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
           <Fox t={t} />
           <Apollyon t={t} />
           <Cage t={t} />
-          <ParticleNearFade.Provider value={[1.6, 3.6]}><Spells t={t} /></ParticleNearFade.Provider>
+          {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
+          <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           <Catalysts t={t} />
           <ForgedBlade t={t} />
           {slash >= 0 && <WorldSlash sec={slash} cover={coverAt(t)} clock={cosmicClock(t)} />}

@@ -1,7 +1,7 @@
 // 这一场每一下打中炸什么（纯数据）：火星、月牙、斩线、灰烟、震屏。时刻都从 走位.ts 的 blows 来。
 // 有烟无伤那一段（第 11～15 小节）只冒灰烟、不溅血色碎块、不闪红，和前面真砍中的两下拉开。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, mulberry32 } from '@engine/core/数学.ts';
+import { clamp01, lerpV, mulberry32 } from '@engine/core/数学.ts';
 import { planHitBurst, type HitBurstPlan } from '@库/特效/打中计划.ts';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import type { Shock } from '@库/特效/冲击扭曲状态.ts';
@@ -14,15 +14,14 @@ import { velocity } from './轨.ts';
 
 export const purple: Rgb = [0.7, 0.36, 1], blue: Rgb = [0.24, 0.68, 1], white: Rgb = [0.92, 0.95, 1];
 const chest = (p: V3, h = 1.1): V3 => [p[0], p[1], p[2] + h];
-const mid = (p: V3, q: V3, k = 0.5): V3 => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
 const norm = (v: V3): V3 => { const n = Math.hypot(...v) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
 
 /** 路上劈开的法术：火星从刀口炸开 */
 const parried = [b(1, 1), b(1, 3), b(2, 1), b(10, 1), b(10, 2), b(10, 3), b(11, 0)];
 export const bursts: readonly HitBurstPlan[] = [
-  ...parried.map((t, i) => planHitBurst({ kind: 'clash', at: chest(mid(foxAt(t), apollyonAt(t), 0.08), 1.2), sec: t, strength: 1.3, dir: norm(velocity(foxAt, t)), ground: groundY, seed: 300 + i, flash: 0.8 })),
+  ...parried.map((t, i) => planHitBurst({ kind: 'clash', at: chest(lerpV(foxAt(t), apollyonAt(t), 0.08), 1.2), sec: t, strength: 1.3, dir: norm(velocity(foxAt, t)), ground: groundY, seed: 300 + i, flash: 0.8 })),
   ...blows.map((x, i) => {
-    const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? mid(fox, her, 0.2) : mid(her, fox, 0.18), 1.15), to = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
+    const her = apollyonAt(x.t), fox = foxAt(x.t), at = chest(x.who === 'fox' ? lerpV(fox, her, 0.2) : lerpV(her, fox, 0.18), 1.15), to = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
     return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir: to, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
   }),
@@ -87,7 +86,7 @@ export const bladeSpark = (root: V3, tip: V3, t: number, color: Rgb, strength: n
   for (let s = 0; s < 2; s++) {
     let last: V3 = root;
     for (let i = 1; i <= 7; i++) {
-      const p = mid(root, tip, i / 7), q: V3 = [p[0] + (rand() - 0.5) * 0.22, p[1] + (rand() - 0.5) * 0.22, p[2] + (rand() - 0.5) * 0.22];
+      const p = lerpV(root, tip, i / 7), q: V3 = [p[0] + (rand() - 0.5) * 0.22, p[1] + (rand() - 0.5) * 0.22, p[2] + (rand() - 0.5) * 0.22];
       out.push({ a: last, b: q, w: 0.012, color, alpha: 0.8 * strength, hot: 0.6 });
       last = q;
     }

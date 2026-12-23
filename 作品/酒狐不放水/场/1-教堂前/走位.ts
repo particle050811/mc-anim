@@ -1,7 +1,7 @@
 // 两个人在教堂门口的走位和每一下打中（纯数据）。时刻一律写小节、拍，换成秒用 b(小节, 拍)。站人的地面 z 7，这里的高度写离地几格，出口处加上。
 // 用户在上一部定过、这里照守：打斗要每秒 20～30 格起，不回合制，不站着绕镜头；法术从杖尖出手、连着放。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { barAt } from '../../配乐/雨爱.ts';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { facing, headingOf, moveTrack, type MoveKey, type PosAt } from './轨.ts';
@@ -174,15 +174,14 @@ const lateKeys = lift([
   { t: b(41, 0), p: slashSpot },
 ]);
 const foxLate = moveTrack(lateKeys);
-export const foxAt: PosAt = (t) => (t < crossings[0]!.t ? approach(t) : t < c0 ? crossAt(t) : t < b(15, 0) ? closeAt(t) : t < b(15, 0.6) ? blend(closeEnd, foxLate(t), (t - b(15, 0)) / (b(15, 0.6) - b(15, 0))) : foxLate(t));
+export const foxAt: PosAt = (t) => (t < crossings[0]!.t ? approach(t) : t < c0 ? crossAt(t) : t < b(15, 0) ? closeAt(t) : t < b(15, 0.6) ? lerpV(closeEnd, foxLate(t), (t - b(15, 0)) / (b(15, 0.6) - b(15, 0))) : foxLate(t));
 const closeEnd = closeAt(b(15, 0) - 1e-4);
-const blend = (p: V3, q: V3, k: number): V3 => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
 /** 2-03 末尾从地面路线接进穿梭：最后一拍直扑她 */
 const approach: PosAt = (t) => {
   const t0 = b(11, 1), t1 = crossings[0]!.t;
   if (t <= t0) return foxGround(t);
   const k = ((t - t0) / (t1 - t0)) ** 1.3, her = apollyonAt(t1);
-  return blend(foxGround(t0), [her[0], her[1], her[2] + 0.9], k);
+  return lerpV(foxGround(t0), [her[0], her[1], her[2] + 0.9], k);
 };
 export const foxCuts = [b(24, 0)];
 
