@@ -100,6 +100,8 @@ export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars)];
 export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars)];
 /** 这一刻的风 */
 export const windAt = (t: number): V3 => actAt(t).wind?.(t) ?? [-0.8, 0.5 + 0.3 * Math.sin(t * 0.7), 0];
+/** 这一刻吹着酒狐头发、尾巴的风 */
+export const hairWindAt = (t: number): V3 => actAt(t).hairWind?.(t) ?? windAt(t);
 export const starbursts = all((a) => a.starbursts);
 export const whirls = all((a) => a.whirls);
 export const rocks = all((a) => a.rocks);
