@@ -20,7 +20,6 @@ import { foxPoses } from '../../角色/酒狐姿势.ts';
 import { InfinityBlade } from '../../物品/无尽拔刀剑.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
 import { foxBladeScale } from '../../物品/双刀/握刀.tsx';
-import { cutAtSec, WorldSlash } from '../../特效/世界斩.tsx';
 import { views } from './视图.ts';
 
 const Exposure: React.FC = () => {
@@ -39,12 +38,11 @@ const picture: React.FC = () => {
         <Exposure />
         <ScreenAo />
         <ZUp>
-          <ChurchField cut={(v.slash ?? -1) >= cutAtSec} />
+          <ChurchField />
           <PinkChurch />
           {v.fox && <FightingFox loc={[...v.fox.at] as V3} yaw={v.fox.yaw} pose={foxPoses.guard} />}
           {v.her && <GirlYaBoLun pose={{ loc: [...v.her.at], yaw: v.her.yaw }} sec={sec} holdWand />}
           {actors.length > 0 && <ActorLights {...mood} rig={{ pos: [...v.eye] as V3, tgt: [...v.target] as V3, lens: fovToLens(v.fov, 16 / 9) }} actors={actors} />}
-          {v.slash !== undefined && <WorldSlash sec={v.slash} cover={v.cover} />}
           <group position={[pillar.x, -pillar.z, pillar.y]}>
             <Monolith sec={sec} split={v.split} />
             <pointLight position={[-1.4, -1.2, 2.2]} color="#a45cff" intensity={40} distance={16} decay={1.6} />

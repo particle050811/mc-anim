@@ -1,7 +1,7 @@
 // 无尽星空：无尽贪婪里无尽物品身上那层流动的星空，用户 12-22 要世界斩斩过的地方盖上它。
 // 图标层照 Re:Avaritia 1.4.5（MIT）的 assets/avaritia/shaders/core/cosmic.fsh 搬：十六层星图各绕一根随机轴转，按视线方向取经纬，每层分格撒十种小图，叠加。物品上按镜头转角补正，这里直接用世界里的视线方向，镜头怎么动星空都钉在天外。
-// 整片铺开只有图标层就是一张平的壁纸，所以另加三样分出远近：压到近黑的底、扭着的星云、两层细碎的远星；图标里大而亮的算近、小而暗的算远。
-// cosmicMaterial 贴在东西表面用（像开了个洞）；voidMaterial 是罩住全场的天外，gap 给了就只露出天裂开的那一条。剖面材质直接拿 cosmicGlsl 里的函数用。
+// 整片铺开只有图标层就是一张平的壁纸，所以另加几样分出远近，分成两种：
+// cosmicSlice 盖在断面上，亮、密、有流动：流着的星河、图标、三层深浅不一的近星（剖面的材质直接拿它）；starVoid 是罩住全场的天外，压到近黑，只留一道星云和稀稀几颗，前面的东西才跳得出来。
 import * as THREE from 'three';
 import { png } from '@engine/model/贴图.ts';
 import cosmic0 from 'asset:贴图/特效/无尽星空/cosmic_0';
@@ -32,7 +32,7 @@ let stripTexture: THREE.DataTexture | undefined;
 /** 图标条：用 cosmicGlsl 的材质都要挂这一个 uniform */
 export const cosmicIcons = () => ({ value: (stripTexture ??= strip()) });
 
-/** 着色函数（颜色都是画面数值，直接写出去）：cosmicLayers 只有图标，cosmicSurface 贴在表面上的那种，starVoid 天外。dir 是世界里的视线方向（three 的坐标，Y 朝上） */
+/** 着色函数（颜色都是画面数值，直接写出去）：cosmicLayers 只有图标，cosmicSlice 断面，starVoid 天外。dir 是世界里的视线方向（three 的坐标，Y 朝上） */
 export const cosmicGlsl = /* glsl */ `
 uniform sampler2D icons;
 mat3 cosmicTurn( vec3 axis, float angle ) {
@@ -85,11 +85,6 @@ vec3 cosmicDust( vec3 d, float n, float density, float px ) {
   float k = smoothstep( r, r * 0.25, far ) * min( 1.0, ( 0.035 + 0.05 * lum ) / ( px * n ) );
   return mix( vec3( 1.0, 0.80, 0.70 ), vec3( 0.66, 0.80, 1.0 ), cosmicHash( c + 80.2 ) ) * k * ( 0.16 + 1.3 * lum );
 }
-/* 贴在东西表面上的：深蓝底、图标全开，一眼认得是无尽那层 */
-vec3 cosmicSurface( vec3 dir, float time, float size ) {
-  float pulse = fract( time / 20.0 ) * 6.2831853;
-  return vec3( 0.07, sin( pulse ) * 0.03 + 0.10, cos( pulse ) * 0.04 + 0.24 ) + cosmicLayers( dir, time, size, 0, 16, 1.0 );
-}
 /* 一层离表面 back 格深的星，跟着 drift 慢慢流。at 是表面上的点、cam 是镜头（都在这块东西自己的坐标里，表面朝 y），cell 几格一颗：镜头一动，深浅几层互相错开，看得出表面后头是空的 */
 vec3 cosmicDeep( vec3 at, vec3 cam, float back, float cell, vec2 drift, float px ) {
   vec3 v = normalize( at - cam );
@@ -101,7 +96,8 @@ vec3 cosmicDeep( vec3 at, vec3 cam, float back, float cell, vec2 drift, float px
   vec3 star = vec3( own.x * cell + drift.x, hit.y, own.y * cell + drift.y );
   float far = length( cross( star - at, v ) ), lum = pow( cosmicHash( vec3( c, back + 13.3 ) ), 3.0 ), size = cell * ( 0.035 + 0.075 * lum ), seen = px * length( star - cam ), r = max( size, seen );
   float k = smoothstep( r, r * 0.2, far ) * min( 1.0, size / seen );
-  return mix( vec3( 0.62, 0.86, 1.0 ), vec3( 0.95, 0.72, 1.0 ), cosmicHash( vec3( c, back + 21.9 ) ) ) * k * ( 0.35 + 1.5 * lum );
+  // 擦着表面看过去时一颗星只在窄窄一条里找得到，会拉成横道，淡掉
+  return mix( vec3( 0.62, 0.86, 1.0 ), vec3( 0.95, 0.72, 1.0 ), cosmicHash( vec3( c, back + 21.9 ) ) ) * k * ( 0.35 + 1.5 * lum ) * smoothstep( 0.05, 0.26, abs( v.y ) );
 }
 /* 断面上的无尽：底下是流着的星河，图标、三层深浅不一的近星。比天外亮、密，一眼分得开 */
 vec3 cosmicSlice( vec3 dir, vec3 at, vec3 cam, float time, float size, float px ) {
@@ -131,84 +127,6 @@ vec3 starVoid( vec3 dir, float time, float px ) {
   col += cosmicLayers( dir, time, 7.0, 4, 12, 0.22 ) * ( 0.14 + 0.14 * band );
   return col;
 }`;
-
-const vertexShader = /* glsl */ `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vWorld;
-varying vec3 vLocal;
-void main() {
-  vec4 w = modelMatrix * vec4( position, 1.0 );
-  vWorld = w.xyz;
-  vLocal = position;
-  gl_Position = projectionMatrix * viewMatrix * w;
-  #include <logdepthbuf_vertex>
-}`;
-const fragmentShader = /* glsl */ `
-#include <common>
-#include <logdepthbuf_pars_fragment>
-varying vec3 vWorld;
-varying vec3 vLocal;
-uniform float time;
-uniform float size;
-uniform float gain;
-uniform float reveal;
-uniform vec3 span;
-${cosmicGlsl}
-void main() {
-  #include <logdepthbuf_fragment>
-  // 褪掉：先远后近、每格早晚差一点；快褪到的那几格亮一下边
-  float edge = 0.0;
-  if ( reveal > 0.0 ) {
-    vec3 cell = floor( vLocal + 0.001 );
-    float late = cosmicHash( cell ) * 0.34 + 0.66 * clamp( 1.0 - ( cell.x - span.x ) / span.y, 0.0, 1.0 );
-    if ( late < reveal * 1.08 ) discard;
-    edge = smoothstep( 0.10, 0.0, late - reveal * 1.08 );
-  }
-  gl_FragColor = vec4( clamp( cosmicSurface( normalize( vWorld - cameraPosition ), time, size ) * gain, 0.0, 1.0 ) + vec3( 0.5, 0.75, 1.0 ) * edge, 1.0 );
-}`;
-
-/** 一份贴在表面上的星空材质。size 越大星越小越密；reveal 0～1 按方块格褪掉，span 是褪的方向：[从哪个 x 起, 往东多长] */
-export const cosmicMaterial = (o: { side?: THREE.Side; size?: number; gain?: number } = {}) =>
-  new THREE.ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    side: o.side ?? THREE.FrontSide,
-    toneMapped: false,
-    fog: false,
-    uniforms: { icons: cosmicIcons(), time: { value: 0 }, size: { value: o.size ?? 2.2 }, gain: { value: o.gain ?? 1.15 }, reveal: { value: 0 }, span: { value: new THREE.Vector3(0, 1, 0) } },
-  });
-
-const sliceVertex = /* glsl */ `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vAt;
-varying vec3 vWorld;
-flat varying vec3 vCam;
-void main() {
-  vAt = position;
-  vCam = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
-  vec4 w = modelMatrix * vec4( position, 1.0 );
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-  #include <logdepthbuf_vertex>
-}`;
-const sliceFragment = /* glsl */ `
-#include <common>
-#include <logdepthbuf_pars_fragment>
-varying vec3 vAt;
-varying vec3 vWorld;
-flat varying vec3 vCam;
-uniform float time;
-uniform float gain;
-${cosmicGlsl}
-void main() {
-  #include <logdepthbuf_fragment>
-  vec3 view = normalize( vWorld - cameraPosition );
-  gl_FragColor = vec4( clamp( cosmicSlice( view, vAt, vCam, time, 3.0, length( fwidth( view ) ) * 0.7 ) * gain, 0.0, 1.0 ), 1.0 );
-}`;
-/** 断面那种星空单独铺一片（朝着 y 的平面）：剖面那一块以外、一直通到天边的断面用 */
-export const sliceMaterial = () => new THREE.ShaderMaterial({ vertexShader: sliceVertex, fragmentShader: sliceFragment, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { icons: cosmicIcons(), time: { value: 0 }, gain: { value: 1 } } });
 
 const voidVertex = /* glsl */ `
 varying vec3 vDir;
