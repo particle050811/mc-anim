@@ -49,7 +49,7 @@ const dive = spline([
   [b(20) + 0.05, cam([px - 0.7, py - 2.75, face - 0.62], [px, py, face + 0.02], 44)],
 ]);
 /** 镜头落到她脚边时，脚底下那条紫线露出来：几成 */
-export const footLink = (t: number) => smoothstep01(clamp01((t - b(18, 0)) / 0.2));
+export const footLink = (t: number) => (t < starts.order ? smoothstep01(clamp01((t - b(18, 0)) / 0.2)) : 0);
 
 export const reveal: Act = {
   name: '看穿', from: starts.reveal, to: starts.order,
