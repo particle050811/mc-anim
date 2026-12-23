@@ -151,7 +151,7 @@ export const fireAt = (t: number): V3 => {
 export const skullFrom = cue.bat - 0.3;
 export const skullAt = (t: number): V3 => {
   const meet = foxAt(cue.bat), away = herAt(skullFrom), home = herAt(cue.skullBack), at: V3 = [meet[0] - 1.5, meet[1] + 0.36, meet[2] + 0.92];
-  const [from, to, k] = t < cue.bat ? [[away[0] + 0.9, away[1] - 0.5, away[2] + 1.7] as V3, at, (t - skullFrom) / (cue.bat - skullFrom)] : [at, [home[0] + 0.85, home[1] - 0.1, home[2] + 1] as V3, (t - cue.bat) / (cue.skullBack - cue.bat)], x = Math.min(1, Math.max(0, k));
+  const [from, to, k] = t < cue.bat ? [[away[0] + 1.12, away[1] - 1.01, away[2] + 1.44] as V3, at, (t - skullFrom) / (cue.bat - skullFrom)] : [at, [home[0] + 0.85, home[1] - 0.1, home[2] + 1] as V3, (t - cue.bat) / (cue.skullBack - cue.bat)], x = Math.min(1, Math.max(0, k));
   return [from[0] + (to[0] - from[0]) * x, from[1] + (to[1] - from[1]) * x, from[2] + (to[2] - from[2]) * x + (t < cue.bat ? 0 : 0.9 * 4 * x * (1 - x))];
 };
 /** 所有打中停顿：[几时、定住几秒]。动作和跟拍的镜头走同一只钟 */
