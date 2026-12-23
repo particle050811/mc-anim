@@ -32,6 +32,7 @@ import sound26 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_i
 import sound27 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
 import sound28 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
 import sound29 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
+import sound30 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -65,6 +66,7 @@ const soundUrl: SoundUrl = {
     "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound27,
     "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound28,
     "音效/诡厄巫法/goety.thunder_strike_fast.1": sound29,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound30,
   },
   表: soundTable,
 };
