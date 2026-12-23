@@ -101,7 +101,8 @@ void main() {
     float ends = smoothstep(0.0, 0.2, e) * smoothstep(1.0, 0.88, vRib.y);
     float line = 1.35 * bell(r, 0.22) + 0.5 * bell(r, 0.75) - 0.3 * smoothstep(0.7, 1.3, r) - (1.0 - ends) * 0.6 + n * 0.5 * smoothstep(0.1, 0.5, r);
     heat = mix(line, blade, look == 4 ? 0.0 : abs(lean));
-    glow = bell(r, 0.95) * k * 0.16;
+    // 头上给了宽度不收尖的，光晕也得在头上收住，不然切出一道直边
+    glow = bell(r, 0.95) * k * 0.16 * smoothstep(1.0, 0.9, vRib.y);
   } else if (look == 1) {
     // 旋风的笔触：一笔里有亮芯、有暗边，两头和两边露出笔毛；暗边是实的，压得住后面那一笔，才分得出前后
     float ends = smoothstep(0.0, 0.4, e) * smoothstep(1.0, 0.66, vRib.y);
@@ -127,11 +128,11 @@ void main() {
     cool = 0.42 * (1.0 - e) + 0.3 * smoothstep(0.45, 1.1, rr) - 0.1;
     glow = bell(rr, 0.8) * e * 0.12;
   } else {
-    // 黑电：中间一道粗的黑，边是毛的、有粗有细；贴着黑边最亮，往外软软地淡掉
-    float ragged = 0.52 + n * 0.3, line = 1.0 - smoothstep(ragged - 0.05, ragged + 0.07, r);
-    float halo = exp(-max(r - ragged, 0.0) * 3.6) * smoothstep(1.35, 1.0, r);
+    // 黑电：中间一道墨一样的黑，边是毛的、忽粗忽细；贴着黑边最亮，往外是一大圈软的光，光里也有一缕缕的浓淡
+    float ragged = 0.3 + n * 0.34, line = 1.0 - smoothstep(ragged - 0.04, ragged + 0.06, r);
+    float halo = exp(-max(r - ragged, 0.0) * 2.7) * smoothstep(1.35, 0.75, r) * clamp(0.85 + n * 0.9, 0.0, 1.0);
     float tip = smoothstep(0.0, 0.05, vRib.y) * smoothstep(1.0, 0.86, vRib.y);
-    vec3 aura = mix(vEdge, vBody, halo * halo) * halo * tip * vLook.y;
+    vec3 aura = mix(vEdge, vBody, halo) * halo * tip * vLook.y;
     gl_FragColor = uBloom > 0.0 ? vec4(aura * (1.0 - line) * uBloom * vFlow.w, 0.0) : vec4(mix(aura, vCore * vLook.y, line * tip), max(line * tip, 0.35 * halo * tip) * vLook.y);
     return;
   }

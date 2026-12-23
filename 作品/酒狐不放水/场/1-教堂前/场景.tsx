@@ -55,7 +55,7 @@ import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { cosmicClock, coverAt, slashAt, splitAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
-import { bladeSpark } from './刀上电.ts';
+import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
 import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
 import { footLink } from './戏/看穿.ts';
@@ -132,10 +132,11 @@ export const ChurchFight: React.FC<{ t: number }> = ({ t }) => {
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, cut = slash >= cutAtSec, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = t >= b(9, 1.1) && t < b(16) ? Math.max(0.35, 1 - Math.abs(t - b(9, 2.4))) : 0;
-  const spark = electric > 0 ? (['R', 'L'] as const).flatMap((h) => { const e = foxBladeAt(s.loc, s.yaw, s.pose, h); return bladeSpark(e.root, e.tip, t, h === 'R' ? purple : blue, electric); }) : [];
+  const blades = electric > 0 ? (['R', 'L'] as const).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
+  const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...rockLights(rocks, t), ...lightsAt(t),
+    ...sword.lights, ...rockLights(rocks, t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
   ];
   const her = apollyonAt(t);
   const inChurch = t < b(1);

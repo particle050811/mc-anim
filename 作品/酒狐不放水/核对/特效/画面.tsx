@@ -77,7 +77,7 @@ const Swings: React.FC<{ t: number }> = ({ t }) => (
 
 /** 两把刀都缠着电，脚底离地 0.9 格 */
 const openPose = { ...foxPoses.dualOpen, ground: 0 };
-const sparks = (t: number): Ribbon[] => (['R', 'L'] as const).flatMap((hand) => { const e = foxBladeAt([0, 0, 0.9], 180, openPose, hand); return bladeSpark(e.root, e.tip, t, hand === 'R' ? [0.7, 0.36, 1] : [0.24, 0.68, 1], 1); });
+const sparks = (t: number): Ribbon[] => (['R', 'L'] as const).flatMap((hand) => { const e = foxBladeAt([0, 0, 0.9], 180, openPose, hand); return bladeSpark(e.root, e.tip, t, hand === 'R' ? [0.7, 0.36, 1] : [0.24, 0.68, 1], 1, 0); });
 
 const picture: React.FC = () => {
   const v = useCheckView(views), sec = useCurrentSec(), t = sec - Math.floor(sec + 1e-9);
