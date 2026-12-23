@@ -1,7 +1,9 @@
 // 站在场地里看，世界裂开以后的样子：北半边原地不动（镜头、酒狐都跟着它），南半边照 戏/世界斩.ts 的 southPose 往外漂。
 // 每半边是一整套刚体：战场的地面和教堂、底下的剖面、网格外一直到天边的平地和断面、头顶半个地狱天，外加淌着的岩浆、半根黑曜石柱、地上的碎石、花瓣和断柱的碎块。两半中间只剩天外。
 // 从维度外面看的那一镜另有一份（大全景.tsx）。
-import React, { useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
+import React, { useEffect, useMemo, useState } from 'react';
+import { cancelRender, continueRender, delayRender } from 'remotion';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
@@ -15,20 +17,25 @@ import { Pebbles } from '../../../地点/教堂外/碎石.tsx';
 import { lightLamps } from '../../../地点/教堂外/战场景.tsx';
 import { FarPlain, farSize } from '../../../地点/教堂外/远地.tsx';
 import { Monolith } from '../../../物品/黑曜石柱.tsx';
-import { voidMaterial } from '../../../特效/星空.ts';
+import { aimGalaxy, loadGalaxy, voidMaterial, type GalaxyAim } from '../../../特效/星空.ts';
 import type { PetalFieldProps } from '../../../特效/花瓣.tsx';
 import { buildUnderground } from '../地下洞.ts';
-import { ageAt, cosmicClock, coverAt, lookSpan, openAt, openSec, pillarSpan, southPose } from '../戏/世界斩.ts';
+import { ageAt, cosmicClock, coverAt, galaxyAt, lookSpan, openAt, openSec, pillarSpan, southPose } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
 import { Overgrowth } from './过很久.tsx';
 import { Passersby } from './过客.tsx';
 import { bigShell, SkyShell } from './天壳.tsx';
 
-/** 天外：罩住全场，最先画 */
-export const VoidDome: React.FC<{ clock: number; gain?: number }> = ({ clock, gain = 1 }) => {
-  const m = useMemo(() => voidMaterial(), []);
-  m.uniforms.time!.value = clock * 5;
-  m.uniforms.gain!.value = gain;
+/** 天外：罩住全场，最先画。银河那两张图由它等着读完，这一镜怎么摆也由它写给天外和断面 */
+export const VoidDome: React.FC<{ aim: GalaxyAim }> = ({ aim }) => {
+  const m = useMemo(() => voidMaterial(), []), advance = useThree((s) => s.advance);
+  const [handle] = useState(() => delayRender('取银河贴图'));
+  useEffect(() => {
+    let here = true;
+    loadGalaxy().then(() => { if (here) advance(performance.now()); continueRender(handle); }, cancelRender);
+    return () => { here = false; };
+  }, [handle, advance]);
+  aimGalaxy(aim);
   return <mesh material={m} frustumCulled={false} renderOrder={-90}><sphereGeometry args={[1, 48, 32]} /></mesh>;
 };
 
@@ -91,7 +98,7 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
   const age = ageAt(t), clock = cosmicClock(t), since = openSec(t), south = southPose(t), heat = Math.max(0, since < 0 ? 0 : 0.10 + 1.1 * Math.exp(-since / 0.7));
   // 地底那一镜照看穿那一段的光：洞里暗，柱子周围一团紫，底下岩浆往上映一点红
   const deep = t >= pillarSpan[0] && t < pillarSpan[1];
-  // 从裂口里仰看酒狐那一镜，断面上的星空一直盖到沿：碎光环衬在星空上，不和基岩的花纹搅在一起
+  // 从裂口里仰看酒狐那一镜，断面上的星空一直盖到沿，沿上也不留一格格的亮边：碎光环衬在星空上，不和基岩的花纹搅在一起
   const looking = t >= lookSpan[0] && t < lookSpan[1];
   const look: SlabLook = {
     sec: t, cosmicSec: clock * 5, reveal: 1 - coverAt(t), bare: 1.4, cover: 1, sear: since < 0 ? 0 : (deep ? 0.12 : 0.5) * Math.exp(-since / 0.4), exterior: deep ? 0.14 : 0.5, red: deep ? 0.34 : 1.5, lamp: deep ? 0.3 : 1, haze: 0.0011,
@@ -99,7 +106,7 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
   };
   lightLamps();
   const half = (side: Side, pose: HalfPose, extra?: React.ReactNode) => (
-    <WorldHalf side={side} pose={pose} look={side === 'north' && looking ? { ...look, bare: -3.5 } : look} cave={buildUnderground}>
+    <WorldHalf side={side} pose={pose} look={side === 'north' && looking ? { ...look, bare: -9 } : look} cave={buildUnderground}>
       {extra}
       <Pebbles half={side} />
       <FarPlain half={side} />
@@ -112,7 +119,7 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
   );
   return (
     <>
-      <VoidDome clock={clock} />
+      <VoidDome aim={galaxyAt(t)} />
       {half('north', unmoved, <>{church}{age > 0 && age < 1 && <Passersby age={age} />}</>)}
       {half('south', south)}
       <GlowQuads items={[...rimGlows(unmoved, eye, heat), ...rimGlows(south, eye, heat)]} />

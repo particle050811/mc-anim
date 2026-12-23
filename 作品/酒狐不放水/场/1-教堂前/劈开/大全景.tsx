@@ -14,7 +14,7 @@ import type { SlabLook } from '../../../地点/下界剖面/材质.ts';
 import { buildUnderground } from '../地下洞.ts';
 import { hellUniforms } from '../../../地点/教堂外/地狱天.ts';
 import { SkyShell, smallShell } from './天壳.tsx';
-import { cosmicClock, openAt, outsidePose, outsideSpan } from '../戏/世界斩.ts';
+import { cosmicClock, galaxyAt, openAt, outsidePose, outsideSpan } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
 import { VoidDome } from './裂开的世界.tsx';
 import { Shards, type Shard } from './碎块.tsx';
@@ -50,8 +50,8 @@ const shardsAt = (t: number): Shard[] => {
 };
 
 export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, church }) => {
-  const clock = cosmicClock(t), since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
-  const look: SlabLook = { sec: t, cosmicSec: clock * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
+  const since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
+  const look: SlabLook = { sec: t, cosmicSec: cosmicClock(t) * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
   // 这一镜不画 天光.tsx，地狱天的那几个数自己给：火光照着、沾一点星空的冷
   hellUniforms.hellMood.value.set(0, 0.75, 0.22, t);
   baseLight.block.value = 2;
@@ -61,7 +61,7 @@ export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, c
   return (
     <>
       <SelfLightLayer k={0.08} />
-      <VoidDome clock={clock} />
+      <VoidDome aim={galaxyAt(t)} />
       <directionalLight color="#fff0ec" intensity={3.4} position={key} castShadow shadow-mapSize={[4096, 4096]} shadow-camera-left={-300} shadow-camera-right={300} shadow-camera-top={220} shadow-camera-bottom={-220} shadow-camera-near={1} shadow-camera-far={900} shadow-normalBias={0.9} />
       <hemisphereLight args={['#a9a8ff', '#6a3038', 0.75]} />
       <group rotation={[-Math.PI / 2, 0, 0]}>

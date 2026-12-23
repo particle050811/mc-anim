@@ -1,4 +1,4 @@
-// 7 世界斩（第 33～41 小节）：重拍上出刀，刀撩到一半，一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第三拍整个维度从中间劈成两半往两边漂，断面全是星空。
+// 7 世界斩（第 33～41 小节）：重拍上出刀，刀撩到一半，一条白线从天到地；线穿过她，她吃了一惊，被光吞进去，从此不再露面，生死不知（用户 12-23：不给倒地的镜头）；第三拍整个维度从中间劈成两半往两边漂，断面、裂口外头都是真实的银河。
 // 之后酒狐收刀、往裂口里看一眼：只有碎了的光环漂着；过很久，星空一格格褪掉，露出被劈开的方块。裂口不合上。纯数据、纯函数；画面在 世界斩-画面.tsx 和 ../劈开/。
 // 几镜共用一根竖线：出刀时在她身后、穿过亚波伦时在正中、裂开时从它往两边张，镜头都放在刀口那个面上。
 import type { V3 } from '@engine/core/坐标.ts';
@@ -9,6 +9,7 @@ import { swingWhoosh } from '@库/音效/打击音效.ts';
 import { carried, unmoved, type HalfPose } from '../../../地点/下界剖面/姿态.ts';
 import { foxPoses, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { foxFaces } from '../../../角色/酒狐表情.ts';
+import type { GalaxyAim } from '../../../特效/星空.ts';
 import { cutArc, hues } from '../../../特效/斩光.ts';
 import { moveTrack } from '../轨.ts';
 import { b, perch, slashSpot, starts, toCut } from './交接.ts';
@@ -70,6 +71,23 @@ export const ageAt = (t: number) => clamp01((t - b(37, 0.8)) / (b(39) - 0.1 - b(
 export const foxLeft = b(37, 0.9);
 /** 从裂口里往上看酒狐那一镜从几时起 */
 export const lookSpan = [b(36, 2), b(37)] as const;
+/** 每一镜银河怎么摆，从几时起。数是照各镜的机位搜出来的：断面从上到下都有云和尘带，裂口正中对着金色的银心。铺多远和取哪一块是一对，只改一个就跑到别处去 */
+const galaxies: readonly (readonly [number, Omit<GalaxyAim, 'flow'>])[] = [
+  [openAt, { depth: 40, at: [13.9, -1.6], near: 1, core: [-6, 8, 0] }],
+  [outsideSpan[0], { depth: 40, at: [9.7, 2.32], near: 1, core: [0, -30, 0] }],
+  // 两面断面夹着看，离墙只有一到三格
+  [pillarSpan[0], { depth: 150, at: [14.7, 2.2], near: 0, core: [-1, -4, 0] }],
+  [b(36), { depth: 100, at: [-36.3, -2.5], near: 1, core: [-1, -4, 0] }],
+  // 从裂口里仰看，离断面六格：铺得最远，不然图上一个点摊成一大块
+  [lookSpan[0], { depth: 400, at: [-19.5, -27.4], near: 0, core: [-1, -4, 0] }],
+  [b(37), { depth: 100, at: [20.1, 5], near: 1, core: [-6, 2, 4] }],
+  [b(39), { depth: 100, at: [-28.7, 3.5], near: 1, core: [175, -45, -6] }],
+];
+/** 云跟着断面近处那几层星一起慢慢流，外头的银河慢慢转：两半世界在漂。都从这一镜开头摆好的样子流起 */
+export const galaxyAt = (t: number): GalaxyAim => {
+  const [from, aim] = galaxies.findLast(([sec]) => t >= sec) ?? galaxies[0]!, gone = cosmicClock(t) - cosmicClock(from), [az, up, roll] = aim.core;
+  return { ...aim, flow: [2 * gone, -0.75 * gone], core: [az + 0.4 * gone, up, roll + 0.8 * gone] };
+};
 /** 她头后的光环：碎成两半，在酒狐脚下的裂口里漂着，正对着镜头；下一镜时间一快起来就漂远、熄了 */
 export const haloAt = (t: number): { at: V3; age: number; yaw: number; tilt: number; bright: number } | null => {
   if (t >= lookSpan[0] && t < lookSpan[1]) { const age = t - lookSpan[0]; return { at: [sx + 0.52, py - 1.3 - 0.1 * age, groundY - 1.6 - 0.14 * age], age: 0.7 + 0.8 * age, yaw: 4, tilt: 40, bright: 0.86 + 0.08 * Math.sin(t * 11) }; }
