@@ -38,6 +38,7 @@
 {"id":"贴图/方块/催化剂产线/wheat_stage7","lib":"store","sha256":"f447d2e0c6d4719d53da5c8176276a0aa5e084ebd770aa6d68b122f46ed3fe18","size":432,"suffix":".png"}
 {"id":"贴图/方块附加/方块表","lib":"store","sha256":"b655ce3a727a8c1f7804c91861c2548eaacf9b7677a4da114242c35945bede6e","size":982093,"suffix":".png"}
 {"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
+{"id":"贴图/法术/黑曜石巨柱/apostle_aura","lib":"store","sha256":"7bbb14ef9762291242bd1c1a938e04db7c90ce8bc0532478377b66f13afa4c0d","size":1958,"suffix":".png"}
 {"id":"贴图/法术/闹鬼骷髅头/skull","lib":"store","sha256":"9238c87cd72426f7d7fb27dfe49fcaf8b396a5d66c74aad43f4ae301392429c3","size":586,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith","lib":"store","sha256":"d7d738e435678b8aadf9f351a01349744cc1d72c7c9514c61195be9514838836","size":2287,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_chain","lib":"store","sha256":"d483ae4bdef5f95be782d6b0a5431a3cb04cae96f75f64c48930a36fcdc7720e","size":123,"suffix":".png"}

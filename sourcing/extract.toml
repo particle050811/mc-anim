@@ -1116,7 +1116,7 @@
 ["sourcing"."artifacts"]
 "贴图/特效/聚变堆芯" = "聚变堆芯.png"
 
-# 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里；
+# 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里，apostle_aura 是连着它的人身上那层护甲纹；
 # AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）和无尽物品那层流动星空用的十张小图（着色器 cosmic.fsh 照抄在 作品/酒狐不放水/特效/星空.ts）。
 [["sourcing"]]
 "displayName" = "无尽拔刀剑"
@@ -1140,7 +1140,7 @@
 "source" = "诡厄巫法 Goety 2.5.60.6"
 "license" = "MIT"
 "steps" = [
-  ["导出模型", "{jar:goety}", "黑曜石巨柱.贴图", "assets/goety/textures/entity/monolith/obsidian_monolith*.png"],
+  ["导出模型", "{jar:goety}", "黑曜石巨柱.贴图", "assets/goety/textures/entity/monolith/obsidian_monolith*.png", "assets/goety/textures/entity/cultist/apostle_aura.png"],
 ]
 ["sourcing"."artifacts"]
 "贴图/法术/黑曜石巨柱/*" = "黑曜石巨柱.贴图/*.png"
