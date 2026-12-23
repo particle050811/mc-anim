@@ -74,13 +74,14 @@ describe('手里的刀', () => {
   it('侧翻、自转：刀跟着整个身子一起转，先绕身体长轴、再侧翻', () => {
     const [, up] = foxModelData.bones.find((b) => b.name === 'AllBody')!.pivot;
     for (const [name, p] of Object.entries(poses)) for (const [roll, drill] of [[70, 0], [0, 130], [-50, 200]] as const) {
-      const stance = foxStance(loc, yaw, p), pivot = new THREE.Vector3(0, 0, up * JIUHU.scale);
+      const pivot = new THREE.Vector3(0, 0, up * JIUHU.scale);
       // 模型 Y 朝上、正面 −Z；场景 Z 朝上、正面 +Y
       const modelToScene = new THREE.Matrix4().makeRotationX(Math.PI / 2), turn = modelToScene.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(boneEuler([0, drill, roll]))).multiply(modelToScene.clone().invert());
-      const place = new THREE.Matrix4().makeTranslation(...(stance.loc as V3)).multiply(upright(p)), back = place.clone().invert();
+      // 踩着地的姿势侧过去以后，髋会抬到脚刚好着地，两边各用各的站位
+      const rolled = { ...p, roll, drill }, place = (q: FoxPose) => new THREE.Matrix4().makeTranslation(...(foxStance(loc, yaw, q).loc as V3)).multiply(upright(q)), back = place(p).invert(), onto = place(rolled);
       for (const hand of ['R', 'L'] as const) {
-        const still = blade(p, hand), turned = blade({ ...p, roll, drill }, hand);
-        still.forEach((v, i) => expect(v.applyMatrix4(back).sub(pivot).applyMatrix4(turn).add(pivot).applyMatrix4(place).distanceTo(turned[i]!), `${name} ${hand} 侧翻 ${roll} 自转 ${drill}`).toBeLessThan(1e-6));
+        const still = blade(p, hand), turned = blade(rolled, hand);
+        still.forEach((v, i) => expect(v.applyMatrix4(back).sub(pivot).applyMatrix4(turn).add(pivot).applyMatrix4(onto).distanceTo(turned[i]!), `${name} ${hand} 侧翻 ${roll} 自转 ${drill}`).toBeLessThan(1e-6));
       }
     }
   });
