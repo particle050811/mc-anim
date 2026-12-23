@@ -62,10 +62,7 @@ import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as OrderExtra } from './戏/下单-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
-import { Extra as SlashExtra, Overlay as SlashOverlay } from './戏/世界斩-画面.tsx';
 import { Underground } from './地下.tsx';
-import { Outside } from './劈开/大全景.tsx';
-import { rubbleCarry, SplitWorld } from './劈开/裂开的世界.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) }));
@@ -128,8 +125,18 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
+/** 世界劈开那一段才有的东西，由 段/7-世界斩 递进来：别的段不用跟着装下那一整块下界，改它也不用重渲 */
+export type TornWorld = {
+  /** 镜头退到维度外面那一镜，整个场景换成它 */
+  Outside: React.FC<{ t: number; church: React.ReactNode }>;
+  /** 按南北两半画的场地、天和地底；rubbleCarry 地上断柱的碎块跟着哪半边走 */
+  SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode }>;
+  rubbleCarry: (t: number) => (at: V3) => THREE.Matrix4 | null;
+  Extra: React.FC<{ t: number }>;
+  Overlay: React.FC<{ t: number; rig: Cam }>;
+};
 /** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
-export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) => {
+export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld }> = ({ t, dpr, world }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
   const still = spellSec(t);
@@ -144,7 +151,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t), torn = splitWorldAt(t);
+  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world;
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
@@ -154,9 +161,9 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
-        {outside ? <Outside t={t} church={<PinkChurch hide={doorHide} />} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
+        {outside ? <outside.Outside t={t} church={<PinkChurch hide={doorHide} />} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <SplitWorld t={t} eye={rig.pos} church={<PinkChurch hide={doorHide} />} /> : <><ChurchField /><PinkChurch hide={doorHide} /></>}
+          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={<PinkChurch hide={doorHide} />} /> : <><ChurchField /><PinkChurch hide={doorHide} /></>}
           {inChurch && <ChurchLighting />}
           {inChurch && <LyingSteve />}
           <PetalField sec={still} gusts={stillGusts} />
@@ -173,17 +180,17 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number }> = ({ t, dpr }) =
           <SwordArtLayer frame={sword} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} />
-          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={torn ? rubbleCarry(t) : undefined} />
+          <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={apollyonGone.some(([p, q]) => t >= p && t < q) ? 0 : 1} carry={torn ? torn.rubbleCarry(t) : undefined} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><BraceExtra t={t} /><SlashExtra t={t} />
+          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
         </group>}
       </ThreeCanvas>
-      <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} /><SlashOverlay t={t} rig={rig} />
+      <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} />{world && <world.Overlay t={t} rig={rig} />}
       {t >= b(1) && t < b(17, 1) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
     </AbsoluteFill>
   );
