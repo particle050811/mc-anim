@@ -134,9 +134,11 @@ export type Strands = {
   cuts?: readonly number[];
   seed?: number;
 };
+/** 头离人几秒：贴着后背起，不横在她身前 */
+const behind = 0.02;
 /** 酒狐跑起来拖的两缕细光：一缕冷白、一缕蓝，在身后松松地绞着，越往后越细，另跟着几根头发丝。人整个露在外面，脸不染色。绞成什么样钉在路上，不跟着人滑 */
 export const dashStrands = ({ at, lag = 0.36, width = 0.13, height = 1.05, loose = 0.42, alpha = 1, cuts = [], seed = 7 }: Strands, t: number): Ribbon[] => {
-  const since = cuts.reduce((s, c) => (c <= t && c > s ? c : s), t - lag), steps = 30, times = Array.from({ length: steps + 1 }, (_, i) => lerp(since, t, i / steps)), spots = times.map(at), rand = mulberry32(seed);
+  const since = cuts.reduce((s, c) => (c <= t && c > s ? c : s), t - lag), steps = 30, head = Math.max(since, t - behind), times = Array.from({ length: steps + 1 }, (_, i) => lerp(since, head, i / steps)), spots = times.map(at), rand = mulberry32(seed);
   const ways = spots.map((p, i): V3 => { const a = spots[Math.max(0, i - 1)]!, b = spots[Math.min(steps, i + 1)]!; return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; });
   const strand = (hue: Hue, wide: number, turn: number, r: number, speed: number, from: number, strength: number, k: number): Ribbon => {
     const path = spots.map((p, i): V3 => {

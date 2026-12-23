@@ -7,7 +7,7 @@ import type { Rgb } from '@库/特效/命中火花状态.ts';
 export type Hue = { core: Rgb; body: Rgb; edge: Rgb };
 export const hues = {
   /** 酒狐的斩线、流光：主的一条冷白，跟着的蓝 */
-  white: { core: [1, 1, 1], body: [0.84, 0.9, 1], edge: [0.42, 0.5, 0.95] },
+  white: { core: [1, 1, 1], body: [0.84, 0.92, 1], edge: [0.32, 0.56, 1] },
   blue: { core: [0.95, 1, 1], body: [0.24, 0.74, 1], edge: [0.04, 0.26, 0.98] },
   /** 护着亚波伦的东西；右手刀 */
   purple: { core: [1, 0.95, 1], body: [0.74, 0.3, 1], edge: [0.36, 0.04, 0.95] },
@@ -31,5 +31,5 @@ export const gold: Rgb = [1, 0.66, 0.2], ember: Rgb = [1, 0.5, 0.12], ash: Rgb =
 // ── 要写成 '#rrggbb' 的：刀迹、灯 ──
 /** 刀的颜色：右手泪之华紫、左手閻魔刀蓝、无尽拔刀剑白 */
 export const bladeColor = { R: '#b266ff', L: '#46b4ff', infinity: '#e8d8ff' } as const;
-/** 打在人和地上的光：酒狐的招、亚波伦的火、柱子和锁链、真打中 */
-export const lamps = { fox: '#a8d8ff', fire: '#ff6a24', ward: '#a04cff', hit: '#ffb066' } as const;
+/** 打在人和地上的光：酒狐的招、亚波伦的火、柱子和锁链 */
+export const lamps = { fox: '#a8d8ff', fire: '#ff6a24', ward: '#a04cff' } as const;

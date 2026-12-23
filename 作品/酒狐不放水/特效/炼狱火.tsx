@@ -14,7 +14,7 @@ import { StreamRibbons } from './流光.tsx';
 import { grounded } from './流光网.ts';
 import type { Ribbon } from './流光项.ts';
 import type { CageBurn } from './炼狱火项.ts';
-import { ember, hues } from './颜色.ts';
+import { ember, hues, lamps } from './颜色.ts';
 import { cageCorners, cageEdges, cageFaces, cageInner, cageTurn, type CageShape } from './结界轨.ts';
 
 export type { CageShape };
@@ -197,7 +197,7 @@ export const burnLights = (burns: readonly CageBurn[], sec: number): FxLight[] =
   if (age < 0 || sec > burn.out + chase) return [];
   const body = power * smoothstep(0, 0.12, age) * (1 - smoothstep(0.3, 1, (sec - burn.out) / chase)), flicker = 0.85 + 0.2 * Math.sin(sec * 43) + 0.12 * Math.sin(sec * 71);
   return [
-    { at: [p[0] + 1.6 * side[0] - 1.2 * side[1], p[1] + 1.6 * side[1] + 1.2 * side[0], p[2] + 0.5], color: '#ff6a24', intensity: 5 * body * flicker, distance: 7 },
+    { at: [p[0] + 1.6 * side[0] - 1.2 * side[1], p[1] + 1.6 * side[1] + 1.2 * side[0], p[2] + 0.5], color: lamps.fire, intensity: 5 * body * flicker, distance: 7 },
     { at: [p[0] - 1.1 * side[0] + 1.3 * side[1], p[1] - 1.1 * side[1] - 1.3 * side[0], p[2] + 1.4], color: '#ff4a18', intensity: 5 * body * flicker, distance: 6 },
     { at: [first[0] + 1.8 * side[0], first[1] + 1.8 * side[1], first[2] + 1.6], color: '#ff8a3a', intensity: 6 * power * Math.exp(-age * 9), distance: 9 },
   ];
