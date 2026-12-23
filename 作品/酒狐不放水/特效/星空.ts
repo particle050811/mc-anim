@@ -109,7 +109,8 @@ vec3 cosmicSlice( vec3 dir, vec3 at, vec3 cam, float time, float size, float px 
   float river = cosmicFbm( dir * 8.0 + w * 4.2 + vec3( 0.0, - time * 0.035, time * 0.015 ) ), veil = cosmicFbm( dir * 5.0 - w * 3.0 + 60.0 );
   vec3 col = mix( vec3( 0.045, 0.075, 0.27 ), vec3( 0.13, 0.07, 0.36 ), smoothstep( 0.38, 0.62, veil ) );
   col += vec3( 0.06, 0.30, 0.62 ) * pow( smoothstep( 0.44, 0.78, river ), 1.4 ) + vec3( 0.42, 0.16, 0.62 ) * pow( smoothstep( 0.50, 0.82, veil * 0.55 + river * 0.45 ), 2.0 );
-  col += cosmicLayers( dir, time, size, 0, 16, 1.0 ) * 1.15;
+  // 最大的几层另缩一号，不然一颗比旁边的树还大
+  col += ( cosmicLayers( dir, time, size, 0, 12, 1.0 ) + cosmicLayers( dir, time, size * 1.45, 12, 16, 1.0 ) ) * 1.15;
   col += cosmicDeep( at, cam, 7.0, 5.0, vec2( time * 0.30, - time * 0.10 ), px ) + cosmicDeep( at, cam, 26.0, 7.0, vec2( time * 0.34, - time * 0.12 ), px ) * 0.9 + cosmicDeep( at, cam, 80.0, 11.0, vec2( time * 0.4, - time * 0.15 ), px ) * 0.8;
   return col;
 }
@@ -177,6 +178,37 @@ export const cosmicMaterial = (o: { side?: THREE.Side; size?: number; gain?: num
     fog: false,
     uniforms: { icons: cosmicIcons(), time: { value: 0 }, size: { value: o.size ?? 2.2 }, gain: { value: o.gain ?? 1.15 }, reveal: { value: 0 }, span: { value: new THREE.Vector3(0, 1, 0) } },
   });
+
+const sliceVertex = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec3 vCam;
+void main() {
+  vAt = position;
+  vCam = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
+  vec4 w = modelMatrix * vec4( position, 1.0 );
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+  #include <logdepthbuf_vertex>
+}`;
+const sliceFragment = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vAt;
+varying vec3 vWorld;
+flat varying vec3 vCam;
+uniform float time;
+uniform float gain;
+${cosmicGlsl}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 view = normalize( vWorld - cameraPosition );
+  gl_FragColor = vec4( clamp( cosmicSlice( view, vAt, vCam, time, 3.0, length( fwidth( view ) ) * 0.7 ) * gain, 0.0, 1.0 ), 1.0 );
+}`;
+/** 断面那种星空单独铺一片（朝着 y 的平面）：剖面那一块以外、一直通到天边的断面用 */
+export const sliceMaterial = () => new THREE.ShaderMaterial({ vertexShader: sliceVertex, fragmentShader: sliceFragment, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { icons: cosmicIcons(), time: { value: 0 }, gain: { value: 1 } } });
 
 const voidVertex = /* glsl */ `
 varying vec3 vDir;

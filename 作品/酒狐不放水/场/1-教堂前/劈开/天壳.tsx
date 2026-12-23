@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { groundY, pillar } from '../../../地点/教堂外/战场.ts';
 import { hellSkyGlsl, hellUniforms } from '../../../地点/教堂外/地狱天.ts';
-import type { Side } from '../../../地点/下界剖面/剖面.tsx';
+import type { Side } from '../../../地点/下界剖面/姿态.ts';
 import { cosmicGlsl, cosmicIcons } from '../../../特效/星空.ts';
 
 /** 壳的样子：正中、东西半长、北边多深、南边多深、多高；boxy 0 = 椭球，越大越像方盒子 */
@@ -54,7 +54,7 @@ void main() {
   vec3 cell = floor( vAt / torn.x ) * torn.x;
   float rough = cosmicNoise( cell / ( torn.x * 5.0 ) ) * 0.65 + cosmicHash( cell ) * 0.35, bite = ( abs( cell.y + 0.5 * torn.x - cutAt ) - rough * torn.y );
   if ( bite < 0.0 ) discard;
-  float edge = exp( - bite / ( torn.y * 0.5 ) );
+  float edge = exp( - bite / ( torn.y * 0.9 ) ) * 1.35;
   if ( torn.z > 0.0 ) {
     // 敞着的那头碎成一块一块，越靠外越稀
     float out_ = ( cell.x - west ) / torn.z, left = out_ * 1.25 - ( cosmicNoise( cell / ( torn.x * 7.0 ) + 9.0 ) * 0.6 + cosmicHash( cell + 5.0 ) * 0.4 );

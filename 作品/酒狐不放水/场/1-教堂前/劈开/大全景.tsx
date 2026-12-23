@@ -7,23 +7,17 @@ import { SelfLightLayer } from '@engine/light/环境部件.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { baseLight } from '../../../地点/基地/材质.ts';
-import { carried, WorldHalf, type HalfPose } from '../../../地点/下界剖面/剖面.tsx';
+import { WorldHalf } from '../../../地点/下界剖面/剖面.tsx';
+import { carried, type HalfPose } from '../../../地点/下界剖面/姿态.ts';
 import { slab } from '../../../地点/下界剖面/体素.ts';
 import type { SlabLook } from '../../../地点/下界剖面/材质.ts';
-import { voidMaterial } from '../../../特效/星空.ts';
 import { buildUnderground } from '../地下洞.ts';
 import { hellUniforms } from '../../../地点/教堂外/地狱天.ts';
 import { SkyShell, smallShell } from './天壳.tsx';
 import { cosmicClock, openAt, outsidePose, outsideSpan } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
+import { VoidDome } from './裂开的世界.tsx';
 import { Shards, type Shard } from './碎块.tsx';
-
-export const VoidDome: React.FC<{ clock: number; gain?: number }> = ({ clock, gain = 1 }) => {
-  const m = useMemo(() => voidMaterial(), []);
-  m.uniforms.time!.value = clock * 5;
-  m.uniforms.gain!.value = gain;
-  return <mesh material={m} frustumCulled={false} renderOrder={-90}><sphereGeometry args={[1, 48, 32]} /></mesh>;
-};
 
 const cutY = -slab.cutZ;
 /** 天壳上的颜色照站在场地里看出去的那样贴 */

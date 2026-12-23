@@ -8,7 +8,7 @@ import voxels from 'asset:数据/下界剖面/体素';
 import { cellIndex, codeOf, slab } from '../../../地点/下界剖面/体素.ts';
 import { lavaGlsl } from '../../../特效/岩浆面.ts';
 import { lavaY } from '../地下洞.ts';
-import type { Side } from '../../../地点/下界剖面/剖面.tsx';
+import type { Side } from '../../../地点/下界剖面/姿态.ts';
 
 const vertexShader = /* glsl */ `
 #include <common>
@@ -38,6 +38,7 @@ varying float vAge;
 varying vec4 vStream;
 uniform float since;
 uniform float sec;
+uniform vec2 dry;
 ${lavaGlsl}
 void main() {
   #include <logdepthbuf_fragment>
@@ -46,6 +47,8 @@ void main() {
   vec2 grain = floor( vec2( x * 4.0, born * 26.0 ) );
   float torn = vn( grain * vec2( 0.5, 0.33 ) + vStream.w * 9.0 ) * 0.7 + h21( grain ) * 0.3, thin = smoothstep( 0.35, 2.6, vAge );
   if ( torn < thin * 0.86 || since <= 0.0 ) discard;
+  // 干掉的那几股
+  if ( abs( vStream.y - dry.x ) < 0.5 && fract( vStream.w * 7.31 + vStream.x * 0.618 ) < dry.y ) discard;
   vec3 c = lavaColor( vec2( x, born * 7.0 ), sec ) * 1.15 + vec3( 0.22, 0.05, 0.0 ) * exp( - vAge * 2.2 );
   c *= mix( 1.0, 0.42, smoothstep( 0.9, 3.4, vAge ) );
   gl_FragColor = vec4( c, 1.0 );
@@ -79,15 +82,16 @@ const geometryOf = (side: Side) => {
   cache.set(side, g);
   return g;
 };
-/** since 断口裂开几秒了 */
-export const LavaFalls: React.FC<{ side: Side; since: number; sec: number }> = ({ side, since, sec }) => {
+/** since 断口裂开几秒了；drained 藏柱子那个洞里的湖流干了几成（岩浆海流不干） */
+export const LavaFalls: React.FC<{ side: Side; since: number; sec: number; drained?: number }> = ({ side, since, sec, drained = 0 }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(geometryOf(side), new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { since: { value: 0 }, sec: { value: 0 }, toward: { value: side === 'north' ? -1 : 1 } } }));
+    const m = new THREE.Mesh(geometryOf(side), new THREE.ShaderMaterial({ vertexShader, fragmentShader, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { since: { value: 0 }, sec: { value: 0 }, dry: { value: new THREE.Vector2(lavaY, 0) }, toward: { value: side === 'north' ? -1 : 1 } } }));
     m.position.set(0, -slab.cutZ, 0);
     m.frustumCulled = false;
     return m;
   }, [side]);
   mesh.material.uniforms.since!.value = since;
   mesh.material.uniforms.sec!.value = sec;
+  mesh.material.uniforms.dry!.value.y = drained;
   return since > 0 ? <primitive object={mesh} /> : null;
 };

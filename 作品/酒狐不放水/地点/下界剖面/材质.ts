@@ -57,6 +57,7 @@ uniform float bare;
 uniform float cover;
 uniform float sear;
 uniform float exterior;
+uniform float lamp;
 uniform float cutAt;
 uniform vec3 keyDir;
 uniform vec3 keyColor;
@@ -89,7 +90,7 @@ void main() {
   light += keyColor * outer * max( 0.0, dot( vN, keyDir ) ) * mouth * mouth;
   // 洞里的光映到外侧面洞口一圈，低处靠着岩浆海的更黄；断面上的星光从棱上漫过来
   if ( west ) light += mix( vec3( 1.0, 0.36, 0.09 ), vec3( 1.0, 0.16, 0.05 ), smoothstep( -90.0, -30.0, vAt.z ) ) * ( 0.95 * exp( - vRim * 0.34 ) + 0.34 * exp( - vRim * 0.085 ) ) * exterior * 1.5 + vec3( 0.30, 0.52, 1.25 ) * exp( - fromCut * 0.22 ) * exterior * 1.3;
-  light += vec3( 1.0, 0.50, 0.19 ) * near * near * ( 0.5 + near ) * 3.0;
+  light += vec3( 1.0, 0.50, 0.19 ) * near * near * ( 0.5 + near ) * 3.0 * lamp;
   light += vec3( 1.0, 0.20, 0.045 ) * up * ( 1.25 - 0.45 * vN.y ) * red;
   for ( int i = 0; i < 4; i++ ) {
     if ( spots[ i ].w <= 0.0 ) continue;
@@ -120,7 +121,7 @@ void main() {
       col = mix( col, star, cover );
     } else if ( reveal > 0.002 ) col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5;
     // 刚切开那一下，断面从边缘往里烧着
-    col += vec3( 0.75, 0.88, 1.0 ) * sear * exp( - ( vRim - 1.0 ) * 0.35 );
+    col += vec3( 0.42, 0.66, 1.0 ) * sear * exp( - ( vRim - 1.0 ) * 0.35 );
   }
   col = mix( col, hazeColor, 1.0 - exp( - haze * length( vWorld - cameraPosition ) ) );
   gl_FragColor = vec4( col, 1.0 );
@@ -143,6 +144,8 @@ export type SlabLook = {
   exterior: number;
   /** 岩浆海往上映多红 */
   red: number;
+  /** 洞里萤石、岩浆这些方块光几成，不给就是 1 */
+  lamp?: number;
   /** 隔得远的雾（每格） */
   haze: number;
   /** 另外几盏近处的灯：three 坐标、照多远、颜色 */
@@ -154,7 +157,7 @@ export const slabMaterial = () => {
     vertexShader, fragmentShader, toneMapped: true, fog: false,
     uniforms: {
       icons: cosmicIcons(), map: { value: original }, atlasGrid: { value: new THREE.Vector4(cols, rows, 0.5 / cell, 0) },
-      sec: { value: 0 }, cosmicSec: { value: 0 }, reveal: { value: 0 }, bare: { value: 1.1 }, cutAt: { value: -slab.cutZ }, cover: { value: 1 }, sear: { value: 0 }, exterior: { value: 1 }, red: { value: 1 }, haze: { value: 0 },
+      sec: { value: 0 }, cosmicSec: { value: 0 }, reveal: { value: 0 }, bare: { value: 1.1 }, cutAt: { value: -slab.cutZ }, cover: { value: 1 }, sear: { value: 0 }, exterior: { value: 1 }, lamp: { value: 1 }, red: { value: 1 }, haze: { value: 0 },
       keyDir: { value: new THREE.Vector3(-0.62, 0.55, 0.56).normalize() }, keyColor: { value: new THREE.Color(2.5, 2.3, 2.3) }, fill: { value: new THREE.Color(0.72, 0.68, 0.86) },
       fogColor: { value: new THREE.Color(0.16, 0.022, 0.012) }, hazeColor: { value: new THREE.Vector3(0.03, 0.035, 0.10) },
       spots: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, spotColors: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
@@ -164,6 +167,7 @@ export const slabMaterial = () => {
 export const applyLook = (m: THREE.ShaderMaterial, look: SlabLook) => {
   const u = m.uniforms;
   for (const k of ['sec', 'cosmicSec', 'reveal', 'bare', 'cover', 'sear', 'exterior', 'red', 'haze'] as const) u[k]!.value = look[k];
+  u.lamp!.value = look.lamp ?? 1;
   for (let i = 0; i < 4; i++) {
     const s = look.spots?.[i];
     (u.spots!.value as THREE.Vector4[])[i]!.set(...(s ? s.at : [0, 0, 0] as const), s ? s.far : 0);

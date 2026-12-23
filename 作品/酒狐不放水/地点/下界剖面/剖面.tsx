@@ -2,7 +2,6 @@
 // 战场的地面直接拿 战场景.tsx 建好的网格，按每个方块面的中心在哪一侧分三角形，不用裁剪；那边怎么改外观这里都跟着。战场网格只有 296×280 格，大全景要多出一圈，照边上的样子翻折着接出去。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import type { V3 } from '@engine/core/坐标.ts';
 import { rad } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import voxels from 'asset:数据/下界剖面/体素';
@@ -11,13 +10,11 @@ import { Builder } from '../基地/搭建.ts';
 import { buildMeshes, type MeshClass } from '../基地/网格.ts';
 import { bounds, buildField, groundY } from '../教堂外/战场.ts';
 import { fieldMeshes } from '../教堂外/战场景.tsx';
+import { fieldMaterial } from '../教堂外/战场材质.ts';
 import { applyLook, slabMaterial, type SlabLook } from './材质.ts';
+import type { HalfPose, Side } from './姿态.ts';
 import { readSlab, shown, slab } from './体素.ts';
 import { buildSlab, positionScale, type SlabGeometry } from './网格.ts';
-
-export type Side = 'north' | 'south';
-/** 半边世界挪到哪、转多少（度）：绕 pivot 转，roll 绕东西轴、pitch 绕南北轴、yaw 绕竖直轴 */
-export type HalfPose = { move: V3; roll: number; pitch: number; yaw: number; pivot: V3 };
 
 const toGeometry = (g: SlabGeometry) => {
   const out = new THREE.BufferGeometry(), normal = new THREE.InterleavedBuffer(g.normal, 4);
@@ -78,32 +75,32 @@ const apronParts = () => {
   return (apron = cutInTwo(partsOf(buildMeshes({ grid: b })), true));
 };
 
-const meshOf = ({ kind, geometry }: Part) => {
-  const m = new THREE.Mesh(geometry, baseMaterial(kind));
+/** 站在场地里看的那几镜用战场自己的材质（不吃给人打的灯） */
+const meshOf = ({ kind, geometry }: Part, wide: boolean) => {
+  const m = new THREE.Mesh(geometry, wide ? baseMaterial(kind) : fieldMaterial(kind));
   m.castShadow = kind !== '半透明';
   m.receiveShadow = true;
   if (kind === '镂空') m.customDepthMaterial = cutoutDepth();
   return m;
 };
 
+/** 跟着半边世界走的一组东西：里面写的还是没劈开时的场景坐标 */
+export const Carry: React.FC<{ pose: HalfPose; children?: React.ReactNode }> = ({ pose: { move, pivot, roll, pitch, yaw }, children }) => (
+  <group position={[pivot[0] + move[0], pivot[1] + move[1], pivot[2] + move[2]]} rotation={[rad(roll), rad(pitch), rad(yaw), 'ZYX']}>
+    <group position={[-pivot[0], -pivot[1], -pivot[2]]}>{children}</group>
+  </group>
+);
+
 /** 半边世界：剖面、地面，children 是跟着这半边走的别的东西（教堂、人） */
 export const WorldHalf: React.FC<{ side: Side; pose: HalfPose; look: SlabLook; cave: () => Builder; /** 大全景才要：地面往外多接一圈 */ wide?: boolean; children?: React.ReactNode }> = ({ side, pose, look, cave, wide = false, children }) => {
   const mesh = useMemo(() => { const m = new THREE.Mesh(bodyGeometry(cave)[side], slabMaterial()); m.scale.setScalar(positionScale); m.frustumCulled = false; return m; }, [side]);
-  const top = useMemo(() => groundParts(wide)[side].map(meshOf), [side, wide]), more = useMemo(() => (wide ? apronParts()[side].map(meshOf) : []), [side, wide]);
+  const top = useMemo(() => groundParts(wide)[side].map((p) => meshOf(p, wide)), [side, wide]), more = useMemo(() => (wide ? apronParts()[side].map((p) => meshOf(p, wide)) : []), [side, wide]);
   applyLook(mesh.material, look);
-  const { move, pivot, roll, pitch, yaw } = pose;
   return (
-    <group position={[pivot[0] + move[0], pivot[1] + move[1], pivot[2] + move[2]]} rotation={[rad(roll), rad(pitch), rad(yaw), 'ZYX']}>
-      <group position={[-pivot[0], -pivot[1], -pivot[2]]}>
-        <primitive object={mesh} />
-        {[...top, ...more].map((m, i) => <primitive key={i} object={m} />)}
-        {children}
-      </group>
-    </group>
+    <Carry pose={pose}>
+      <primitive object={mesh} />
+      {[...top, ...more].map((m, i) => <primitive key={i} object={m} />)}
+      {children}
+    </Carry>
   );
-};
-/** 半边世界里的一点挪到哪了 */
-export const carried = (p: V3, { move, pivot, roll, pitch, yaw }: HalfPose): V3 => {
-  const v = new THREE.Vector3(p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]).applyEuler(new THREE.Euler(rad(roll), rad(pitch), rad(yaw), 'ZYX'));
-  return [v.x + pivot[0] + move[0], v.y + pivot[1] + move[1], v.z + pivot[2] + move[2]];
 };
