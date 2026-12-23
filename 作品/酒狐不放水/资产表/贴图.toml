@@ -282,6 +282,14 @@ id = "贴图/锻刀/部件"
 "note" = "anim extract --register 自动登记（出/部件.png）"
 
 [["asset"]]
+id = "贴图/法术/闹鬼骷髅头/skull"
+"category" = "贴图"
+"source" = "提取:闹鬼骷髅头@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（闹鬼骷髅头.贴图/skull.png）"
+
+[["asset"]]
 id = "贴图/物品/催化剂配料/amethyst_essence"
 "category" = "贴图"
 "source" = "提取:催化剂配料@cef03b769f9b+72a80be67ac4+56b71336d2b4"
@@ -1208,3 +1216,99 @@ id = "贴图/方块/催化剂产线/wheat_stage7"
 "license" = "MIT AND LicenseRef-CoFH-Dont-Be-A-Jerk AND LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（产线.贴图/wheat_stage7.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_0"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_0.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_1"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_1.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_10"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_10.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_11"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_11.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_2"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_2.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_3"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_3.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_4"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_4.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_5"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_5.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_6"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_6.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_7"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_7.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_8"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_8.png）"
+
+[["asset"]]
+id = "贴图/粒子/樱花/cherry_9"
+"category" = "贴图"
+"source" = "提取:樱花瓣-酒狐不放水@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_9.png）"

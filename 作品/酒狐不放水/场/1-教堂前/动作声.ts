@@ -77,7 +77,8 @@ const herSound: Partial<Record<string, (t: number, prefix: string) => SceneSound
   legShield: (t, prefix) => [at('音效/item.shield.block.2', t, gain.her - 2, `${prefix}挡`, 0.8)],
 };
 export const herMoveSounds = (moves: readonly HerKey[]): SceneSound[] =>
-  spaced(moves.filter((m) => typeof m.pose === 'string' && herSound[m.pose]), (m) => m.t, 0.1).flatMap((m, i) => herSound[m.pose as string]!(m.t, `她${i}-`));
+  // 摆住不动的第二个关键点和上一个是同一招，不再响一遍
+  spaced(moves.filter((m, i) => typeof m.pose === 'string' && herSound[m.pose] && moves[i - 1]?.pose !== m.pose), (m) => m.t, 0.1).flatMap((m, i) => herSound[m.pose as string]!(m.t, `她${i}-`));
 
 /** 起跳、落地、起冲：从走位里认。cuts 是直接换位置的时刻，不当成跳过去、冲过去 */
 export const bodySounds = (foxAt: PosAt, only: readonly Span[], cuts: readonly number[]): SceneSound[] => {
