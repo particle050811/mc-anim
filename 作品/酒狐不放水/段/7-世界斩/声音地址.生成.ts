@@ -29,10 +29,8 @@ import sound23 from "asset:音效/efn.whoosh_heavy_4";
 import sound24 from "asset:音效/entity.generic.big_fall";
 import sound25 from "asset:音效/entity.generic.explode.4";
 import sound26 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
-import sound27 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
-import sound28 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
-import sound29 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
-import sound30 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound27 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
+import sound28 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -63,10 +61,8 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.big_fall": sound24,
     "音效/entity.generic.explode.4": sound25,
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound26,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound27,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound28,
-    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound29,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound30,
+    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound27,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound28,
   },
   表: soundTable,
 };
