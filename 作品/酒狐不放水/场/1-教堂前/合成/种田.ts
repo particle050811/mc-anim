@@ -110,7 +110,8 @@ const paintRings = (g: Brush, u: number, y: number) => {
 const dropAt = (i: number) => 3.46 + 0.05 * Math.abs(i - 3.5);
 /** 第 i 格地掉下去多远：收完了整排往下塌 */
 const sinkOf = (i: number, u: number) => { const x = Math.max(0, u - dropAt(i)); return 2700 * x * x; };
-const landAt = (i: number) => 1.34 + 0.045 * Math.abs(i - 3.5);
+/** 第 i 样种子几时落地 */
+export const landAt = (i: number) => 1.34 + 0.045 * Math.abs(i - 3.5);
 const paintGround = (g: Brush, u: number, base: number) => {
   for (let i = 0; i < 8; i++) {
     const x = columnX(i), sink = sinkOf(i, u), y = base + sink, flip = span(u, landAt(i), landAt(i) + 0.26), tilt = sink * 0.0004 * (i < 4 ? -1 : 1);
@@ -212,13 +213,14 @@ const paintSeedIcon = (g: Brush, u: number, from: IconSpot, base: number) => {
 };
 
 /** 压扁世界的那两块板，画在三维画面上面；中间没压完的那一条是空的，露出底下的三维画面 */
-export const paintPress = (g: Brush, u: number) => {
+export const paintPress = (g: Brush, u: number, from: IconSpot) => {
   const { top, bottom } = pressed(u);
   paintSky(g, u, top - horizon);
   for (let i = 0; i < 7; i++) g.box(0, top + i * 7, 1280, top + (i + 1) * 7, hex('#05020a'), { a: 0.5 * (1 - i / 7) * (u < 0 ? 1 : 0) });
   g.box(0, top - 7, 1280, top, white, { a: 0.9, gain: 1.4 });
   paintGround(g, u, bottom);
   g.box(0, bottom - 1, 1280, bottom + 5, hex('#ffe7c0'), { gain: 1.3 });
+  paintSeedIcon(g, u, from, horizon);
 };
 /** 压成一条线以后，一直到彩虹翻成一圈圈材料 */
 export const paintFarm = (g: Brush, u: number, from: IconSpot) => {

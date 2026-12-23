@@ -14,9 +14,9 @@ export const drain = (u: number) => rush(span(u, 13.62, 13.98), 2);
 const weight = [1.5, 1, 1, 0.9, 3.4, 1.1, 1.1, 1.2];
 /** 镜头推拉摇：拍、放大几倍、转多少、往右往下挪多少。推进去看一样小东西，再退出来看见它是一大片里的一粒 */
 const moves: readonly (readonly [number, number, number, number, number])[] = [
-  [6, 2.4, 0.1, 0, 0], [6.28, 1, 0, 0, 0], [6.55, 1.1, -0.045, 0, 0], [6.86, 1, 0.02, 0, 0], [7.04, 1.12, 0, 0, 0], [7.34, 2.3, 0.08, 0, 0], [7.92, 0.92, 0, 0, 0], [8.05, 1.1, 0, 0, 0], [8.36, 1.02, 0.03, 0, 96], [8.8, 1.08, -0.02, 0, 30],
-  [9.05, 1.14, 0, 0, 0], [9.5, 1.42, -0.04, 0, -34], [9.8, 1.2, 0, 0, 0], [10, 1.3, 0, 0, 0], [10.16, 0.9, 0.03, 0, 0], [10.55, 1, -0.03, 0, 44], [10.95, 1.16, 0, 0, 0], [11.12, 1.02, 0, 0, 0], [11.42, 1.04, -0.08, 0, 0], [11.76, 1.12, 0.07, 0, 0], [12.04, 1.12, 0, 0, 0],
-  [12.3, 0.84, 0.03, 0, 0], [12.74, 1.14, -0.02, 0, 0], [13.02, 1.16, 0, 0, 0], [13.38, 0.96, 0, 0, 0], [14, 1.7, 0.2, 0, 0],
+  [6, 2.4, 0.1, 0, 0], [6.28, 1, 0, 0, 0], [6.55, 1.1, -0.045, 0, 0], [6.86, 1, 0.02, 0, 0], [7.04, 1.12, 0, 0, 0], [7.38, 1.24, 0.02, 0, 0], [7.56, 2.2, 0.07, 0, 0], [7.95, 0.92, 0, 0, 0], [8.05, 1.1, 0, 0, 0], [8.36, 1.02, 0.03, 0, 96], [8.8, 1.08, -0.02, 0, 30],
+  [9.05, 1.14, 0, 0, 0], [9.5, 1.42, -0.04, 0, -34], [9.8, 1.2, 0, 0, 0], [10, 1.3, 0, 0, 0], [10.16, 0.9, 0.03, 0, 0], [10.55, 1, -0.03, 0, 44], [10.95, 1.16, 0, 0, 0], [11.12, 1.02, 0, 0, 0], [11.5, 1.06, -0.08, 0, 0], [11.8, 1.12, 0.07, 0, 0], [12.04, 1.12, 0, 0, 0],
+  [12.34, 0.86, 0.03, 0, 0], [12.78, 1.14, -0.02, 0, 0], [13.02, 1.16, 0, 0, 0], [13.38, 0.96, 0, 0, 0], [14, 1.7, 0.2, 0, 0],
 ];
 const moveAt = (u: number) => {
   let i = 0;
@@ -70,7 +70,7 @@ export const paintBadge = (g: Brush, u: number) => {
 
 const slotDark: Rgb = [0.02, 0.02, 0.04];
 /** 第 i 个格子此刻在哪：先从正中弹出去站成一圈，最后一拍转起来，一样接一样撞回正中 */
-export const hitAt = (i: number) => 13.4 + 0.07 * i;
+export const hitAt = (i: number) => 13.46 + 0.0625 * i;
 export const slotAt = (i: number, u: number) => {
   const [x, y] = dishes[i]!.slot, out = pop(span(u, 6.04 + i * 0.035, 6.36 + i * 0.035), 1.3), dx = x - cx, dy = y - cy, t0 = hitAt(i);
   const spin = 0.9 * rush(span(u, 13.12, 13.6), 2) + 4.2 * rush(span(u, 13.3, 14), 2), pull = rush(span(u, t0 - 0.34, t0), 2.4), near = out * (1 - pull) * (1 + 0.05 * Math.sin(Math.PI * span(u, 13, 13.35)));
@@ -87,7 +87,7 @@ export const paintSlots = (g: Brush, u: number) => {
     g.beam(cx, cy, lerp(cx, s.x, shoot), lerp(cy, s.y, shoot), 34 + 90 * flash(age, 6), d.color, 0.5 + 0.5 * flash(age, 4), 0.9, 0.7, 1 + flash(age, 5));
   });
   dishes.forEach((d, i) => {
-    const age = u - firstDish - i - 0.1, s = slotAt(i, u), full = age > 0, size = slotSize * s.out * (1 - 0.35 * s.pull), h = size / 2, bevel = size / 18;
+    const age = u - firstDish - i - 0.1, s = slotAt(i, u), full = age > 0, size = slotSize * s.out * (1 - 0.35 * s.pull), h = size / 2, bevel = size / 18, fresh = full ? 1 - smoothstep01(span(age, 0.42, 0.62)) : 0;
     if (s.out <= 0 || s.pull >= 1) return;
     const frame = 1 - span(u, 13.1, 13.35), hit = full ? flash(age, 6) : 0;
     if (frame > 0) {
@@ -100,7 +100,7 @@ export const paintSlots = (g: Brush, u: number) => {
     if (full) {
       if (hit > 0.02) g.glow(s.x, s.y, 130, d.color, 0.9 * hit);
       if (s.pull > 0) for (let n = 1; n < 7; n++) { const p = slotAt(i, u - n * 0.013); g.icon(d.icon, p.x, p.y, size * 0.86, { a: 0.3 * (1 - n / 7), flat: 0.6, tint: d.color, add: 0.7 }); }
-      g.icon(d.icon, s.x, s.y, size * 0.89 * (1 + 0.7 * flash(age, 9)) * lerp(1, 1.35, span(u, 13.1, 13.4)), { frame: (u * d.fps) / 2.35, flat: 0.95 * flash(age, 12), gain: 1 + hit });
+      g.icon(d.icon, s.x, s.y, size * 0.89 * (1 + 0.55 * fresh + 0.7 * flash(age, 9)) * lerp(1, 1.35, span(u, 13.1, 13.4)), { frame: (u * d.fps) / 2.35, flat: 0.95 * flash(age, 12), gain: 1 + hit });
     } else g.icon(d.icon, s.x, s.y, size * 0.89, { flat: 1, tint: mixRgb(slotDark, d.color, 0.16), a: 0.85 });
   });
 };
@@ -119,5 +119,5 @@ export const paintSlam = (g: Brush, k: number, x: number, shown = 1) => {
     const t = x / 0.62, far = 150 + 430 * b.far * Math.sqrt(w) * settle(t, 2.6), p = list[Math.floor(b.pick * list.length)]!;
     g.px(cx + Math.cos(b.a) * far, cy + Math.sin(b.a) * far + 260 * t * t, b.size * (1 - t), mixRgb([p.r, p.g, p.b], d.color, 0.45), { rot: b.spin * t, gain: 1.2 });
   }
-  if (shown > 0) g.icon(d.icon, cx, cy, coreSize * (1 + 0.5 * flash(x, 11) + 0.06 * thud(x - 0.1, 3.4, 9)) * shown, { frame: (x * d.fps) / 2.35, flat: 1 - span(x, 0.03, 0.12), gain: 1 + 0.8 * flash(x, 10) });
+  if (shown > 0) g.icon(d.icon, cx, cy, coreSize * (1.12 + 0.42 * flash(x, 12) + 0.05 * thud(x - 0.1, 3.4, 9)) * shown, { frame: (x * d.fps) / 2.35, flat: 0.92 * (1 - span(x, 0.02, 0.09)), gain: 1 + 0.6 * flash(x, 12) });
 };

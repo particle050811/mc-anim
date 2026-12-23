@@ -7,7 +7,6 @@ import { flash, pop, rush, settle, span, thud } from './缓动.ts';
 import { flowSets, type Part } from './像素流.ts';
 import type { Pixel } from './图集.ts';
 import { center, dishes } from './版式.ts';
-import { starFrame } from './种田.ts';
 
 const [cx, cy] = center;
 /** 各段的时刻（拍）：炸开、分四排、铺成十一列、起跑、跑到位、补水晶、补中子、收拢、四个锭、排成一排 */
@@ -23,7 +22,8 @@ const shadowed = (g: Brush, p: Part) => { for (const q of p.list) g.px(p.x + (q.
 
 // ── 一颗 → 四排 → 四排十一列 ──
 const gapX = 92, gapY = 118, starSize = 96;
-const stepAt = (m: number) => (m === 0 ? last.rows : last.columns + (m - 1) * 0.0625);
+/** 往两边铺，离正中第 m 列几时出来 */
+export const stepAt = (m: number) => (m === 0 ? last.rows : last.columns + (m - 1) * 0.0625);
 /** 第 r 排第 c 颗铺开时在哪；还没轮到它是 undefined */
 const rowSpot = (r: number, c: number, u: number) => {
   const m = Math.abs(c - 5), side = Math.sign(c - 5), t0 = stepAt(m);
@@ -53,6 +53,9 @@ const dust = Array.from({ length: 210 }, () => ({ a: rand() * Math.PI * 2, at: r
 const sparks = Array.from({ length: 72 }, () => ({ a: rand() * Math.PI * 2, far: 0.4 + rand(), size: 8 + rand() * 12, hue: Math.floor(rand() * 8), spin: rand() * 9 }));
 const hue = (i: number): Rgb => dishes[((i % 8) + 8) % 8]!.color;
 const rayAngle = (i: number) => (i * Math.PI) / 4;
+/** 催化剂那九帧是八色一路变白：每到一下就白一闪，马上退回八种颜色 */
+const beats = [last.burst, last.rows, last.all, last.lock, last.neutron];
+const starFrame = (u: number) => Math.min(8, Math.floor(9 * flash(u - beats.filter((t) => t <= u).at(-1)!, 9)));
 
 const paintSpace = (g: Brush, u: number) => {
   const env = 1 - rush(span(u, last.press, last.ingots + 0.05), 1.6), age = u - last.burst, slow = 0.35 * age;
@@ -74,11 +77,11 @@ const paintBurst = (g: Brush, u: number) => {
   for (let i = 0; i < 8; i++) {
     const t = span(age, 0.022 * i, 0.5 + 0.03 * i), a = rayAngle(i), long = lerp(300, 1500, settle(age / 0.2)) * (1 - smoothstep01(span(age, 0.3, 0.62)));
     if (t < 1) g.ring(cx, cy, 90 + 940 * settle(t, 2.2), 0.9, hue(i), 16, { a: 1 - t, add: 0.35, gain: 1.2 });
-    if (long > 1) g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, 130 + 160 * flash(age, 6), hue(i), 1, 1, 0.1, 1.5);
+    if (long > 1) g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, 130 + 160 * flash(age, 6), hue(i), 1, 1, 0.1, 1.25);
   }
   if (age < 0.8) for (const s of sparks) { const t = age / 0.8, r = 100 + 760 * s.far * settle(t, 2.4); g.px(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r, s.size * (1 - t), mixRgb(hue(s.hue), white, 0.3), { rot: s.spin * t, gain: 1.4 }); }
-  g.glow(cx, cy, 420, white, 0.8 * flash(age, 3) * (1 - smoothstep01(span(age, 0.3, 0.6))));
-  if (u < last.rows) g.icon('infinity_catalyst', cx, cy, lerp(2700, 330, settle(age / 0.26, 3.2)) * (1 + 0.05 * thud(age - 0.24, 3, 7)) * lerp(1, 0.92, rush(span(age, 0.42, 0.5), 2)), { frame: starFrame(u), flat: 1 - span(age, 0.02, 0.14), gain: 1.25 });
+  g.glow(cx, cy, 380, white, 0.55 * flash(age, 5) * (1 - smoothstep01(span(age, 0.3, 0.6))));
+  if (u < last.rows) g.icon('infinity_catalyst', cx, cy, lerp(1500, 340, settle(age / 0.24, 3)) * (1 + 0.05 * thud(age - 0.22, 3, 7)) * lerp(1, 0.92, rush(span(age, 0.42, 0.5), 2)), { frame: starFrame(u), gain: 1.1 });
 };
 
 const paintStars = (g: Brush, u: number) => {
@@ -90,7 +93,7 @@ const paintStars = (g: Brush, u: number) => {
     const moving = running ? 1 - span(u, last.lock - 0.12, last.lock) : 0;
     if (moving > 0) for (let n = 1; n < 6; n++) { const q = runner(r, c, Math.max(last.run, u - n * 0.022)); g.icon('infinity_catalyst', q.x, q.y, q.size * (1 - n * 0.09), { flat: 0.85, tint: hue(r * 2 + n), a: 0.34 * (1 - n / 6) * moving, add: 0.8 }); }
     const born = u - stepAt(Math.abs(c - 5));
-    g.icon('infinity_catalyst', s.x, s.y, s.size, { frame: frame + ((c + r) % 3), flat: 0.9 * flash(born, 14), gain: 1.15 + 0.9 * flash(u - last.lock, 5) + 0.5 * flash(u - last.all, 6) });
+    g.icon('infinity_catalyst', s.x, s.y, s.size, { frame, flat: 0.9 * flash(born, 14), gain: 1 + 0.5 * flash(u - last.lock, 7) + 0.4 * flash(u - last.all, 7) });
   }
 };
 
@@ -174,6 +177,7 @@ export const paintIngotsFrom = (g: Brush, u: number) => {
   paintIngots(g, u);
   paintCount(g, u);
   g.pop();
-  const lit = flash(u - last.burst, 7) + 0.4 * flash(u - last.all, 12) + 0.4 * flash(u - last.lock, 10) + 0.7 * flash(u - last.ingots, 9);
-  g.box(0, 0, 1280, 720, white, { a: clamp01(0.95 * lit * calm), add: 0.4 });
+  // 白光只闪两三帧，最亮也留得住轮廓：全片最白的一下是世界斩，这里不抢
+  const lit = 0.5 * flash(u - last.burst, 17) + 0.2 * flash(u - last.all, 18) + 0.2 * flash(u - last.lock, 18) + 0.34 * flash(u - last.ingots, 17);
+  g.box(0, 0, 1280, 720, white, { a: clamp01(lit * calm), add: 0.5 });
 };
