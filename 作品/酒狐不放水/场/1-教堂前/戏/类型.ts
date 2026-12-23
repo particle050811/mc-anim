@@ -20,6 +20,7 @@ import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
+import type { CageMove } from '../../../特效/结界轨.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
@@ -116,5 +117,8 @@ export type Act = {
   lights?: (t: number) => readonly FxLight[];
   /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
   burns?: readonly CageBurn[];
+  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算，线和火共用。
+   * 画面还没有读它：接的时候 结界.tsx 里写死跟着她的那两套数、只管亮度的 cage 一起换掉，近景压暗写成 { act: 'dim' } */
+  cageMoves?: readonly CageMove[];
   sounds?: readonly SceneSound[];
 };

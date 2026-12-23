@@ -192,7 +192,7 @@ const toOne: Step = (g, u, x) => {
   for (let i = 0; i < 8; i++) { const age = u - hitAt(i); if (age >= 0) { got++; last = Math.min(last, age); } }
   const size = 250 * (1 + 0.1 * got) * (1 + 0.24 * flash(last, 16)) * (1 - rush(span(x, 0.93, 0.995), 2));
   dishes.forEach((d, i) => { const age = u - hitAt(i); if (age < 0) return; const [sx, sy] = d.slot, a = Math.atan2(sy - cy, sx - cx) + 0.4 * x, long = (180 + 420 * flash(age, 5)) * (1 - span(x, 0.92, 1)); g.beam(cx, cy, cx + Math.cos(a) * long, cy + Math.sin(a) * long, 60, d.color, 1, 1, 0, 1.4); g.ring(cx, cy, 60 + 330 * settle(age / 0.25, 2), 0.9, d.color, 10, { a: 0.8 * (1 - clamp01(age / 0.25)), add: 0.8 }); });
-  if (got) g.glow(cx, cy, (90 + 42 * got) * (1 - 0.85 * rush(span(x, 0.9, 1), 1.5)), white, 0.35 + 0.07 * got);
+  if (got) g.glow(cx, cy, (110 + 16 * got) * (1 - 0.7 * rush(span(x, 0.9, 1), 1.5)), white, 0.35 + 0.05 * got);
   if (melt < 1) flowSets(g, [core(g, 7)], [{ list: seed, x: cx, y: cy, size: 250 }], melt, { swirl: 1.6, gain: 1 + melt });
   else g.pixels(seed, cx, cy, size, { gain: 1.3 + 0.1 * got });
 };
@@ -228,6 +228,4 @@ export const paintDishes = (g: Brush, u: number) => {
   paintSlam(g, u, k, x, x < hold);
   if (x >= hold || early) run(g, u, x);
   g.pop();
-  // 砸下来那一下，整个画面被那样料的颜色照亮
-  g.box(0, 0, 1280, 720, lerpV(dishes[k]!.color, white, 0.35), { a: (k === 4 || k === 0 ? 0.5 : 0.28) * flash(x, 16), add: 1 });
 };

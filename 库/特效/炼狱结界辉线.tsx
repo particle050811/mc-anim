@@ -125,6 +125,9 @@ export const cageGlowDefaults: CageGlowAppearance = {
   haloColor: [1, 0.09, 0.05],
 };
 
+/** 一条线段；grade 是 [宽度倍数, 晕亮度倍数]，默认 [1, 1] */
+export type CageGlowSegment = { start: readonly [number, number, number]; end: readonly [number, number, number]; grade?: readonly [number, number] };
+
 export type RevelationCageGlowProps = {
   /** 同 炼狱结界线框：只管转动，0 = 没转 */
   sec: number;
@@ -133,9 +136,11 @@ export type RevelationCageGlowProps = {
   appearance?: Partial<CageGlowAppearance>;
   /** 粗细整体倍数（芯、晕、最小像素一起乘）：演出里结界小的时候线跟着细 */
   thicknessScale?: number;
+  /** 换掉那三十条棱，自己给线段（结界自己的坐标，半径系数 1、没转）：切成两半、断开的时候用。start、end 一样就是一个亮点。不给照整个的画 */
+  segments?: readonly CageGlowSegment[];
 };
 
-export const RevelationCageGlow: React.FC<RevelationCageGlowProps> = ({ sec: sec, radiusFactor = revelationCageVanilla.radiusFactor, opacity = 1, appearance, thicknessScale = 1 }) => {
+export const RevelationCageGlow: React.FC<RevelationCageGlowProps> = ({ sec: sec, radiusFactor = revelationCageVanilla.radiusFactor, opacity = 1, appearance, thicknessScale = 1, segments: ownSegments }) => {
   const gl = useThree((s) => s.gl);
   // 画布尺寸变了要重取实际像素
   useThree((s) => s.size);
@@ -143,8 +148,8 @@ export const RevelationCageGlow: React.FC<RevelationCageGlowProps> = ({ sec: sec
   const { hotspotScale, hotspotHaloScale } = resolved;
   const mesh = useMemo(() => {
     const { 顶点: vertices, edges } = cageEdgeTable();
-    const segments: { start: readonly number[]; end: readonly number[]; 档: readonly [number, number] }[] = edges.map(([a, b]) => ({ start: vertices[a]!, end: vertices[b]!, 档: [1, 1] }));
-    if (hotspotScale > 0) for (const p of vertices) segments.push({ start: p, end: p, 档: [hotspotScale, hotspotHaloScale] });
+    const segments: { start: readonly number[]; end: readonly number[]; 档: readonly [number, number] }[] = ownSegments ? ownSegments.map(({ start, end, grade = [1, 1] }) => ({ start, end, 档: grade })) : edges.map(([a, b]) => ({ start: vertices[a]!, end: vertices[b]!, 档: [1, 1] }));
+    if (!ownSegments && hotspotScale > 0) for (const p of vertices) segments.push({ start: p, end: p, 档: [hotspotScale, hotspotHaloScale] });
     const pos: number[] = [];
     const end: number[] = [];
     const corner: number[] = [];
@@ -205,7 +210,7 @@ export const RevelationCageGlow: React.FC<RevelationCageGlowProps> = ({ sec: sec
     const m = new THREE.Mesh(geometry, material);
     m.frustumCulled = false;
     return m;
-  }, [hotspotScale, hotspotHaloScale]);
+  }, [hotspotScale, hotspotHaloScale, ownSegments]);
   useEffect(() => () => {
     mesh.geometry.dispose();
     (mesh.material as THREE.Material).dispose();

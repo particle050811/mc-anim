@@ -10,14 +10,13 @@ import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { groundY } from '../../../地点/教堂外/战场.ts';
 import { foxPoses, foxRun, type Ease, type FoxKey, type FoxPose, type FoxPoseName } from '../../../角色/酒狐姿势.ts';
 import { foxCadence } from '../../../角色/酒狐步态.ts';
+import { bladeColor, blue, purple, white } from '../../../特效/颜色.ts';
 import { velocity, type MoveKey, type PosAt } from '../轨.ts';
 import { onGround } from './交接.ts';
 import type { Cast, Stop, Trail } from './类型.ts';
 
 export const aspect = 16 / 9;
-export const purple: Rgb = [0.7, 0.36, 1], blue: Rgb = [0.24, 0.68, 1], white: Rgb = [0.92, 0.95, 1];
-/** 刀的颜色：右手泪之华紫、左手閻魔刀蓝、无尽拔刀剑白 */
-export const bladeColor = { R: '#b266ff', L: '#46b4ff', infinity: '#e8d8ff' } as const;
+export { bladeColor, blue, purple, white };
 
 // ── 向量 ──
 export const add = (p: V3, x: number, y: number, z: number): V3 => [p[0] + x, p[1] + y, p[2] + z];
