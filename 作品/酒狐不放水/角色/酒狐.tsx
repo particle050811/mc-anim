@@ -13,26 +13,21 @@ import foxSkin from 'asset:贴图/角色/九胡';
 import { DualSheath } from '../物品/双刀/双刀.tsx';
 import type { DualBladeKey } from '../物品/双刀/刀位.ts';
 import { InfinityBlade, infinityBlade } from '../物品/无尽拔刀剑.tsx';
-import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, foxHandBone, type BladeAim, type FoxHand, type FoxStance } from '../物品/双刀/握刀.tsx';
+import { foxAttach, foxBladeMatrix, foxBladeMount, foxBladePoints, foxBladeScale, foxHandBlade, foxHandBone, type BladeAim, type FoxHand } from '../物品/双刀/握刀.tsx';
 import { faceBones, type FoxFace } from './酒狐表情.ts';
-import type { Aim, FoxPose, Leg } from './酒狐姿势.ts';
+import { FoxFaceMesh } from './酒狐脸.tsx';
+import type { Aim, FoxPose } from './酒狐姿势.ts';
+import { earFold, foxStance, foxTrunk } from './酒狐骨骼.ts';
 
 /** 九胡的模型带贴图，跳舞那段直接按骨骼摆也用它 */
 export const foxModelData = { ...(foxModel as unknown as object), texture: png(foxSkin) } as unknown as BedrockModel;
-/** 髋离脚底多高（格）：两腿骨骼的 pivot */
-const hipHeight = 18.9 * JIUHU.scale;
-/** 大腿、小腿各占一半：腿这么弯着，髋离脚底多高 */
-const reach = (leg: Leg, pitch: number) => (hipHeight / 2) * (Math.cos(rad(leg[0] + pitch)) + Math.cos(rad(leg[0] + pitch - leg[1])));
-
 /** 姿势 → 模型骨骼。tail 是尾巴轻摆的相位 */
 export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
   const legs = { ...standPose([0, 0, 0]), legR: p.legR[0], legL: p.legL[0], headPitch: p.head[0], headYaw: p.head[1] };
   const bones = jiuhuStandBones(legs, tail, Math.max(0, p.bend), 0, 0);
-  const ear = p.ears * 46;
   return {
     ...bones,
-    Head: { rot: [-p.head[0], -p.head[1], p.head[2]] },
-    UpBody: { rot: [p.bend, -p.twist, p.lean] },
+    ...foxTrunk(p),
     RightArm: { rot: [p.armR[0], -p.armR[1], p.armR[2]] },
     RightForeArm: { rot: [-p.armR[3], 0, 0] },
     LeftArm: { rot: [p.armL[0], -p.armL[1], p.armL[2]] },
@@ -41,16 +36,12 @@ export const foxBones = (p: FoxPose, tail = 0): Record<string, BonePose> => {
     RightLowerLeg: { rot: [p.legR[1], 0, 0] },
     LeftLeg: { rot: [-p.legL[0], 0, -p.legL[2]] },
     LeftLowerLeg: { rot: [p.legL[1], 0, 0] },
-    Left_ear: { rot: [-ear * 0.7, 0, ear] },
-    Right_ear: { rot: [-ear * 0.7, 0, -ear] },
+    Left_ear: { rot: earFold(p, 'L') },
+    Right_ear: { rot: earFold(p, 'R') },
   };
 };
 
-/** 她在哪、朝哪、什么姿势 → 握刀.tsx 要的站位（把绕髋的倾斜折成绕脚底的） */
-export const foxStance = (loc: V3, yaw: number, p: FoxPose): FoxStance => {
-  const a = rad(p.pitch), y = rad(yaw), forward = Math.sin(a) * hipHeight;
-  return { loc: [loc[0] - Math.sin(y) * forward, loc[1] + Math.cos(y) * forward, loc[2] + p.lift + p.ground * (Math.max(reach(p.legR, p.pitch), reach(p.legL, p.pitch)) - hipHeight) + hipHeight * (1 - Math.cos(a))], yaw, pitch: p.pitch };
-};
+export { foxStance };
 const bladeAim = (a: Aim): BladeAim => ({ tip: [a[0], a[1], a[2]], edge: [a[3], a[4], a[5]] });
 
 /** 哪只手拿着刀 */
@@ -101,7 +92,7 @@ export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold =
   return (
     <group position={[stance.loc[0]!, stance.loc[1]!, stance.loc[2]!]} rotation={[0, 0, rad(yaw)]}>
       <group rotation={[rad(pose.pitch), 0, 0]}>
-        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={worn} attach={{ ...waist, ...inHand, ...attach }} />
+        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={worn} attach={{ ...waist, ...inHand, ...(face ? { Head: <FoxFaceMesh face={face} /> } : {}), ...attach }} />
       </group>
     </group>
   );
