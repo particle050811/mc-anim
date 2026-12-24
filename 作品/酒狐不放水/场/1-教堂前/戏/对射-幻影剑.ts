@@ -2,8 +2,10 @@
 // 剑插在哪、几时亮几时碎照 交接.ts 的 blades。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, lerpV, rad, smoothstep01 } from '@engine/core/数学.ts';
-import { b, blades, onGround, starts, westBlade } from './交接.ts';
+import { blades, onGround, starts, westBlade } from './交接.ts';
 import { cue, foxAt, foxWay, herAt } from './对射-走位.ts';
+import { viewOf } from '../../../特效/按画面.ts';
+import { shots } from './对射-机位.ts';
 import { add, norm, row } from './小工具.ts';
 import type { BladePose, Phantom } from './类型.ts';
 
@@ -24,9 +26,18 @@ const fan = (deg: number, t: number): BladePose => {
 const spread = [-78, -56, -34, -11, 11, 34, 56, 78] as const;
 /** 亮的次序：从当中往两边开 */
 const order = [3, 4, 2, 5, 1, 6, 0, 7], litAt = (slot: number) => cue.lit + order.indexOf(slot) * (3 / 60);
-/** 留下的四把占当中四格，那四把一走就匀开 */
-const keptSlots = [2, 3, 4, 5], roomy = [-63, -22, 22, 63];
-export const keptAt = (i: number) => (t: number): BladePose => fan(lerp(spread[keptSlots[i]!]!, roomy[i]!, smoothstep01(clamp01((t - cue.volley[3]) / 0.4))), t);
+/** 留下的四把占当中四格。那四把一走就收到他左肩外头（偏正上方几度，负 = 左），像半边翅膀；左右照镜头算，不照他的身子算，不然他一转身剑就横到她脸上 */
+const keptSlots = [2, 3, 4, 5], flank = [-47, -32, -17, -2] as const;
+const beside = (i: number, t: number): BladePose => {
+  const [into, right] = viewOf(shots[0]!.cam(t)), a = rad(flank[i]!), s = Math.sin(a), c = Math.cos(a), out = 0.95 + 0.05 * Math.sin(t * 5 + i), base = anchor(t), side = s * out - 0.34;
+  return { at: add(base, right[0] * side - into[0] * 0.25, right[1] * side - into[1] * 0.25, 0.74 + c * out), dir: norm([right[0] * s + into[0] * 0.12, right[1] * s + into[1] * 0.12, c]), roll: flank[i]! };
+};
+export const keptAt = (i: number) => (t: number): BladePose => {
+  const k = smoothstep01(clamp01((t - cue.volley[1]) / 0.4)), p = fan(spread[keptSlots[i]!]!, t);
+  if (k <= 0) return p;
+  const q = beside(i, t);
+  return { at: lerpV(p.at, q.at, k), dir: norm(lerpV(p.dir, q.dir, k)), roll: lerp(p.roll ?? 0, q.roll ?? 0, k) };
+};
 /** 出手前六帧：往后缩一点，剑尖掉过来冲着她 */
 const aimed = (slot: number, shoot: number) => (t: number): BladePose => {
   const p = fan(spread[slot]!, t), k = smoothstep01(clamp01((t - shoot + 0.13) / 0.12)), h = herAt(shoot + 0.3), d = norm([h[0] - p.at[0], h[1] - p.at[1], h[2] + 1.2 - p.at[2]]);
@@ -59,8 +70,3 @@ export const phantoms: readonly Phantom[] = [
   { id: '翅', born: litAt(7), end: blades.wing.end, glints: blades.wing.glints, stages: [{ from: litAt(7), how: 'free', pose: aimed(7, blades.wing.shoot) }, { from: blades.wing.shoot, how: 'fly' }, { from: blades.wing.hit, how: 'wing', side: 'L' }] },
   ...row(4, (i): Phantom => ({ id: `肩后${i}`, born: litAt(keptSlots[i]!), end: starts.circle, gone: 'handover', quiet: i % 2 === 1, stages: [{ from: litAt(keptSlots[i]!), how: 'free', pose: keptAt(i) }] })),
 ];
-/** 每把亮出来的那一下闪一闪 */
-export const births = row(8, (slot) => ({ sec: litAt(slot), deg: spread[slot]! }));
-export const birthSpot = (deg: number, t: number): V3 => fan(deg, t).at;
-/** 剑都亮齐的时刻 */
-export const allLit = b(3, 0.9);

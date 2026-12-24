@@ -78,9 +78,11 @@ export const ballFrom: V3 = (() => { const p = herAt(cue.fire); return [p[0] - 0
 export const ballSize = 1.9;
 /** 火球的球心：起步沉，越飞越快。劈开以后各瓣从 splitSpot 接着往前飞，自己算 */
 export const ballAt = (t: number): V3 => { const u = Math.min(1, Math.max(0, (t - cue.fire) / (cue.split - cue.fire))); return from(ballFrom, splitSpot, u ** 1.35); };
-/** 十字两道弧的中点：横的先停在身前往前漂，竖的一叠上去就一起飞出去，劈开火球接着往前，砸到横杖上 */
+/** 十字横的、竖的各从哪出去：都在他身前 */
+export const crossFrom: readonly [V3, V3] = [((q: V3): V3 => [q[0] + 1.05, q[1] + 0.58, q[2] + 1.2])(foxAt(cue.slash[0])), ((q: V3): V3 => [q[0] + 1.75, q[1] + 0.95, q[2] + 1.25])(foxAt(cue.slash[1]))];
+/** 十字的中点（灯跟着它走）：竖的叠上去以前看横的 */
 export const crossAt = (t: number): V3 => {
-  const p = foxAt(cue.slash[1]), near: V3 = [p[0] + 1.75, p[1] + 0.95, p[2] + 1.25], q = foxAt(cue.slash[0]), born: V3 = [q[0] + 1.05, q[1] + 0.58, q[2] + 1.2];
-  if (t < cue.slash[1]) return from(born, near, Math.max(0, (t - cue.slash[0]) / (cue.slash[1] - cue.slash[0])));
-  return t < cue.split ? from(near, splitSpot, (t - cue.slash[1]) / (cue.split - cue.slash[1])) : from(splitSpot, blockSpot, Math.min(1, (t - cue.split) / (cue.block - cue.split)));
+  if (t >= cue.split) return from(splitSpot, blockSpot, Math.min(1, (t - cue.split) / (cue.block - cue.split)));
+  const i = t < cue.slash[1] ? 0 : 1;
+  return from(crossFrom[i], splitSpot, Math.max(0, (t - cue.slash[i]) / (cue.split - cue.slash[i])));
 };
