@@ -16,7 +16,7 @@ import { renderStillViaDaemon, stopStillDaemons } from './静帧守护.ts';
 import { bench } from './测速.ts';
 import { parseShading } from './光影试看.ts';
 import { parseTelescope } from './望远.ts';
-import { finishTrialStills, trialStillFlags, trialStillNote, trialStillPlan, trialStillUsage } from './试看静帧.ts';
+import { finishTrialStills, stillContactSheets, trialStillFlags, trialStillNote, trialStillPlan, trialStillUsage } from './试看静帧.ts';
 import { detailOverview, detailReport, readDetailList } from '../运行记录/渲染明细.ts';
 import { checkSelectedSegCues, runCuesBeforeRender } from '../段框架/自动.ts';
 import { measureStage, stageSummary } from '../运行记录/阶段.ts';
@@ -166,6 +166,7 @@ export const renderCommands: Record<string, Command> = {
           output,
         };
         if (vs) {
+          if (p.toggles.has('--contact')) throw new UsageError('--vs 自己出并排图，不和 --contact 一起给');
           // --trial 多组和 --vs 两边各出一遍没接到一起：要比试看参数用 --trial … --baseline
           if (trial) throw new UsageError('--vs 和 --trial 不能一起用：比试看参数用 --trial … --baseline，比两份代码用 --vs');
           // 对方先出：它用自己的代码查参数、过闸；按段键传，避免两版编号错位。旧检出不认步长写法，先展开帧号。
@@ -195,7 +196,9 @@ export const renderCommands: Record<string, Command> = {
         const products = hot ?? await renderStillBatch(requests, level, dir, runRecord, renderOptions);
         runRecord.artifacts.push(...products);
         if (trial) runRecord.artifacts.push(...(await finishTrialStills(trial, { dir, segKey: seg.key, frames, image: output.image })));
-        console.log(`静帧在 ${dir}`);
+        const sheets = !trial && p.toggles.has('--contact') ? await stillContactSheets(products, { dir, fps: filmProfile().fps, aspect: seg.segment.height / seg.segment.width, image: output.image }) : [];
+        runRecord.artifacts.push(...sheets);
+        console.log(`静帧在 ${dir}${sheets.length ? `，接触表 ${sheets.map((s) => path.basename(s)).join('、')}` : ''}`);
       });
     },
   },
