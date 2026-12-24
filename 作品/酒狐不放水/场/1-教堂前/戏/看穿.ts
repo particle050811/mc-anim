@@ -1,11 +1,10 @@
-// 3 看穿（第 17～20 小节）：大招也没伤着她。酒狐转过身来，喘着往两边看满地断柱，眼睛最后停在她的靴子上：她从头到尾没挪过一步。镜头替酒狐往下看：从她脚尖钻进基岩，顺着竖井掉进岩浆洞，找到藏着的那根黑曜石柱；头顶当的一声，洞顶划过一道蓝线，是酒狐在上面剁，剁不开。末了硬切到她被发现的脸。纯数据。
-// 蓝线和掉下来的渣要照着洞顶一格格走，画在 看穿-画面.tsx。
+// 3 看穿（第 17～20 小节）：大招也没伤着她。酒狐转过身来，喘着往两边看满地断柱，眼睛最后停在她的靴子上：她从头到尾没挪过一步。镜头替酒狐往下看：从她脚尖钻进基岩，顺着竖井掉进岩浆洞，找到藏着的那根黑曜石柱；头顶当的一声，整个洞一震，洞顶掉灰掉渣，是酒狐在上面剁，剁不开。末了硬切到她被发现的脸。纯数据。
+// 掉下来的灰和碎石要照着洞顶的格子找地方，画在 看穿-画面.tsx。
 import { lerpRig, type Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
-import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { pillar } from '../../../地点/教堂外/战场.ts';
 import { herGesture } from '../../../角色/亚波伦小动作.ts';
 import { foxFaces, type FaceKey } from '../../../角色/酒狐表情.ts';
@@ -46,15 +45,12 @@ const backShot = (t: number): Cam => {
 export const bootPulse = (t: number) => (t < bootsAt - 0.03 || t > b(18) ? 0 : 0.8 * smoothstep01((t - bootsAt + 0.03) / 0.05) * Math.exp(-Math.max(0, t - bootsAt - 0.05) / 0.5));
 
 // ── 3-02 从她脚尖一直往下 ──
-/** 上面那一刀剁在基岩上；蓝线从西头划到东头用几秒，划完多久灭干净 */
+/** 上面那一刀剁在基岩上 */
 export const chopAt = b(18, 3);
-export const scratch = { draw: 0.12, fade: 0.62 } as const;
 /** 不死心，再剁一刀：观众看着她的脸、听见这一声，下一镜切过去刀正好弹起来 */
 const chopAgain = b(19, 3.8);
 /** 第 20 小节第一拍的酒狐：右手的刀刚从基岩上弹回来，甩在身后，人被顶得往后让，左手已经空出来。下单从这个姿势接 */
 export const bounced: FoxPose = foxStand(15.2, [-7.6, 2.2], [6.2, 2], { pitch: 16, bend: -4, twist: 10, head: [-8, -10, 6], armR: [-128, 0, 52, 30], aimR: [0.62, -0.62, 0.48, 0.3, 0.6, 0.7], armL: [-84, 10, -10, 62], ears: 0.7 });
-/** 蓝线亮几成：划的时候最亮，抖一下，慢慢灭 */
-export const scratchLight = (t: number) => { const u = t - chopAt; return u < 0 || u > scratch.draw + scratch.fade ? 0 : u < scratch.draw ? 1 : Math.max(1 - (u - scratch.draw) / 0.07, 0.75 * Math.exp(-(((u - scratch.draw - 0.12) / 0.06) ** 2)), 0.34 * (1 - smoothstep01((u - scratch.draw) / scratch.fade))); };
 /** 镜头从哪往哪看：离柱心往东、往北几格，场景高度，朝哪（正东往北几度）、抬头几度，视角 */
 const aimed = (east: number, north: number, z: number, yaw: number, pitch: number, fov: number): Cam => {
   const pos: V3 = [px + east, py + north, z], level = 4 * Math.cos(rad(pitch));
@@ -107,24 +103,12 @@ const grinning = (() => {
   const g = herGesture('grin', caught - 0.62), holding = g.moves.findLast((m) => m.t <= caught)!;
   return { moves: [...g.moves.filter((m) => m.t <= caught), { ...holding, t: starts.order + 0.02 }, { t: starts.order + 0.05, pose: 'free' as const }], faces: [...g.faces.filter((f) => f.t < caught), { t: starts.order, face: 'smirk' as const, sec: 0.1 }] };
 })();
-/** 牙上那一闪：在她嘴的右上角，十字的一颗星 */
-const glint = (t: number): GlowItem[] => {
-  const u = (t - pop - 0.03) / 0.3;
-  if (u <= 0 || u >= 1) return [];
-  const k = Math.sin(Math.PI * Math.min(1, u * 1.6 > 1 ? 0.5 + (u - 0.625) / 0.75 : u * 0.8)), at = onHer(0.031, 1.495, 0.21);
-  const ray = (dx: number, dz: number, w: number): GlowItem => ({ a: [at[0] - herLeft[0] * dx, at[1] - herLeft[1] * dx, at[2] - dz], b: [at[0] + herLeft[0] * dx, at[1] + herLeft[1] * dx, at[2] + dz], w, color: [1, 0.96, 0.86], alpha: 0.95 * k, hot: 1 });
-  return [ray(0, 0.09 * k, 0.02), ray(0.07 * k, 0, 0.018), { a: at, w: 0.036 * k, color: [1, 0.98, 0.92], alpha: k, hot: 1 }];
-};
-
 // ── 光 ──
 const lights = (t: number): FxLight[] => {
   // 鬼脸的紫光还留在她脸上，从下往上，四分之一秒退掉
   if (t >= caught) return t < caught + 0.4 ? [new Lamp(onHer(0, 1, 0.6), '#a24dff', 7 * Math.exp(-(t - caught) * 9), 2.4)] : [];
-  // 蓝线划到哪亮到哪，划完整道照着洞顶；柱子朝镜头这面另补一盏，暗处认得出它有多高
-  if (t >= b(18, 1.6)) {
-    const lit = scratchLight(t), run = clamp01((t - chopAt) / scratch.draw), rim = new Lamp([px - 1.6, py - 3, pillar.y + 2.2], '#b493ff', 26 * smoothstep01((t - b(18, 1.6)) / 0.3), 6);
-    return lit <= 0.01 ? [rim] : [rim, ...[-8, 0, 8].map((east) => new Lamp([px + east, py + 2.5, -0.5], '#5aa8ff', 70 * lit * clamp01((run * 24 - 12 - east) / 3 + 1), 12))];
-  }
+  // 柱子朝镜头这面补一盏，暗处认得出它有多高
+  if (t >= b(18, 1.6)) return [new Lamp([px - 1.6, py - 3, pillar.y + 2.2], '#b493ff', 26 * smoothstep01((t - b(18, 1.6)) / 0.3), 6)];
   if (t < b(17) || t >= b(17, 2)) return [];
   const f = onGround(toReveal.fox);
   return [new Lamp(add(f, -toHer[0] * 1.8 - right[0] * 1.6, -toHer[1] * 1.8 - right[1] * 1.6, 1.9), '#ffc0a0', 13, 6), new Lamp(add(herFeet, -toHer[0] * 0.5, -toHer[1] * 0.5, 0.35), '#a24dff', 1.5 + 12 * bootPulse(t), 2.4)];
@@ -154,8 +138,7 @@ export const reveal: Act = {
     wings: [{ t: b(17), pose: 'half' }, { t: b(18, 3), pose: 'half' }, { t: b(19), pose: 'body' }],
   },
   shots: [{ name: '3-01', from: b(17), cam: backShot }, { name: '3-02', from: b(17, 2), cam: dive }, { name: '3-03', from: caught, cam: grinShot }],
-  impacts: [{ sec: chopAt, strength: 0.02, durationSec: 0.3 }, { sec: chopAgain, strength: 0.007, durationSec: 0.2 }],
-  glows: glint,
+  impacts: [{ sec: chopAt, strength: 0.045, durationSec: 0.42 }, { sec: chopAgain, strength: 0.007, durationSec: 0.2 }],
   lights,
   sounds: [
     { asset: '音效/entity.warden.heartbeat.1', 在: { sec: bootsAt }, peakDb: -11, name: '心跳1' }, { asset: '音效/entity.warden.heartbeat.2', 在: { sec: b(17, 2.8) }, peakDb: -11, name: '心跳2' },
@@ -166,6 +149,6 @@ export const reveal: Act = {
     { asset: '音效/block.anvil.land', 在: { sec: chopAgain }, peakDb: -7, name: '又剁一刀', 速率: 0.92 }, { asset: '音效/block.metal.hit.3', 在: { sec: chopAgain }, peakDb: -10, name: '刀又弹开', 速率: 1 },
     ...[0.16, 0.3, 0.47, 0.6].map((late, i) => ({ asset: `音效/block.gravel.hit.${i + 1}`, 在: { sec: chopAt + late }, peakDb: -20 - 2 * i, name: `掉渣${i}`, 速率: 1.2 })),
     { asset: '音效/block.chain.hit.2', 在: { sec: b(19, 0) }, peakDb: -9, name: '锁链1', 速率: 0.55 }, { asset: '音效/block.chain.hit.5', 在: { sec: caught }, peakDb: -12, name: '锁链2', 速率: 0.62 },
-    { asset: '音效/entity.warden.heartbeat.3', 在: { sec: b(19, 0) }, peakDb: -9, name: '心跳3' }, { asset: '音效/entity.experience_orb.pickup', 在: { sec: pop + 0.02 }, peakDb: -10, name: '牙上叮一下', 速率: 1.7 },
+    { asset: '音效/entity.warden.heartbeat.3', 在: { sec: b(19, 0) }, peakDb: -9, name: '心跳3' }, { asset: '音效/entity.experience_orb.pickup', 在: { sec: pop + 0.02 }, peakDb: -10, name: '被发现叮一下', 速率: 1.7 },
   ],
 };

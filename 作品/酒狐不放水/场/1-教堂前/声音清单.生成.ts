@@ -448,7 +448,7 @@ export const sounds: readonly SceneSoundDef<never, never>[] = [
   {"asset":"音效/block.chain.hit.2","在":{"sec":33.26236},"peakDb":-13.7,"name":"锁链1","速率":0.55},
   {"asset":"音效/block.chain.hit.5","在":{"sec":33.68848},"peakDb":-12,"name":"锁链2","速率":0.62},
   {"asset":"音效/entity.warden.heartbeat.3","在":{"sec":33.26236},"peakDb":-13.7,"name":"心跳3"},
-  {"asset":"音效/entity.experience_orb.pickup","在":{"sec":34.1346},"peakDb":-10,"name":"牙上叮一下","速率":1.7},
+  {"asset":"音效/entity.experience_orb.pickup","在":{"sec":34.1346},"peakDb":-10,"name":"被发现叮一下","速率":1.7},
   {"asset":"音效/block.amethyst_block.hit.5","在":{"sec":53.818389},"peakDb":-22,"name":"蓄势刀上一亮","速率":0.8},
   {"asset":"音效/entity.warden.heartbeat.1","在":{"sec":54.099628},"peakDb":-17,"name":"蓄势她低头","速率":1.1},
   {"asset":"音效/entity.ender_dragon.flap.3","在":{"sec":54.290076},"peakDb":-14,"name":"蓄势她蹦起来","速率":1.35,"end":{"sec":55.4406},"fadeOutSec":0.05},
