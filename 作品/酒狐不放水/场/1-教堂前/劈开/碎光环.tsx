@@ -1,4 +1,4 @@
-// 裂口里慢慢漂着的：她头后那只眼形光环碎成的十几片、帽上的两根羽毛。人在哪不交代（用户 12-23：直接表现她生死未知），只留这几样。
+// 裂口里慢慢漂着的：她头后那只眼形光环碎成的十几片、帽上那撮红羽毛。人在哪不交代（用户 12-23：直接表现她生死未知），只留这几样。
 // 光环是贴图上 47×19 像素的一块，一像素一个小方块拼成片：先从正中（刀口）断成左右两半，再各自按最近的散点分成几片，边是像素边。
 // 两半慢慢掰开、往两边漂，碎片只离开原位一点点，一眼还认得出是她头后那只眼睛。
 import React, { useMemo } from 'react';
@@ -43,20 +43,26 @@ const pieces = (): Piece[] => {
   });
 };
 let made: Piece[] | undefined;
-/** 帽上的羽毛：都在 bone100 这根骨骼上，连着五个方盒是一根（共三根，再往后是根上的结） */
-const plumeOf = (nth: number) => {
+/** 帽上那撮羽毛：都在 bone100 这根骨骼上，连着五个方盒是一根，共三根，再往后是根上的结。nth 只取一根，不给就是整撮 */
+const plumeOf = (nth?: number) => {
   const m = GirlYaBoLunCreature.getModel(), bone = m.bones.find((b) => b.name === 'bone100');
-  const g = bone?.cubes?.length && boneGeometry({ ...bone, cubes: bone.cubes.slice(nth * 5, nth * 5 + 5) }, m.texW, m.texH);
+  const g = bone?.cubes?.length && boneGeometry({ ...bone, cubes: nth === undefined ? bone.cubes : bone.cubes.slice(nth * 5, nth * 5 + 5) }, m.texW, m.texH);
   if (!g) throw new Error('亚波伦的模型里没有帽上的羽毛 bone100');
   g.center();
   return g;
 };
-const plumes = [{ nth: 1, at: [0.34, -0.5, -0.62], turn: [0.5, 0.3, 0.9], v: [0.10, -0.03, -0.05] }, { nth: 0, at: [-0.2, -0.75, 0.1], turn: [1.2, -0.4, -0.6], v: [-0.07, 0.02, 0.04] }] as const;
+export type Plume = { at: V3; /** 弧度，先在自己那一面里转（z），再 y、x */ turn: V3; nth?: number };
+/** 飘落的羽毛，和她帽上一样大：一根才十分之一格，要离镜头两三格才认得出 */
+export const Plumes: React.FC<{ items: readonly Plume[] }> = ({ items }) => {
+  const shapes = useMemo(() => new Map<number | undefined, THREE.BufferGeometry>(), []);
+  const vane = useMemo(() => { const map = entityTexture(GirlYaBoLunCreature.getModel().texture); return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.55 }); }, []);
+  return <>{items.map((p, i) => { const shape = shapes.get(p.nth) ?? plumeOf(p.nth); shapes.set(p.nth, shape); return <mesh key={i} geometry={shape} material={vane} position={p.at} rotation={p.turn} scale={0.7 / 16} />; })}</>;
+};
 
 /** at 这一堆的正中；yaw、tilt 光环朝哪（度，0 正面朝南，tilt 正 = 正面往下翻）；age 碎了几秒；bright 还剩多亮（断了线，慢慢熄） */
 export const BrokenHalo: React.FC<{ at: V3; yaw: number; tilt?: number; age: number; bright?: number }> = ({ at, yaw, tilt = 0, age, bright = 1 }) => {
-  const list = (made ??= pieces()), feathers = useMemo(() => plumes.map((p) => plumeOf(p.nth)), []);
-  const [ember, vane] = useMemo(() => [new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), new THREE.MeshStandardMaterial({ map: entityTexture(GirlYaBoLunCreature.getModel().texture), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: entityTexture(GirlYaBoLunCreature.getModel().texture), emissiveIntensity: 0.35 })], []);
+  const list = (made ??= pieces());
+  const ember = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []);
   // 先崩开，再越漂越慢；两半绕着自己的中心往外掰
   const go = 1 - Math.exp(-age / 0.8) + 0.12 * age, half = patch.w * px * 0.25;
   ember.color.setScalar(bright);
@@ -70,11 +76,6 @@ export const BrokenHalo: React.FC<{ at: V3; yaw: number; tilt?: number; age: num
           </mesh>
         );
       })}
-      {plumes.map((p, i) => (
-        <group key={p.nth} position={[p.at[0] + p.v[0] * age * 3 + 0.12 * Math.sin(age * 1.3 + i), p.at[1] + p.v[1] * age * 3, p.at[2] + p.v[2] * age * 3 + 0.1 * Math.cos(age * 1.1 + i * 2)]} rotation={[p.turn[0] + 0.5 * Math.sin(age * 1.2 + i), p.turn[1] + age * 0.35, p.turn[2] + 0.4 * Math.sin(age * 0.9 + i * 2)]} scale={0.7 / 16}>
-          <mesh geometry={feathers[i]!} material={vane} />
-        </group>
-      ))}
     </group>
   );
 };

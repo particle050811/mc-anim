@@ -1,5 +1,5 @@
 // 黑曜石巨柱和它跟亚波伦之间那条紫线。形状照诡厄巫法 2.5.60.6 的 MonolithModel：一个 14×50×14 像素的方盒（uv 0,0，贴图 64×64），也就是 0.875×3.125 格；发光层是 obsidian_monolith_glow。
-// 紫线照 ObsidianMonolithRenderer 的锁链：8×8 的小贴图沿线平铺、往她那头滚，宽 0.5 格，两片交叉。柱子在她就无敌，这条线是全片揭底的那一眼，所以镜头穿过基岩时才画。
+// 紫线照 ObsidianMonolithRenderer 的锁链：8×8 的小贴图沿线平铺、往她那头滚，宽 0.5 格，一片，永远正对镜头。柱子在她就无敌，这条线是全片揭底的那一眼，所以镜头穿过基岩时才画。
 // 劈开以后（split > 0）沿 y 方向裂成两半，各自往外挪、往外倒。坐标：Z 朝上，原点在柱子底面中心。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';

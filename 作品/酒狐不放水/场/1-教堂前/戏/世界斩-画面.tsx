@@ -9,14 +9,14 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { MonolithLink } from '../../../物品/黑曜石柱.tsx';
 import { carried, unmoved } from '../../../地点/下界剖面/姿态.ts';
 import { pillar } from '../../../地点/教堂外/战场.ts';
-import { BrokenHalo } from '../劈开/碎光环.tsx';
+import { BrokenHalo, Plumes } from '../劈开/碎光环.tsx';
 import { cutLine } from '../劈开/白线.ts';
 import { BreakingWall } from '../劈开/法术碎.tsx';
 import { OpeningBurst } from '../劈开/裂开那一下.tsx';
 import { healthAt, shotAt } from '../全场.ts';
 import { b, toCut } from './交接.ts';
 import { groundY } from './小工具.ts';
-import { engulfWidth, haloAt, lineAt, lineGlow, openAt, outsideSpan, pillarCut, pillarSpan, southPose } from './世界斩.ts';
+import { engulfWidth, haloAt, lineAt, lineGlow, openAt, outsideSpan, pillarCut, pillarSpan, plumesAt, southPose } from './世界斩.ts';
 
 /** 白线立在哪一列：出刀那一镜在她身后、西边林子前头，后两镜立在亚波伦身前，都不被树和人挡断 */
 const lineAtX = (t: number) => (t < b(33, 1) ? -24 : toCut.her[0] - 0.95);
@@ -57,7 +57,7 @@ const PillarCut: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
-const Halo: React.FC<{ t: number }> = ({ t }) => { const h = haloAt(t); return h && <BrokenHalo {...h} />; };
+const Halo: React.FC<{ t: number }> = ({ t }) => { const h = haloAt(t); return h && <><BrokenHalo {...h} /><Plumes items={plumesAt(t)} /></>; };
 export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(33) ? null : <><Line t={t} /><BreakingWall t={t} /><OpeningBurst t={t} /><PillarCut t={t} /><Halo t={t} /></>);
 
 /** 她的血条：光盖住她的时候才亮出来（先让人看清脸），白线正好从中间穿过去，世界一裂它也断成两半，各自歪着滑走、暗掉。停在几成就是几成，不归零 */
