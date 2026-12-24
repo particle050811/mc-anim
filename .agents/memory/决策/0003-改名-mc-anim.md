@@ -1,6 +1,6 @@
 ---
 name: 0003-改名-mc-anim
-description: 决策 0003 改名 mc-anim（定了什么、为什么、做到哪）；改相关系统前读
+description: 决策 0003 改名 mc-anim：10-21 从 stress-rotation、sr 改过来，哪些名字故意没改（历史，看到旧名字时查）
 type: project
 ---
 
@@ -23,6 +23,5 @@ type: project
 
 ## 后果
 
-- 资源闸锁协议和锁目录不变（迁移期仍是旧项目 `.资源闸/`）。
-- 段指纹和路径、项目名无关，改名后 37 段指纹都没变，不重渲。进段指纹的文件（`remotion.config.ts`、`pipeline/资产/webpack.ts`、`content/注册.tsx`、`content/段定义.ts`、`engine/` 里三处）注释和报错里还写着 `sr`：改一个字节所有段指纹都变，等以后真改这些文件时顺手换成 `anim`。
+- 段指纹和路径、项目名无关，改名没有让段过期。
 - 数据根里的历史记录（`交付/*/manifest.json`、旧运行记录、`run/logs/耗时.tsv` 的旧行）保留旧路径和旧命令名，不改。
