@@ -9,6 +9,7 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { Arrow, ARROW, arrowShakeDeg } from '@库/物品/箭.tsx';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
+import { Band } from '../../../特效/逐帧件.ts';
 import { ember, hues } from '../../../特效/颜色.ts';
 import { bowAt, wandTipAt } from '../她的演出.ts';
 import { b, meteorSpot, onGround, starts } from './交接.ts';
@@ -47,14 +48,19 @@ const bowLight = (t: number): Ribbon[] => {
   const k = smoothstep01(clamp01((t - cue.bow + 0.13) / 0.12)), fade = 1 - clamp01((t - cue.bow - 0.02) / 0.16);
   if (k <= 0 || fade <= 0) return [];
   const { grip, up, dir } = bowAt(Math.max(t, cue.bow - 0.02)), from = lerpV(wandTipAt(starts.salvo + 0.02), grip, clamp01(k * 1.4)), path = Array.from({ length: 13 }, (_, i): V3 => { const s = (i / 6 - 1) * k; return add(from, up[0] * s * 0.95 - dir[0] * 0.34 * s * s, up[1] * s * 0.95 - dir[1] * 0.34 * s * s, up[2] * s * 0.95 - dir[2] * 0.34 * s * s); });
-  return [{ path, width: 0.075, look: 'beam', ...red, alpha: fade, seed: 21, flow: 3, glow: 1.3, spread: undefined, burn: 0, veil: undefined, lift: 0.5 }];
+  return [new Band(path, 0.075, 'beam', red, fade, 21, 1.3, 3, 0.5)];
 };
+/** 从头上烧没的那种光带 */
+class Burning extends Band {
+  readonly burn: number;
+  constructor(path: readonly V3[], width: readonly number[], alpha: number, burn: number) { super(path, width, 'beam', red, alpha, 22, 1.4, 20, 0.4); this.burn = burn; }
+}
 /** 上天的那支：一道红光从弓口直着上去，留一会儿再从下往上散 */
 const signal = (t: number): Ribbon[] => {
   const age = t - cue.signal;
   if (age < 0 || age > 0.75) return [];
   const { mouth, dir } = bowAt(cue.signal), head = Math.min(30, 62 * age), burn = clamp01((age - 0.2) / 0.55), at = (s: number): V3 => add(mouth, dir[0] * s, dir[1] * s, dir[2] * s);
-  return [{ path: [at(0), at(head * 0.33), at(head * 0.66), at(head)], width: [0.05, 0.085, 0.1, 0.12], look: 'beam', ...red, alpha: 1 - 0.4 * burn, seed: 22, flow: 20, glow: 1.4, spread: undefined, burn, veil: undefined, lift: 0.4 }];
+  return [new Burning([at(0), at(head * 0.33), at(head * 0.66), at(head)], [0.05, 0.085, 0.1, 0.12], 1 - 0.4 * burn, burn)];
 };
 const spot = onGround(meteorSpot), marked = cue.signal + 0.42;
 /** 红箭从天上落下来那一道细光，点着地上的圈 */
@@ -62,7 +68,7 @@ const calling = (t: number): Ribbon[] => {
   const age = t - marked + 0.08;
   if (age < 0 || age > 0.8) return [];
   const low = Math.max(0, 1 - age / 0.08) * 22;
-  return [{ path: [add(spot, 0, 0, 22), add(spot, 0, 0, (22 + low) / 2), add(spot, 0, 0, low)], width: [0.05, 0.06, 0.07], look: 'beam', ...red, alpha: 0.9 * (1 - clamp01((age - 0.2) / 0.6)), seed: 23, flow: 24, glow: 1.2, spread: undefined, burn: 0, veil: undefined, lift: 0 }];
+  return [new Band([add(spot, 0, 0, 22), add(spot, 0, 0, (22 + low) / 2), add(spot, 0, 0, low)], [0.05, 0.06, 0.07], 'beam', red, 0.9 * (1 - clamp01((age - 0.2) / 0.6)), 23, 1.2, 24)];
 };
 /** 陨石要落的圈一直亮到陨石炸开；火陷阱亮一下就暗下去，留着一点，等到冲起来 */
 const Runes: React.FC<{ t: number }> = ({ t }) => {

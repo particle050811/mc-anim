@@ -35,7 +35,7 @@ const poses = {
   /** 顶不住了，顺着被顶开的劲拧身往西 */
   peel: planted(12, [-9, 3], [9.4, 3], { pitch: -22, bend: 14, twist: 24, head: [22, -30, 0], armR: [-30, 20, 44, 50], armL: [28, 0, -50, 20], aimR: [0.7, 0.1, 0.7, 0.5, 0.8, -0.3], ears: 0.6 }),
   /** 左脚钉住，人背过身去（转多少在 spin），刀藏在身后，扭头越过左肩盯着她 */
-  wind: planted(13.4, [-5.6, 3], [2.4, 2.2], { pitch: -12, bend: 14, twist: -34, head: [8, 62, -4], armR: [8, -16, 62, 30], armL: [-58, -34, -8, 74], aimR: [0.56, -0.8, 0.2, -0.7, -0.6, 0], ears: 0.4 }),
+  wind: planted(13.4, [-5.6, 3], [2.4, 2.2], { pitch: -10, bend: 10, twist: -32, head: [22, 38, -4], armR: [8, -16, 62, 30], armL: [-58, -34, -8, 74], aimR: [0.56, -0.8, 0.2, -0.7, -0.6, 0], ears: 0.4 }),
   /** 横一刀：右脚跟着甩到前头踩实，刀从右往左抡平 */
   across: planted(12.4, [9.2, 3], [-10.2, 2.6], { pitch: -16, bend: 8, twist: 2, head: [14, -2, 0], armR: [-88, 4, 8, 4], armL: [-14, 0, -54, 30], aimR: [0.1, 0.99, 0.08, 0.95, -0.1, 0] }),
   acrossEnd: planted(13, [9.6, 3], [-9.6, 2.8], { pitch: -12, bend: 2, twist: 46, head: [10, -38, 0], armR: [-104, 52, -16, 24], armL: [-14, 0, -60, 36], aimR: [-0.9, 0.02, 0.44, 0.2, 0.95, 0.1] }),
@@ -52,23 +52,23 @@ const sprint = runner(foxAt, f(30), f(140), sprintHands);
 /** 腿照跑，上身另摆几样 */
 const upper = (legs: (t: number) => FoxPose, more: (t: number) => Partial<FoxPose>) => (t: number): FoxPose => ({ ...legs(t), ...more(t) });
 /** 左手从腰边一路抬到肩后，剑跟着一把一把亮 */
-const summon = upper(run, (t) => { const k = smoothstep01(clamp01((t - cue.lit + 0.05) / (cue.volley[0] - cue.lit - 0.06))); return { armL: [-20 - 128 * k, 0, -34 - 34 * k, 78 - 34 * k], head: [16, 12 * k, 0] }; });
+const summon = upper(run, (t) => { const k = smoothstep01(clamp01((t - cue.lit + 0.05) / (cue.volley[0] - cue.lit - 0.06))); return { armL: [-20 - 128 * k, 0, -34 - 34 * k, 78 - 34 * k], head: [16 + 14 * k, -30 * k, 0] }; });
 /** 手一挥，剑出去；胳膊一直指着她，身子转过来以后就指在正前方。头先不跟着转，只拿眼睛斜着她：这时候他正对着镜头，脸看得见 */
-const point = upper(run, (t) => { const k = smoothstep01(clamp01((t - cue.volley[0]) / 0.22)); return { twist: 26 - 14 * k, armL: [-88, 0, -92 + 74 * k, 3], head: [16, 16 - 8 * k, 0] }; });
+const point = upper(run, (t) => { const k = smoothstep01(clamp01((t - cue.volley[0]) / 0.22)); return { twist: 26.5 - 14 * k, armL: [-88, 0, -92 + 74 * k, 3], head: [30, -30 + 38 * k, 0] }; });
 /** 从火里穿过去：左胳膊挡在头边上，脸别到右边。镜头在他背后，这样才看得见脸 */
-const through = upper(chase, () => ({ bend: 24, twist: -34, head: [6, -64, 8], armL: [-116, 0, 8, 100], armR: [-6, 0, 44, 22], aimR: [0.8, 0.1, -0.58, 0, 0.98, 0.2] }));
+const through = upper(chase, () => ({ bend: 24, twist: -34, head: [18, -66, 6], armL: [-116, 0, 8, 100], armR: [-6, 0, 44, 22], aimR: [0.8, 0.1, -0.58, 0, 0.98, 0.2] }));
 
 export const foxPoseKeys: readonly FoxKey[] = [
-  key(starts.salvo, rush), key(f(8), poses.coil, 'out'), key(f(14), poses.coil, 'linear'), key(cue.parry + 0.01, poses.parry, 'snap'), key(f(22), poses.parryEnd, 'out'),
+  key(starts.salvo, rush), key(f(7), poses.coil, 'out'), key(f(14.5), poses.coil, 'linear'), key(cue.parry + 0.01, poses.parry, 'snap'), key(f(22), poses.parryEnd, 'out'),
   key(cue.hits[1], poses.meet), key(cue.hits[2] - 0.012, poses.brace), key(cue.hits[2] + 0.05, poses.jolted, 'out'), key(f(41), poses.peel),
   key(f(49), run), key(cue.lit - 0.02, summon), key(cue.volley[0] - 0.05, summon), key(cue.volley[0] + 0.05, point, 'snap'), key(f(92), point), key(f(103), sprint), key(f(125), sprint),
   key(f(134.5), poses.wind), key(cue.slash[0] - 0.14, poses.wind), key(cue.slash[0], poses.across, 'linear'), key(cue.slash[0] + 0.075, poses.acrossEnd, 'out'),
-  key(cue.slash[1] - 0.085, poses.over), key(cue.slash[1], poses.down, 'linear'), key(cue.slash[1] + 0.055, poses.downEnd, 'out'), key(f(171), through), key(f(178), through), key(f(184), chase), key(f(191), poses.wound), key(starts.circle - 0.01, poses.wound),
+  key(cue.slash[1] - 0.1, poses.over), key(cue.slash[1], poses.down, 'linear'), key(cue.slash[1] + 0.055, poses.downEnd, 'out'), key(f(171), through), key(f(178), through), key(f(184), chase), key(f(191), poses.wound), key(starts.circle - 0.01, poses.wound),
 ];
 /** 越过肩膀瞪着她：眼珠全往左边斜 */
 const glaring: FoxFace = { ...faces.fierce, look: [0.95, 0.05], shade: 0.3 };
 /** 横一刀以前先背过身去，再一口气拧回来：几帧转到几度（负 = 往右）、那一帧每帧转几度 */
-const turns: readonly (readonly [frame: number, deg: number, rate: number])[] = [[125, 0, 0], [133, -128, -7], [137, -140, 0], [148.3, -16, 11], [154, 8, 0], [161, 0, 0]];
+const turns: readonly (readonly [frame: number, deg: number, rate: number])[] = [[125, 0, 0], [133, -142, -8], [137, -156, 0], [148.3, -16, 12], [154, 8, 0], [161, 0, 0]];
 export const spin = (t: number): number => {
   const at = (t - starts.salvo) * 60, i = turns.findLastIndex((x) => x[0] <= at), a = turns[i], z = turns[i + 1];
   if (!a || !z) return 0;
