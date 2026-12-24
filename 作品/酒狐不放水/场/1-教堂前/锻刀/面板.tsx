@@ -106,7 +106,7 @@ export const Panels: React.FC<{ t: number }> = ({ t }) => {
   const w = (loreWidth + 10) * scale, h = (loreHeight + 10) * scale, tall = headHeight + gap + listHeight;
   return (
     <AbsoluteFill>
-      <canvas ref={lore} width={(loreWidth + 10) * dots} height={(loreHeight + 10) * dots} style={{ position: 'absolute', left: 30, top: (720 - h) / 2, width: w, height: h, opacity: enter(0.03) * (1 - off), transform: `translateX(${slide(0.03, -1)}px)` }} />
+      <canvas ref={lore} width={(loreWidth + 10) * dots} height={(loreHeight + 10) * dots} style={{ position: 'absolute', left: 10, top: (720 - h) / 2, width: w, height: h, opacity: enter(0.03) * (1 - off), transform: `translateX(${slide(0.03, -1)}px)` }} />
       <canvas ref={traits} width={paneWidth * dots} height={tall * dots} style={{ position: 'absolute', left: 1280 - 34 - paneWidth * scale, top: (720 - tall * scale) / 2, width: paneWidth * scale, height: tall * scale, opacity: enter(0.07) * (1 - off), transform: `translateX(${slide(0.07, 1)}px)` }} />
     </AbsoluteFill>
   );

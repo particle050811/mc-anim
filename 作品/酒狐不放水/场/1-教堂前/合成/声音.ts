@@ -1,9 +1,8 @@
 // 合成那一段的声音：画面每变一次有一声，时刻都从画面那几份时刻里取，跟着拍子走。纯数据，时间是歌里的秒。
 // 响度是 Agent 取的，用户没听过：配乐 −16 LUFS，平常的小动静峰值 −22～−14 dB，踩在拍上的 −12 上下，树炸开、收成一颗、四个锭成形这三下到 −10。开头刀弹开的那一声归上一段放，这里不再放。
 import type { SceneSound } from '../戏/类型.ts';
-import { sheetAt } from './成锭.ts';
 import { doneAt } from './奇点.ts';
-import { cue, linkAt, litAt, secOf } from './时刻.ts';
+import { cue, hopAt, litAt, pressAt, ringAt, secOf } from './时刻.ts';
 import { reapAt } from './田.ts';
 import { emerald } from './版式.ts';
 
@@ -56,18 +55,18 @@ const own: readonly (readonly [keyof typeof litAt, readonly (readonly [string, n
   ['E', [['entity.illusioner.mirror_move.1', -15, { rate: 1.2, long: 0.6, fade: 0.3 }]]], ['SE', [['block.amethyst_block.break.1', -12], ['block.amethyst_block.break.3', -13]]],
 ];
 const branches = own.flatMap(([ray, list], k) => [on(litAt[ray], 'create.crafter_craft', -13, { rate: 0.94 + 0.03 * k }), on(litAt[ray], `block.amethyst_block.hit.${(k % 4) + 5}`, -15, { rate: scale(k) }), ...list.map(([asset, db, extra]) => on(litAt[ray], asset, db, extra))]);
-/** 10、11：整棵树一收，停住一拍；四十四颗填进四张配方，压成四个锭 */
+/** 10、11：整棵树一收，停住一拍；那颗往后退，料一圈圈拍满，整张翻开，连压三下砸成四个锭 */
 const making = [
   on(cue.fold - 0.05, 'entity.warden.sonic_charge.2', -16, { rate: 1.75 }), on(cue.one, 'entity.firework_rocket.large_blast', -10), on(cue.one, 'item.totem.use', -15, { long: 0.9, fade: 0.5 }), on(cue.one, 'entity.generic.explode.2', -18, { long: 0.9, fade: 0.6 }),
-  on(cue.stack, 'create.contraption_assemble.1', -13, { rate: 0.9 }), on(cue.stack, 'efn.whoosh_light_1', -16),
-  ...many(4, (n) => on(sheetAt(n) - 0.34, 'efn.whoosh_light_3', -18, { rate: 1.1 + 0.08 * n })), ...many(4, (n) => on(sheetAt(n), 'create.crafter_craft', -12, { rate: 0.9 + 0.07 * n })), ...many(4, (n) => on(sheetAt(n), 'entity.experience_orb.pickup', -15, { rate: scale(n) })),
-  on(cue.press, 'create.mechanical_press_activation', -13, { rate: 1.3 }), on(cue.ingots, 'block.anvil.land', -9, { rate: 1.1 }), on(cue.ingots, 'entity.firework_rocket.large_blast_far', -13, { long: 0.9, fade: 0.5 }), on(cue.ingots, 'entity.player.levelup', -13, { rate: 1.25, long: 0.45, fade: 0.2 }),
+  on(cue.away + 0.06, 'efn.whoosh_light_1', -15, { rate: 0.85 }),
+  ...ringAt.slice(1).flatMap((t, i) => [on(t, 'create.crafter_craft', -12 + 0.5 * i, { rate: 0.8 + 0.09 * i }), on(t, `block.metal.hit.${i + 1}`, -14, { rate: 0.75 + 0.1 * i }), ...many(4, (k) => on(t + 0.03 * k, `create.crafter_click.${((i + k) % 6) + 1}`, -18, { rate: scale(i + k) }))]),
+  on(cue.open, 'create.contraption_assemble.1', -12, { rate: 0.75 }), on(cue.open + 0.05, 'efn.whoosh_light_4', -13, { rate: 0.75 }), on(cue.open + 0.3, 'entity.warden.sonic_charge.1', -17, { rate: 1.6 }),
+  ...pressAt.slice(0, 2).flatMap((t, i) => [on(t - 0.1, 'create.mechanical_press_activation', -13, { rate: 1.1 + 0.2 * i }), on(t, 'block.anvil.land', -11, { rate: 0.6 + 0.15 * i }), on(t, 'cataclysm.heavy_smash', -15, { long: 0.5, fade: 0.3 })]),
+  on(cue.burst, 'block.anvil.land', -9, { rate: 1.1 }), on(cue.burst, 'entity.firework_rocket.large_blast', -11, { rate: 0.8 }), on(cue.burst, 'entity.firework_rocket.large_blast_far', -13, { long: 0.9, fade: 0.5 }), on(cue.burst + 0.03, 'entity.player.levelup', -14, { rate: 1.25, long: 0.45, fade: 0.2 }),
 ];
-/** 12：锭排好，枝一根根变绿，刀亮，化成光点落进锭里 */
-const answering = [
-  on(cue.row, 'efn.whoosh_light_3', -16), ...many(4, (i) => on(cue.row + 0.42 + 0.03 * i, `block.metal.hit.${i + 1}`, -16, { rate: 1.1 + 0.12 * i })),
-  ...linkAt.flatMap((t, i) => [on(t, 'create.contraption_assemble.1', -14, { rate: 0.9 + 0.08 * i }), on(t, `block.amethyst_block.hit.${i + 1}`, -14, { rate: scale(i) })]),
-  on(cue.owned, 'entity.illusioner.cast_spell.1', -12, { long: 0.8, fade: 0.4 }), on(cue.owned, 'entity.player.levelup', -13, { long: 0.7, fade: 0.4 }),
-  on(cue.leave, 'block.amethyst_block.break.3', -17), ...many(4, (i) => on(cue.leave + 0.44 + 0.07 * i, 'entity.item.pickup', -21, { rate: scale(3 - i) })),
+/** 12：四个锭挨个亮一下，一起往下掉。落在砧面上的四声在 锻刀/声音.ts */
+const falling = [
+  ...hopAt.flatMap((t, i) => [on(t, `block.amethyst_block.hit.${i + 1}`, -12, { rate: scale(i) }), on(t, 'entity.experience_orb.pickup', -17, { rate: scale(i) })]),
+  on(cue.drop - 0.1, '诡厄巫法/goety.heavy_woosh.1', -12, { rate: 0.95 }), on(cue.drop + 0.1, 'efn.whoosh_light_4', -14, { rate: 0.8 }),
 ];
-export const synthesisSounds: readonly SceneSound[] = [...ordering, ...growing, ...farm, ...packing, ...branches, ...making, ...answering];
+export const synthesisSounds: readonly SceneSound[] = [...ordering, ...growing, ...farm, ...packing, ...branches, ...making, ...falling];

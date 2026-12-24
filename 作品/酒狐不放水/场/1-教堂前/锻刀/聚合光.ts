@@ -7,7 +7,7 @@ import { Glow } from '@库/特效/光片项.ts';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
 import { axis, bladeGrown, dive, fuseAt, halfSeat, latchOf, middlePx, onBlade, partAt, segmentOf, segments, tau, type V3 } from './聚合动作.ts';
 import { bladeLatch, collapseAt, flashAt, sheathFrom, sheathShut, shineAt, twinFrom, twinLatch } from './时刻.ts';
-import { parts } from './部件表.ts';
+import { pairOf, parts } from './部件表.ts';
 
 const wheel = new THREE.Color();
 export const hue = (h: number, gain = 1): Rgb => { wheel.setHSL(((h % 1) + 1) % 1, 0.95, 0.56); return [wheel.r * gain, wheel.g * gain, wheel.b * gain]; };
@@ -24,7 +24,7 @@ export const towards = (c: Rgb, k: number): Rgb => [lerp(c[0], 1.2, k), lerp(c[1
 /** 扣进去那一下身后拖的光：里面一根细亮线，外面一层自己颜色的雾。鞘是原地熔的，不拖 */
 const trails = (out: Glow[], t: number) => parts.forEach((p, i) => {
   const latch = latchOf(p), after = t - latch;
-  if (p.of === 'upper' || p.of === 'lower' || after > 0.14 || after < -dive) return;
+  if (p.of === 'back' || p.of === 'edge' || after > 0.14 || after < -dive) return;
   const now = Math.min(t, latch), fade = after > 0 ? 1 - after / 0.14 : 1, color = inkAt(i, t), thin = p.of === 'blade' ? 1 : 0.6;
   let last = partAt(i, now).at;
   for (let k = 1; k <= 14; k++) {
@@ -78,7 +78,7 @@ const sheath = (out: Glow[], t: number) => {
     const age = t - at0;
     if (age < 0 || age > 0.2) return;
     for (const side of [1, -1] as const) {
-      const at = new THREE.Vector3(-1, side * 0.55, 5.2 + (n + 1) * 2.72).applyMatrix4(halfSeat(side, t)).toArray() as V3, color = towards(inkAt(parts.findIndex((p) => p.of === 'upper' && p.x === 3 + n), t), 0.7);
+      const at = new THREE.Vector3(-1, side * 0.55, 5.2 + (n + 1) * 2.72).applyMatrix4(halfSeat(side, t)).toArray() as V3, color = towards(inkAt(parts.findIndex((p) => p.of === 'back' && pairOf(p) === n), t), 0.7);
       out.push(new Glow(at, undefined, 0.28, color, 0.6 * Math.exp(-age * 16)), new Glow(at, undefined, 0.08, pale, 1.2 * Math.exp(-age * 26), 0.6));
     }
   });

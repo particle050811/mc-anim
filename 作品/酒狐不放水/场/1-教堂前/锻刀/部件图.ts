@@ -5,7 +5,6 @@ import iconPng from 'asset:贴图/锻刀/刀图标';
 import partsPng from 'asset:贴图/锻刀/部件';
 import ingotPng from 'asset:贴图/物品/无尽/infinity_ingot';
 import { animatedRows } from './部件表.ts';
-import { handoverAt } from './时刻.ts';
 
 const cut = (sheet: Png, x: number, y: number, size: number): Png => {
   const px = new Uint8Array(size * size * 4);
@@ -41,11 +40,8 @@ export const outlineSprite = (row: number, filled = false): Png => once(`${fille
   return { w: 18, h: 18, px };
 });
 
-/** 无尽锭：动图两刻一帧。合成那段收在第 0 帧，这里从第 0 帧接着走 */
-export const ingotSprite = (sec: number): Png => {
-  const f = Math.floor(Math.max(0, sec - handoverAt) * 10) % 9;
-  return once(`ingot:${f}`, () => cut(png(ingotPng), 0, f * 16, 16));
-};
+/** 无尽锭：只用头一帧。后几帧一路发白，近看像石膏 */
+export const ingotSprite = (): Png => once('ingot', () => cut(png(ingotPng), 0, 0, 16));
 
 /** 无尽拔刀剑的物品图标：左栏末格、成品格、格子后面那张淡底图 */
 export const bladeIcon = (): Png => png(iconPng);

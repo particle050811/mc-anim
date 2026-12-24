@@ -147,7 +147,7 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
         <Rig t={t} />
         <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} keep={keepAt(t)} />
         {/* 盘面朝镜头这边多仰一点：镜头不用掀得太高，刀不缩短，星河也铺得开 */}
-        <group rotation={[0, 0, -lean]}><group rotation={[0.34 * smoothstep(0, 0.9, age), 0, 0]}>
+        <group rotation={[0, 0, -lean]}><group rotation={[-0.34 * smoothstep(0, 0.9, age), 0, 0]}>
           <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={smoothstep(0.02, 0.7, age) * (1 - smoothstep(0.3, 0.75, gather))} ripples={ripples} height={720 * dpr * 0.68} /></group>
           <group rotation={[-Math.PI / 2, 0, 0]} scale={5.4 * (1 - 0.8 * gather)}><RuneRing turn={t * 0.5} open={open} power={0.3 * rings} /></group>
         </group></group>

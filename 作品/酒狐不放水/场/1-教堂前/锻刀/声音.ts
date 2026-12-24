@@ -1,15 +1,21 @@
-// 锻刀那一段的声音（纯数据）：时刻和画面取同一张表。四个锭各砸一声重的，余下的部件成片落，连成一串往上走的脆响；刀身每扣一段一声，跟着紫水晶一级级往上走；
+// 锻刀那一段的声音（纯数据）：时刻和画面取同一张表。四个锭先砸在砧面上四声，再各自进格子一声；余下的部件成片落，连成一串往上走的脆响；刀身每扣一段一声，跟着紫水晶一级级往上走；
 // 两片鞘合严是一声入鞘的「咔」；成刀是一声冲击带玻璃一样的脆响；接刀是金属入手，别进腰带是布料裹着鞘再磕一下。响度压在配乐下面，数是 Agent 取的，用户没听过。
 import { clashHit } from '@库/音效/打击音效.ts';
 import type { SceneSound } from '../戏/类型.ts';
 import { b } from '../戏/交接.ts';
-import { backAt, beltAt, bladeDone, bladeLatch, catchAt, collapseAt, detachAt, flashAt, ingotFlight, openAt, pickAt, placeAt, resultAt, sheathFrom, sheathShut, shineAt, twinLatch } from './时刻.ts';
+import { backAt, beltAt, bladeDone, bladeLatch, catchAt, collapseAt, detachAt, flashAt, ingotFlight, openAt, pickAt, placeAt, resultAt, landAt, sheathFrom, sheathShut, shineAt, smithyAt, twinLatch } from './时刻.ts';
 
 const at = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name, ...(rate === 1 ? {} : { 速率: rate }) });
 /** 高几个半音 */
 const up = (semitones: number) => 2 ** (semitones / 12);
 
 const ingots = placeAt.slice(0, 4), swept = [...new Set(placeAt.slice(4))];
+/** 四个锭砸在砧面上：一下比一下高，第四下落在小节头上，最重 */
+const dropped: SceneSound[] = [
+  at('诡厄巫法/goety.heavy_woosh.1', smithyAt, -17, '锭掉下来', 1.3),
+  ...landAt.flatMap((sec, i) => [at('block.anvil.land', sec, i === 3 ? -9 : -12, `砸台${i}`, 0.85 * up(i * 2)), at(`block.metal.hit.${i + 1}`, sec, -13, `砸台金${i}`, 0.7 * up(i * 2)), at(`block.amethyst_block.hit.${i + 1}`, sec + 0.01, -16, `砸台脆${i}`, 0.9 * up(i * 3))]),
+  at('cataclysm.heavy_smash', landAt[3], -16, '砸台末下', 1.1),
+];
 const table: SceneSound[] = [
   at('item.armor.equip_iron.2', openAt, -13, '台开', 0.85), at('block.metal.hit.3', openAt + 0.01, -14, '台开金', 0.7),
   at('ui.button.click', pickAt, -17, '点刀'), at('create.crafter_click.3', pickAt + 0.05, -18, '格排开', 1.4),
@@ -40,4 +46,4 @@ const caught: SceneSound[] = [
   ...clashHit(catchAt, { strength: 0.45, prefix: '接刀-', gainDb: -8 }), at('item.armor.equip_iron.5', catchAt, -13, '入手'),
   at('item.armor.equip_generic.2', beltAt - 0.12, -15, '塞进腰带', 0.9), at('block.chain.hit.4', beltAt, -14, '别好', 1.1), at('block.metal.hit.2', beltAt, -15, '别好金', 1.25),
 ];
-export const forgeSounds: readonly SceneSound[] = [...table, ...gathering, ...finished, ...caught];
+export const forgeSounds: readonly SceneSound[] = [...dropped, ...table, ...gathering, ...finished, ...caught];
