@@ -11,16 +11,16 @@ import type { Pillar } from '../../../特效/柱群项.ts';
 import { lamps } from '../../../特效/颜色.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { b, blades, starts } from './交接.ts';
-import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, slow, stuckAt } from './三柱-走位.ts';
+import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, slow, slowClock, stuckAt } from './三柱-走位.ts';
 import { add, blue, chest, crescent, groundY, norm, row, wave } from './小工具.ts';
 import type { Blow, Phantom, Stop } from './类型.ts';
 
 const f = 1 / 60, g = groundY;
 /** 扎剑、刀磕那两下各抖一下；三根都在入鞘那一声碎，一根斜着断、一根竖着劈开、一根切成几片 */
 export const pillars: readonly Pillar[] = [
-  { at: pillarA, riseAt: cue.stomp, chips: [cue.caught, cue.tap], breakAt: cue.click, breakDir: [0.62, 0.78, 0], style: 'slice', seed: 21 },
-  { at: pillarB, riseAt: cue.riseB, breakAt: cue.click, breakDir: [-0.6, 0.8, 0], style: 'split', seed: 22 },
-  { at: pillarC, riseAt: cue.riseC, breakAt: cue.click, breakDir: [0.9, -0.3, 0], style: 'dice', seed: 23 },
+  { at: pillarA, riseAt: cue.stomp, chips: [cue.caught, cue.tap], breakAt: cue.click, breakDir: [0.62, 0.78, 0], style: 'slice', clock: slowClock, seed: 21 },
+  { at: pillarB, riseAt: cue.riseB, breakAt: cue.click, breakDir: [-0.6, 0.8, 0], style: 'split', clock: slowClock, seed: 22 },
+  { at: pillarC, riseAt: cue.riseC, breakAt: cue.click, breakDir: [0.9, -0.3, 0], style: 'dice', clock: slowClock, seed: 23 },
 ];
 /** 刀尖磕在柱子西南角上 */
 export const tapAt: V3 = [pillarA[0] - 0.4, pillarA[1] - 0.44, g + 1.25];
@@ -37,8 +37,8 @@ export const phantoms: readonly Phantom[] = [{
   stages: [
     { from: cue.bare, how: 'free', pose: (t) => { const p = foxAt(t); return { at: add(p, 0.75, 0.55, 2.05), dir: [1, 0.05, -0.1] }; } },
     { from: cue.toss, how: 'fly' }, { from: cue.caught, how: 'stuck', at: stuckAt, dir: [1, 0.05, -0.05] },
-    // 柱子一断它就松了，打着转翻下来，插在她手边
-    { from: cue.drop, how: 'free', pose: (t) => { const u = clamp01((t - cue.drop) / (cue.planted - cue.drop)), a = 3.2 - 4.77 * u, from: V3 = add(stuckAt, -0.78, 0, 0.1), to: V3 = add(herStop, -0.62, 0.8, 0.79), p = lerpV(from, to, u); return { at: [p[0], p[1], p[2] + 1.1 * Math.sin(Math.PI * u) * (1 - u)], dir: [-Math.cos(a) * 0.99, 0.12, Math.sin(a)] }; } },
+    // 柱子一断它就松了，被崩出来，打着转翻过去，插在她手边
+    { from: cue.click + 2 * f, how: 'free', pose: (t) => { const u = clamp01((slow(t) - slow(cue.click + 2 * f)) / (slow(cue.planted) - slow(cue.click + 2 * f))), a = 3.2 - 4.77 * u, from: V3 = add(stuckAt, -0.78, 0, 0.1), to: V3 = add(herStop, -0.62, 0.8, 0.79), p = lerpV(from, to, u); return { at: [p[0], p[1], p[2] + 1.1 * Math.sin(Math.PI * u) * (1 - u)], dir: [-Math.cos(a) * 0.99, 0.12, Math.sin(a)] }; } },
     { from: cue.planted, how: 'stuck', at: add(herStop, -0.55, 0.75, 0), dir: [0.12, -0.1, -1] },
     { from: cue.taken, how: 'hand' },
     // 她化了烟，剑跟着烟往地里钻、往南去

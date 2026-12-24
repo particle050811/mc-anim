@@ -6,9 +6,9 @@ import { herPoses, stance, touchAt, type HerKey, type HerPose } from '../../../�
 import { wingBeat, type WingKey } from '../../../角色/亚波伦翅膀.ts';
 import { foxFaces, type FaceKey } from '../../../角色/酒狐表情.ts';
 import { foxPose, foxPoses, foxStand, mixPose, type FoxKey, type FoxPose, type Leg } from '../../../角色/酒狐姿势.ts';
+import { flowTrack, type FlowKey, type FlowKind } from '../../../角色/酒狐连招轨.ts';
 import { b, starts } from './交接.ts';
-import { flowTrack, type FlowKey, type FlowKind } from './三柱-连招轨.ts';
-import { beamSpot, cue, flow, foxAt } from './三柱-走位.ts';
+import { beamSpot, cue, flow, foxAt, slow } from './三柱-走位.ts';
 import { blue, key, purple, runner } from './小工具.ts';
 import type { FoxGear, Trail } from './类型.ts';
 
@@ -57,21 +57,22 @@ const moves = {
   search: foxStand(12, [-8.6, 3.4], [9.6, 3], { pitch: 4, bend: 14, twist: 30, head: [-2, 30, 0], armR: [-50, 58, -20, 40], armL: [20, 0, -52, 18], aimR: [-0.86, 0.2, -0.36, 0.2, 0.95, 0], ears: 0.1 }),
 } as const satisfies Record<string, FoxPose>;
 
-const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t, pose, kind });
+/** 时刻写场里的秒，换成动作的秒 */
+const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t: slow(t), pose, kind });
 const before = flowTrack([
   at(b(6, 2) - 0.1, moves.carried), at(cue.bare - 2 * f, moves.carried), at(cue.toss - 4 * f, moves.tossWind, 'wind'), at(cue.toss, moves.tossHit, 'hit'), at(cue.toss + 6 * f, moves.tossEnd, 'end'),
   at(cue.slash - 5 * f, moves.waveWind, 'wind'), at(cue.slash, moves.waveHit, 'hit'), at(cue.slash + 5 * f, moves.waveEnd, 'end'), at(b(7, 0.24), moves.halt), at(cue.beam - 2 * f, moves.halt), at(cue.beam + 5 * f, moves.bolt), at(cue.out, moves.bolt),
 ]), after = flowTrack([
   at(cue.in - 0.02, moves.hide), at(b(7, 2.02), moves.hide), at(b(7, 2.38), moves.gaze), at(cue.tap - 5 * f, moves.tapWind, 'wind'), at(cue.tap, moves.tapHit, 'hit'), at(cue.tap + 3 * f, moves.tapEnd, 'end'), at(cue.hop, moves.spring), at(cue.far + 1 * f, moves.aloft),
   at(cue.sweep - 6 * f, moves.landWind, 'wind'), at(cue.sweep, moves.sweepHit, 'hit'), at(cue.sweep + 5 * f, moves.sweepEnd, 'end'),
-  at(b(8, 0.52), sheathing(32)), at(b(8, 0.76), sheathing(16)), at(b(8, 0.9), sheathing(8)), at(cue.click, sheathing(0)), at(b(8, 1.72), moves.sink, 'wind'), at(cue.split, moves.drawHit, 'hit'), at(cue.split + 5 * f, moves.drawEnd, 'end'),
-  at(b(8, 2.6), moves.carried), at(cue.hollow - 5 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 5 * f, moves.waveEnd, 'end'), at(b(8, 3.85), moves.search), at(cue.end + 0.2, moves.search),
+  at(b(8, 0.52), sheathing(32)), at(b(8, 0.76), sheathing(16)), at(b(8, 0.9), sheathing(8)), at(cue.click, sheathing(0)), at(b(8, 1.68), moves.sink, 'wind'), at(cue.split, moves.drawHit, 'hit'), at(cue.split + 5 * f, moves.drawEnd, 'end'),
+  at(b(8, 2.75), moves.carried), at(cue.hollow - 5 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 5 * f, moves.waveEnd, 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
 ]);
 /** 腿照跑步的几成、整个人照跑步的几成 */
-const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.split + 5 * f, 0], [cue.split + 15 * f, 1], [cue.hollow + 2 * f, 1], [b(8, 3.75), 0], [cue.end, 0]]);
+const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.split + 5 * f, 0], [cue.split + 15 * f, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
 const allRun = flow([[b(6, 2), 0], [cue.beam + 4 * f, 0], [cue.beam + 18 * f, 1], [cue.out, 1], [cue.in, 0], [cue.end, 0]]);
 const foxMoves = (t: number): FoxPose => {
-  const p = t < cue.in ? before(t) : after(t), k = legsRun(t)[0]!;
+  const p = t < cue.in ? before(slow(t)) : after(slow(t)), k = legsRun(t)[0]!;
   if (k <= 0) return p;
   // 上身和跑步的前倾不一样，大腿补回来，脚还踩在原处
   const r = run(t), leg = (l: Leg): Leg => [l[0] + r.pitch - p.pitch, l[1], l[2], l[3], l[4]];
@@ -85,7 +86,7 @@ const swept = (hit: number, color: string = '#a66bff'): Trail => ({ hand: 'R', f
 export const trails: readonly Trail[] = [swept(cue.slash), swept(cue.sweep), swept(cue.split), swept(cue.hollow)];
 export const foxFaceKeys: readonly FaceKey[] = [
   { t: b(6, 2), face: 'fierce' }, { t: cue.stomp + 2 * f, face: 'shock', sec: 0.06 }, { t: b(6, 3.2), face: 'focus' }, { t: cue.slash - 0.1, face: 'shout' }, { t: b(7, 0.26), face: 'puzzled' }, { t: cue.beam + 1 * f, face: 'shock', sec: 0.05 }, { t: b(7, 1), face: 'strain' },
-  { t: cue.in, face: 'focus' }, { t: b(7, 2.1), face: 'puzzled' }, { t: cue.tap + 4 * f, face: 'smug', sec: 0.08 }, { t: cue.sweep - 0.1, face: 'cold' }, { t: b(8, 0.4), face: { ...foxFaces.calm, look: [0.3, -0.4] }, sec: 0.2 }, { t: b(8, 1.5), face: 'fierce' }, { t: cue.split - 0.05, face: 'shout' }, { t: cue.dash, face: 'fierce' }, { t: b(8, 3.7), face: 'puzzled' },
+  { t: cue.in, face: 'focus' }, { t: b(7, 2.1), face: 'puzzled' }, { t: cue.tap + 4 * f, face: 'smug', sec: 0.08 }, { t: cue.sweep - 0.1, face: 'cold' }, { t: b(8, 0.4), face: { ...foxFaces.calm, look: [0.3, -0.4] }, sec: 0.2 }, { t: b(8, 1.5), face: 'fierce' }, { t: cue.split - 0.05, face: 'shout' }, { t: cue.dash, face: 'fierce' }, { t: b(8, 3.78), face: 'puzzled', sec: 0.08 },
 ];
 
 // ── 亚波伦 ──
@@ -113,6 +114,9 @@ const propped: HerPose = stance({ torso: { bend: 30, turn: -8 }, look: [0, -14],
 const pull: HerPose = stance({ torso: { bend: 16, turn: 20 }, look: [-20, -16], hand: [0.44, 0.1, 1], axis: [0.26, 0.1, 0.96], left: [-0.42, 0.46, 1.0], elbowL: [-0.9, -0.2, -0.6], legs: [16, 30, -6, 28], wings: 'half' });
 const studying: HerPose = stance({ torso: { bend: 2, turn: 18 }, hip: 4, look: [-26, -4, 4], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.34, 0.42, 1.36], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
 
+/** 抬起眼来，下巴一扬 */
+const knowing: HerPose = stance({ torso: { bend: -2, turn: 14 }, hip: 4, look: [-6, 6, 6], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.38, 0.4, 1.3], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
+
 export const herBars: readonly PerformanceBar[] = [{ start: b(6, 2) - 0.2, dest: b(6, 2) - 0.1, pose: '站立' }];
 export const herMoveKeys: readonly HerKey[] = [
   // 往后飞出去，脚一沾地就刹住，低头看一眼伤口；看见剑又来了，杖往地上一砸
@@ -120,11 +124,11 @@ export const herMoveKeys: readonly HerKey[] = [
   { t: cue.riseB, pose: summon, ease: 'out' }, { t: cue.riseC + 3 * f, pose: summon }, { t: b(6, 3.9), pose: gather }, { t: cue.clang - 1 * f, pose: gather }, { t: cue.clang + 3 * f, pose: nudged, ease: 'out' }, { t: b(7, 0.36), pose: gather }, { t: cue.beam - 3 * f, pose: gather },
   { t: cue.beam + 3 * f, pose: touchAt(beamSpot, pouring), ease: 'snap' }, { t: cue.yank - 2 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank + 5 * f, pose: yanked, ease: 'out' }, { t: b(7, 2.3), pose: yanked },
   { t: b(7, 2.62), pose: seize }, { t: b(7, 3.3), pose: seize }, { t: cue.skulls - 6 * f, pose: 'pushWind' }, { t: cue.skulls - 3 * f, pose: 'pushWind' }, { t: cue.skulls + 3 * f, pose: 'push', ease: 'snap' }, { t: b(8, 0), pose: 'push' },
-  { t: b(8, 0.45), pose: stalk }, { t: cue.lash - 1 * f, pose: stalk }, { t: cue.lash + 5 * f, pose: lashed, ease: 'out' }, { t: b(8, 1.7), pose: lashed }, { t: b(8, 2), pose: propped }, { t: b(8, 2.18), pose: propped }, { t: cue.taken, pose: pull }, { t: cue.close, pose: studying }, { t: cue.smoke, pose: studying },
+  { t: b(8, 0.45), pose: stalk }, { t: cue.lash - 1 * f, pose: stalk }, { t: cue.lash + 11 * f, pose: lashed, ease: 'out' }, { t: b(8, 2.12), pose: propped }, { t: cue.taken, pose: pull }, { t: cue.close + 3 * f, pose: studying }, { t: cue.raise - 2 * f, pose: studying }, { t: cue.smirk, pose: knowing }, { t: cue.smoke, pose: knowing },
 ];
 export const herWingKeys: readonly WingKey[] = [...wingBeat('push', cue.skulls, 0.9)];
 export const herFaceKeys: readonly HerFaceKey[] = [
   { t: b(6, 2), face: 'hurt' }, { t: b(6, 2.36), face: 'down', sec: 0.08 }, { t: b(6, 2.6), face: 'glare', sec: 0.08 }, { t: b(6, 3.7), face: 'calm' }, { t: b(7, 0.24), face: 'smirk' }, { t: cue.beam, face: 'glare' }, { t: cue.yank - 2 * f, face: 'shock', sec: 0.05 },
-  { t: b(7, 2.3), face: 'sideR', sec: 0.08 }, { t: b(7, 2.6), face: 'glare' }, { t: b(8, 0.2), face: 'smirk' }, { t: cue.lash, face: 'hurt', sec: 0.04 }, { t: b(8, 1.95), face: 'strain' }, { t: cue.taken, face: 'down' }, { t: cue.close, face: 'side' }, { t: b(8, 2.95), face: 'smirk', sec: 0.1 },
+  { t: b(7, 2.3), face: 'sideR', sec: 0.08 }, { t: b(7, 2.6), face: 'glare' }, { t: b(8, 0.2), face: 'smirk' }, { t: cue.lash, face: 'hurt', sec: 0.04 }, { t: b(8, 2.05), face: 'strain' }, { t: cue.taken - 2 * f, face: 'down' }, { t: cue.raise, face: 'side', sec: 0.09 }, { t: cue.smirk, face: 'smirk', sec: 0.1 },
 ];
 export { blue, purple };
