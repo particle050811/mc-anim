@@ -145,6 +145,9 @@ export const segFrameFromManifest = (m: FilmManifest, filmFrame: number): SegFra
   return { segKey: s.key, frame: filmFrame - s.filmStartFrame + (s.inFrame ?? 0) + (m.frames && m.segment!.length === 1 ? m.frames[0] : 0) };
 };
 
+/** 成片一帧怎么写给人看，接触表和逐镜连拍的标签都用它：「6.00 秒，第 360 帧（1-交手:120）」 */
+export const filmFrameLabel = (frame: number, fps: number | null, seg: SegFrame | null) => `${fps ? `${(frame / fps).toFixed(2)} 秒，` : ''}第 ${frame} 帧${seg ? `（${seg.segKey}:${seg.frame}）` : ''}`;
+
 /** 视频要比的帧：--frames 给范围或列表，--every 给间隔；都没给是每秒一帧（含首尾） */
 export const pickVideoFrames = (frameCount: number, fps: number, o: { frames?: number[]; every?: number; start?: number }): number[] => {
   const every = o.every ?? Math.max(1, Math.round(fps));
