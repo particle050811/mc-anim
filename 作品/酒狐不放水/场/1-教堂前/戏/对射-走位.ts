@@ -9,8 +9,8 @@ export const beat16 = 0.42612 / 4;
 /** 箭从弓口到酒狐跟前飞几秒 */
 export const arrowSec = 8 / 60;
 export const cue = {
-  /** 弓成形；头一支箭离弦；头一支磕在刀上（后面两支各晚一个十六分音符） */
-  bow: b(2, 2.36), first: b(2, 2.75) - arrowSec, parry: b(2, 2.75),
+  /** 弓成形；头一支箭磕在刀上，后面两支各晚一个十六分音符 */
+  bow: b(2, 2.36), parry: b(2, 2.75), hits: [b(2, 2.75), b(2, 3), b(2, 3.25)],
   /** 顶不住了，转身往西跑；她扇一下翅膀飘出院子 */
   turn: b(2, 3.4), flap: b(2, 3.55),
   /** 红箭上天；八把剑从这一刻起一把一把亮 */
@@ -23,6 +23,17 @@ export const cue = {
   fire: b(3, 3.3), slash: [b(3, 3.8), b(4, 0.25)], split: b(4, 0.6), block: b(4, 1.3), trap: b(4, 1.65),
   gone: blinks.toHer[0], arrive: blinks.toHer[1],
 } as const;
+
+/** 每支箭：几时到、奔谁去。blade 打在刀上、ground 钉在脚后跟的地上、sky 上天的红箭、sword 打幻影剑（第几把，miss 是没打中的） */
+export type Arrow = { loose: number; hit: number; at: 'blade' | 'ground' | 'sky' | 'sword' | 'miss'; which: number };
+const flown = (hit: number, at: Arrow['at'], which: number, sec = arrowSec): Arrow => ({ loose: hit - sec, hit, at, which });
+export const arrows: readonly Arrow[] = [
+  ...cue.hits.map((t, i) => flown(t, 'blade', i)), flown(b(2, 3.5), 'ground', 0), flown(b(2, 3.75), 'ground', 1),
+  { loose: cue.signal, hit: cue.signal + 0.5, at: 'sky', which: 0 },
+  flown(b(3, 1.25), 'miss', 0, 6 / 60), flown(cue.smashed[0], 'sword', 0, 6 / 60), flown(cue.smashed[1], 'sword', 1, 6 / 60),
+];
+/** 每次松弦的时刻 */
+export const arrowLoose = arrows.map((a) => a.loose);
 
 /** 一串带速度的点连成的路：几时在哪、那一刻每秒走几格（离地几格）。过每个点速度都接得上，不会到一个点停一下 */
 type Way = readonly [frame: number, p: V3, v: V3];
