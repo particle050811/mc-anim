@@ -50,10 +50,10 @@ export const artSounds = (arts: readonly SwordArt[]): SceneSound[] => [
     .map((e, i) => at(`音效/item.trident.hit_ground.${(i % 4) + 1}`, e.sec, gain.art - 4, `幻影剑${i}`, 1.25)),
 ];
 
-/** 火陨石：一路呼呼地烧过来，劈开是石头裂，落地是一声闷炸 */
+/** 火陨石：一路呼呼地烧过来，劈开、落地那一下呼声就停；劈开是石头裂，落地是一声闷炸 */
 export const rockSounds = (rocks: readonly FireRock[]): SceneSound[] =>
   spaced(rocks, (r) => r.from, 0.12).flatMap((r, i) => {
-    const big = clamp01(r.size / 3), end = r.cutAt ?? r.to, out = [at('音效/诡厄巫法/goety.fire_projectile_fly.1', Math.max(0, end - 0.7), gain.rock - 3 + 3 * big, `陨石来${i}`, 0.85)];
+    const big = clamp01(r.size / 3), end = r.cutAt ?? r.to, out: SceneSound[] = [{ ...at('音效/诡厄巫法/goety.fire_projectile_fly.1', Math.max(0, end - 0.7), gain.rock - 3 + 3 * big, `陨石来${i}`, 0.85), end: { sec: end + 0.05 }, fadeOutSec: 0.12 }];
     if (r.cutAt !== undefined) return [...out, at(`音效/block.basalt.break.${(i % 5) + 1}`, r.cutAt, gain.rock + 2, `陨石裂${i}`, 0.7), at('音效/诡厄巫法/goety.hell_blast_impact.1', r.cutAt + 0.02, gain.rock - 1, `陨石炸${i}`, 1.1)];
     const p = r.at(r.to);
     return p[2] - r.size / 2 > (r.ground ?? groundY) + 1 ? out : [...out, ...mortarBlast(r.to, { distance: 'mid', strength: 0.35 + 0.5 * big, prefix: `陨石落${i}-`, gainDb: gain.rock })];

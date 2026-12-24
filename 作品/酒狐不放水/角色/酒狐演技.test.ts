@@ -39,6 +39,13 @@ describe('酒狐飘动', () => {
     const still = foxFlow(() => standing(), 2), jumped = foxFlow((t) => (t < 1.95 ? standing() : standing([14, 5, 0])), 2);
     expect(spread(still, jumped)).toBeLessThan(1);
   });
+  it('袖子甩得再猛也不翻到手臂反面', () => {
+    const across = new THREE.Vector3(1, 0, 0), turned = (rot: readonly number[]) => (across.angleTo(across.clone().applyQuaternion(new THREE.Quaternion().setFromEuler(boneEuler(rot as number[])))) * 180) / Math.PI;
+    for (const d of demos) for (let i = 0; i <= d.every * d.cells; i += 2) {
+      const now = foxFlow(d.at, d.from + i / 60);
+      for (const sleeve of ['RightSleeve', 'LeftSleeve']) expect(turned(now[sleeve]!.rot!), `${d.name} 第 ${i} 帧 ${sleeve}`).toBeLessThan(135);
+    }
+  });
   it('迎面的风把长发往后吹', () => {
     // 面朝北（+Y），风从北往南
     const back = (wind: V3) => foxFlow(() => standing(), 2, () => wind).LongHair!.rot![0]!;
