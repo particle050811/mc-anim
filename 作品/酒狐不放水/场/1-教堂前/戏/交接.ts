@@ -11,12 +11,12 @@ export const perch: V3 = [pillar.x, -pillar.z, 1.1];
 export const slashSpot: V3 = [36.2, -pillar.z, 0];
 
 /** 各段从哪个小节起 */
-export const starts = { clash: 0, dual: b(8), reveal: b(16), order: b(20), catchBlade: b(26), brace: b(31), worldCut: b(33), end: b(41) } as const;
+export const starts = { clash: 0, dual: b(9), reveal: b(17), order: b(20), catchBlade: b(26), brace: b(31), worldCut: b(33), end: b(41) } as const;
 
-/** 交手 → 双刀（第 8 小节）：酒狐刚把刀砍进一团烟里，亚波伦不在场上（她瞬移走了，下一段再现身），血条八成 */
-export const toDual = { t: b(8), fox: [43.4, -113.1, 0] as V3, health: 0.8 } as const;
-/** 双刀 → 看穿（第 16 小节）：酒狐滑出来停住，她在 perch 一步没退，烟还没散 */
-export const toReveal = { t: b(16), fox: [36.6, -132.9, 0] as V3, her: perch } as const;
+/** 交手 → 双刀（第 9 小节）：酒狐正往场中央亮起来的紫光那儿跑（往东南，约 18 格/秒），亚波伦不在场上（化烟走了，下一段落在 perch），血条六成 */
+export const toDual = { t: b(9), fox: [44.5, -116.5, 0] as V3, health: 0.6 } as const;
+/** 双刀 → 看穿（第 17 小节）：大招的烟散干净了，她在 perch 一步没挪、刚掸完肩膀，酒狐停在这儿喘 */
+export const toReveal = { t: b(17), fox: [36.6, -132.9, 0] as V3, her: perch } as const;
 /** 看穿 → 下单（第 20 小节） */
 export const toOrder = { t: b(20), fox: [36.4, -133, 0] as V3, her: perch } as const;
 /** 接刀 → 蓄势（第 31 小节）：酒狐在 slashSpot，右手拿着无尽拔刀剑；她在 perch 往东退开几格、离地 3 格多 */
