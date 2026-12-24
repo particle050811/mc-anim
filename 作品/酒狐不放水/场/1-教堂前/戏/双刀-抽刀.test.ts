@@ -1,11 +1,14 @@
-// 抽刀那一段：刀真的是从洞里穿出来的，刀尖卡在拍上脱出，手里头上的东西按时换，刀不贴到镜头上，换成快的时刻表也成立。
+// 抽刀那一段：刀真的是从洞里穿出来的，刀尖卡在拍上脱出，手里头上的东西按时换，刀不贴到镜头上，裙底不露，换成快的时刻表也成立。
 import { describe, expect, it } from 'vitest';
 import type { V3 } from '@engine/core/坐标.ts';
+import { deg } from '@engine/core/数学.ts';
 import { vDot, vMad, vNorm, vSub } from '@库/特效/向量.ts';
 import { foxBladeAt } from '../../../角色/酒狐.tsx';
 import { withInertia } from '../../../角色/酒狐惯性.ts';
-import { foxLegs } from '../../../角色/酒狐腿.ts';
+import { foxFlow, skirtKey } from '../../../角色/酒狐飘动.ts';
+import { foxBones, foxStance } from '../../../角色/酒狐骨骼.ts';
 import { foxTrack } from '../../../角色/酒狐姿势.ts';
+import { exposure } from '../../../角色/酒狐裙底.ts';
 import { b, onGround } from './交接.ts';
 import { drawBlade, slowBeats, type DrawBeats } from './双刀-抽刀.ts';
 
@@ -56,8 +59,14 @@ describe.each([['慢版', slowBeats], ['快版', quickBeats]] as const)('抽刀 
     }
   });
 
-  it('起冲前往前压，不往下蹲：大腿抬高了会从裙子前面穿出来', () => {
-    for (const t of s.between(when.spread, when.dash)) { const { L, R } = foxLegs(s.stateAt(t).pose); expect(Math.max(L.thigh, R.thigh)).toBeLessThan(50); }
+  it('裙底看不见：镜头那边一点都不露，四周平着看、仰着看最多闪过二十分之一', () => {
+    const around = [0, -10].flatMap((up) => Array.from({ length: 12 }, (_, i) => [i * 30, up] as const));
+    for (const t of s.between(when.start, when.dash).filter((_, i) => i % 3 === 0)) {
+      const m = s.stateAt(t), flow = foxFlow(s.stateAt, t, act.wind), d = vSub(s.eyeAt(t).pos as V3, [m.loc[0], m.loc[1], m.loc[2] + 0.8]);
+      const [seen, ...others] = exposure(foxStance(m.loc, m.yaw, m.pose), { ...foxBones(m.pose), ...flow }, flow[skirtKey]!.pos!, [[deg(Math.atan2(d[1], d[0])), deg(Math.atan2(d[2], Math.hypot(d[0], d[1])))], ...around]);
+      expect(seen, `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toBe(0);
+      expect(Math.max(...others), `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toBeLessThanOrEqual(0.05);
+    }
   });
 
   it('关键姿势按时间排好，走位连得上，不跳', () => {

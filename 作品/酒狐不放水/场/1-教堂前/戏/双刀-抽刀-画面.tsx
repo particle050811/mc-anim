@@ -17,7 +17,7 @@ import type { FoxMoment } from '../../../角色/酒狐飘动.ts';
 import { Rifts } from '../../../特效/裂缝.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
-import { hues } from '../../../特效/斩光.ts';
+import { hues } from '../../../特效/颜色.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import type { DrawScene } from './双刀-抽刀.ts';
 

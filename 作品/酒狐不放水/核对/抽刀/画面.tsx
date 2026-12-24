@@ -21,7 +21,6 @@ import { bladeSpark, sparkLights } from '../../场/1-教堂前/刀上电.ts';
 import { moodAt } from '../../场/1-教堂前/光色.ts';
 import { dualPoses } from '../../场/1-教堂前/戏/双刀-招式.ts';
 import { DrawExtra } from '../../场/1-教堂前/戏/双刀-抽刀-画面.tsx';
-import { twinThreads } from '../../场/1-教堂前/戏/双刀-抽刀.ts';
 import { aspect, blue, cam, purple } from '../../场/1-教堂前/戏/小工具.ts';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
 import { withInertia } from '../../角色/酒狐惯性.ts';
@@ -30,6 +29,7 @@ import { faceTrack } from '../../角色/酒狐表情.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { PetalField } from '../../特效/花瓣.tsx';
+import { dashStrands } from '../../特效/斩光.ts';
 import seg from './段.ts';
 import soundUrl from './声音地址.生成.ts';
 import { scene } from './视图.ts';
@@ -54,7 +54,7 @@ const Picture: React.FC = () => {
   const t = useSeg(seg).sceneSec, rig = t < when.dash ? shakeCam(act.shots.at(-1)!.cam(t), t, act.impacts ?? []) : beside(t);
   const base = moodAt(t), mood = { ...base, dim: base.dim + scene.hush(t) }, s = stateAt(t), gear = fox.gear(t), electric = scene.spark(t);
   const blades = electric > 0 ? (['R', 'L'] as const).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
-  const ribbons = [...act.ribbons!(t), ...blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric)), ...(t > when.dash ? twinThreads(fox.at, when.dash, t) : [])];
+  const ribbons = [...act.ribbons!(t), ...blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric)), ...(t > when.dash ? dashStrands({ at: fox.at, cuts: [when.dash] }, t) : [])];
   return (
     <AbsoluteFill>
       <CheckCanvas width={checkAspect.width} height={checkAspect.height} shadows="percentage" gl={{ logarithmicDepthBuffer: true }}>

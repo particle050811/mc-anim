@@ -4,7 +4,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
 import type { Ribbon, RibbonLook } from './流光项.ts';
-import type { Hue } from './斩光.ts';
+import type { Hue } from './颜色.ts';
 
 export class Band implements Ribbon {
   readonly path: readonly V3[];

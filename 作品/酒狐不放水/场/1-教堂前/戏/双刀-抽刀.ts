@@ -11,10 +11,10 @@ import { vCross, vMad, vNorm } from '@库/特效/向量.ts';
 import { foxStand, mixPose, type Aim, type Arm, type FoxKey, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { foxFaces, type FaceKey, type FoxFace } from '../../../角色/酒狐表情.ts';
 import { hipJoint, pixel } from '../../../角色/酒狐腿.ts';
-import { hues } from '../../../特效/斩光.ts';
+import type { CutPlane } from '../../../特效/切齐.tsx';
+import { hues } from '../../../特效/颜色.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { riftLights, riftPace, type Rift } from '../../../特效/裂缝项.ts';
-import type { CutPlane } from '../../../特效/切齐.tsx';
 import { Band, Lamp } from '../../../特效/逐帧件.ts';
 import type { PosAt } from '../轨.ts';
 import { b, onGround, perch } from './交接.ts';
@@ -74,7 +74,7 @@ const rightHand = { armR: [30, 0, 58, 14], aimR: [0.72, -0.5, -0.48, 0, 0.4, -0.
 const aimOf = (tip: V3): Aim => [...tip, 0, 0.25, -1];
 /** 绕竖直轴转 deg 度（正 = 往左） */
 const spun = ([x, y, z]: V3, deg: number): V3 => { const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)); return [x * c - y * s, x * s + y * c, z]; };
-/** 踩着地站着，髋高 hip 像素；身子往右让 shift 格、整个人转 turn 度，右脚钉着不动、落到身子底下，左脚跟着拖过去、落到身后：腿往外、往前张得开了，大腿会从裙片中间露出来 */
+/** 踩着地站着，髋高 hip 像素；身子往右让 shift 格、整个人转 turn 度，右脚钉着不动、落到身子底下，左脚跟着拖过去、落到身后 */
 const planted = (hip: number, shift: number, turn: number, p: Partial<FoxPose>): FoxPose => {
   const foot = (side: 1 | -1, x: number, y: number): readonly [number, number] => { const q = spun([x - shift / pixel, y, 0], -turn); return [q[1], side * q[0] - hipJoint.side]; };
   return foxStand(hip, foot(1, 9.4, -2), foot(-1, -3.2 + (0.7 * shift) / pixel, 3 - (0.8 * shift) / pixel), { ...rightHand, ...p });
@@ -107,7 +107,7 @@ const drawPoses = {
   across: planted(17.3, 0.28, -6, { bend: -3, twist: -8, head: [-2, 13, 0], armL: [-46, 37, -8, 39], aimL: [...spun([-0.62, 0.16, 0.77], 6), -0.7, 0.3, -0.6] }),
   /** 张开两臂，两把刀朝两边斜下 */
   spread: { ...foxStand(16, [-3, 3.4], [3.6, 3.4], { bend: -9, twist: 0, head: [-2, 0, 0] }), armR: [-6, 0, 56, 10], armL: [-6, 0, -56, 10], aimR: [0.84, 0.3, -0.34, 0.2, 0.25, -1], aimL: [-0.84, 0.3, -0.34, -0.2, 0.25, -1] } as FoxPose,
-  /** 起冲前往前压：脚留在原地，整个人倒过脚尖去（dive），两把刀甩到身后。不原地下蹲：大腿一抬就从裙子前面穿出来 */
+  /** 起冲前往前压：脚留在原地，整个人倒过脚尖去（dive），两把刀甩到身后。不原地下蹲，劲是往前倒出去的 */
   sink: foxStand(15.6, [-14.2, 1.2], [-7.6, 1.2], { pitch: -34, bend: 27, twist: -8, head: [54, 8, 0], armR: [22, 0, 52, 10], armL: [22, 0, -52, 10], aimR: [0.55, -0.62, -0.55, 0.1, 0.72, -0.68], aimL: [-0.55, -0.62, -0.55, -0.1, 0.72, -0.68], ears: 0.6 }),
 } as const satisfies Record<string, FoxPose>;
 
@@ -280,7 +280,7 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
     fox: {
       at: foxAt, poses, faces, yaw: (t) => heading + bodyAt(t, 0),
       gear: (t) => new Gear(t < T.grip ? 'R' : 'both', t < T.rip, t >= T.grip && t < T.out ? rift : undefined, 1 + 0.8 * smoothstep(T.rush, T.out, t) + 2.4 * flash(t) + 2 * smoothstep(T.shut, T.spread, t) * Math.exp(-Math.max(0, t - T.spread) / 0.25)),
-      // 这一段都不加惯性：急停会自动低头、手会甩过头，起冲前还会自动往下蹲（大腿就穿出裙子），这里都是摆好的。冲出去以后再放开
+      // 这一段都不加惯性：急停会自动低头、手会甩过头，起冲前还会自动往下蹲，这里都是摆好的。冲出去以后再放开
       inertia: (a) => smoothstep01(progress(a, T.dash, T.dash + 0.1)),
     },
     her, shots, lights, glows, wind, sounds, ribbons: shards,
@@ -299,18 +299,4 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
     hush: (t) => 0.42 * chill(t) * (1 - smoothstep01(progress(t, T.shut, T.spread))),
     spark: (t) => smoothstep(lifted, T.spread, t),
   };
-};
-
-/** 双刀跑起来，身后只拖两缕细光：右手边白的、左手边蓝的。from 起拖，不够长就从 from 那里开始 */
-export const twinThreads = (at: PosAt, from: number, t: number, alpha = 1): Ribbon[] => {
-  const since = Math.max(from, t - 0.3), steps = 18;
-  if (t - since < 0.02) return [];
-  const spine = row(steps + 1, (i) => at(lerp(since, t, i / steps)));
-  return ([[0.4, hues.white], [-0.4, hues.blue]] as const).map(([side, hue], k): Ribbon => new Band(
-    spine.map((p, i): V3 => {
-      const q = spine[Math.min(steps, i + 1)]!, o = spine[Math.max(0, i - 1)]!, across = vNorm(vCross([q[0] - o[0], q[1] - o[1], 0], [0, 0, 1]), [1, 0, 0]), back = 1 - i / steps;
-      return vMad([p[0], p[1], p[2] + 0.75 + 0.1 * Math.sin(k * 2 + back * 5)], across, side * (1 + 0.3 * back));
-    }),
-    row(steps + 1, (i) => 0.03 * Math.sin((Math.PI * (i + 0.6)) / (steps + 1.4)) ** 0.7), 'beam', hue, alpha, 40 + k, 1, 20,
-  ));
 };

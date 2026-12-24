@@ -24,7 +24,7 @@ import cherry10 from 'asset:贴图/粒子/樱花/cherry_10';
 import cherry11 from 'asset:贴图/粒子/樱花/cherry_11';
 import { StreamRibbons, strokeTexture } from './流光.tsx';
 import type { Ribbon } from './流光项.ts';
-import type { Hue } from './斩光.ts';
+import type { Hue } from './颜色.ts';
 import { Band } from './逐帧件.ts';
 import { petalFrames, riftAxes, riftFlakes, riftHeart, riftShape, riftStars, type Flake, type Rift } from './裂缝项.ts';
 
