@@ -127,7 +127,7 @@ const sparks = (p: Pillar, sec: number): GlowItem[] => {
 export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number; /** 世界劈成两半以后，躺在那一点的碎块跟着哪半边走；不给就都不动 */ carry?: (at: V3) => THREE.Matrix4 | null }> = ({ items, sec, to, link = 1, carry }) => {
   const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
   // 挨过刀的排前面：裂纹那一遍只画到它们为止
-  const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
+  const live = items.filter((p) => sec >= p.riseAt && sec < (p.clearAt ?? Infinity)).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
   const { geometry, cracks, stone, shine, crack, mask } = useMemo(() => {
     const g = new THREE.BufferGeometry(), only = new THREE.BufferGeometry(), attr = (n: number, size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size);
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const a = attr(count, size); g.setAttribute(name, a); only.setAttribute(name, a); }

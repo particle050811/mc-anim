@@ -183,6 +183,8 @@ const sounds: readonly SceneSound[] = [
   ...finaleBeats.fan.map((sec, i) => say('诡厄巫法/goety.wind_blast.1', sec, -15 - 2 * i, `扇${i + 1}`, { rate: 1.2 - 0.1 * i })),
 ];
 
+/** 看穿 头一镜接着同一个机位走：照她的两盏灯过了段界慢慢暗下去，不硬灭 */
+const handOver = (t: number) => 1 - smoothstep01((t - b(17)) / 0.4);
 export const finale: Act = {
   name: '大招', from: starts.finale, to: starts.reveal,
   fox: {
@@ -247,7 +249,7 @@ export const finale: Act = {
     ...(t < at(26) ? [new Lamp([her[0] + 0.8, her[1] - 1.1, her[2] + 1.2], '#ffb8a0', 7 * (1 - smoothstep01((t - at(14)) / 0.2)), 3)] : []),
     ...(t >= at(92) && t < at(179) ? [new Lamp([her[0] + 2.4, her[1] + 0.9, her[2] + 1.9], '#ffdccd', 11, 5)] : []),
     ...(t >= at(179) && t < at(241) ? [new Lamp([her[0] - 1.8, her[1] - 0.9, her[2] + 1.8], '#ffd2c4', 30, 5)] : []),
-    ...(t >= at(241) ? [new Lamp([her[0] - 1.9, her[1] - 0.2, her[2] + 1.7], '#ffeadd', 24 * smoothstep01((t - at(245)) / 0.3), 5), new Lamp([her[0] - 0.9, her[1] - 1.4, her[2] + 0.7], '#ffd9c8', 7 * smoothstep01((t - at(250)) / 0.3), 3)] : []),
+    ...(t >= at(241) && t < b(17) + 0.4 ? [new Lamp([her[0] - 1.9, her[1] - 0.2, her[2] + 1.7], '#ffeadd', 24 * handOver(t) * smoothstep01((t - at(245)) / 0.3), 5), new Lamp([her[0] - 0.9, her[1] - 1.4, her[2] + 0.7], '#ffd9c8', 7 * handOver(t) * smoothstep01((t - at(250)) / 0.3), 3)] : []),
   ],
   puffs: [...runDust, ...neckSmoke, ...dustRing({ sec: stab, at: onGround([cageSpot[0] - 0.4, cageSpot[1] - 0.3, 0]), radius: 1.1, height: 0.32, count: 16, color: [0.42, 0.36, 0.42], floor: her[2], seed: 1431 })],
   shocks: [
