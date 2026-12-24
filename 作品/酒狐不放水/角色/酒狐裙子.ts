@@ -498,6 +498,23 @@ const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) 
   }
   for (let j = 0; j < count * 3; j++) { c.v[j] = j < cols * 3 ? 0 : clamp((p[j]! - pushed[j]! * dull - c.x[j]!) / h, -420, 420); c.x[j] = p[j]!; }
 };
+/** 围裙的外面离布多远，再加上飘带自己的一半厚（像素） */
+const overApron = 2.3;
+/** 腰前的飘带搭在围裙外面：p（场景坐标、相对脚下、像素）陷进围裙里多少，照围裙朝外的方向推出来，回来的是要挪的那一截。挨着的几块布按远近混着算，从一块滑到另一块不会跳 */
+export const outOfApron = ({ x }: Cloth, p: THREE.Vector3, out: THREE.Vector3) => {
+  let share = 0, height = 0;
+  out.set(0, 0, 0);
+  for (const row of [0, 1, 2]) for (const c of [cols - 2, cols - 1, 0, 1]) {
+    const at = [row * cols + c, row * cols + next(c), (row + 1) * cols + c, (row + 1) * cols + next(c)] as const;
+    corner(x, at[0], q00); corner(x, at[1], q10); corner(x, at[2], q01); corner(x, at[3], q11);
+    ps.copy(q10).sub(q00).add(q11).sub(q01).multiplyScalar(0.5); pr.copy(q01).sub(q00).add(q11).sub(q10).multiplyScalar(0.5);
+    pn.crossVectors(pr, ps).normalize();
+    e1.copy(p).sub(q00.add(q10).add(q01).add(q11).multiplyScalar(0.25));
+    const near = (t: number) => Math.max(0, 1 - Math.abs(t)), w = near(e1.dot(ps) / ps.lengthSq()) * near(e1.dot(pr) / pr.lengthSq());
+    share += w; height += w * e1.dot(pn); out.addScaledVector(pn, w);
+  }
+  return share < 1e-6 ? out.set(0, 0, 0) : out.normalize().multiplyScalar(Math.max(0, overApron - height / share) * smoothstep(0, 0.4, share));
+};
 /** 布的点换到上身骨骼自己的坐标，画的时候挂在那根骨骼上 */
 export const clothOnBody = (c: Cloth, b: SkirtBody): Float64Array => {
   const back = b.q.clone().invert(), a = vec(), out = new Float64Array(count * 3);

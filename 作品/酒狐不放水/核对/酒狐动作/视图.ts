@@ -1,4 +1,4 @@
-// 酒狐演技核对：表情总表（正面、斜前、侧面），姿势总表（斜前、侧面）。一秒一页（纯数据，段.ts 也读）。
+// 酒狐演技核对：表情总表（正面、斜前、侧面），姿势总表（斜前、侧面），示范动作和结算舞的连帧。一秒一页（纯数据，段.ts 也读）。
 import { foxFaces, type FoxFace, type FoxFaceName } from '../../角色/酒狐表情.ts';
 import { foxPoses, type FoxPose, type FoxPoseName } from '../../角色/酒狐姿势.ts';
 import type { FoxHold } from '../../角色/酒狐.tsx';
@@ -11,7 +11,8 @@ export type View =
   | { kind: 'poses'; title: string; yaw: number; poses: readonly PoseCell[] }
   | { kind: 'motion'; title: string; demo: Demo; /** 从哪边看：她正前方起往她左手边转多少度 */ side: number }
   | { kind: 'duo'; title: string; poses: readonly PoseCell[] }
-  | { kind: 'angles'; title: string; rows: readonly (readonly [title: string, demo: Demo, t: number])[] };
+  | { kind: 'angles'; title: string; rows: readonly (readonly [title: string, demo: Demo, t: number])[] }
+  | { kind: 'dance'; title: string; /** 舞的哪几秒 */ secs: readonly number[]; /** 从她右前方多少度、离地多高、多远看 */ side: number; up: number; far: number };
 
 const named = (names: readonly FoxFaceName[]) => names.map((n) => [n, foxFaces[n]] as const);
 const allFaces = named(Object.keys(foxFaces) as FoxFaceName[]);
@@ -35,6 +36,9 @@ const moments: readonly (readonly [string, Demo, number])[] = [
   ['单膝硬扛', demoOf('单膝'), 1], ['左手刀贴地划', demoOf('单膝'), 1.62],
   ['跳到最高', demoOf('跳起'), 0.85], ['落地', demoOf('跳起'), 1.22], ['转圈', demoOf('转一整圈'), 0.92], ['迎面大风', demoOf('迎面大风'), 1.8],
 ];
+/** 结算舞：整支每 6 帧一张从正面看；收腿、左右转、转一整圈、收尾各一串连帧，正面、侧面、低机位都看 */
+const secsOf = (from: number, to: number, every: number) => Array.from({ length: Math.floor(((to - from) * 60) / every + 1e-6) + 1 }, (_, i) => from + (i * every) / 60);
+const danceSides = [['正面', 0, 1.15, 5], ['侧面', 90, 1.15, 5], ['低机位', 20, 0.12, 4.2]] as const;
 const pages = <T,>(all: readonly T[], n: number) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n));
 
 export const views: readonly View[] = [
@@ -51,4 +55,6 @@ export const views: readonly View[] = [
   { kind: 'duo', title: '从裂缝里探出来架住脖子', poses: (['riftReach', 'riftLock', 'riftCut'] as const).map((n) => [n, foxPoses[n], 'both']) },
   ...pages(moments, 2).map((rows, i): View => ({ kind: 'angles', title: `四个机位 ${i + 1}`, rows })),
   ...demos.flatMap((demo): View[] => [{ kind: 'motion', title: `连帧 · ${demo.name}`, demo, side: 78 }, { kind: 'motion', title: `连帧 · ${demo.name} · 斜前`, demo, side: 28 }]),
+  ...pages(secsOf(0, 14.05, 6), 48).map((secs, i): View => ({ kind: 'dance', title: `结算舞 ${i + 1} · 正面`, secs, side: 0, up: 1.15, far: 5 })),
+  ...([['收腿', 3.1, 4.2, 3], ['左右转', 7.1, 8.95, 5], ['转一整圈', 11.25, 12.4, 3], ['收尾', 12.1, 14, 5]] as const).flatMap(([part, from, to, every]) => danceSides.map(([name, side, up, far]): View => ({ kind: 'dance', title: `结算舞 ${part} · ${name}`, secs: secsOf(from, to, every), side, up, far }))),
 ];
