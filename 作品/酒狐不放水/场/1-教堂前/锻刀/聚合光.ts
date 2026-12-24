@@ -120,7 +120,7 @@ const burst = (out: Glow[], t: number) => {
     return;
   }
   const low = onBlade(-2.4, 0, 0.3), high = onBlade(24, 0, 0.3);
-  out.push(new Glow(low, high, 1.5, [0.24, 0.6, 1.5], 0.8 * Math.exp(-age * 40)), new Glow(low, high, 0.42, [0.7, 1.3, 2.1], 1.1 * Math.exp(-age * 48), 0.4));
+  out.push(new Glow(low, high, 0.85, [0.24, 0.6, 1.5], 0.42 * Math.exp(-age * 34)), new Glow(low, high, 0.42, [0.7, 1.3, 2.1], 1.1 * Math.exp(-age * 48), 0.4));
   // 一道横光，一道顺着刀
   for (const [x, y, length, w, fall] of [[1, 0.06, 6.4, 0.024, 15], [axis.x, axis.y, 3.7, 0.04, 45]] as const)
     out.push(new Glow([-x * length, -y * length, 0.36], [x * length, y * length, 0.36], w, [1, 1.7, 2.4], 1.8 * Math.exp(-age * fall), 0.7));

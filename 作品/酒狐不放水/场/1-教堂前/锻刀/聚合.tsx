@@ -116,7 +116,7 @@ const Weapon: React.FC<{ t: number }> = ({ t }) => {
   const age = t - flashAt;
   if (age >= 0) {
     // 头两三帧整把刀是白的，随后露出成刀
-    const white = 40 * Math.exp(-age * 60);
+    const white = 12 * Math.exp(-age * 60);
     return <group matrix={heroSword(t)} matrixAutoUpdate={false}><InfinityBlade sheath runeTurn={heroRunes(t)} glow={1 + white} /></group>;
   }
   if (t < bladeLatch[0]!) return null;
@@ -143,7 +143,7 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <ThreeCanvas width={1280} height={720} camera={camera} dpr={dpr} gl={{ antialias: false }}>
-        <LensBloom strength={0.28 + (after >= 0 ? 0.25 * Math.exp(-after * 30) : 0)} exposure={1} />
+        <LensBloom strength={0.28 + (after >= 0 ? 0.06 * Math.exp(-after * 30) : 0)} exposure={1} />
         <Rig t={t} />
         <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} keep={keepAt(t)} />
         {/* 盘面朝镜头这边多仰一点：镜头不用掀得太高，刀不缩短，星河也铺得开 */}
