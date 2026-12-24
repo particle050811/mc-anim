@@ -10,6 +10,8 @@ import type { RunRecord } from '../运行记录/记录.ts';
 
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-渲段测试-'));
 process.env.ANIM_DATA = dataRoot;
+// 同段几页照机器此刻的内存定（渲/页数.test.ts 管），这里写死，不读真机器
+process.env.ANIM_RENDER_PAGES = '1';
 
 const fake = vi.hoisted(() => ({ fingerprint: {} as Record<string, string>, frameShortfall: 0, hasOld: false, soundOnly: [] as string[] }));
 type Adopted = { from: string; soundChanged: boolean; sec: number } | null;
@@ -58,7 +60,7 @@ const makeSeg = (key: string, sec: number): SegInfo => {
 const segs = [makeSeg('甲', 0.5), makeSeg('乙', 0.25)];
 const makeRunRecord = () => ({ log: vi.fn(), artifacts: [] as string[], stage: [] }) as unknown as RunRecord;
 
-type MediaOpts = { outputLocation: string; separateAudioTo?: string; muted?: boolean; composition: { durationInFrames: number }; envVariables: Record<string, string> };
+type MediaOpts = { outputLocation: string; separateAudioTo?: string; muted?: boolean; concurrency?: number; composition: { durationInFrames: number }; envVariables: Record<string, string> };
 const setup = () => {
   const calls: MediaOpts[] = [];
   const renderMedia = async (o: MediaOpts) => {
@@ -183,6 +185,13 @@ describe.skipIf(!hasFfmpeg)('渲段', () => {
     expect(spy.deriveSegStamp).not.toHaveBeenCalled();
     expect(spy.deleteOld).not.toHaveBeenCalled();
     expect(timingLines().map((l) => l.split('\t')[3])).toEqual(['1']);
+  });
+
+  it('同段几页：没给照配置，给了写死的照给的', async () => {
+    const f = setup();
+    await renderSegments(segs, [segs[0]!], '视频', { rerender: true, runRecord: makeRunRecord(), backend: f.backend });
+    await renderSegments(segs, [segs[0]!], '视频', { rerender: true, pages: 3, runRecord: makeRunRecord(), backend: f.backend });
+    expect(f.calls.map((c) => c.concurrency)).toEqual([1, 3]);
   });
 
   it('本机没有区段包的段跳过，别的照渲', async () => {

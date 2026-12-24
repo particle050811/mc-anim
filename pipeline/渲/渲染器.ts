@@ -4,10 +4,12 @@
 import { createRequire } from 'node:module';
 import { pinMixOrder } from './混音顺序.ts';
 import { pinServeHost } from './页面地址.ts';
+import { pinPagePool } from './页池.ts';
 
 const remotionRenderer = createRequire(import.meta.url)('@remotion/renderer') as typeof import('@remotion/renderer');
 pinMixOrder();
 pinServeHost();
+pinPagePool();
 
 export const { ensureBrowser, getCompositions, openBrowser, renderFrames, renderMedia, renderStill, RenderInternals } = remotionRenderer;
 export type { HeadlessBrowser, LogLevel } from '@remotion/renderer';
