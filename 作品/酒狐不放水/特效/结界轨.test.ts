@@ -29,6 +29,11 @@ describe('一步接一步', () => {
       if (act !== 'wear') expect(Math.abs(p.glow - q.glow), `${t} 秒 ${act} 的亮度`).toBeLessThan(0.05);
     }
   });
+  it('给一只停住的钟，结界就不转，人照跟', () => {
+    const halt = cageTrack([{ t: 0, act: 'wear' }], { ...anchors, her: (t) => [t, 0, 7], clock: (t) => Math.min(t, 2) }), p = halt(3)!, q = halt(4)!;
+    expect(q.spinSec).toBe(p.spinSec);
+    expect(q.center[0] - p.center[0]).toBeCloseTo(1);
+  });
   it('没按时间排的不收', () => expect(() => cageTrack([{ t: 2, act: 'gather' }, { t: 1, act: 'wear' }], anchors)).toThrow('没按时间排'));
   it('只压亮度的那一步不动别的', () => {
     const dim = cageTrack([...show.slice(0, 1), { t: 1, act: 'dim', bright: 0.2 }], anchors), p = dim(1.5)!, q = at(1.5);

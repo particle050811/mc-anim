@@ -274,6 +274,6 @@ const emitSegmentStills = async (subtitled: RenderSession, composition: Composit
     const outputTime = recordPhase(records, label, '出帧', t0, (Date.now() - t0) / 1000);
     await detail.writeOut(records ?? []);
     console.log(`${stageSummary([gateWait, outputTime])}（${toEmit.length} 帧${variants.length > 1 ? ` × ${variants.length} 组` : ''}）`);
-  }, undefined, {}, {kind:'still',work:workName(),segment:s.key,level: level,frameCount:toEmit.length * variants.length,frame:toEmit.join(',').slice(0,60),purpose:process.env.ANIM_PURPOSE??'核对'});
+  }, undefined, {}, {kind:'still',work:workName(),segment:s.key,level: level,frameCount:toEmit.length * variants.length,frame:toEmit.join(',').slice(0,60),purpose:process.env.ANIM_PURPOSE??'核对',sideSlot:true});
   return variants.flatMap((v) => toEmit.map((f) => stillFile(outDir, s.key, f, v.suffix, ext)));
 };

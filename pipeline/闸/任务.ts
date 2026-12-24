@@ -25,6 +25,8 @@ export type TaskDecl = {
         why: string;
     };
     noRender?: boolean;
+    /** 静帧认得渲染副位（副位.ts）。旧代码的票没有这一项，排队时按只认主位算 */
+    sideSlot?: boolean;
     canYield?: boolean;
     /** anim --low-priority（ANIM_PRIORITY=low）：票排在所有普通票后面，多段批有普通票在等就在项间让开 */
     lowPriority?: boolean;

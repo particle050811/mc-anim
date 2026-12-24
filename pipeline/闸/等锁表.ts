@@ -3,7 +3,7 @@
 // 静帧等锁时锁在谁手里：按时间重叠归因到持锁票的分组。
 import type { SchedulerEvent } from './调度日志.ts';
 
-type TicketRow = { dest: number; acquire?: number; 放?: number; waits: number; heldSec: number; group: string; isWorktreeStill: boolean };
+type TicketRow = { dest: number; acquire?: number; 放?: number; waits: number; heldSec: number; group: string; isWorktreeStill: boolean; onSide?: boolean };
 
 const groupName = (e: SchedulerEvent) => {
   const initiator = e.initiator as { cwd?: string } | undefined, eventDecl = (e.decl ?? {}) as { kind?: string; lowPriority?: boolean };
@@ -21,7 +21,7 @@ export const lockWaitTable = (events: SchedulerEvent[], matches: (e: SchedulerEv
     } else {
       const x = ticketMap.get(e.ticket);
       if (!x) continue;
-      if (e.event === '拿锁') Object.assign(x, { acquire: timeMs, waits: Number(e.lockWaitSec ?? 0) });
+      if (e.event === '拿锁') Object.assign(x, { acquire: timeMs, waits: Number(e.lockWaitSec ?? 0), onSide: (e.slot ?? '渲染') !== '渲染' });
       if (e.event === '放锁') Object.assign(x, { 放: timeMs, heldSec: Number(e.lockHoldSec ?? 0) });
     }
   }
@@ -38,7 +38,9 @@ export const lockWaitTable = (events: SchedulerEvent[], matches: (e: SchedulerEv
   const stillBlockedHours: Record<string, number> = {};
   for (const s of completed) {
     if (!s.isWorktreeStill || s.waits < 1) continue;
+    // 副位上的不挡别人拿主位
     for (const h of completed) {
+      if (h.onSide) continue;
       const o = Math.min(s.acquire!, h.放!) - Math.max(s.dest, h.acquire!);
       if (o > 0 && h !== s) stillBlockedHours[h.group] = (stillBlockedHours[h.group] ?? 0) + o / 3_600_000;
     }

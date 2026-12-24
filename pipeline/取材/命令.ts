@@ -14,7 +14,7 @@ import { codeRoot, relativeToCodeRoot } from '../环境/路径.ts';
 import { readAssetRegistryBoth } from '../资产/资产表.ts';
 import { workAssetLockPath, readWorkAssetLock, readAssetLock } from '../资产/资产锁.ts';
 import { registerArtifacts, computeLicenseFills, writeLicenseFills } from './登记.ts';
-import { passGate, passRenderGate } from '../闸/闸.ts';
+import { passGate, passRenderGate, passShortGate } from '../闸/闸.ts';
 import { mcaiCommand, mcaiEnv, needsGate } from './mcai.ts';
 import { sourcingDir, readManifest, selectEntries } from './清单.ts';
 import { groupMeshes, missingMeshRecipes, fillMeshRecipeText } from './网格配方.ts';
@@ -162,7 +162,7 @@ export const sourcingCommands: Record<string, Command> = {
       const unowned = newIds.filter((id) => ![...newOwners.values()].some((xs) => xs.includes(id)));
       if (unowned.length) throw new UsageError(`--new 的 ${unowned.join('、')} 不是所选条目的产物（对不上产物表的哪一项）`);
       if (!es.length) return 0;
-      return passGate(async () => {
+      return passShortGate(async () => {
         let bad = 0;
         const doRegister = p.toggles.has('--register');
         for (const e of es) {
@@ -185,7 +185,7 @@ export const sourcingCommands: Record<string, Command> = {
           if (r.mismatched.length || r.missingFiles.length || r.emptyPatterns.length) bad++;
         }
         return bad ? 1 : 0;
-      });
+      }, undefined, {}, { kind: 'extract' });
     },
   },
 };

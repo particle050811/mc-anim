@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs, UsageError } from '../cli/参数.ts';
 import { loadAllSegments, selectSegs } from '../清单/清单.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { probeVideo } from '../渲/探测.ts';
 import { segmentProducts } from '../渲/段产物.ts';
 import { readFilmManifest, segFrameFromManifest, type SegFrame } from './对比配对.ts';
@@ -51,7 +51,7 @@ export const runFlashAudit = async (args: string[]): Promise<number> => {
   for (const t of targets) {
     const { fps } = probeVideo(t.file);
     if (!fps) throw new UsageError(`${path.basename(t.file)} 帧率不恒定，按帧号算不出时刻`);
-    const scan = await passGate(() => scanFilm(t.file, fps));
+    const scan = await passShortGate(() => scanFilm(t.file, fps), undefined, {}, { kind: 'verify flash' });
     over ||= overFlashLimit(scan);
     console.log(`${t.title}：${flashSummary(scan)}`);
     for (const line of flashLines(scan, t.segFrame)) console.log(line);
