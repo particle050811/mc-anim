@@ -84,6 +84,12 @@ uniform vec4 cloudAim;
 uniform vec2 cloudFlow;
 uniform vec4 voidLook;
 vec3 galaxyLight( vec3 coded ) { return ( exp2( 13.0 * coded ) - 1.0 ) / 4096.0; }
+/* 天外那张图上一颗小星只占一两个点。存的是对数，照平常那样在两个点之间取、再还原成光，星就尖得不到一个像素宽，镜头一动便闪。错开四处取了平均（二次 B 样条），尖磨成圆圆的一小团 */
+vec3 galaxyPick( vec2 uv, vec2 dx, vec2 dy ) {
+  vec2 size = vec2( textureSize( galaxy, 0 ) ), q = fract( uv * size ), k = ( q * ( q - 1.0 ) + 0.5 ) / size;
+  return 0.25 * ( textureGrad( galaxy, uv - k, dx, dy ).rgb + textureGrad( galaxy, uv + k, dx, dy ).rgb
+    + textureGrad( galaxy, uv + vec2( k.x, - k.y ), dx, dy ).rgb + textureGrad( galaxy, uv + vec2( - k.x, k.y ), dx, dy ).rgb );
+}
 /* 一颗星在离星心 far 的地方多亮。size 是星的半径，seen 是一个像素多大，单位都跟 far 一样。
    一个像素只取一个样，星比两个多像素还小时，挪零点几个像素就忽亮忽暗，镜头一动满天都在闪：摊到 2.4 个像素，照摊开的倍数减暗，总的光不变（光按平方减，换成画面数值再除以 2.2，约 0.9 次方） */
 float starReach( float size, float seen ) { return max( size, 2.4 * seen ); }
@@ -156,7 +162,7 @@ vec3 starVoid( vec3 dir, float px ) {
   vec2 uv = vec2( 0.5 - atan( g.y, g.x ) / 6.2831853, 0.5 - asin( clamp( g.z, -1.0, 1.0 ) ) / 1.5707963 ), dx = dFdx( uv ), dy = dFdy( uv );
   dx.x -= floor( dx.x + 0.5 );
   dy.x -= floor( dy.x + 0.5 );
-  vec3 light = galaxyLight( textureGrad( galaxy, uv, dx, dy ).rgb );
+  vec3 light = galaxyLight( galaxyPick( uv, dx, dy ) );
   vec3 c = pow( 1.0 - exp( - max( light - 0.004, 0.0 ) * 30.0 ), vec3( 0.70 ) );
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.5 );
   float l = dot( c, vec3( 0.3, 0.6, 0.1 ) ), brown = clamp( 1.0 - l / 0.45, 0.0, 1.0 ) * 0.8, crowd = exp( - g.z * g.z * 14.0 );
