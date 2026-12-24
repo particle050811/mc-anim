@@ -9,7 +9,7 @@ import { JIUHU } from '@库/角色/九胡.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { vDot, vMad, vNorm, vSub } from '@库/特效/向量.ts';
+import { vDot, vLen, vMad, vNorm, vSub } from '@库/特效/向量.ts';
 import { bladeSpecs, dualBladeCenterY } from '../../../物品/双刀/刀位.ts';
 import { foxBladeMatrix, foxBladeMount, foxBoneMatrix, foxHandBone } from '../../../物品/双刀/握刀.tsx';
 import { foxBones, foxModelData, foxStance } from '../../../角色/酒狐.tsx';
@@ -17,7 +17,7 @@ import type { FoxMoment } from '../../../角色/酒狐飘动.ts';
 import { Rifts } from '../../../特效/裂缝.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
-import { hues } from '../../../特效/颜色.ts';
+import { hues, type Hue } from '../../../特效/颜色.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import type { DrawScene } from './双刀-抽刀.ts';
 
@@ -44,7 +44,7 @@ const LooseMask: React.FC<{ t: number; scene: DrawScene; stateAt: StateAt }> = (
 };
 
 // ── 往外抽的时候：刀身出来多少亮多少，洞面切着刀的地方一团光；刀尖脱出那一下最亮 ──
-const { z: along } = bladeSpecs.vergil, rows = 10;
+const { z: along } = bladeSpecs.vergil, rows = 10, aura: Hue = { ...hues.blue, core: hues.blue.body };
 const bladeLight = (t: number, { act, when, rift, drawn }: DrawScene, stateAt: StateAt): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const out = t - when.out, k = smoothstep(0.12, 0.6, drawn(t)), blaze = out < -0.035 ? 0 : smoothstep(-0.035, 0, out) * Math.exp(-Math.max(0, out - 0.017) / 0.05);
   if (t < when.pull || out > 0.3 || k + blaze <= 0.02) return { ribbons: [], glows: [] };
@@ -61,8 +61,13 @@ const bladeLight = (t: number, { act, when, rift, drawn }: DrawScene, stateAt: S
   }
   if (path.length < 2) return { ribbons: [], glows: [] };
   const end = path[path.length - 1]!, fade = 1 - smoothstep(0.05, 0.3, out), blue = hues.blue.body;
-  // 往镜头这边挪一点，盖在刀身上，不然芯子埋在刀里头
-  const ribbons: Ribbon[] = [new Band(path.map((p) => vMad(p, vNorm(vSub(eye, p)), 0.04)), path.map((_, i) => 0.034 * (1 + 1.3 * blaze) * Math.min(1, 0.35 + i * 0.4)), 'beam', hues.blue, Math.min(1, k * 0.55 * fade + 0.9 * blaze), 61, 0.9 + blaze, 6, 0.1)];
+  const off = (far: number) => path.map((p) => vMad(p, vNorm(vSub(eye, p)), far)), wide = (_: V3, i: number) => Math.min(1, 0.35 + i * 0.4), core = 0.034 * (1 + 1.3 * blaze);
+  const ribbons: Ribbon[] = [
+    // 刀身背后垫一圈青蓝的光，刀上的花纹照样看得见；到洞面那头收窄，不然切出一道直边
+    new Band(off(-0.05), path.map((p, i) => 0.105 * wide(p, i) * Math.min(1, 0.25 + vLen(vSub(end, p)) / 0.2)), 'beam', aura, 0.85 * k * fade, 62, 0.9, 6),
+    // 芯子往镜头这边挪一点，盖在刀身上，不然埋在刀里头
+    new Band(off(0.04), path.map((p, i) => core * wide(p, i)), 'beam', hues.blue, Math.min(1, k * 0.55 * fade + 0.9 * blaze), 61, 0.9 + blaze, 6, 0.1),
+  ];
   const glows: GlowItem[] = [new Glow(end, undefined, 0.1 + 0.28 * blaze, blue, Math.min(1, 0.75 * k * fade + blaze), 0.8, 0.15 + 0.45 * blaze)];
   // 刀尖上横着拉开一道细光
   if (blaze > 0.05) { const side: V3 = [Math.cos(rad(yaw)), Math.sin(rad(yaw)), 0], far = 0.95 * blaze; glows.push(new Glow(vMad(end, side, -1.2 * far), vMad(end, side, 0.25 * far), 0.011, blue, blaze, 0.9, 0.6)); }
