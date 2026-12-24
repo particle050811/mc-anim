@@ -75,9 +75,9 @@ const apronParts = () => {
   return (apron = cutInTwo(partsOf(buildMeshes({ grid: b })), true));
 };
 
-/** 站在场地里看的那几镜用战场自己的材质（不吃给人打的灯） */
+/** 用战场自己的材质：落花、裂缝、打过的痕迹都跟着自己那半边走。大全景的树用基地那套：战场的树冠边上映着火光，外头多接的那一圈树没有，隔远了看是一道缝 */
 const meshOf = ({ kind, geometry }: Part, wide: boolean) => {
-  const m = new THREE.Mesh(geometry, wide ? baseMaterial(kind) : fieldMaterial(kind));
+  const m = new THREE.Mesh(geometry, wide && kind !== '实心' ? baseMaterial(kind) : fieldMaterial(kind));
   m.castShadow = kind !== '半透明';
   m.receiveShadow = true;
   if (kind === '镂空') m.customDepthMaterial = cutoutDepth();
