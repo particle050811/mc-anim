@@ -7,7 +7,7 @@ import sound1 from "asset:音效/block.chain.hit.2";
 import sound2 from "asset:音效/block.chain.hit.5";
 import sound3 from "asset:音效/block.lava.ambient";
 import sound4 from "asset:音效/block.portal.trigger";
-import sound5 from "asset:音效/block.stone.step.1";
+import sound5 from "asset:音效/block.stone.step.6";
 import sound6 from "asset:音效/entity.blaze.burn";
 import sound7 from "asset:音效/entity.blaze.shoot";
 import sound8 from "asset:音效/entity.experience_orb.pickup";
@@ -27,7 +27,7 @@ const soundUrl: SoundUrl = {
     "音效/block.chain.hit.5": sound2,
     "音效/block.lava.ambient": sound3,
     "音效/block.portal.trigger": sound4,
-    "音效/block.stone.step.1": sound5,
+    "音效/block.stone.step.6": sound5,
     "音效/entity.blaze.burn": sound6,
     "音效/entity.blaze.shoot": sound7,
     "音效/entity.experience_orb.pickup": sound8,

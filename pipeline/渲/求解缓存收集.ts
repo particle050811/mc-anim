@@ -47,8 +47,10 @@ const collectPage = async (evaluate: (expression: string) => Promise<string>, di
     const file = path.join(dir, fileName);
     if (fs.existsSync(file)) continue;
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(`${file}.tmp`, content);
-    fs.renameSync(`${file}.tmp`, file);
+    // 两张静帧会并着出（渲染副位），临时名带 pid 才不会互相写坏
+    const partial = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(partial, content);
+    fs.renameSync(partial, file);
     newWrites++;
   }
   if (newWrites) console.log(`求解缓存：新写 ${newWrites} 份`);
