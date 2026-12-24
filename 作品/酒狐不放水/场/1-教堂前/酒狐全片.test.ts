@@ -10,14 +10,14 @@ import { groundY } from '../../地点/教堂外/战场.ts';
 import { foxBones, foxStance } from '../../角色/酒狐骨骼.ts';
 import { foxFlow, skirtKey } from '../../角色/酒狐飘动.ts';
 import { exposureFrom } from '../../角色/酒狐裙底.ts';
-import { actionSec, acts, foxStateAt, impacts, shotAt, windAt } from './全场.ts';
-import { slashAt } from './戏/世界斩.ts';
+import { actionSec, acts, foxStateAt, hairWindAt, impacts, shotAt } from './全场.ts';
+import { cutIn } from './戏/世界斩.ts';
 import { aspect } from './戏/小工具.ts';
 import { spellSec } from './戏/蓄势.ts';
 
 const foxMoment = (t: number) => foxStateAt(actionSec(t)), end = acts[acts.length - 1]!.to;
-/** 场景里头发、裙子用的钟：抽空那一小节停住 */
-const clock = (t: number) => (t < slashAt ? spellSec(t) : t);
+/** 场景里头发、裙子用的钟：抽空那一小节停住，切到出刀那一镜再走 */
+const clock = (t: number) => (t < cutIn ? spellSec(t) : t);
 
 it('全片每一帧：真机位看不见裙底；飘动每半秒换一次起点，换的地方头发、尾巴、袖子、裙子都不跳', () => {
   const camera = new THREE.PerspectiveCamera(), at = new THREE.Vector3(), seen: string[] = [], jumps: string[] = [];
@@ -28,9 +28,9 @@ it('全片每一帧：真机位看不见裙底；飘动每半秒换一次起点�
     if (moved >= 0.6) jumps.push(`${t} 秒裙子挪了 ${moved.toFixed(2)} 像素`);
   };
   for (let f = 0; f / 60 < end; f++) {
-    const t = f / 60, now = clock(t), flow = foxFlow(foxMoment, now, windAt);
+    const t = f / 60, now = clock(t), flow = foxFlow(foxMoment, now, hairWindAt);
     // 人在这万分之一秒里没动，差的全是换起点换出来的
-    if (f > 0 && f % 30 === 0) compare(t, foxFlow(foxMoment, t - 1e-4, windAt), now === t ? flow : foxFlow(foxMoment, t, windAt));
+    if (f > 0 && f % 30 === 0) compare(t, foxFlow(foxMoment, t - 1e-4, hairWindAt), now === t ? flow : foxFlow(foxMoment, t, hairWindAt));
     const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), s = foxMoment(t);
     placeCamera(camera, rig, aspect, { near: 0.05, far: 4000 });
     project([s.loc[0], s.loc[1], s.loc[2] + 0.8]);

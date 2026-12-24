@@ -34,6 +34,12 @@ const soundTable: SoundTable = {
       "loudness": -36.1,
       "sha": "68ef949f8218"
     },
+    "音效/block.amethyst_block.hit.10": {
+      "duration": 3.420063,
+      "peakDb": -13,
+      "loudness": -37,
+      "sha": "5877aa40d57d"
+    },
     "音效/block.amethyst_block.hit.2": {
       "duration": 2.982375,
       "peakDb": -12.6,
@@ -75,6 +81,12 @@ const soundTable: SoundTable = {
       "peakDb": -13.8,
       "loudness": -40.4,
       "sha": "c4c3840b8272"
+    },
+    "音效/block.amethyst_block.hit.9": {
+      "duration": 2.849729,
+      "peakDb": -13.6,
+      "loudness": -41.2,
+      "sha": "db5236910c34"
     },
     "音效/block.anvil.land": {
       "duration": 0.750023,
@@ -766,6 +778,24 @@ const soundTable: SoundTable = {
       "loudness": -29.6,
       "sha": "ee027bf31473"
     },
+    "音效/create.wrench_rotate.1": {
+      "duration": 0.202667,
+      "peakDb": 0,
+      "loudness": -70,
+      "sha": "73cd0175b928"
+    },
+    "音效/create.wrench_rotate.2": {
+      "duration": 0.165333,
+      "peakDb": -3.2,
+      "loudness": -70,
+      "sha": "fa332460b7c3"
+    },
+    "音效/create.wrench_rotate.3": {
+      "duration": 0.156,
+      "peakDb": -0.5,
+      "loudness": -70,
+      "sha": "c0c6ad02d8de"
+    },
     "音效/efn.dmc5_jc0": {
       "duration": 1.759615,
       "peakDb": -6.3,
@@ -879,6 +909,12 @@ const soundTable: SoundTable = {
       "peakDb": -2,
       "loudness": -22.6,
       "sha": "40e19a6a8906"
+    },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
     },
     "音效/entity.evoker.cast_spell.1": {
       "duration": 1.973333,
@@ -1186,6 +1222,12 @@ const soundTable: SoundTable = {
       "loudness": -18.7,
       "sha": "d8935fdbb170"
     },
+    "音效/epicfight.sfx.slam_light": {
+      "duration": 2.238617,
+      "peakDb": 1.9,
+      "loudness": -18.3,
+      "sha": "01ac7273dbd1"
+    },
     "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.1": {
       "duration": 0.761338,
       "peakDb": -0.4,
@@ -1432,6 +1474,18 @@ const soundTable: SoundTable = {
       "loudness": -17.1,
       "sha": "21b7535f1510"
     },
+    "音效/诡厄巫法/goety.shock_cast.2": {
+      "duration": 1.131156,
+      "peakDb": -1.6,
+      "loudness": -16.6,
+      "sha": "190d2f9a4e3d"
+    },
+    "音效/诡厄巫法/goety.soul_bolt_cast": {
+      "duration": 0.729977,
+      "peakDb": -10.9,
+      "loudness": -24.6,
+      "sha": "daec572f8f60"
+    },
     "音效/诡厄巫法/goety.soul_explode.1": {
       "duration": 5,
       "peakDb": 0.2,
@@ -1456,17 +1510,41 @@ const soundTable: SoundTable = {
       "loudness": -16.3,
       "sha": "a56afeaa1f69"
     },
+    "音效/诡厄巫法/goety.thunderbolt.3": {
+      "duration": 2.177256,
+      "peakDb": -2.5,
+      "loudness": -18.2,
+      "sha": "775329eb7749"
+    },
+    "音效/诡厄巫法/goety.trident_storm_pre.1": {
+      "duration": 4.714649,
+      "peakDb": -1.5,
+      "loudness": -18.8,
+      "sha": "a8b253c546ce"
+    },
     "音效/诡厄巫法/goety.updraft_blast.1": {
       "duration": 3.25,
       "peakDb": -6.8,
       "loudness": -24.6,
       "sha": "b3b53e71ad84"
     },
+    "音效/诡厄巫法/goety.void_prepare_spell.3": {
+      "duration": 1.310408,
+      "peakDb": -13.3,
+      "loudness": -26.6,
+      "sha": "23fbc21108a2"
+    },
     "音效/诡厄巫法/goety.wall_erupt.1": {
       "duration": 1.239592,
       "peakDb": -3.6,
       "loudness": -19.8,
       "sha": "7cad16462e1d"
+    },
+    "音效/诡厄巫法/goety.water_jet": {
+      "duration": 2.5,
+      "peakDb": -3.8,
+      "loudness": -12.9,
+      "sha": "d4bae443170b"
     },
     "音效/诡厄巫法/goety.whip_swing.1": {
       "duration": 0.5,

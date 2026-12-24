@@ -11,6 +11,7 @@ import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
 import { unmoved } from '../../../地点/下界剖面/姿态.ts';
 import { Carry } from '../../../地点/下界剖面/剖面.tsx';
 import { pillar } from '../../../地点/教堂外/战场.ts';
+import { slashSpot } from '../戏/交接.ts';
 import { SpellWall } from '../戏/蓄势-法术阵.tsx';
 import { focus, wall, type WallSpell } from '../戏/蓄势-法术阵项.ts';
 import { lineAt, openAt, slashAt, southPose, worldCut } from '../戏/世界斩.ts';
@@ -19,10 +20,15 @@ const cutY = -pillar.z;
 const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** 出刀那一镜的镜头就架在这一圈里：贴着它的几发不画，不然是糊在镜头上的几块颜色 */
 const lens = worldCut.shots[0]!.cam(slashAt).pos, onLens = (s: WallSpell) => far(s.at, lens) < 2.5;
+/** 停在她身后的只有出刀那一镜看得见：刀光从那边扫过去，当场劈碎；偏南的几发全在框外，不画，免得碎开的光蹭在画面左沿 */
+const behindHer = (s: WallSpell) => s.at[0] < slashSpot[0];
+/** 长在地上的几发占着一圈地（没放大时的半径，格；没写的按 2.6）。圈子跨过刀口的，地一裂开就碎，免得悬在裂口上空 */
+const footprint: Record<string, number> = { trident_storm: 6.2, biting: 3.6, shredding: 9 };
+const astride = (s: WallSpell) => s.kind === 'stand' && Math.abs(s.at[1] - cutY) < (footprint[s.id] ?? 2.6) * s.size;
 const breakAt = new Map(wall.map((s) => {
   const late = mulberry32(s.seed)();
   // 光束是她一口气撑着的，线一穿过她就全灭；流星雨自带一片暗红的云，地狱天上不能有云（用户 12-23），世界一裂它先没
-  return [s, onLens(s) ? -Infinity : s.id === 'meteor_shower' ? openAt : far(s.at, focus) < 4.3 ? slashAt + 0.01 + 0.012 * late : s.kind === 'beam' ? lineAt + 0.05 * late : openAt + 0.07 + Math.abs(s.at[1] - cutY) * 0.03 + 0.12 * late] as const;
+  return [s, onLens(s) ? -Infinity : s.id === 'meteor_shower' ? openAt : far(s.at, focus) < 4.3 ? slashAt + 0.01 + 0.012 * late : behindHer(s) ? (s.at[1] < cutY ? -Infinity : slashAt + 0.06 + 0.04 * late) : s.kind === 'beam' ? lineAt + 0.05 * late : astride(s) ? openAt + 0.03 * late : openAt + 0.07 + Math.abs(s.at[1] - cutY) * 0.03 + 0.12 * late] as const;
 }));
 /** 最后一发也碎完、散完的时刻 */
 export const wallGone = Math.max(...breakAt.values()) + 0.75;

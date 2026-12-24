@@ -3,7 +3,7 @@
 // 掀到半空的是另外一批：风头扫到哪、哪儿的就窜起来，翻着转、慢慢落；人贴地冲过去，身后带起一溜。
 // 空中的：几千片绕着镜头循环，跟着风漂，风大时斜着飞、拉成短线；贴着镜头的收小不画，另有十来片大的偶尔从画面边上掠过去。
 // 每一刻只看时间，不靠上一帧。
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { mulberry32 } from '@engine/core/数学.ts';
@@ -22,7 +22,7 @@ import cherry9 from 'asset:贴图/粒子/樱花/cherry_9';
 import cherry10 from 'asset:贴图/粒子/樱花/cherry_10';
 import cherry11 from 'asset:贴图/粒子/樱花/cherry_11';
 import { hellUniforms } from '../地点/教堂外/地狱天.ts';
-import { scatterPetals } from '../地点/教堂外/落花.ts';
+import { petalPile, scatterPetals } from '../地点/教堂外/落花.ts';
 import { outdoorOnly } from '../地点/教堂外/战场材质.ts';
 import { groundY, trench } from '../地点/教堂外/战场.ts';
 import type { GroundMark } from './地痕项.ts';
@@ -54,6 +54,7 @@ const windUniforms = () => ({
   drift: { value: new THREE.Vector3() },
   gale: { value: new THREE.Vector3() },
   slot: { value: 0 },
+  usual: { value: 0 },
   carryEdge: { value: -1e9 },
   carryBy: { value: new THREE.Matrix4() },
 });
@@ -121,11 +122,13 @@ mat3 petalTurn( float spin, float tilt ) {
 const lyingGlsl = /* glsl */ `
 attribute vec4 bed;
 attribute vec4 trait;
+uniform float usual;
 void petalPlace( out vec3 at, out mat3 turn, out float size, out vec3 streak ) {
   streak = vec3( 0.0 );
   vec3 r = vec3( trait.zw, fract( trait.z * 7.13 + trait.w * 3.71 ) );
   vec2 p = bed.xy;
-  float up = petalFly( p, r );
+  // 过了很久才落下来的，没赶上先前那些风
+  float up = float( gl_InstanceID ) < usual ? petalFly( p, r ) : 0.0;
   at = vec3( p, ${(groundY + 0.012).toFixed(3)} + bed.z + up );
   // 躺着微微翘；飞起来按升了多高翻着转，落回去正好还原
   turn = petalTurn( bed.w + up * ( 2.0 + 3.0 * r.x ), 0.10 + 0.55 * r.y * r.y + up * ( 1.6 + 3.2 * r.z ) );
@@ -215,6 +218,7 @@ const petalGeometry = (attributes: Record<string, Float32Array>, count: number) 
 
 const build = () => {
   const map = petalStrip(), uniforms = windUniforms(), ground = scatterPetals(), rand = mulberry32(733);
+  uniforms.usual.value = ground.usual;
   const seed = Float32Array.from({ length: adriftCount * 4 }, rand), trait = new Float32Array(adriftCount * 4);
   for (let i = 0; i < adriftCount; i++) trait.set([Math.floor(rand() * frames), i < bigCount ? bigPetal + 0.01 + 0.03 * rand() : 0.075 + 0.05 * rand(), rand(), rand()], i * 4);
   const lying = new THREE.Mesh(petalGeometry({ bed: ground.bed, trait: ground.trait }, ground.usual), petalMaterial('地上', lyingGlsl, map, uniforms));
@@ -350,7 +354,9 @@ export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breez
   u.slot.value = cut ? 1 : 0;
   u.carryEdge.value = carry ? carry.edge : -1e9;
   if (carry) u.carryBy.value.copy(carry.by);
-  (lying.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(ground.usual + (ground.total - ground.usual) * Math.min(1, Math.max(0, pile)));
+  petalPile.value = Math.min(1, Math.max(0, pile));
+  useLayoutEffect(() => () => { petalPile.value = 0; }, []);
+  (lying.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(ground.usual + (ground.total - ground.usual) * petalPile.value);
   const [dim, , star] = hellUniforms.hellMood.value.toArray();
   for (const m of [lying, adrift, kicked]) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = (m === lying ? 0.05 : 0.1) * (1 - 0.95 * dim!) + 0.03 * star!;
   return <><primitive object={lying} /><primitive object={adrift} /><primitive object={kicked} /></>;
