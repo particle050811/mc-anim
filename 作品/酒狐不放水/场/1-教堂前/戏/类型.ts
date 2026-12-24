@@ -115,8 +115,6 @@ export type Act = {
   whirls?: readonly Whirl[];
   rocks?: readonly FireRock[];
   marks?: readonly GroundMark[];
-  /** 她那圈结界的线这一刻亮几成（0～1）；不给就按远近两档 */
-  cage?: (t: number) => number;
   /** 柱子连着她的紫线这一刻亮几成，默认 1；近身镜头里压暗，免得横在两个人脸前 */
   links?: (t: number) => number;
   /** 立在地面上的黑曜石柱 */
@@ -126,8 +124,8 @@ export type Act = {
   lights?: (t: number) => readonly FxLight[];
   /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
   burns?: readonly CageBurn[];
-  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算，线和火共用。
-   * 画面还没有读它：接的时候 结界.tsx 里写死跟着她的那两套数、只管亮度的 cage 一起换掉，近景压暗写成 { act: 'dim' } */
+  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算。
+   * 各段的接成一整串：上一段末尾什么样，下一段不写就一直那样，灭了以后要再写一条 wear 才有。线、火、红光、冲击、震屏、灰、花瓣、声音都自动跟着，不用另排；近景里线横在脸前就写一条 { act: 'dim' } 压暗 */
   cageMoves?: readonly CageMove[];
   sounds?: readonly SceneSound[];
 };

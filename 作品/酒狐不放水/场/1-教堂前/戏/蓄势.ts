@@ -193,6 +193,8 @@ export const brace: Act = {
   ribbons: (t) => cutArc({ sec: b(31, 1.3), center: near(0.35, 0, 1.05), from: [0.2, 0.34, 0.92], axis: [1, 0, 0], sweepDeg: 145, radius: 1.45, width: 0.07, hue: hues.white, swing: 0.1, linger: 0.16 }, t),
   glows,
   lights,
+  // 结界从外面一大圈「啪」地套回身上，收紧到三格；停拍时跟着暗下去；重拍那一刀劈过来，它齐着刀口断成两半
+  cageMoves: [{ t: b(31, 2), act: 'wear', from: 9.5, size: 3, bright: 0.85 }, { t: stopAt, act: 'dim', bright: 0.4, sec: 0.2 }, { t: toCut.t, act: 'split', normal: [0, 1, 0] }],
   wind,
   hairWind,
   sounds,
