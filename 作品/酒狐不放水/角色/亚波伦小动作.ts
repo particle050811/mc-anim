@@ -4,6 +4,7 @@
 import { clamp01, smoothstep01 } from '@engine/core/数学.ts';
 import { herFaces, type HerFaceKey } from './亚波伦表情.ts';
 import { herPoses, stance, touchAt, type HerKey, type HerPose, type HerPoseName, type Spot, type Stance } from './亚波伦招式.ts';
+import { wingNumbers } from './亚波伦翅膀.ts';
 
 export type HerGesture = { moves: HerKey[]; faces: HerFaceKey[]; /** 收回来的时刻 */ until: number };
 /** 离起点几秒、摆成什么、怎么过去 */
@@ -43,7 +44,7 @@ const scripts = {
   doze: { beats: [[0, 'free'], [1.15, dozeDown], [1.22, dozeDown], [1.32, dozeUp, 'snap'], [1.5, dozeUp], [1.9, 'free']], looks: [[0.05, 'bored', 0.4], [0.5, 'closed', 0.35], [1.24, 'calm', 0.05], [1.5, 'bored', 0.2], [1.88, 'calm', 0.15]] },
   /** 摊手耸肩：就这？（1.0 秒） */
   shrug: { beats: [[0, 'free'], [0.2, shrug, 'out'], [0.6, shrug], [1, 'free']], looks: [[0.05, 'bored', 0.12], [0.36, 'smirk', 0.12], [0.98, 'calm', 0.15]] },
-  /** 呲牙：把杖递给蛛腿，两手举到嘴角两边，定住，再把杖接回来（2.6 秒）；定住的是 0.6～1.95 秒 */
+  /** 呲牙：把杖一松、浮在身边，两手举到嘴角两边，定住，再把杖接回来（2.6 秒）；定住的是 0.6～1.95 秒 */
   grin: { beats: [[0, 'free'], [0.24, 'handOver', 'out'], [0.3, 'handOver'], [0.34, 'handedOver', 'linear'], [0.6, 'cheeks', 'out'], [1.95, 'cheeks'], [2.18, 'handedOver', 'out'], [2.24, 'handedOver'], [2.28, 'handOver', 'linear'], [2.6, 'free']], looks: [[0.05, 'bored', 0.12], [0.44, 'grin', 0.1], [2.02, 'smirk', 0.12], [2.55, 'calm', 0.15]] },
 } as const satisfies Record<string, Script>;
 export type HerGestureName = keyof typeof scripts;
@@ -72,12 +73,12 @@ export const twirl = (t0: number, t1: number, turns = 2, plane: 'side' | 'front'
     ? stance({ torso: { turn: 12, side: -3 + 2 * s }, look: [-4, 0, 3], hand: [0.54, 0.2 + bob, 1.16], axis: [0.12, s, c], elbow: [0.7, -0.6, -0.6], left: [-0.26, 0.04, 0.98], elbowL: [-1, -0.4, 0.1] })
     : stance({ torso: { bend: 6, turn: -22 }, hip: -8, look: [0, -4], hand: [0.14, 0.62, 1.2 + bob], axis: [s, 0.12, c], elbow: [0.8, 0, -0.7], left: [-0.36, 0.0, 1.04], legs: [12, 24, -14, 22] });
 };
-/** 抡杖回身：整个人转一圈，杖和蛛腿都甩开。返回这一下的几个关键点，hit 是杖扫过正前方的那一刻；dir 1 往她左边转、−1 往右 */
+/** 抡杖回身：整个人转一圈，杖抡开，翅膀往后掠。返回这一下的几个关键点，hit 是杖扫过正前方的那一刻；dir 1 往她左边转、−1 往右 */
 export const spinStrike = (hit: number, dir: 1 | -1 = 1): HerKey[] => {
   const t0 = hit - 0.3, t1 = hit + 0.02, [wind, end] = dir > 0 ? (['sweepWind', 'sweepEnd'] as const) : (['backhandWind', 'backhandEnd'] as const);
   const around = (t: number): HerPose => {
     const k = clamp01((t - t0) / (t1 - t0)), deg = -dir * 360 * k * k * (1.6 - 0.6 * k), held = herPoses[wind];
-    return { ...held, limbs: herPoses.spread.limbs!, MAllBody: { rot: [8 * Math.sin(Math.PI * k), ((deg + 540) % 360) - 180, 0], pos: [0, 2 * Math.sin(Math.PI * k), 0] }, hair: { pos: [34 * Math.sin(Math.PI * k), -dir * 30 * Math.sin(Math.PI * k)] } };
+    return { ...held, wing: { pos: [...wingNumbers('swept')] }, MAllBody: { rot: [8 * Math.sin(Math.PI * k), ((deg + 540) % 360) - 180, 0], pos: [0, 2 * Math.sin(Math.PI * k), 0] }, hair: { pos: [34 * Math.sin(Math.PI * k), -dir * 30 * Math.sin(Math.PI * k)] } };
   };
   return [{ t: t0 - 0.16, pose: 'free' }, { t: t0, pose: around, ease: 'out' }, { t: t1, pose: around }, { t: t1 + 0.07, pose: end, ease: 'snap' }, { t: t1 + 0.24, pose: end }, { t: t1 + 0.6, pose: 'free' }];
 };
