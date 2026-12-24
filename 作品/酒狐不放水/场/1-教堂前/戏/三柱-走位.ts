@@ -18,12 +18,15 @@ export const cue = {
   /** 镜 4：切过来、骷髅群推出去、看着像砍空的一刀、三团斩线亮起来、入鞘那一声 */
   far: b(7, 3.2), skulls: b(7, 3.72), sweep: b(7, 3.84), lit: b(8, 0.1), click: b(8, 1),
   /** 链子抽在她背上、剑掉下来、插在她手边 */
-  lash: b(8, 1.2), drop: blades.bait.drop, planted: b(8, 1.75),
+  lash: b(8, 1.44), drop: blades.bait.drop, planted: b(8, 1.8),
   /** 居合剖开骷髅群、冲出去、她拔剑 */
   split: b(8, 2.02), dash: b(8, 2.25), taken: blades.bait.taken,
   /** 切到她脸上、懂了、化烟、酒狐砍在烟上 */
   close: b(8, 2.7), smoke: b(8, 3.1), hollow: b(8, 3.3), end: starts.dual,
 } as const;
+
+/** 入鞘那一声以后的慢放：这一段里的人、骷髅、链子都走这只钟 */
+export const slow = (t: number): number => t;
 
 /** 一串 [几时, 数…] 连成速度连续的一条：切线取前后两段速度的调和平均，来回折的那一点正好停住，不会冲过头。两头照相邻那段的速度进出 */
 export const flow = (keys: readonly (readonly number[])[]) => {
@@ -70,7 +73,7 @@ export const herStop: V3 = [55.7, -111.6, groundY];
 export const herAt = path([
   [b(6, 2), toTrio.her[0], toTrio.her[1], toTrio.her[2]], [b(6, 2.5), 58.6, -108.4, 0.12], [cue.stomp, 60, -108.6], [b(6, 3.2), 60.35, -108.7], [cue.clang, 60.4, -108.7], [b(7, 0.3), 60.75, -108.45], [b(7, 3.3), 60.75, -108.45],
   // 跟在骷髅后头往前飘
-  [cue.skulls, 60.2, -108.8, 0.12], [b(8), 58.7, -109.7, 0.2], [cue.click, 56.8, -110.9, 0.15], [b(8, 1.6), 55.9, -111.45], [b(8, 1.9), herStop[0], herStop[1]], [cue.end, herStop[0], herStop[1]],
+  [cue.skulls, 60.2, -108.8, 0.12], [b(8), 58.7, -109.7, 0.2], [cue.click, 56.9, -110.85, 0.15], [cue.lash, 56.6, -111.05, 0.12], [b(8, 1.72), 55.95, -111.45], [b(8, 2), herStop[0], herStop[1]], [cue.end, herStop[0], herStop[1]],
 ]);
 
 /** 柱子：第一根在她和剑之间，三根都在她身后看得见 */
@@ -78,18 +81,21 @@ export const [pillarA, pillarB, pillarC] = trioSpots.map((p): V3 => [p[0], p[1],
 /** 剑扎在第一根柱子的西面，离地这么高：人闪过来蹲得下 */
 export const stuckAt: V3 = [pillarA[0] - 0.44, pillarA[1] - 0.05, groundY + 1.82];
 
+/** 这几段里链子自己画：刀磕上去以后抖一阵；断了以后甩回来 */
+export const ownChains = [[cue.tap, cue.tap + 0.5], [cue.click, starts.dual]] as const;
+
 // ── 黑光束 ──
 /** 光束打在哪：从酒狐脚后跟东边一路往西追，追到自己的柱子跟前，猛地抬到天上去 */
 const sweepOf = flow([[cue.beam, 60, -113], [b(7, 0.9), 59.3, -113.4], [b(7, 1.25), 57.7, -113.8], [cue.out, 55.9, -113.9], [b(7, 1.85), 55, -112.7], [cue.yank, 54.9, -111.4], [b(7, 2.15), 54.7, -109.6]]);
 const rise = flow([[cue.yank, 0], [cue.yank + 0.03, 0.5], [cue.yank + 0.1, 7], [cue.beamOff, 15]]);
 export const beamSpot = (t: number): V3 => { const [x, y] = sweepOf(t); return [x!, y!, groundY + Math.max(0, rise(Math.max(cue.yank, t))[0]!)]; };
 /** 链子抽完她往右转过身，去看是什么抽的她：正好背对着冲过来的酒狐，脸朝镜 4 乙的镜头 */
-const turnBack = flow([[cue.lash, 100], [b(8, 1.62), 92], [b(8, 2.1), -10], [cue.taken, -34], [cue.end, -40]]);
+const turnBack = flow([[cue.lash, 100], [b(8, 1.72), 92], [b(8, 2.16), -8], [cue.taken, -34], [cue.end, -40]]);
 /** 她看着哪：光束扫到哪看到哪，抬起来以后瞟一眼柱子还在不在；链子抽上来以后照 turnBack 转 */
 export const herLook = (t: number): V3 => {
   if (t > cue.beam - 0.05 && t < cue.yank) return beamSpot(t);
   if (t >= cue.yank && t < b(7, 2.7)) return pillarA;
-  if (t < b(8, 1.5)) return foxAt(t);
+  if (t < b(8, 1.6)) return foxAt(t);
   const p = herAt(t), h = (turnBack(t)[0]! * Math.PI) / 180;
   return [p[0] - Math.sin(h) * 6, p[1] + Math.cos(h) * 6, groundY];
 };
