@@ -202,7 +202,11 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
   const poses: FoxKey[] = [
     key(T.start, P.bowed), key(T.start + 0.45 * (T.touch - T.start), P.bowed), key(T.touch, P.touch, 'out'), key(T.chill + 2 * frame, P.touch), key(T.raise, P.raise), key(T.rip, P.raise),
     key(T.open, P.rip, 'in'), key(T.fling, P.fling, 'linear'), key(Math.min(T.fling + 5 * frame, lerp(T.fling, T.enter, 0.45)), P.over, 'out'), key(lerp(T.fling, T.enter, 0.72), P.ready), key(T.enter, P.enter, 'in'), key(T.grip, pulling, 'out'), key(held, pulling),
-    ...(flick === undefined ? [key(lifted, P.lift)] : [key(flick - 6 * frame, pulling), key(flick - 2.5 * frame, P.scoop), key(lifted, P.flicked, 'snap')]), key(crossed, P.across, 'linear'), key(T.spread, mixPose(P.across, P.spread, 1.1), 'out'), key(lerp(T.spread, T.sink, 0.55), P.spread), key(T.sink, P.sink), key(T.dash - 2 * frame, P.sink), key(T.dash, mixPose(P.sink, dualPoses.glide, 0.35), 'in'),
+    ...(flick === undefined
+      ? [key(lifted, P.lift), key(crossed, P.across, 'linear'), key(T.spread, mixPose(P.across, P.spread, 1.1), 'out'), key(lerp(T.spread, T.sink, 0.55), P.spread), key(T.sink, P.sink), key(T.dash - 2 * frame, P.sink)]
+      // 挑到顶不停，两臂往两边一甩就压下去冲
+      : [key(flick - 9.5 * frame, P.scoop), key(flick - 4 * frame, P.scoop), key(lifted, P.flicked, 'out'), key(T.spread, mixPose(P.across, P.spread, 0.6), 'linear'), key(T.sink, P.sink, 'linear')]),
+    key(T.dash, mixPose(P.sink, dualPoses.glide, 0.35), flick === undefined ? 'in' : 'linear'),
   ];
   const faces: FaceKey[] = [
     { t: T.start, face: 'closed', sec: 0.01 }, { t: T.chill + 2 * frame, face: 'cold', sec: 0.1 }, { t: T.rip, face: stare, sec: 0.07 }, { t: lerp(T.pull, T.rush, 0.55), face: effort, sec: 0.15 }, { t: T.out - 3 * frame, face: stare, sec: 0.06 }, { t: lifted, face: 'shout', sec: 0.07 }, { t: T.sink, face: 'fierce', sec: 0.1 },

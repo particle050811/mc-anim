@@ -25,8 +25,8 @@ export const cue = { snap: b(9, 1), tugA: b(9, 1.85), tugB: b(9, 2.45), stomp: b
 // ── 走位 ──
 const [goneSec, inSec] = blinks.toPerch;
 export const [leaveSec] = blinks.toWest;
-/** 酒狐钉在她北边 2.7 格、离地半格多 */
-const pinned = at(perch[0] - 0.15, perch[1] + 2.7, 0.62);
+/** 酒狐钉在她北边 2.4 格、离地半格多：刀差半格够不着她，她的杖一伸就到 */
+const pinned = at(perch[0] - 0.12, perch[1] + 2.4, 0.62);
 /** 两个人都往镜头这边（东）让开这么多度：正对着站，两张脸就都只剩一条侧边了 */
 const cheat = { fox: 24, her: 24 } as const;
 const facing = (north: 1 | -1, deg: number): V3 => [Math.sin((deg * Math.PI) / 180), north * Math.cos((deg * Math.PI) / 180), 0];
@@ -83,7 +83,7 @@ const planting = stance({ torso: { bend: 22, turn: 16 }, hip: 6, look: [0, -20],
 const footUp = stance({ torso: { bend: -8, turn: -4 }, look: [-8, -14], hand: [0.5, 0.12, 1.16], axis: [0.24, 0.1, 0.97], left: [-0.46, 0.12, 1.2], elbowL: [-0.8, -0.4, -0.6], legs: [86, 84, -4, 12], wings: 'raised' });
 const footDown = stance({ torso: { bend: 6, turn: -8 }, look: [-8, -18], hand: [0.5, 0.06, 1.08], axis: [0.3, 0, 0.95], left: [-0.5, 0.06, 1.24], elbowL: [-0.8, -0.5, -0.6], legs: [36, 14, -12, 18], shift: [0, 0.02, -0.05], wings: 'downed' });
 /** 杖平端着顶到他胸前 */
-const aiming = stance({ torso: { bend: 8, turn: -36 }, hip: -14, look: [2, 2], hand: [0.16, 0.6, 1.28], axis: [-0.04, 0.99, 0.12], slide: 0.4, elbow: [1, 0, -0.3], left: [-0.42, -0.12, 1.06], elbowL: [-0.9, -0.5, -0.4], legs: [18, 22, -18, 18], shift: [0, 0.06, 0], wings: 'half' });
+const aiming = stance({ torso: { bend: 14, turn: -40 }, hip: -14, look: [2, 2], hand: [0.16, 0.66, 1.28], axis: [-0.04, 0.99, 0.12], slide: 0.62, elbow: [1, 0, -0.3], left: [-0.42, -0.12, 1.06], elbowL: [-0.9, -0.5, -0.4], legs: [26, 26, -24, 14], shift: [0, 0.16, -0.02], wings: 'half' });
 const recoil: HerPose = stance({ torso: { bend: -4, turn: -28 }, hip: -10, look: [2, 2], hand: [0.22, 0.44, 1.34], axis: [-0.02, 0.97, 0.22], slide: 0.4, elbow: [1, 0, -0.3], left: [-0.46, -0.1, 1.1], elbowL: [-0.9, -0.5, -0.4], legs: [16, 26, -18, 20], wings: 'full' });
 const chestOf = (t: number): V3 => { const p = foxAt(Math.min(t, leaveSec)); return [p[0], p[1], p[2] + 0.92]; };
 const herKeys: HerKey[] = [
@@ -127,8 +127,8 @@ const puffs: readonly Puff[] = [
   ...dustJet({ sec: starts.dual, at: onGround(at(perch[0], perch[1], 0.1)), dir: [0, 0, 1], speed: 4.2, count: 10, cone: 0.7, size: 0.24, life: 0.6, color: grit, floor: ground, seed: 411 }),
   ...dustRing({ sec: cue.stomp, at: onGround(at(baitSpot[0], baitSpot[1], 0.05)), radius: 1.5, height: 0.35, count: 14, color: grit, floor: ground, seed: 412 }),
 ];
-/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高。人一走，火往他刚才站的地方一合 */
-const burn: CageBurn = { who: foxAt, sec: cue.snap, from: onGround(at(pinned[0], pinned[1] + 2.2, -1.2)), out: leaveSec, lingers: 0.7, power: 0.75, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 23 };
+/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高。人一走，火往他刚才站的地方一合。火心往他身前挪一点：他往前扑着，脸不在脚的正上方，照脚底算会把脸烧没 */
+const burn: CageBurn = { who: (t) => add(foxAt(t), 0.05, -0.34, -0.12), sec: cue.snap, from: onGround(at(pinned[0], pinned[1] + 2.2, -1.2)), out: leaveSec, lingers: 0.7, power: 0.4, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 23 };
 const say = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name: `诱饵-${name}`, ...(rate === 1 ? {} : { 速率: rate }) });
 const sounds: readonly SceneSound[] = [
   say('诡厄巫法/goety.apostle_teleport.1', starts.dual, -16, '钻出来'),
@@ -146,11 +146,17 @@ export const bait: Act = {
     baitBlade,
   ],
   blinks: [{ out: blinks.toPerch[0], in: blinks.toPerch[1] }, { out: blinks.toWest[0], in: blinks.toWest[1] }],
-  cageMoves: [{ t: cue.snap, act: 'wear', sec: 0.4, bright: 0.7 }],
+  // 撑开以后线压暗：镜头离结界只有两格多，近的那几道横在酒狐身前
+  cageMoves: [{ t: cue.snap, act: 'wear', sec: 0.4, bright: 0.7 }, { t: b(9, 1.5), act: 'dim', bright: 0.34, sec: 0.35 }],
   burns: [burn], puffs, sounds,
   impacts: [{ sec: cue.stomp, strength: 0.01, durationSec: 0.25 }, { sec: cue.fire, strength: 0.014, durationSec: 0.3 }],
   gusts: [{ sec: starts.dual, at: onGround(perch), radius: 2.6, power: 0.6, kind: 'ring' }, { sec: cue.stomp, at: onGround(perch), radius: 2.2, power: 0.4, kind: 'ring' }],
-  // 杖尖那团黑光把两个人的身前照红，越攒越亮
-  lights: (t) => { const p = foxAt(cue.aim), u = progress(t, cue.aim, cue.fire); return t < cue.aim || t >= starts.draw ? [] : [new Lamp([p[0] + 0.7, p[1] - 0.5, p[2] + 1.25], '#ff3a34', (t < cue.fire ? 1 + 9 * u * u : 26) * (1 + 0.08 * Math.sin(t * 70)), 5)]; },
-  links: (t) => lerp(0, 0.75, smoothstep01(progress(t, cue.snap + 0.1, cue.snap + 0.35))) * lerp(1, 0.6, clamp01(progress(t, b(9, 2), b(9, 3)))),
+  lights: (t) => {
+    if (t < starts.dual || t >= starts.draw) return [];
+    // 她一直背着火光，帽檐底下是黑的：镜头这边给她脸上补一点。杖尖那团黑光把两个人的身前照红，越攒越亮。distance 写大只为排得进灯池
+    const p = foxAt(cue.aim), u = progress(t, cue.aim, cue.fire), tip = t < cue.aim ? 0 : t < cue.fire ? 0.4 + 2.2 * u * u : 7;
+    return [new Lamp(onGround(at(perch[0] + 1.25, perch[1] + 0.95, 1.72)), '#ffb494', 1.5, 70), ...(tip > 0 ? [new Lamp([p[0] + 0.75, p[1] - 0.75, p[2] + 1.05], '#ff5230', tip * (1 + 0.08 * Math.sin(t * 70)), 40)] : [])];
+  },
+  // 刚扣上最亮，往后压到三成：六条都从她腰上出去，有两条横在两个人身前
+  links: (t) => lerp(0, 0.75, smoothstep01(progress(t, cue.snap + 0.1, cue.snap + 0.35))) * lerp(1, 0.4, clamp01(progress(t, b(9, 1.8), b(9, 2.6)))),
 };

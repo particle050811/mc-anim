@@ -3,7 +3,6 @@ import React from 'react';
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
-import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
@@ -55,20 +54,22 @@ const gathered = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
 // ── 放：从杖尖直着穿过残影，打到画面外头 ──
 /** 光束往哪边去：平着往北，稍稍往下 */
 const beamFar = 26;
-const shot = (t: number): { ribbons: Ribbon[]; glows: GlowItem[]; from: V3; to: V3 } => {
-  const from = wandTipAt(cue.fire), d = vNorm(vSub(chestOf(t), from), [0, 1, 0]), dir = vNorm([d[0], d[1], 0]), to = vMad(from, dir, beamFar), age = t - cue.fire, ribbons: Ribbon[] = [], glows: GlowItem[] = [], through = chestOf(t);
-  const wide = 0.34 * easeOutCubic(clamp01((age + 1 / 60) / 0.04)) * (1 + 0.1 * Math.sin(t * 90)), path = row(15, (k) => vMad(from, dir, beamFar * (k / 14) ** 1.6));
-  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.45 + 0.4 * k)), 'bolt', dark, 1, 880, 1.2, 18));
-  glows.push(new Glow(from, undefined, 0.5, dark.body, 0.9, 0.35), new Glow(through, undefined, 0.75, dark.body, 0.7 * Math.exp(-age / 0.08), 0.2));
+const shot = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
+  const from = wandTipAt(cue.fire), d = vNorm(vSub(chestOf(t), from), [0, 1, 0]), dir = vNorm([d[0], d[1], 0]), age = t - cue.fire, ribbons: Ribbon[] = [], glows: GlowItem[] = [], through = chestOf(t), side = vNorm(vCross(dir, [0, 0, 1]));
+  // 头一帧就打满：整镜里只露五帧。黑芯占半宽的三成，外头是红橙的光
+  const wide = 0.95 * easeOutCubic(clamp01((age + 1 / 60) / 0.035)) * (1 + 0.08 * Math.sin(t * 90)), path = row(17, (k) => vMad(from, dir, beamFar * (k / 16) ** 1.6));
+  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.5 + 0.3 * k)), 'bolt', dark, 1, 880, 1.1, undefined, 1));
+  // 两股细的绕着它拧
+  for (const i of [0, 1]) ribbons.push(new Band(row(40, (k): V3 => { const far = 9 * (k / 39), a = i * Math.PI + far * 2.1 - t * 40, r = 0.42 * Math.min(1, far / 0.8); return vMad(vMad(vMad(from, dir, far), side, r * Math.cos(a)), [0, 0, 1], r * Math.sin(a)); }), 0.05, 'beam', hues.red, 0.85, 890 + i, 0.6, undefined, 1.2));
+  glows.push(new Glow(from, undefined, 0.55, dark.body, 0.9, 0.35), new Glow(through, undefined, 0.8, dark.body, 0.6 * Math.exp(-age / 0.08), 0.2));
   // 残影被冲散：青蓝的碎光顺着光束往后飞
-  const side = vNorm(vCross(dir, [0, 0, 1]));
   row(22, (i) => {
     const rand = mulberry32(900 + i * 7), a = rand() * 6.3, off = lerp(0.1, 0.75, rand()), v = lerp(4, 13, rand()), life = lerp(0.1, 0.24, rand());
     if (age > life) return;
     const at = (x: number): V3 => { const s = Math.max(0, x); return vMad(vMad([through[0], through[1], through[2] + off * Math.sin(a) * (1 + 3 * s)], side, off * Math.cos(a) * (1 + 3 * s)), dir, v * s); };
     ribbons.push(new Band([at(age - 0.04), at(age - 0.02), at(age)], [0, 0.03, 0.012], 'beam', hues.blue, 1 - age / life, 910 + i, 0.6));
   });
-  return { ribbons, glows, from, to };
+  return { ribbons, glows };
 };
 
 // ── 西边那把剑：在五十格外，剑身只有一两个像素宽，亮的时候靠一团蓝光让人看见；酒狐转眼去找的那一下最亮 ──
@@ -86,14 +87,7 @@ const westGlow = (t: number): GlowItem[] => {
 export const Extra: React.FC<{ t: number }> = ({ t }) => (t < starts.dual || t >= starts.draw ? null : <><GlowQuads items={westGlow(t)} renderOrder={12} /><DarkLight t={t} /></>);
 const DarkLight: React.FC<{ t: number }> = ({ t }) => {
   if (t < cue.aim - 0.04) return null;
-  if (t < cue.fire) { const { ribbons, glows } = gathered(t); return <><StreamRibbons items={ribbons} sec={t} renderOrder={26} /><GlowQuads items={glows} renderOrder={25} /></>; }
-  const { ribbons, glows, from, to } = shot(t);
-  return (
-    <>
-      <StreamRibbons items={ribbons} sec={t} renderOrder={25} />
-      <SpellPerformance id="corruption" sec={t - cue.fire + 0.05} from={from} target={[to[0], to[1], to[2] - 0.9]} seed={177} />
-      <GlowQuads items={glows} renderOrder={27} />
-    </>
-  );
+  const { ribbons, glows } = t < cue.fire ? gathered(t) : shot(t);
+  return <><GlowQuads items={glows} renderOrder={25} /><StreamRibbons items={ribbons} sec={t} renderOrder={26} /></>;
 };
 export const Overlay: React.FC<{ t: number; rig: Cam }> = () => null;

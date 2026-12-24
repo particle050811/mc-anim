@@ -6,36 +6,37 @@ import { clamp01, lerpV } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { stance, type HerKey } from '../../../角色/亚波伦招式.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
+import { arcDrive, flyingArc, type FlyingArc } from '../../../特效/刀气项.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { headingOf } from '../轨.ts';
-import { add, blue, cam, key, progress, spline } from './小工具.ts';
+import { add, cam, key, progress, spline } from './小工具.ts';
 import { b, drawSpot, onGround, perch, starts } from './交接.ts';
 import { drawBlade, slowBeats, type DrawBeats } from './双刀-抽刀.ts';
 import { dualPoses } from './双刀-招式.ts';
 import type { Act, SceneSound } from './类型.ts';
 
 const spot = onGround(drawSpot), late = Object.fromEntries(Object.entries(slowBeats).map(([k, v]) => [k, v + 1])) as Record<keyof typeof slowBeats, number>;
-/** 比小样晚一拍；抽到头先提住，裂缝合上、第二把鞘落到腰上，再往上一挑 */
-const beats: DrawBeats = { ...late, shut: 5.06, flick: 5.46, spread: 5.7, sink: 5.9 };
+/** 比小样晚一拍；抽到头先提住，裂缝合上、第二把鞘落到腰上，再往上一挑，顺势就冲出去 */
+const beats: DrawBeats = { ...late, shut: 5.06, flick: 5.7, spread: 5.85, sink: 5.98 };
 /** 面朝 perch：她在那边攒陨石、埋龙卷 */
 export const scene = drawBlade({ at: spot, heading: headingOf(perch[0] - spot[0], perch[1] - spot[1]), bar: 10, beats });
 const { act, when, way } = scene, { fox } = act, flying = fox.at(starts.ring), put = (p: V3): V3 => add(spot, ...way(p));
 /** 抽刀 → 六柱（11:2.8）：酒狐已经平飞出去，照起冲那一下的劲算的 */
 export const toRing = { t: starts.ring, fox: add(flying, 0, 0, -onGround([0, 0, 0])[2]), her: perch } as const;
 
-/** 几下的时刻：朝天连召三颗、头一颗压过来、按地埋龙卷、头顶悬起一颗、往上一挑劈开、推第二颗、推第三颗；reverse 反打那一刀切在挑之前五帧 */
+/** 几下的时刻：朝天连召三颗、头一颗压过来、按地埋龙卷、头顶悬起一颗、往上一挑劈开、推第二颗、推第三颗；reverse 反打切在第二把鞘刚落定，让人先看清陨石压到跟前（十来帧），再劈 */
 export const cue = {
-  call: [b(10, 1.7), b(10, 2.1), b(10, 2.5)], send: b(10, 2.9), bury: b(10, 3.7), hang: b(11, 0.3), split: b(10, beats.flick), pushA: b(11, 1.8), pushB: b(11, 2.4),
-  reverse: b(10, beats.flick) - 5 / 60,
+  call: [b(10, 1.7), b(10, 2.1), b(10, 2.5)], send: b(10, 2.9), bury: b(10, 3.7), hang: b(11, 0.3), split: b(10, beats.flick), pushA: b(11, 1.85), pushB: b(11, 2.35),
+  reverse: b(11, 1.28),
 } as const;
 
 // ── 陨石 ──
 /** 天上悬着等的三处、压在她头顶那颗、按地埋龙卷的地方（第四根柱子前头） */
-const sky = { a: add(perch, -2, 9, 11), b: add(perch, -1, -8.5, 12), c: add(perch, 2, 4.5, 15.5), hang: add(perch, -1, 0, 8.2) } as const;
+const sky = { a: add(perch, -2, 9, 11), b: add(perch, -1, -8.5, 10), c: add(perch, 2, 7, 12.2), hang: add(perch, -1, 0, 7.6) } as const;
 export const twisterSpot: V3 = [60.1, -137.1, 0];
 /** 悬着轻轻晃，go 起越飞越快，land 那一刻到 to；中间往上拱 arc 格 */
 const flight = (from: V3, to: V3, go: number, land: number, arc: number, seed: number) => (t: number): V3 => {
-  const x = clamp01((t - go) / (land - go)), u = (x * x * 1.12) / (x + 0.12), sway = 1 - Math.min(1, x * 6), p = lerpV(onGround(from), to, u);
+  const x = t <= go ? 0 : clamp01((t - go) / (land - go)), u = (x * x * 1.12) / (x + 0.12), sway = 1 - Math.min(1, x * 6), p = lerpV(onGround(from), to, u);
   return [p[0] + 0.25 * sway * Math.sin(1.7 * t + seed), p[1] + 0.25 * sway * Math.cos(1.3 * t + seed), p[2] + 0.3 * sway * Math.sin(2.1 * t + 2 * seed) + 4 * arc * u * (1 - u)];
 };
 /** 反打以前镜头里看不见，早一点在场只是让火先长出来 */
@@ -47,6 +48,9 @@ const chase = [{ go: cue.pushA, land: starts.ring + 13 / 60, from: sky.b, to: [2
 export const chaseRocks: readonly FireRock[] = chase.map(({ go, land, from, to, size, seed }) => ({ from: lit, to: land, at: flight(from, onGround(to), go, land, 1.2, seed), size, seed }));
 /** 她头顶悬着、扣着不放的那颗，从反打那一镜一直悬到 pull 说的那一刻被拽下来：go 开始往下、land 砸到 to（场景坐标，z 写离地几格）。不给 pull 就一直悬着 */
 export const hangingRock = (pull?: { go: number; land: number; to: V3 }): FireRock => ({ from: lit, to: pull?.land ?? starts.finale, at: pull ? flight(sky.hang, onGround(pull.to), pull.go, pull.land, 0, 17) : flight(sky.hang, onGround(sky.hang), Infinity, Infinity, 0, 17), size: 4.4, seed: 17 });
+
+/** 往上一挑带出去的那道立着的刀气：陨石就是顺着它裂开的 */
+const upcut: FlyingArc = { sec: cue.split - 3 / 60, hit: cue.split + 4 / 60, from: put([0.05, 0.7, 1.5]), to: put([0.1, 5, 1.9]), roll: 84, radius: 2, past: 2.4, seed: 63 };
 
 // ── 她 ──
 /** 左手一直往上托着头顶那颗，右手拿杖推别的 */
@@ -76,9 +80,9 @@ const lights = (t: number): FxLight[] => [
 // ── 机位 ──
 /** 反打：酒狐在右边三分之一，左胯朝着镜头；她在当中偏左的远处。人冲出去以后镜头跟着往前追 */
 const behind = spline([
-  [cue.reverse, cam(put([-1.15, -4.5, 1.72]), put([-0.35, 14, 2.3]), 33)],
-  [when.dash, cam(put([-1.25, -5.1, 1.8]), put([-0.35, 14, 2.4]), 33)],
-  [starts.ring, cam(put([-1.2, 2.6, 1.9]), put([0, 24, 2.6]), 33)],
+  [cue.reverse, cam(put([-1.3, -5.9, 1.78]), put([-0.45, 14, 1.95]), 26)],
+  [when.dash, cam(put([-1.4, -6.6, 1.86]), put([-0.45, 14, 2.05]), 26)],
+  [starts.ring, cam(put([-1.3, 0.6, 1.95]), put([-0.05, 24, 2.5]), 26)],
 ]);
 const say = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name: `抽刀-${name}`, ...(rate === 1 ? {} : { 速率: rate }) });
 
@@ -90,8 +94,11 @@ export const draw: Act = {
   },
   her: { at: () => onGround(perch), bars: [{ start: starts.draw, dest: starts.draw + 0.02, pose: '站立' }], moves: herKeys, faces: [{ t: b(10, 1.2), face: 'glare', sec: 0.1 }, { t: cue.bury, face: 'smirk', sec: 0.12 }] },
   shots: [act.shots[0]!, { name: '抽刀-反打', from: cue.reverse, cam: behind }],
-  rocks: [first, ...chaseRocks], lights,
-  arts: [{ kind: 'arc', arc: { sec: cue.split - 0.035, center: put([0.1, 0.7, 1.35]), from: way([0, 0.5, -0.86]), normal: way([1, 0, 0]), sweepDeg: 150, radius: 2.1, color: blue, intensity: 0.9, sparks: 16, seed: 61 } }],
+  rocks: [
+    first, ...chaseRocks,
+  ],
+  lights,
+  arts: [arcDrive(upcut)], ribbons: (t) => [...(act.ribbons?.(t) ?? []), ...flyingArc(upcut, t)],
   marks: [...(act.marks ?? []), { sec: cue.bury, at: onGround(twisterSpot), kind: 'scorch', size: 1.7, hold: b(12, 2.4) - cue.bury, seed: 62 }],
   impacts: [...(act.impacts ?? []), { sec: cue.split, strength: 0.016, durationSec: 0.35 }],
   shocks: [...(act.shocks ?? []), { at: splitAt, sec: cue.split, radius: 3.4, strength: 0.9, rim: 0.2, rimColor: [1, 0.6, 0.3], maxScreen: 0.7 }],
