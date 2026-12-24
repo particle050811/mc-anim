@@ -46,6 +46,12 @@ const soundTable: SoundTable = {
       "loudness": -36.9,
       "sha": "bb10dc0b6e5a"
     },
+    "音效/block.anvil.land": {
+      "duration": 0.750023,
+      "peakDb": 2,
+      "loudness": -12,
+      "sha": "51b7b453134f"
+    },
     "音效/block.azalea_leaves.hit.2": {
       "duration": 0.792208,
       "peakDb": -12.6,
@@ -172,11 +178,41 @@ const soundTable: SoundTable = {
       "loudness": -22.6,
       "sha": "ab5e4b408d1e"
     },
+    "音效/block.gravel.hit.1": {
+      "duration": 0.522971,
+      "peakDb": -0.8,
+      "loudness": -22.6,
+      "sha": "0ab687ad7407"
+    },
+    "音效/block.gravel.hit.2": {
+      "duration": 0.522971,
+      "peakDb": -2.5,
+      "loudness": -23.4,
+      "sha": "f3d5531fe16f"
+    },
+    "音效/block.gravel.hit.3": {
+      "duration": 0.522971,
+      "peakDb": -1.2,
+      "loudness": -24.5,
+      "sha": "cffef11c1c93"
+    },
+    "音效/block.gravel.hit.4": {
+      "duration": 0.522971,
+      "peakDb": -0.7,
+      "loudness": -22,
+      "sha": "ec03b8fedb57"
+    },
     "音效/block.lava.ambient": {
       "duration": 8.181837,
       "peakDb": -3.7,
       "loudness": -28.1,
       "sha": "bd2024d6210d"
+    },
+    "音效/block.metal.hit.3": {
+      "duration": 0.421882,
+      "peakDb": -12,
+      "loudness": -36.4,
+      "sha": "c5d71e8d3251"
     },
     "音效/block.portal.trigger": {
       "duration": 4,
@@ -375,18 +411,6 @@ const soundTable: SoundTable = {
       "peakDb": -0.1,
       "loudness": -21.4,
       "sha": "9492b5233938"
-    },
-    "音效/entity.blaze.burn": {
-      "duration": 1.82059,
-      "peakDb": -3.8,
-      "loudness": -36.3,
-      "sha": "d7c0af67c932"
-    },
-    "音效/entity.blaze.shoot": {
-      "duration": 0.718753,
-      "peakDb": 0.4,
-      "loudness": -16.6,
-      "sha": "d88d1eea0f64"
     },
     "音效/entity.dragon_fireball.explode.2": {
       "duration": 3.25,
@@ -597,12 +621,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.1,
       "loudness": -11.9,
       "sha": "497795f7a0ac"
-    },
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": {
-      "duration": 3.871746,
-      "peakDb": 0.5,
-      "loudness": -10.1,
-      "sha": "29c8a8dd5c2c"
     },
     "音效/诡厄巫法/goety.apostle_teleport.1": {
       "duration": 0.915714,
