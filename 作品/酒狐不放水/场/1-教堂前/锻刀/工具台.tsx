@@ -14,7 +14,7 @@ import stationPng from 'asset:贴图/天陨/装配台';
 import { ingotRow } from '../交料.ts';
 import { bladeDone, detachAt, fadeAt, ingotFlight, openAt, pickAt, placeAt, resultAt } from './时刻.ts';
 import { bladeIcon, ingotSprite, partSprite } from './部件图.ts';
-import { parts, type Part } from './部件表.ts';
+import { alongOf, parts, partTurn, type Part } from './部件表.ts';
 import { arrowAt, cellCorner, gui, partSize, partSpot, resultAtCell, toScreen } from './版面.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -24,7 +24,7 @@ const dots = 8;
 const toolName = '万物终结.无尽星空';
 const rack = layoutTools('forge', { key: 'blade', name: toolName });
 /** 这一件在刀上排到哪：柄头 0，鞘尾 1 */
-const alongBlade = (p: Part) => (p.x - p.y + 8) / 16;
+const alongBlade = (p: Part) => alongOf(p) / 16;
 /** 成对落下来的一件顶半件 */
 const weight = (p: Part) => (p.ingot !== undefined ? 1.1 : parts.some((q) => q !== p && q.name === p.name) ? 0.42 : 0.6);
 
@@ -240,14 +240,14 @@ const drawParts = (ctx: Ctx, t: number) => {
     if (age < 0) {
       // 锭那几格不用另外飞东西进来，锭自己被砸成部件；鞘成对从两边往刀上合，别的从上面落
       if (p.ingot !== undefined) return;
-      const away = 1 - easeInCubic(k), side = p.of === 'upper' ? -1 : p.of === 'lower' ? 1 : 0;
-      drawSprite(ctx, tex, c.x + 34 * side * away, c.y + (side ? 34 * side : -46) * away, size * lerp(side ? 1.5 : 2.5, 1, easeInCubic(k)), { flip, alpha: k, angle: side ? 0 : 0.5 * (1 - k), white: 0.35 });
+      const away = 1 - easeInCubic(k), side = p.of === 'back' ? 1 : p.of === 'edge' ? -1 : 0;
+      drawSprite(ctx, tex, c.x + 34 * side * away, c.y + (side ? 34 * side : -46) * away, size * lerp(side ? 1.5 : 2.5, 1, easeInCubic(k)), { flip, alpha: k, angle: partTurn + (side ? 0 : 0.5 * (1 - k)), white: 0.35 });
       return;
     }
     const spring = 1 + 0.32 * Math.exp(-age * 17) * Math.cos(age * 42), along = alongBlade(p);
     // 刀身齐了，一道亮从柄头跑到刀尖；整张表齐了，再从柄头跑到鞘尾
     const sweep = Math.max(...[...(p.of === 'blade' ? [bladeDone + 0.03] : []), resultAt].map((from) => (t > from ? Math.exp(-((((t - from) / 0.24 - along) * 5) ** 2)) : 0)));
-    drawSprite(ctx, tex, c.x, c.y, size * spring * (1 + 0.14 * sweep), { flip, white: Math.max(1.3 * Math.exp(-age * 21), 0.9 * sweep) });
+    drawSprite(ctx, tex, c.x, c.y, size * spring * (1 + 0.14 * sweep), { flip, angle: partTurn, white: Math.max(1.3 * Math.exp(-age * 21), 0.9 * sweep) });
   });
   forged.forEach((part, n) => {
     if (t >= placeAt[part]!) return;
@@ -260,7 +260,7 @@ const drawParts = (ctx: Ctx, t: number) => {
     const to = placeAt[part]!, from = to - ingotFlight;
     if (t > from && t < to + 0.12) for (let j = 1; j <= 14; j++) { const s = t - j * 0.007; if (s > from && s < to) { const q = ingotAt(n, s); glow(ctx, q.x, q.y, q.size * 0.62, [190, 226, 255], 0.13 * (1 - j / 15)); } }
   });
-  parts.forEach((p, i) => { const c = partSpot(p); drawImpact(ctx, c.x, c.y, t - placeAt[i]!, inkOf(p), p.ingot !== undefined ? 1.35 : p.of === 'upper' || p.of === 'lower' ? 0.75 : 0.9, 100 + i); });
+  parts.forEach((p, i) => { const c = partSpot(p); drawImpact(ctx, c.x, c.y, t - placeAt[i]!, inkOf(p), p.ingot !== undefined ? 1.35 : p.of === 'back' || p.of === 'edge' ? 0.75 : 0.9, 100 + i); });
   const done = t - resultAt, q = toScreen({ x: resultAtCell.x + 13, y: resultAtCell.y + 13 });
   drawImpact(ctx, q.x, q.y, done, [150, 220, 255], 1.7, 300);
   ctx.globalCompositeOperation = 'source-over';
