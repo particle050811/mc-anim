@@ -10,6 +10,7 @@ import { night } from './版式.ts';
 import { paintTree } from './合成树.ts';
 import { paintFarm } from './田.ts';
 import { paintSingularities } from './奇点.ts';
+import { paintTable } from './转化桌.ts';
 import { paintIngotsFrom } from './成锭.ts';
 
 const violet = hex('#1a1234');
@@ -35,11 +36,12 @@ export const paintJourney = (g: Brush, u: number) => {
   if (dark > 0) paintNight(g, u, view, 1 + 0.5 * flash(u - cue.one, 1.2), dark, violet);
   if (u < 2.1) { if (u >= cue.blade - 0.1) paintTree(g, u, view); paintOrdering(g, u); if (dark > 0) paintPage(g, u); return; }
   if (u < cue.away) {
-    if (u >= cue.detach - 0.1 && u < 12.1) paintFarm(g, u, view);
+    if (u >= cue.detach - 0.1 && u < cue.grid + 0.1) paintFarm(g, u, view);
     // 塞格子那几拍只看格子，树等二十七颗开始转了再慢慢亮回来
     if (u < 9.6) paintTree(g, u, view);
-    else if (u > 13.1) { g.veil(span(u, 13.1, 13.45)); paintTree(g, u, view); g.pop(); }
+    else if (u > cue.back) { g.veil(span(u, cue.back, cue.back + 0.35)); paintTree(g, u, view); g.pop(); }
     paintSingularities(g, u, view);
+    paintTable(g, u, view);
   } else paintIngotsFrom(g, u);
   paintPage(g, u);
 };

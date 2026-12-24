@@ -836,7 +836,7 @@
 "sha1" = "f10e63fc3c4bf4d34acbfe06a180152dd5d29df1"
 "license" = { "代码" = "MIT", "资源" = "LicenseRef-用户保留", "原文" = "文件页标示 MIT，原图授权未单列", "依据" = "ProjectE 1.12.2 文件 2702991 标示 MIT。META-INF/NOTICE.txt 标明 Apache Commons Math，mcmod.info 同时列出 EE2 与 ProjectE 素材来源。仅登记本地提取，不分发字节。" }
 "sourcePage" = "https://www.curseforge.com/minecraft/mc-mods/projecte/files/2702991"
-"purpose" = "神匠锻铸之砧的红物质拳剑、红物质钉头锤图标"
+"purpose" = "神匠锻铸之砧的红物质拳剑、红物质钉头锤图标；《酒狐不放水》的转化桌界面"
 
 [["mods"]]
 "id" = "lolipickaxe_legacy"

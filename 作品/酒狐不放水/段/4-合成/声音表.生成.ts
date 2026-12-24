@@ -1245,6 +1245,12 @@ const soundTable: SoundTable = {
       "peakDb": -30.7,
       "loudness": -45.1,
       "sha": "b28bc7dc6f8e"
+    },
+    "音效/酒狐不放水/projecte.item.petransmute": {
+      "duration": 1.044898,
+      "peakDb": 0.8,
+      "loudness": -16.1,
+      "sha": "9ae12fccd335"
     }
   },
   "lines": {}

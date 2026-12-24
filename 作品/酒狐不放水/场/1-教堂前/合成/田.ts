@@ -14,7 +14,9 @@ export const plots = ores.map((_, i) => { const row = Math.floor(i / 9); return 
 /** 落地、熟、收：都从左往右一列列来 */
 const landAt = (i: number) => 9.74 + 0.018 * (i % 9) + 0.03 * (plots[i]!.depth - near);
 const ripeAt = (i: number) => cue.ripe + 0.02 * (i % 9) + 0.05 * (plots[i]!.depth - near);
-export const reapAt = (i: number) => cue.reap + 0.06 * (i % 9) + (plots[i]!.front ? 0 : 0.1);
+/** 收下来的八份精华过几拍挤成那样料 */
+export const packed = 0.31;
+export const reapAt = (i: number) => cue.reap + 0.045 * (i % 9) + (plots[i]!.front ? 0 : 0.1);
 
 /** 线从二十七格底下出来，散开成田里的列距：树的坐标 y 那么深时 x 在哪 */
 const fanFrom = 660;
@@ -80,7 +82,7 @@ export const hoverHigh = 3.25;
 const ringOf = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const;
 
 export const paintFarm = (g: Brush, u: number, view: View) => {
-  const show = smoothstep01(span(u, 8.85, 9.45)) * (1 - smoothstep01(span(u, 11.55, 11.95)));
+  const show = smoothstep01(span(u, 8.85, 9.45)) * (1 - smoothstep01(span(u, cue.rise + 0.15, cue.grid - 0.05)));
   if (show > 0) paintField(g, u, view, show);
   const [, cy, zoom] = view;
   // 往下冲、往上冲时两边掠过去的光丝
@@ -94,7 +96,7 @@ export const paintFarm = (g: Brush, u: number, view: View) => {
     const color = lerpV(green, oreColor[i]!, mine), points: readonly (readonly [number, number])[] = end <= fanFrom ? [[x0, top], [x0, end]] : [[x0, top], [x0, fanFrom], [fanX(x0, x1, end), Math.min(end, fanFrom + Math.abs(x1 - x0))], ...(end > fanFrom + Math.abs(x1 - x0) ? [[x1, end] as const] : [])];
     paintBranch(g, points, 4.8, 1, color, 0.8, 1.05);
     // 订单一截截往下走；开始收了就换成光往上走
-    const up = u >= reapAt(i) + 0.38;
+    const up = u >= reapAt(i) + packed;
     for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > top + 10 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, lerpV(color, white, 0.7), 0.85, 1.3); }
   }
   g.pop();
@@ -108,10 +110,10 @@ export const paintFarm = (g: Brush, u: number, view: View) => {
   // 收：后两排各飞出一份，直接往上去；最前一排八份围一圈，挤成那样料，悬着等
   plots.forEach((plot, i) => {
     const t = u - reapAt(i);
-    if (t <= 0 || u > 12) return;
-    if (!plot.front) { const k = span(t, 0, 0.75); if (k < 1) { const [x, y, size] = above(view, i, 0.7 + 9 * rush(k, 1.8)); g.veil(0.9, 0.75); g.beam(x, y, x, y + 90 * k, size * 0.3, oreColor[i]!, 0.5, 1, 0); g.icon(essence(i), x, y, size * 0.36, 1); g.pop(); } return; }
+    if (t <= 0 || u > cue.grid) return;
+    if (!plot.front) { const k = span(t, 0, 0.6); if (k < 1) { const [x, y, size] = above(view, i, 0.7 + 9 * rush(k, 1.8)); g.veil(0.9, 0.75); g.beam(x, y, x, y + 90 * k, size * 0.3, oreColor[i]!, 0.5, 1, 0); g.icon(essence(i), x, y, size * 0.36, 1); g.pop(); } return; }
     if (u >= cue.rise) return;
-    const out = settle(span(t, 0, 0.18), 2.2), shut = rush(span(t, 0.26, 0.38), 2), [x, , size] = above(view, i, 0), y0 = above(view, i, 0.75)[1], y1 = above(view, i, hoverHigh)[1], y = lerp(y0, y1, out), done = t - 0.38;
+    const out = settle(span(t, 0, 0.15), 2.2), shut = rush(span(t, 0.2, packed), 2), [x, , size] = above(view, i, 0), y0 = above(view, i, 0.75)[1], y1 = above(view, i, hoverHigh)[1], y = lerp(y0, y1, out), done = t - packed;
     if (shut < 1) for (const [dx, dy] of ringOf) g.icon(essence(i), x + dx * size * 0.34 * out * (1 - shut), y + dy * size * 0.34 * out * (1 - shut), size * 0.3, 1, 1.05 + 0.6 * shut);
     if (done > 0) {
       const big = size * 0.45 * (1 + 0.5 * flash(done, 9)), bob = 4 * Math.sin(u * 5 + i);

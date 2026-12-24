@@ -28,9 +28,11 @@ const eyeHeight = 2.53, horizon = 330, fieldZoom = 8 / 9;
 /** 整颗星正好塞进底栏上面那块（二十一格高，外加一点边） */
 const wholeStar = 0.832;
 const landed = ground - eyeHeight * block + (360 - horizon) / fieldZoom;
-const x = track([[8.35, 0, 0], [9.6, -200, 0], [11.4, 200, 0], [12.1, 0, 0]]);
-const y = track([[2, -352, 60], [3, -210], [3.35, -188], [4, 25, 0], [4.4, 26], [5, 32], [6, 44], [6.5, 45.5, 0], [8.03, 45.5, 0], [8.5, 452], [9.68, landed, 0], [11.3, landed, 0], [12.08, 466, 0], [13.2, 452], [13.5, 420], [14, 0, 0]]);
-const zoom = track([[2, Math.log(0.98), -0.05], [3, Math.log(8 / 9)], [3.35, Math.log(8 / 9)], [4, Math.log(1.5), 0], [4.4, Math.log(1.45)], [5, Math.log(1.2)], [6, Math.log(0.86)], [6.5, Math.log(wholeStar), 0], [8.03, Math.log(wholeStar), 0], [8.5, Math.log(1.3)], [9.68, Math.log(fieldZoom), 0], [11.3, Math.log(fieldZoom), 0], [12.08, Math.log(5 / 3), 0], [13.2, Math.log(1.72)], [14, Math.log(0.92), 0], [15.6, Math.log(0.935), 0]]);
+/** 配方格、转化桌那两截：主角挪到右半边，左边让给桌子；正中落在页面这一列 */
+const aside = 951, slotZoom = 1.5, sideZoom = 0.84;
+const x = track([[8.35, 0, 0], [9.6, -200, 0], [11, 190, 0], [11.6, (640 - aside) / slotZoom, 0], [12.9, (640 - aside) / slotZoom, 0], [13.5, (640 - aside) / sideZoom, 0], [15.47, (640 - aside) / sideZoom, 0], [15.97, 0, 0]]);
+const y = track([[2, -352, 60], [3, -210], [3.35, -188], [4, 25, 0], [4.4, 26], [5, 32], [6, 44], [6.5, 45.5, 0], [8.03, 45.5, 0], [8.5, 452], [9.68, landed, 0], [10.95, landed, 0], [11.68, 466, 0], [12.6, 452], [12.95, 420], [13.5, 0, 0]]);
+const zoom = track([[2, Math.log(0.98), -0.05], [3, Math.log(8 / 9)], [3.35, Math.log(8 / 9)], [4, Math.log(1.5), 0], [4.4, Math.log(1.45)], [5, Math.log(1.2)], [6, Math.log(0.86)], [6.5, Math.log(wholeStar), 0], [8.03, Math.log(wholeStar), 0], [8.5, Math.log(1.3)], [9.68, Math.log(fieldZoom), 0], [10.95, Math.log(fieldZoom), 0], [11.68, Math.log(slotZoom), 0], [12.7, Math.log(1.54)], [13.5, Math.log(sideZoom), 0], [15.6, Math.log(sideZoom + 0.012), 0]]);
 /** 这一刻镜头正中对着树上哪一点、放大几倍 */
 export type View = readonly [x: number, y: number, zoom: number];
 export const viewAt = (u: number): View => [x(u), y(u), Math.exp(zoom(u))];

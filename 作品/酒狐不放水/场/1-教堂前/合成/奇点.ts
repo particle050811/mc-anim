@@ -1,18 +1,17 @@
-// 合成那一段的 08 格（纯函数）：料顺着原来那根线往上冲，一千份挤成一颗奇点；上两行从两边快进，最下一行由外往里，正中绿宝石最后落；二十七颗转着合成一颗永恒奇点，冲回合成树正下那个框。
+// 合成那一段的 08 格（纯函数）：料顺着原来那根线往上冲，一千份挤成一颗奇点；上两行从两边快进，最下一行由外往里，正中绿宝石最后落；二十七颗转着合成一颗永恒奇点，往左飞进转化桌。
 import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, span } from './缓动.ts';
 import { hex, white, type Brush } from './笔.ts';
-import { cue, litAt } from './时刻.ts';
+import { cue } from './时刻.ts';
 import { viewAt, type View } from './镜头.ts';
 import { paintHero, paintSlot, paintSparks, paintWave } from './部件.ts';
 import { block, emerald, essence, green, ground, oreColor, ores, red, singularityCells, texel, type Cell } from './版式.ts';
-import { mainCell, seatAt } from './星盘.ts';
 import { fanX, hoverHigh, plots } from './田.ts';
 
 /** 最下一行离正中第几列：几时塞满 */
-const fullAt = [cue.full, 12.86, 12.7, 12.52, 12.32] as const;
+const fullAt = [cue.full, 12.38, 12.23, 12.06, 11.88] as const;
 /** 上两行那十八颗几时到：由外往里，上一行先 */
-const sideAt = (i: number) => 11.98 + 0.045 * (4 - Math.abs((i % 9) - 4)) + 0.13 * Math.floor(i / 9) + 0.012 * (i % 2);
+const sideAt = (i: number) => cue.grid - 0.02 + 0.045 * (4 - Math.abs((i % 9) - 4)) + 0.13 * Math.floor(i / 9) + 0.012 * (i % 2);
 export const doneAt = (i: number) => (i < 18 ? sideAt(i) : fullAt[Math.abs(i - emerald)]!);
 /** 一粒粒料进格子的间隔（拍）、每拍走多远、走到哪算进去了：停在数字底下，不压着数 */
 const every = 0.017, speed = 1500, mouth = 482;
@@ -42,11 +41,10 @@ const paintStreams = (g: Brush, u: number, cy: number) => {
 };
 
 export const paintSingularities = (g: Brush, u: number, view: View) => {
-  if (u < cue.rise || u > litAt.S + 0.1) return;
-  const [cx, cy, zoom] = view, merge = span(u, 13.18, cue.eternal), gone = smoothstep01(span(u, 13.2, 13.42));
+  if (u < cue.rise || u > cue.eternal + 0.7) return;
+  const [cx, cy, zoom] = view, merge = span(u, cue.eternal - 0.34, cue.eternal), gone = smoothstep01(span(u, cue.eternal - 0.32, cue.eternal - 0.1));
   g.push(640, 360, zoom, cx, cy);
   if (gone < 1) {
-    // 头顶那根枝，等着接永恒奇点
     singularityCells.forEach((c, i) => { const age = u - doneAt(i), hit = age > 0 ? flash(age, 6) : 0; paintSlot(g, c.x, c.y, age > 0 ? lerpV(green, white, 0.7 * hit) : red, 1 - gone, age > 0 ? 1 + 0.5 * hit : 0.75); });
   }
   if (u < cue.full + 0.05) paintStreams(g, u, cy);
@@ -63,10 +61,10 @@ export const paintSingularities = (g: Brush, u: number, view: View) => {
     if (left > 0 && k > 0) g.text(String(Math.floor(1000 * k)), cell.x + 0.8, cell.y + 9.6 * texel, 1.6, k >= 1 ? lerpV(white, green, 0.5) : white, 0.5, left);
   }
   if (merge >= 0.75) {
-    const age = u - cue.eternal, fly = rush(span(u, cue.eternal + 0.1, litAt.S), 1.7), y = lerp(heart.y, seatAt, fly), size = lerp(16 * texel * 2.2, 16 * mainCell, fly) * pop(span(merge, 0.75, 1), 2) * (1 + 0.3 * flash(age, 8));
-    if (fly > 0) g.beam(0, y, 0, y + 170 * Math.sin(Math.PI * fly), 34, hex('#93fd7c'), 0.9, 1, 0, 1.2);
-    g.glow(0, y, 110, hex('#93fd7c'), 0.45 + 0.4 * flash(age, 4));
-    if (u < litAt.S) g.icon('eternal', 0, y, size, 1, 1.15 + 0.6 * flash(age, 6), u * 8.5);
+    // 停一下，接着飞进转化桌，那一段归 转化桌.ts
+    const age = u - cue.eternal, here = u < cue.eternal + 0.06;
+    g.glow(0, heart.y, 110, hex('#93fd7c'), here ? 0.45 + 0.4 * flash(age, 4) : 0.85 * flash(age, 7));
+    if (here) g.icon('eternal', 0, heart.y, 16 * texel * 2.2 * pop(span(merge, 0.75, 1), 2) * (1 + 0.3 * flash(age, 8)), 1, 1.15 + 0.6 * flash(age, 6), u * 8.5);
     paintWave(g, 0, heart.y, age, 0.6, 30, 210, 5, hex('#93fd7c'), 0.9);
     paintSparks(g, 0, heart.y, age, 0.55, 26, 200, 6, hex('#93fd7c'), 3);
   }

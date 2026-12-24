@@ -1312,3 +1312,19 @@ id = "贴图/界面/合成树/按钮"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（出/按钮.png）"
+
+[["asset"]]
+id = "贴图/界面/转化桌/transmute"
+"category" = "贴图"
+"source" = "提取:转化桌界面@9a46c66e9548"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（转化桌.贴图/transmute.png）"
+
+[["asset"]]
+id = "贴图/界面/转化桌/transmute_tablet"
+"category" = "贴图"
+"source" = "提取:转化桌界面@9a46c66e9548"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（转化桌.贴图/transmute_tablet.png）"

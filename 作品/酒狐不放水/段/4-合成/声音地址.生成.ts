@@ -81,6 +81,7 @@ import sound75 from "asset:音效/诡厄巫法/goety.quick_growing_vine_burst.1"
 import sound76 from "asset:音效/诡厄巫法/goety.teleport_orb_throw";
 import sound77 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
 import sound78 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
+import sound79 from "asset:音效/酒狐不放水/projecte.item.petransmute";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -163,6 +164,7 @@ const soundUrl: SoundUrl = {
     "音效/诡厄巫法/goety.teleport_orb_throw": sound76,
     "音效/酒狐不放水/ambient.nether_wastes.loop": sound77,
     "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound78,
+    "音效/酒狐不放水/projecte.item.petransmute": sound79,
   },
   表: soundTable,
 };

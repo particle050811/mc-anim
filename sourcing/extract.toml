@@ -1226,6 +1226,22 @@
 ["sourcing"."artifacts"]
 "贴图/界面/AE终端/*" = "AE终端.贴图/*.png"
 
+# 转化桌的界面底图、手里那块便携式转化桌的图标、取一样东西的声音。界面坐标在 GUITransmutation、TransmutationContainer 里，画法见 作品/酒狐不放水/场/1-教堂前/合成/转化桌.ts
+[["sourcing"]]
+"displayName" = "转化桌界面"
+"work" = "酒狐不放水"
+"requires" = ["projecte_legacy"]
+"publicVersion" = "提取"
+"source" = "等价交换 ProjectE 1.12.2-PE1.4.1"
+"license" = "文件页标示 MIT，原图授权未单列，仅本地取样"
+"steps" = [
+  ["导出模型", "{jar:projecte_legacy}", "转化桌.贴图", "transmute=assets/projecte/textures/gui/transmute.png", "transmute_tablet=assets/projecte/textures/items/transmute_tablet.png"],
+  ["python", "-m", "zipfile", "-e", "{jar:projecte_legacy}", "外层"],
+]
+["sourcing"."artifacts"]
+"贴图/界面/转化桌/*" = "转化桌.贴图/*.png"
+"音效/酒狐不放水/projecte.item.petransmute" = "外层/assets/projecte/sounds/item/petransmute.ogg"
+
 [["sourcing"]]
 "displayName" = "无尽催化剂和星空"
 "work" = "酒狐不放水"

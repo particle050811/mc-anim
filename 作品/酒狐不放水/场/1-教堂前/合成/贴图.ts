@@ -13,6 +13,7 @@ import buttonsPng from 'asset:贴图/界面/合成树/按钮';
 import bladesPng from 'asset:贴图/锻刀/刀图标';
 import terminalPng from 'asset:贴图/界面/AE终端/terminal';
 import planPng from 'asset:贴图/界面/AE终端/craftingreport';
+import transmutePng from 'asset:贴图/界面/转化桌/transmute';
 import handheldPng from 'asset:贴图/界面/AE终端/wireless_crafting_terminal';
 import infinityCatalystPng from 'asset:贴图/物品/无尽/infinity_catalyst';
 import infinityIngotPng from 'asset:贴图/物品/无尽/infinity_ingot';
@@ -112,7 +113,7 @@ import pumpkinTopPng from 'asset:贴图/方块/催化剂产线/pumpkin_top';
 import redstoneFlowerPng from 'asset:贴图/方块/催化剂产线/redstone_flower';
 
 const files: Record<string, string> = {
-  infinity_catalyst: infinityCatalystPng, infinity_ingot: infinityIngotPng, dragon_egg: dragonEggPng, soul_crystal: soulCrystalPng, buttons: buttonsPng, terminal: terminalPng, plan: planPng, handheld: handheldPng,
+  infinity_catalyst: infinityCatalystPng, infinity_ingot: infinityIngotPng, dragon_egg: dragonEggPng, soul_crystal: soulCrystalPng, buttons: buttonsPng, terminal: terminalPng, plan: planPng, handheld: handheldPng, transmute: transmutePng,
   amethyst_essence: amethystEssencePng, amethyst_shard: amethystShardPng, apple: applePng, bamboo: bambooPng, beef: beefPng, beetroot: beetrootPng,
   brown_mushroom: brownMushroomPng, carrot: carrotPng, chicken: chickenPng, chorus_fruit: chorusFruitPng, cocoa_beans: cocoaBeansPng, cod: codPng, copper_essence: copperEssencePng,
   copper_ingot: copperIngotPng, cosmic_meatballs: cosmicMeatballsPng, crimson_fungus: crimsonFungusPng, crystal_matrix_ingot: crystalMatrixIngotPng, diamond: diamondPng,

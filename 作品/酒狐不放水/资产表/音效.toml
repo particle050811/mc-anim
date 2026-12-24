@@ -21,3 +21,11 @@ id = "音效/酒狐不放水/ambient.soul_sand_valley.loop"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "原版资源索引 minecraft/sounds/ambient/nether/soulsand_valley/ambience.ogg（对象 sha1 9a4c3dd0d2069830b6fa3f673858d3ecb0805b02），37.51 秒。灵魂沙峡谷的风，镜头进地下时垫底"
+
+[["asset"]]
+id = "音效/酒狐不放水/projecte.item.petransmute"
+"category" = "音效"
+"source" = "提取:转化桌界面@9a46c66e9548"
+"license" = "LicenseRef-用户保留"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（外层/assets/projecte/sounds/item/petransmute.ogg）"
