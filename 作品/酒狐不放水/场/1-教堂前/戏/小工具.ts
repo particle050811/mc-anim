@@ -1,7 +1,7 @@
 // 写戏用的小工具（纯函数）：机位、出刀的关键姿态、跑步、倒推法术出手的时刻、月牙。各段共用，不带任何一段自己的数。
-import { fovToLens, rigSpline, type Cam, type SplineKey } from '@engine/core/机位.ts';
+import { fovToLens, rigSpline, smoothScalar, type Cam, type SplineKey } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, hermite, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { spellDuration, type SpellOptions } from '@库/法术/演出/接口.ts';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
@@ -34,6 +34,13 @@ export const cam = (pos: V3, tgt: V3, fov: number, roll = 0): Cam => ({ pos, tgt
 export const spline = (keys: readonly SplineKey[]) => (t: number) => rigSpline(keys, t);
 /** t0 → t1 走到几成 */
 export const progress = (t: number, t0: number, t1: number) => clamp01((t - t0) / (t1 - t0));
+/** 几个数连成一条没有折角的线：先连成折线，再抹圆，soft 抹多宽（秒）。路过关键点不停顿，也不会冲过头 */
+export const flowing = (keys: readonly (readonly [sec: number, value: number])[], soft = 0.045) => (t: number): number => smoothScalar((s) => {
+  let i = 0;
+  while (i + 2 < keys.length && keys[i + 1]![0] <= s) i++;
+  const [p, q] = [keys[i]!, keys[i + 1]!];
+  return lerp(p[1], q[1], clamp01((s - p[0]) / (q[0] - p[0])));
+}, t, { sigmaSec: soft });
 /** 前后 span 秒取平均的位置：跟拍的镜头不跟着人一顿一顿 */
 export const followed = (at: PosAt, t: number, span: number, from = -Infinity, to = Infinity): V3 => {
   let [x, y, z, n] = [0, 0, 0, 0];
@@ -56,6 +63,24 @@ export const behind = (p: V3, q: V3, back: number, side: number, up: number): V3
 
 // ── 姿势 ──
 export const key = (t: number, pose: FoxKey['pose'], ease?: Ease): FoxKey => ({ t, pose, ease });
+/** 一串关键姿态连成一个不停顿的动作：每个数各自走样条，路过关键点不减速，只有头尾停住 */
+export const poseFlow = (keys: readonly (readonly [sec: number, pose: FoxPose])[]) => {
+  const last = keys.length - 1, sec = (k: number) => keys[Math.min(last, Math.max(0, k))]![0], pose = (k: number) => keys[Math.min(last, Math.max(0, k))]![1];
+  return (t: number): FoxPose => {
+    let i = 0;
+    while (i + 2 <= last && sec(i + 1) <= t) i++;
+    const h = sec(i + 1) - sec(i), u = clamp01((t - sec(i)) / h);
+    /** 关键点上的速度：前后两段的平均速度，离得近的那段说了算 */
+    const speed = (p: number, q: number, r: number, k: number) => { if (k <= 0 || k >= last) return 0; const before = sec(k) - sec(k - 1), after = sec(k + 1) - sec(k); return (((q - p) / before) * after + ((r - q) / after) * before) / (before + after); };
+    const run = (p: unknown, q: unknown, r: unknown, s: unknown): unknown => {
+      if (typeof q === 'number') return hermite(q, speed(p as number, q, r as number, i) * h, r as number, speed(q, r as number, s as number, i + 1) * h, u);
+      const at = (v: unknown, name: string) => (v as Record<string, unknown>)[name];
+      if (Array.isArray(q)) return q.map((v, j) => run((p as unknown[])[j], v, (r as unknown[])[j], (s as unknown[])[j]));
+      return Object.fromEntries(Object.keys(q as object).map((name) => [name, run(at(p, name), at(q, name), at(r, name), at(s, name))]));
+    };
+    return run(pose(i - 1), pose(i), pose(i + 1), pose(i + 2)) as FoxPose;
+  };
+};
 /** 一刀：预备摆好的时刻、打中的时刻；打中前 0.09 秒甩出去，打中那一刻走了八成 */
 export const cut = (hit: number, wind: FoxPoseName | FoxPose, end: FoxPoseName | FoxPose, lead = 0.2): FoxKey[] => [{ t: hit - lead, pose: wind, ease: 'out' }, { t: hit - 0.085, pose: wind, ease: 'linear' }, { t: hit + 0.05, pose: end, ease: 'snap' }];
 /** 站着喘气 */

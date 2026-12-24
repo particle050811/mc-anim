@@ -1,6 +1,6 @@
 // 3 看穿（第 17～20 小节）：大招也没伤着她。酒狐转过身来，喘着往两边看满地断柱，眼睛最后停在她的靴子上：她从头到尾没挪过一步。镜头替酒狐往下看：从她脚尖钻进基岩，顺着竖井掉进岩浆洞，找到藏着的那根黑曜石柱；头顶当的一声，洞顶划过一道蓝线，是酒狐在上面剁，剁不开。末了硬切到她被发现的脸。纯数据。
 // 蓝线和掉下来的渣要照着洞顶一格格走，画在 看穿-画面.tsx。
-import { lerpRig, smoothScalar, type Cam } from '@engine/core/机位.ts';
+import { lerpRig, type Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
@@ -13,20 +13,13 @@ import { foxPoses, foxStand, type FoxPose } from '../../../角色/酒狐姿势.t
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { headingOf, moveTrack } from '../轨.ts';
 import { b, onGround, perch, starts, toOrder, toReveal } from './交接.ts';
-import { add, aspect, axes, breathe, cam, groundY, key, lift, progress, spline } from './小工具.ts';
+import { add, aspect, axes, breathe, cam, flowing, groundY, key, lift, progress, spline } from './小工具.ts';
 import type { Act } from './类型.ts';
 
 /** 她两脚踩着的地方：柱子正上方的基岩面，这一段一动不动 */
 const [px, py] = perch, herFeet: V3 = onGround([px, py, 0]);
 const foxAt = moveTrack(lift([{ t: toReveal.t, p: toReveal.fox }, { t: b(18), p: toOrder.fox, ease: 'smooth' }, { t: toOrder.t, p: toOrder.fox }]));
 const bar = (bars: number, beat: number, pose: PoseName, sec = 0.28): PerformanceBar => ({ start: b(bars, beat), dest: b(bars, beat) + sec, pose });
-/** 几个数连成一条没有折角的线：先连成折线，再抹圆。soft 抹多宽（秒） */
-const flowing = (keys: readonly (readonly [sec: number, value: number])[], soft = 0.045) => (t: number): number => smoothScalar((s) => {
-  let i = 0;
-  while (i + 2 < keys.length && keys[i + 1]![0] <= s) i++;
-  const [p, q] = [keys[i]!, keys[i + 1]!];
-  return lerp(p[1], q[1], clamp01((s - p[0]) / (q[0] - p[0])));
-}, t, { sigmaSec: soft });
 
 // ── 3-01 背对着她喘，回过头去，眼睛停在她的靴子上 ──
 /** 靴子上的紫纹亮一下，酒狐的眼睛跟着就过去了 */

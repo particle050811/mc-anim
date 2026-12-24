@@ -56,7 +56,7 @@ import { moodAt } from './光色.ts';
 import { cageGlow, cageHits } from './她的结界.ts';
 import { Cage } from './结界.tsx';
 import { b, starts } from './戏/交接.ts';
-import { spellSec } from './戏/蓄势.ts';
+import { spellSec, tether } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
@@ -178,9 +178,9 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
           {inChurch && <ChurchIndoor power={1 - out} />}
           {inChurch && <LyingSteve />}
-          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} settledBy={t >= starts.brace ? starts.brace : undefined} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
-          {t >= starts.reveal && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
+          {t >= starts.reveal && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : Math.max(footLink(t), tether(t))} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && <Fox t={t} />}
           <Apollyon t={t} />
@@ -198,7 +198,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <FightExtras t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
+          <FightExtras t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} rig={rig} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
         </group>}
       </ThreeCanvas>

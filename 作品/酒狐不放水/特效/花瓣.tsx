@@ -253,7 +253,7 @@ const wakeRate = 240, wakeSec = 2;
 /** 一片：从哪起来、多大劲、落得多快、起来几秒了 */
 type Kick = { from: V3; v: V3; sink: number; age: number; sec: number };
 const drag = 2.3;
-const kick = (gusts: readonly Gust[], sec: number, runs: ((ago: number) => readonly V3[]) | undefined, wind: (sec: number) => V3, mesh: THREE.Mesh) => {
+const kick = (gusts: readonly Gust[], sec: number, runs: ((ago: number) => readonly V3[]) | undefined, wind: (sec: number) => V3, mesh: THREE.Mesh, since = -Infinity) => {
   const geometry = mesh.geometry as THREE.InstancedBufferGeometry, [spot, way, rush] = ['spot', 'way', 'rush'].map((k) => (geometry.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array);
   const now = driftAt(wind, sec);
   let n = 0;
@@ -274,7 +274,7 @@ const kick = (gusts: readonly Gust[], sec: number, runs: ((ago: number) => reado
   };
   for (const g of gusts) {
     const age = sec - g.sec, [x, y] = g.at, far = g.radius;
-    if (age <= 0 || age > 7) continue;
+    if (age <= 0 || age > 7 || g.sec < since) continue;
     const rand = mulberry32(Math.round(g.sec * 977 + x * 31 + y * 17)), count = Math.round((g.kind === 'wake' ? 20 : 46) * far * Math.sqrt(g.power)), l = g.dir ? Math.hypot(g.dir[0], g.dir[1]) || 1 : 1, dx = (g.dir?.[0] ?? 1) / l, dy = (g.dir?.[1] ?? 0) / l;
     for (let i = 0; i < count; i++) {
       const turn = rand() * Math.PI * 2, u = Math.sqrt(rand()), own = mulberry32(i * 7919 + Math.round(g.sec * 60)), sink = 0.75 + 0.8 * own();
@@ -295,7 +295,7 @@ const kick = (gusts: readonly Gust[], sec: number, runs: ((ago: number) => reado
   }
   if (runs) {
     // 出生时刻钉在固定的小格上，哪一帧来看都是同一批
-    const first = Math.ceil((sec - wakeSec) * 60), last = Math.floor(sec * 60), step = 1 / 60, each = wakeRate / 60;
+    const first = Math.ceil(Math.max(sec - wakeSec, since) * 60), last = Math.floor(sec * 60), step = 1 / 60, each = wakeRate / 60;
     const past = Array.from({ length: Math.max(0, last - first + 2) }, (_, i) => runs(sec - (first - 1 + i) * step));
     for (let j = first; j <= last; j++) {
       const here = past[j - first + 1]!, before = past[j - first]!;
@@ -328,6 +328,8 @@ export type PetalFieldProps = {
   runs?: (ago: number) => readonly V3[];
   /** 地上的痕迹：被扫开、烧焦、砸坑的地方花瓣清到边上 */
   marks?: readonly GroundMark[];
+  /** 这一秒以前掀到半空的都当已经落定，不画。踩在切镜上用：下一镜是长焦，满天花瓣会把远处的人盖住 */
+  settledBy?: number;
   /** 比平时多积了多厚，0～1（过了很久） */
   pile?: number;
   /** 地上开了竖槽：槽口上方的花瓣不画 */
@@ -335,7 +337,7 @@ export type PetalFieldProps = {
   /** 世界劈成两半：场景 y 小于 edge 的那些花瓣跟着 by 走 */
   carry?: { edge: number; by: THREE.Matrix4 } | null;
 };
-export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], pile = 0, cut = false, carry }) => {
+export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], settledBy, pile = 0, cut = false, carry }) => {
   const { lying, adrift, kicked, uniforms: u, ground } = useMemo(build, []);
   const past = [
     ...gusts.map((g) => ({ sec: g.sec, at: g.at, far: g.radius, power: g.power, dir: g.dir, kind: gustKinds[g.kind] as number })),
@@ -348,7 +350,7 @@ export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breez
   });
   u.gustCount.value = past.length;
   u.petalTime.value = sec;
-  kick(gusts, sec, runs, wind, kicked);
+  kick(gusts, sec, runs, wind, kicked, settledBy);
   u.drift.value.set(...driftAt(wind, sec));
   u.gale.value.set(...wind(sec));
   u.slot.value = cut ? 1 : 0;
