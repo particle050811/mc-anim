@@ -2,7 +2,7 @@
 import type { SceneSound } from './戏/类型.ts';
 
 /** 前后多少秒算叠在一起；叠起来最多多响（各条峰值照能量相加，dB）；超出的部分收掉几成 */
-export const crowd = { window: 0.18, ceiling: -9, ratio: 0.85 } as const;
+export const crowd = { window: 0.18, ceiling: -11, ratio: 0.9 } as const;
 const energy = (db: number) => 10 ** (db / 10);
 
 /** 只管写了 peakDb、写死秒数的音效；配乐和按响度定的底噪不动。单独一条再响也不收，要压它就改它自己的数。loud 是就该盖过歌的那几下（起止秒），里头的不收 */
