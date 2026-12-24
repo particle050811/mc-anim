@@ -82,6 +82,6 @@ export const breaks = [
   { breakAt: cue.last, breakDir: norm([0.4, 1, 0]), style: 'burst' },
   { breakAt: cue.last, breakDir: norm([1, 0.5, 0]), style: 'split' },
 ] as const satisfies readonly Pick<Pillar, 'breakAt' | 'breakDir' | 'style' | 'stump'>[];
-/** 从地里顶出来那一下归「诱饵」（9:1），这里只给断的时刻和断法 */
-export const pillars: readonly Pillar[] = ringPillars(breaks);
+/** 从地里顶出来那一下归「诱饵」（9:1），这里只给断的时刻和断法；末两根断在慢放里，碎块跟着慢 */
+export const pillars: readonly Pillar[] = ringPillars(breaks).map((p) => (p.breakAt === cue.last ? { ...p, clock: slow } : p));
 export const her = onGround(perch);
