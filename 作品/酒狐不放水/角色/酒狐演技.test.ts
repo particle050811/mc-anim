@@ -8,7 +8,7 @@ import { boneEuler } from '@engine/model/基岩骨骼.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
 import { demos } from '../核对/酒狐动作/示范.ts';
 import { foxBladeAt, foxModelData, foxStance } from './酒狐.tsx';
-import { faceTrack, foxFaces } from './酒狐表情.ts';
+import { faceTrack, foxFaces, gritTeeth, mouthOf, mouthShapes, type FoxMouth } from './酒狐表情.ts';
 import { foxFlow, type FoxMoment } from './酒狐飘动.ts';
 import { foxPoses, foxRun, type FoxPose } from './酒狐姿势.ts';
 
@@ -71,6 +71,25 @@ describe('酒狐表情', () => {
   });
   it('瞪着的时候不眨', () => expect(new Set(lids(20.5, 39)).size).toBe(1));
   it('换表情照给的时刻换到位', () => expect(faceAt(20.13).frown).toBeCloseTo(foxFaces.fierce.frown, 5));
+  it('别的嘴和咬牙的嘴互相换：每一片都不翻面、不打结，牙一点点长出来', () => {
+    type Corner = readonly [number, number];
+    /** 左上、右上、右下、左下：四个角都往同一边拐，才是没翻、没打结的一片 */
+    const sound = (c: readonly Corner[]) => c.every((p, i) => { const [q, r] = [c[(i + 1) % 4]!, c[(i + 2) % 4]!]; return (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) < 1e-6; });
+    const area = (c: readonly Corner[]) => Math.abs(c.reduce((sum, p, i) => { const q = c[(i + 1) % 4]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    const steps = 60;
+    for (const other of (Object.keys(mouthShapes) as FoxMouth[]).filter((m) => m !== 'grit')) for (const [from, to] of [[other, 'grit'], ['grit', other]] as const) {
+      const at = faceTrack([{ t: 0, face: { ...foxFaces.calm, mouth: from } }, { t: 1, face: { ...foxFaces.calm, mouth: to }, sec: 1 }]);
+      let before: number | undefined;
+      for (let i = 0; i <= steps; i++) {
+        const shape = mouthOf(at(1 + i / steps).mouth), label = `${from}→${to} ${i}/${steps}`, teeth = gritTeeth(shape);
+        for (let j = 1; j < 9; j++) expect(sound([shape.top[j - 1]!, shape.top[j]!, shape.low[j]!, shape.low[j - 1]!]), `${label} 嘴第 ${j} 格`).toBe(true);
+        for (const { part, corners } of teeth) expect(sound(corners), `${label} ${part}`).toBe(true);
+        const shown = teeth.filter((x) => x.part === 'upper' || x.part === 'lower').reduce((sum, x) => sum + area(x.corners), 0);
+        if (before !== undefined) expect(Math.abs(shown - before), `${label} 牙露出多少`).toBeLessThan(0.08);
+        before = shown;
+      }
+    }
+  });
 });
 
 describe('手里的刀', () => {
