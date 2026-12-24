@@ -83,7 +83,8 @@ export const order: Act = {
       { t: q(0), face: 'focus' }, { t: q(0.7), face: { ...screenFace(), brow: 0.05 } }, { t: q(1.3), face: 'strain' }, { t: q(1.75), face: screenFace() }, { t: q(2.3), face: 'shock' }, { t: q(2.85), face: screenFace() },
       { t: q(3.35), face: 'focus' }, { t: q(3.8), face: screenFace() }, { t: q(4.25), face: 'strain' }, { t: q(4.75), face: 'smug' },
     ],
-    gear: (t) => ({ hold: t < q(0.18) ? 'both' : 'R', weapon: 'dual', sheaths: true }),
+    // 左手要掏终端，左手刀在切到这一镜以前就收回鞘里了
+    gear: () => ({ hold: 'R', weapon: 'dual', sheaths: true }),
     eyesOn: [[b(20), b(26)]],
     // 掏出终端以后不加惯性：急停、落地会自动低头前倾，脸就埋进头发里了，这几拍要看得清脸和界面。头发、尾巴、衣摆自己跟着走位甩，不归这个管
     inertia: (a) => 1 - smoothstep01(progress(a, q(0), terminal.opened)),
