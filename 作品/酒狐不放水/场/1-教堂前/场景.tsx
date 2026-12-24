@@ -7,7 +7,7 @@ import { AbsoluteFill } from 'remotion';
 import * as THREE from 'three';
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, easeOutCubic, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { canvasDpr } from '@engine/core/渲染级别.ts';
 import { placeCamera } from '@engine/core/three换算.ts';
 import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
@@ -167,6 +167,9 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
   const inChurch = inHall(t), torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
+  // 托酒狐脸的灯架在朝镜头两格多的地方：亚波伦正好站在那儿时压暗，不然她的黑帽子、刘海被照成灰的
+  const [toEyeX, toEyeY] = [rig.pos[0] - s.loc[0], rig.pos[1] - s.loc[1]], toEye = Math.hypot(toEyeX, toEyeY) || 1;
+  const lampRoom = lerp(0.25, 1, smoothstep01((Math.hypot(s.loc[0] + (2.3 * toEyeX) / toEye - her[0], s.loc[1] + (2.3 * toEyeY) / toEye - her[1]) - 1.2) / 1.6));
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
@@ -188,7 +191,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           {t < foxLeft && !foxGone(t) && <Fox t={t} />}
           <Apollyon t={t} />
           <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
-          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc, front: faceLamp(t) }, { at: her, black: true }]} />
+          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc, front: faceLamp(t) * lampRoom }, { at: her, black: true }]} />
           {!buried && <Cage t={t} burns={cageBurns} />}
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>

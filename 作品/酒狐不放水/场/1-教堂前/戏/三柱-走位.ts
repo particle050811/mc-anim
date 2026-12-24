@@ -19,16 +19,21 @@ export const cue = {
   /** 镜 4：切过来、骷髅群推出去、看着像砍空的一刀、三团斩线亮起来、入鞘那一声 */
   far: b(7, 3.2), skulls: b(7, 3.72), sweep: b(7, 3.84), lit: b(8, 0.1), click: b(8, 1),
   /** 链子抽在她背上、剑掉下来、插在她手边 */
-  lash: b(8, 1.44), planted: b(8, 2.08),
+  lash: b(8, 1.5), planted: b(8, 2.08),
   /** 居合剖开骷髅群、冲出去、她拔剑 */
   split: b(8, 2.02), dash: b(8, 2.2), taken: blades.bait.taken,
   /** 切到她脸上、抬眼、懂了、化烟、酒狐砍在烟上 */
-  close: b(8, 2.45), raise: b(8, 2.78), smirk: b(8, 2.95), smoke: b(8, 3.38), hollow: b(8, 3.55), end: starts.dual,
+  close: b(8, 2.49), raise: b(8, 2.78), smirk: b(8, 2.95), smoke: b(8, 3.38), hollow: b(8, 3.55), end: starts.dual,
 } as const;
+
+/** 刀磕上去的那道亮顺着链子跑到她身上要几秒：离切镜还有六帧，两头要在同一个画面里 */
+export const ringSec = 0.07;
 
 /** 入鞘那一声以后的慢放：这一段里的人、骷髅、链子、剑都走这只钟。居合落在加速途中 */
 export const slowClock = slowMotion({ from: cue.click, slowest: b(8, 1.68), to: b(8, 2.1) });
 export const slow = slowClock.act;
+/** 三根柱子碎的钟：入鞘以后头十帧照真的时间，断口错开了再慢下来；和人用同一只的话，居合出手时柱子看着还是整的 */
+export const pillarClock = slowMotion({ from: cue.click + 11 / 60, slowest: cue.click + 19 / 60, to: cue.planted, low: 0.6 });
 
 /** 一串 [几时, 数…] 连成速度连续的一条：切线取前后两段速度的调和平均，来回折的那一点正好停住，不会冲过头。两头照相邻那段的速度进出。时刻写场里的秒，中间照慢放的钟走 */
 export const flow = (list: readonly (readonly number[])[]) => {
@@ -48,17 +53,21 @@ const path = (keys: readonly (readonly [t: number, x: number, y: number, up?: nu
 
 // ── 酒狐 ──
 const chase = path([
-  [b(6, 2), toTrio.fox[0], toTrio.fox[1]], [cue.bare, 51.5, -110.2], [cue.toss, 53, -110.3],
-  // 柱子在脸前顶起来，往右一拐，从它南边绕过去
-  [b(6, 3.2), 54.1, -111.4], [b(6, 3.5), 55.6, -112.6], [cue.slash, 56.6, -113], [b(7), 57.8, -113.2], [b(7, 0.35), 58.6, -113.1], [cue.beam, 58.8, -113.1],
+  [b(6, 2), toTrio.fox[0], toTrio.fox[1]], [b(6, 2.3), 50.45, -110.35], [cue.bare, 51.33, -110.23], [cue.toss, 53.27, -110.57],
+  // 柱子在脸前顶起来，往右一拐，从它南边绕过去。一路不过每秒 11 格半，再快腿就倒不过来
+  [b(6, 3.2), 54.23, -111.5], [b(6, 3.5), 55.25, -112.32], [cue.slash, 56.06, -112.78], [b(7), 57.2, -113.1], [b(7, 0.35), 58.3, -113.14], [cue.beam, 58.8, -113.1],
   // 光束追过来，掉头往西跑
-  [b(7, 0.9), 58, -113.5], [b(7, 1.25), 56.5, -113.9], [cue.out, 55, -113.95],
+  [b(7, 0.9), 58, -113.5], [b(7, 1.25), 56.5, -113.9], [cue.out, 55, -113.95], [cue.in + 0.05, 53.6, -114],
 ]);
 const away = path([
-  [cue.in, 54.3, -109.7], [b(7, 2.3), 54.15, -109.75], [b(7, 2.95), 54.15, -109.75],
-  // 蹬着柱脚往西南跳开，落地接着滑
-  [cue.hop + 0.03, 53.95, -109.95, 0.05], [cue.far, 53.3, -110.5, 0.45], [b(7, 3.5), 51.4, -112], [b(7, 3.9), 50, -112.8], [b(8, 0.4), 49.2, -113.15], [b(8, 1), 48.9, -113.2], [b(8, 2.06), 48.95, -113.2],
-  [cue.close, 50, -113.1], [b(8, 3), 52.6, -112.6], [cue.hollow, 55.2, -111.95], [b(8, 3.78), 56.35, -111.4], [cue.end, toBait.fox[0], toBait.fox[1]],
+  [cue.in, 54.3, -109.7], [b(7, 2.3), 54.15, -109.75],
+  // 退开半步，刀尖正好够着柱子角
+  [b(7, 2.7), 53.24, -109.5], [b(7, 2.95), 53.18, -109.5],
+  // 蹬着地往西南跳开，落地接着滑：8:0 以前滑到画面左边，不挡最远那根柱子
+  [cue.hop + 0.03, 52.98, -109.75, 0.05], [cue.far, 52.5, -110.3, 0.42], [b(7, 3.5), 50.6, -111.9], [cue.skulls, 49.7, -112.6], [b(7, 3.9), 49.15, -113], [b(8, 0.2), 48.92, -113.15], [b(8, 1), 48.8, -113.2], [b(8, 1.75), 48.85, -113.2],
+  [cue.split, 49.2, -113.15], [cue.close, 50.9, -112.5],
+  // 从她左肩外侧绕过来：正背后冲的话脸让她挡住，跟着他走的那盏托脸灯也会把她的帽子照白
+  [b(8, 3), 52.75, -111], [b(8, 3.3), 54.05, -110.4], [cue.hollow, 55, -110.5], [b(8, 3.78), 56.1, -110.8], [cue.end, toBait.fox[0], toBait.fox[1]],
 ]);
 export const foxAt = (t: number): V3 => (t < cue.in ? chase(t) : away(t));
 /** 酒狐脸朝哪（度，0 朝北、正 = 往左转）。跑动里一会儿看路一会儿看她，自己定 */
@@ -67,7 +76,7 @@ const turn = flow([
 ]), turnAway = flow([
   [cue.in, -78], [b(7, 2.7), -78], [cue.far, -74], [b(7, 3.6), -68], [cue.sweep, -60],
   // 横斩的劲带着人往左转过去，背对着她收刀
-  [b(8, 0.3), 52], [b(8, 0.6), 92], [b(8, 1), 98], [b(8, 1.3), 84], [b(8, 1.68), 52], [cue.split, -62], [b(8, 2.3), -82], [cue.close, -80], [cue.hollow, -68], [cue.end, -48],
+  [b(8, 0.3), 52], [b(8, 0.6), 92], [b(8, 1), 98], [b(8, 1.3), 84], [b(8, 1.68), 52], [cue.split, -62], [b(8, 2.3), -82], [cue.close, -82], [b(8, 3), -90], [cue.hollow, -74], [cue.end, -48],
 ]);
 export const foxYaw = (t: number) => (t < cue.in ? turn(t) : turnAway(t))[0]!;
 
@@ -94,12 +103,11 @@ const sweepOf = flow([[cue.beam, 60, -113], [b(7, 0.9), 59.3, -113.4], [b(7, 1.2
 const rise = flow([[cue.yank, 0], [cue.yank + 0.03, 0.5], [cue.yank + 0.1, 7], [cue.beamOff, 15]]);
 export const beamSpot = (t: number): V3 => { const [x, y] = sweepOf(t); return [x!, y!, groundY + Math.max(0, rise(Math.max(cue.yank, t))[0]!)]; };
 /** 链子抽完她往右转过身，去看是什么抽的她：正好背对着冲过来的酒狐，脸朝镜 4 乙的镜头 */
-const turnBack = flow([[cue.lash, 100], [b(8, 1.9), 86], [b(8, 2.24), -4], [cue.taken, -34], [cue.end, -40]]);
-/** 她看着哪：光束扫到哪看到哪，抬起来以后瞟一眼柱子还在不在；链子抽上来以后照 turnBack 转 */
+const turnBack = flow([[cue.lash, 105.5], [b(8, 1.86), 95], [cue.planted, 46], [b(8, 2.28), -18], [cue.close, -36], [cue.end, -44]]);
+export const herYaw = (t: number): number | undefined => (t < cue.lash ? undefined : turnBack(t)[0]!);
+/** 她看着哪：光束扫到哪看到哪，抬起来以后瞟一眼柱子还在不在。链子抽上来以后照 herYaw 转 */
 export const herLook = (t: number): V3 => {
   if (t > cue.beam - 0.05 && t < cue.yank) return beamSpot(t);
   if (t >= cue.yank && t < b(7, 2.7)) return pillarA;
-  if (t < b(8, 1.7)) return foxAt(t);
-  const p = herAt(t), h = (turnBack(t)[0]! * Math.PI) / 180;
-  return [p[0] - Math.sin(h) * 6, p[1] + Math.cos(h) * 6, groundY];
+  return foxAt(t);
 };

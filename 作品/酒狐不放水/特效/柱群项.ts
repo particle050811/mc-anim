@@ -26,6 +26,8 @@ export type Pillar = {
   stump?: number;
   /** split 不对半劈，顺着刀竖着切成三条，一条接一条倒下来：每条几时松开（从碎的那一刻起几秒，左、中、右） */
   strips?: readonly [number, number, number];
+  /** 从这一刻起断桩和碎块都不画了：挡着后面的戏，趁切镜清场 */
+  clearAt?: number;
   /** 碎的时候走哪只钟：慢放里碎的给 slowMotion（戏/慢放.ts）的返回值，碎块、线头、落地的时刻一起慢，火星照飘。不给就按场里的秒 */
   clock?: { /** 场里的秒 → 动作的秒 */ act: (t: number) => number; /** 反过来 */ real: (a: number) => number };
   seed: number;

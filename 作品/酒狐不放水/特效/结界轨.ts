@@ -24,8 +24,8 @@ type Step =
   | { act: 'wear'; size?: number; sec?: number; from?: number; still?: true }
   /** 收到杖尖：线往里抽，越缩越亮，缩成一点停在杖尖上等着甩（sec 默认 0.36，一拍以内） */
   | { act: 'gather'; sec?: number }
-  /** 从杖尖甩出去，罩在 to 上。to 是落点的地面；sec 飞几秒（默认 0.34）；arc 半路往上拱几格（默认 1.6） */
-  | { act: 'throw'; to: V3; sec?: number; size?: number; arc?: number }
+  /** 从杖尖甩出去，罩在 to 上。to 是落点的地面；sec 飞几秒（默认 0.34）；arc 半路往上拱几格（默认 1.6）；flash 出手那一下杖尖上的光团多大（默认 1，杖就在镜头跟前时写小，不然糊掉半个画面） */
+  | { act: 'throw'; to: V3; sec?: number; size?: number; arc?: number; flash?: number }
   /** 隔空攥碎：罩子从四面往里缩，越缩越亮，缩到 to 成大（默认 0.42）的那一刻炸没了（按「收紧」那一下算震、响）。sec 从开始缩到炸开几秒（默认 0.22） */
   | { act: 'crush'; sec?: number; to?: number }
   /** 慢慢灭，灭完就没有了（sec 默认 1.2） */
@@ -142,7 +142,7 @@ export const cageTurn = (spinSec: number) => {
 
 // ── 跟着动作自动来的 ──
 /** 每一步最响的那一下。dir 甩出去的方向 */
-export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'split'; sec: number; at: V3; size: number; dir?: V3 };
+export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'split'; sec: number; at: V3; size: number; dir?: V3; flash?: number };
 export const cageBeats = (moves: readonly CageMove[], anchors: CageAnchors): CageBeat[] => {
   const track = cageTrack(moves, anchors);
   return moves.flatMap((m): CageBeat[] => {
@@ -150,7 +150,7 @@ export const cageBeats = (moves: readonly CageMove[], anchors: CageAnchors): Cag
     if (m.act === 'crush') { const sec = m.t + (m.sec ?? crushSec), s = track(sec - 1e-4); return s ? [{ kind: 'snap', sec, at: s.center, size: s.size }] : []; }
     if (m.act === 'wear') { const size = m.size ?? cageSize, sec = m.t + (m.from ? (m.sec ?? 0.16) : 0); return [{ kind: m.from ? 'snap' : 'open', sec, at: middle(anchors.her(sec)), size }]; }
     if (m.act === 'gather') return [{ kind: 'gather', sec: m.t, at: anchors.wand(m.t + (m.sec ?? 0.36)), size: m.sec ?? 0.36 }];
-    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
+    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir, flash: m.flash }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
     const s = m.act === 'split' ? track(m.t) : null;
     return s ? [{ kind: 'split', sec: m.t, at: m.act === 'split' && m.at ? m.at : s.center, size: s.size }] : [];
   });

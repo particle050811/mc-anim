@@ -87,5 +87,6 @@ export const breaks = [
 /** 第六根的两半倒得比常速快：这一镜在断了 18 帧以后就切走，照原速倒观众看不见它裂开 */
 const hasty = 2.1, splitClock: Pillar['clock'] = { act: (t) => slow.act(t) * hasty, real: (a) => slow.real(a / hasty) };
 /** 从地里顶出来那一下归「诱饵」（9:1），这里只给断的时刻和断法；末两根断在慢放里，碎块跟着慢 */
-export const pillars: readonly Pillar[] = ringPillars(breaks).map((p) => (p.breakAt !== cue.last ? p : { ...p, clock: p.style === 'split' ? splitClock : slow }));
+// 第一根的上半截正好杵在 大招 末两镜、看穿 头一镜的酒狐和她中间：满屏斩线那一刀切镜时一起扫掉
+export const pillars: readonly Pillar[] = ringPillars(breaks).map((p, i) => (p.breakAt === cue.last ? { ...p, clock: p.style === 'split' ? splitClock : slow } : i === 0 ? { ...p, clearAt: b(15, 3) } : p));
 export const her = onGround(perch);
