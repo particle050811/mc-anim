@@ -10,6 +10,7 @@ import { clamp01, easeOutCubic, lerp, mulberry32, smoothstep01 } from '@engine/c
 import { makeCamera, projectToPicture } from '@engine/core/three换算.ts';
 import { nearFadeContext } from '@库/法术/演出/零件/面片.tsx';
 import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
+import { BreakingWall } from '../劈开/法术碎.tsx';
 import { b, toCut } from './交接.ts';
 import { closeUps, spellSec } from './蓄势.ts';
 import { SpellWall } from './蓄势-法术阵.tsx';
@@ -52,9 +53,11 @@ const Petals: React.FC<{ t: number }> = ({ t }) => {
 
 /** 离镜头近的面片淡掉，不糊住整屏；最后一镜地上的尖牙离镜头三格，要画实 */
 const fadeAt = (t: number) => (t < closeUps.figure ? wideFade : lastFade), wideFade = [1.4, 3.2] as const, lastFade = [0.8, 1.7] as const;
+/** 出刀那一镜比重拍早一帧切进来，机位就在停着的剑中间：切过去就换成 法术碎.tsx 的画法（贴着镜头的几发不画），不然她鼻尖前那把剑会盖着脸闪一帧 */
+const wallAt = (t: number) => (t < cutIn ? <SpellWall t={t} /> : t < wallEnd && <BreakingWall t={wallEnd} />);
 export const Extra: React.FC<{ t: number }> = ({ t }) => (
   <>
-    <ParticleNearFade.Provider value={fadeAt(t)}><nearFadeContext.Provider value={fadeAt(t)}>{t < wallEnd && <SpellWall t={t} />}</nearFadeContext.Provider></ParticleNearFade.Provider>
+    <ParticleNearFade.Provider value={fadeAt(t)}><nearFadeContext.Provider value={fadeAt(t)}>{wallAt(t)}</nearFadeContext.Provider></ParticleNearFade.Provider>
     <WaistBlade t={t} />
     <Petals t={t} />
   </>
