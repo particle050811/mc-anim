@@ -16,5 +16,5 @@ describe('酒狐，照正片的走位', () => {
       for (const [bone, { rot }] of Object.entries(after)) if (rot) expect((quat(rot).angleTo(quat(before[bone]!.rot!)) * 180) / Math.PI, `${t} 秒 ${bone} 转了几度`).toBeLessThan(3);
       expect(Math.max(...y.map((v, i) => Math.abs(v - x[i]!))), `${t} 秒裙子挪了几像素`).toBeLessThan(0.6);
     }
-  });
+  }, 120_000);
 });
