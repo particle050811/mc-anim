@@ -8,10 +8,12 @@ import { config } from '../环境/配置.ts';
 import { enoughMemory, readMemory, readPressure, readingNote, coreCount, load1Min, watchIdleCores, type MemReading } from '../环境/资源.ts';
 import { holderPid, tryAcquire, releaseLock, processAlive, reclaimDeadLock, lockHeld } from './锁.ts';
 import { registerCleanup } from '../环境/收尾.ts';
+import { readTempParallel } from '../环境/温度.ts';
 import { resolveSchedulerEnv, openTask, hasTask, cleanCrashed, type SchedulerEnv, type TaskDecl } from './任务.ts';
 import { claimTicket, listTickets, ticketAlive, ticketHeartbeatIntervalMs, type Ticket, requeueTail, setOrder, writeTicket, clearTaskTickets, recordOvertaken, isLowPriorityTicket } from './票.ts';
 import { writeJson, readJson, promptOnly } from './文件.ts';
 import { slotsOf } from './位子.ts';
+import { runsAlone, sideBlockedBy } from './副位.ts';
 import { clearOrphans } from './孤儿.ts';
 import { readState, readOccupancy, waitAhead, queueOccupancy, type LockRecord } from './看.ts';
 import { reportRepeatedStillFail, monitorRound } from './告警.ts';
@@ -31,6 +33,8 @@ export type GateEnv = SchedulerEnv & {
     load1Min: () => number | null;
     /** 每次排队要一个读数器，读到的是两次读之间平均空着几个核 */
     watchIdleCores: () => () => number | null;
+    /** 一棵进程树现在占多少内存（GB），读不到是 null */
+    readFootprintGb: (pid: number) => Promise<number | null>;
     coreCount: () => number;
     sleep: (ms: number) => Promise<void>;
     queueIntervalMs?: number;
@@ -38,7 +42,7 @@ export type GateEnv = SchedulerEnv & {
     readMachine: () => MachineSnapshot;
 };
 export const resolveEnv = (e: Partial<GateEnv> = {}): GateEnv => ({ ...resolveSchedulerEnv(e), memFloor: e.memFloor ?? Number(config('渲染内存下限')), readMemory: e.readMemory ?? readMemory, readPressure: e.readPressure ?? readPressure,
-    load1Min: e.load1Min ?? load1Min, watchIdleCores: e.watchIdleCores ?? watchIdleCores, coreCount: e.coreCount ?? coreCount, sleep: e.sleep ?? sleep, queueIntervalMs: e.queueIntervalMs ?? 1000,
+    load1Min: e.load1Min ?? load1Min, watchIdleCores: e.watchIdleCores ?? watchIdleCores, readFootprintGb: e.readFootprintGb ?? (e.lockDir ? async () => null : async (pid) => (await readTempParallel(pid)).treeFootprintGiB ?? null), coreCount: e.coreCount ?? coreCount, sleep: e.sleep ?? sleep, queueIntervalMs: e.queueIntervalMs ?? 1000,
     // 注入锁目录的调用必须显式注入进程清理，测试不能碰真 Chrome。
     readMachine: e.readMachine ?? (e.lockDir ? () => ({ load: 0, cores: 10, gate: null, pressure: null, free: null, compressed: null, swap: null, swapOut: null, GPU: null, thermal: null, disk: null, orphans: 0, processes: '' }) : readMachineSnapshot),
     clearOrphans: e.clearOrphans ?? (e.lockDir ? () => [] : clearOrphans) });
@@ -66,6 +70,8 @@ type QueueOptions = Partial<GateEnv> & {
     canUseExtra?: (ticket: Ticket, liveTickets: Ticket[]) => boolean | Promise<boolean>;
     /** 这次排队里等内存的累计秒，写进拿锁事件。 */
     waitMemorySec?: () => number;
+    /** 另外写进拿锁事件的字段 */
+    acquiredFields?: () => Record<string, unknown>;
 };
 const writeTicketState = (t: Ticket) => promptOnly('票状态', () => writeTicket(t));
 /** 票主人每轮对一次，不一样才写：记被越、改调度 可能用旧内容盖过票，只在状态变化时写的话，等内存告警和 看 的标记就一直缺。 */
@@ -282,7 +288,7 @@ export const queueAcquire = async (lockName: string, opts: QueueOptions = {}): P
         task.update(taskDecl, t.name, '持锁');
         // 正常轮到时前面没有活票；还有的就是被放行越过了。
         promptOnly('被越计数', () => recordOvertaken(listTickets(dir).filter(q => q.name < t.name), e.localHost));
-        logEvent('拿锁', { slot, lockWaitSec: (acquiredAt - startMs) / 1000, memoryWaitSec: opts.waitMemorySec?.() ?? 0, overtakenCount: t.content?.已被越 ?? 0, queue: readQueueState(), machine: roundReading() ?? machineReading(e) });
+        logEvent('拿锁', { slot, lockWaitSec: (acquiredAt - startMs) / 1000, memoryWaitSec: opts.waitMemorySec?.() ?? 0, overtakenCount: t.content?.已被越 ?? 0, ...opts.acquiredFields?.(), queue: readQueueState(), machine: roundReading() ?? machineReading(e) });
         clearTicket();
         withdrawTicket();
         let lastWrite = 0, framesDone = 0, frameTime = acquiredAt, finished = false;
@@ -358,7 +364,22 @@ const takeRenderGate = async (hint: (s: string) => void, env: Partial<GateEnv>, 
         }
         checkTicket(t);
     };
-    const handle = await queueAcquire('渲染', { ...e, decl: taskDecl, waitHint: s => hint(`渲染排队（${s}）`), canOvertake: t => Boolean(getPassGrant(e, t.content!.task)), onLeaveAdmit: stopStuck, waitMemorySec: () => waitMemorySec, canAdmit: t => {
+    const mainLock = path.join(e.lockDir, '渲染.lock'), sideLock = path.join(e.lockDir, slotsOf('渲染')[1]! + '.lock');
+    const readIdle = taskDecl.sideSlot ? e.watchIdleCores() : () => null, sideBlocked: Record<string, number> = {};
+    /** 认得副位的静帧之间先来先拿，暂缓的不占先 */
+    const canGoBeside = async (t: Ticket, liveTickets: Ticket[]) => {
+        const waiting = liveTickets.filter(q => !((q.content?.暂缓至 ?? 0) > e.nowMs()));
+        if (waiting.find(q => q.content?.decl?.sideSlot)?.name !== t.name)
+            return false;
+        const info = readJson<LockRecord>(mainLock + '.信息.json');
+        const why = await sideBlockedBy(e, taskDecl, info?.pid === holderPid(mainLock) ? info : null, waiting.some(q => !q.content?.decl?.sideSlot), readIdle());
+        if (why)
+            sideBlocked[why] = (sideBlocked[why] ?? 0) + 1;
+        return !why;
+    };
+    const handle = await queueAcquire('渲染', { ...e, decl: taskDecl, waitHint: s => hint(`渲染排队（${s}）`), canOvertake: t => Boolean(getPassGrant(e, t.content!.task)), onLeaveAdmit: stopStuck, waitMemorySec: () => waitMemorySec, ...(taskDecl.sideSlot ? { canUseExtra: canGoBeside, acquiredFields: () => ({ sideBlocked }) } : {}), canAdmit: t => {
+            if (runsAlone(taskDecl) && lockHeld(sideLock, e.localHost))
+                return false;
             if (taskDecl.noRender)
                 return true;
             const m = e.readMemory(), pressure = e.readPressure(), grant = getPassGrant(e, t.content!.task), load = taskDecl.needsLoad ? e.load1Min() : null;

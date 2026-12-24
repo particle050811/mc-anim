@@ -2,6 +2,7 @@
 //   渲染闸：拿着「渲染」锁跑 fn，只等内存够、不看负载；
 //   放行闸：等离上次放行满 60 秒、1 分钟负载低于核数 × 0.8、空闲内存不低于下限，记下放行时间就放锁，fn 不占锁；
 //   短活位：占着位子跑 fn。第一个不看负载，第二、三个要此刻真有空闲核，内存只在真紧时挡。
+//   静帧副位：主位在出别的静帧时再并着出一张，只给认得它的静帧，看此刻的空闲核和真实内存。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MemReading } from '../环境/资源.ts';
 import { ancestorLockEnv, passGate, passRenderGate, passShortGate, withShortGate, type GateEnv } from './闸.ts';
 import { formatLock, holderPid } from './锁.ts';
+import type { TaskDecl } from './任务.ts';
 import { readSchedulerEvents } from './调度日志.ts';
 
 let dir: string;
@@ -21,7 +23,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 const memoryReading = (freePercent: number): MemReading => ({ grandTotal: 100, free: freePercent, freePercent: freePercent, swapTotal: 0, swapUsed: 0 });
 
 /** 假环境：睡就是把时钟往前拨；读数按序列给，给完了停在最后一个 */
-const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; idle?: (number | null)[]; pressure?: number[]; start?: number } = {}) => {
+const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; idle?: (number | null)[]; pressure?: number[]; start?: number; footprint?: (pid: number) => number | null } = {}) => {
   let now = o.start ?? 1_000_000_000_000;
   const sleepLog: number[] = [];
   const sequence = <T>(xs: T[], fallback: T) => {
@@ -36,6 +38,7 @@ const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; 
     watchIdleCores: () => sequence(o.idle ?? [], 0 as number | null),
     readMemory: sequence(o.memory ?? [], memoryReading(80) as MemReading | null),
     load1Min: sequence(o.load ?? [], 0 as number | null),
+    readFootprintGb: async (pid) => (o.footprint ?? (() => null))(pid),
     coreCount: () => 10,
     nowMs: () => now,
     sleep: async (ms) => {
@@ -262,5 +265,129 @@ describe('短活位', () => {
     }, {}, gateFn)).rejects.toThrow('解坏了');
     expect(heldShortSlots()).toEqual([]);
     await expect(withShortGate((waitGate) => waitGate(), {}, async () => { throw new Error('让路'); })).rejects.toThrow('让路');
+  });
+});
+
+describe('静帧副位', () => {
+  const still = (segment: string, o: Partial<TaskDecl> = {}): TaskDecl => ({ kind: 'still', work: '甲作', segment, level: '视频', sideSlot: true, ...o });
+  const gb32 = (freePercent: number): MemReading => ({ ...memoryReading(freePercent), grandTotal: 32 * 2 ** 30 });
+  /** 以往量过的峰值（渲染明细里的 treeFootprintGiB） */
+  const measured = (label: string, gb: number) => {
+    fs.mkdirSync(path.join(dir, '渲染明细'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '渲染明细', `${label.replace(/[:/]/g, '_')}.json`), JSON.stringify({ label, summary: { frameCount: 1, firstFrameMs: 1, medianMs: 1 }, system: [{ treeFootprintGiB: gb / 2 }, { treeFootprintGiB: gb }] }));
+  };
+  const sideEnv = (o: Parameters<typeof fakeEnv>[0] = {}) => fakeEnv({ memory: [gb32(60)], idle: [6], footprint: (pid) => (pid === process.pid ? 1 : 3), ...o });
+  const heldRender = () => ['渲染', '渲染副位'].filter((s) => fs.existsSync(lockFile(s)));
+  /** 别人的票，排在最前 */
+  const frontTicket = (decl: TaskDecl) => {
+    const file = path.join(dir, '渲染.排队', `000000000000001-${os.hostname().replace(/[^A-Za-z0-9._-]/g, '_')}-${process.ppid}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ v: 1, task: '前面', start: Date.now(), heartbeat: Date.now(), initiator: { pid: process.ppid }, decl }));
+    return file;
+  };
+  /** 等到第几轮时做一件事 */
+  const onRound = (e: ReturnType<typeof fakeEnv>, round: number, fn: () => void) => {
+    let rounds = 0;
+    const sleep = e.env.sleep!;
+    e.env.sleep = async (ms) => { if (++rounds === round) fn(); await sleep(ms); };
+    return () => rounds;
+  };
+  beforeEach(() => { measured('still:甲作/主:视频', 4); measured('still:甲作/副:视频', 4); });
+
+  it('主位在出别的静帧：有空闲核、内存够就去副位并着出，跑完就还；日志记清是哪个位子', async () => {
+    occupy('渲染', { decl: still('主') });
+    const e = sideEnv();
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, still('副'))).toEqual(['渲染', '渲染副位']);
+    expect(e.sleepLog).toEqual([]);
+    expect(heldRender()).toEqual(['渲染']);
+    expect(eventsOf('拿锁')).toMatchObject([{ lock: '渲染', slot: '渲染副位' }]);
+    expect(eventsOf('放锁')).toMatchObject([{ lock: '渲染', slot: '渲染副位', result: '成' }]);
+  });
+
+  it('主位空着就照常拿主位', async () => {
+    const e = sideEnv();
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, still('副'))).toEqual(['渲染']);
+    expect(eventsOf('拿锁')).toMatchObject([{ slot: '渲染' }]);
+  });
+
+  it.each([
+    ['整段渲染的票', { kind: 'render', segment: '副' }, still('主')],
+    ['没标认得副位的静帧（旧代码、认指纹）', still('副', { sideSlot: undefined }), still('主')],
+    ['主位在测速', still('副'), { kind: 'bench' }],
+    ['主位在开游戏', still('副'), { kind: 'mcai game start' }],
+    ['主位在清缓存', still('副'), { kind: 'cache gc', noRender: true }],
+    ['主位没写清在干什么', still('副'), undefined],
+  ] as [string, TaskDecl, TaskDecl | undefined][])('不给副位：%s', async (_, mine, main) => {
+    occupy('渲染', main && { decl: main });
+    const e = sideEnv();
+    const rounds = onRound(e, 3, () => fs.rmSync(lockFile('渲染')));
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, mine)).toEqual(['渲染']);
+    expect(rounds()).toBe(3);
+  });
+
+  it('此刻空闲核不到一个、读不到，或内存压力 4：等一轮再看', async () => {
+    occupy('渲染', { decl: still('主') });
+    const e = sideEnv({ idle: [null, 0.9, 1] });
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, still('副'))).toEqual(['渲染', '渲染副位']);
+    expect(e.sleepLog).toHaveLength(2);
+    const f = sideEnv({ pressure: [4, 1] });
+    await passRenderGate(async () => {}, noPrompt, f.env, still('副'));
+    expect(f.sleepLog).toHaveLength(1);
+  });
+
+  it('内存按真实空闲判：扣掉自己、主位还要涨的和一个解码，剩 15% 以上才去', async () => {
+    occupy('渲染', { decl: still('主') });
+    // 32 GB 里占用每多 1 GB，空闲少约 2 个点。自己从 1 涨到 4、主位从 3 涨到 4、解码 0.5，共 4.5 GB 约 9.1 点
+    const e = sideEnv({ memory: [gb32(24), gb32(25)] });
+    await passRenderGate(async () => {}, noPrompt, e.env, still('副'));
+    expect(e.sleepLog).toHaveLength(1);
+    // 没量过的按 6.5 GB 算，读不到占多少就当还没涨：自己 6.5、主位 4、解码 0.5，共 11 GB 约 22.3 点
+    const f = sideEnv({ memory: [gb32(37), gb32(38)], footprint: () => null });
+    await passRenderGate(async () => {}, noPrompt, f.env, still('没量过'));
+    expect(f.sleepLog).toHaveLength(1);
+  });
+
+  it('有只认主位的票在等：主位还了以后空闲要回得到渲染下限，不让它等得更久', async () => {
+    occupy('渲染', { decl: still('主') });
+    const front = frontTicket({ kind: 'still' });
+    // 主位还 2.5 GB（守护的 Chrome 留 0.5）、自己还要涨 3 GB，差 0.5 GB 约 1 点：空闲 31 时回到 29.98，32 时回到 30.98
+    const e = sideEnv({ memory: [gb32(31), gb32(32)] });
+    e.env.memFloor = 30;
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, still('副'))).toEqual(['渲染', '渲染副位']);
+    expect(e.sleepLog).toHaveLength(1);
+    fs.rmSync(front);
+    const f = sideEnv({ memory: [gb32(31)] });
+    f.env.memFloor = 30;
+    await passRenderGate(async () => {}, noPrompt, f.env, still('副'));
+    expect(f.sleepLog).toHaveLength(0);
+  });
+
+  it('认得副位的静帧之间先来先拿', async () => {
+    occupy('渲染', { decl: still('主') });
+    const front = frontTicket(still('先来的'));
+    const e = sideEnv();
+    const rounds = onRound(e, 2, () => fs.rmSync(front));
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, still('副'))).toEqual(['渲染', '渲染副位']);
+    expect(rounds()).toBe(2);
+  });
+
+  it('副位上的进程中途没了，下一个来的收回', async () => {
+    occupy('渲染', { decl: still('主') });
+    const deadPid = spawnSync(process.execPath, ['-e', '0']).pid!;
+    fs.writeFileSync(lockFile('渲染副位'), formatLock(deadPid, os.hostname()));
+    expect(await passRenderGate(async () => holderPid(lockFile('渲染副位')), noPrompt, sideEnv().env, still('副'))).toBe(process.pid);
+    expect(eventsOf('回收死锁')).toMatchObject([{ slot: '渲染副位' }]);
+  });
+
+  it.each([{ kind: 'bench' }, { kind: 'mcai game start' }, { kind: 'cache gc', noRender: true }] as TaskDecl[])('$kind 要等副位也空了才开始，别的照常', async (decl) => {
+    occupy('渲染副位', { decl: still('副') });
+    const e = sideEnv();
+    const rounds = onRound(e, 2, () => fs.rmSync(lockFile('渲染副位')));
+    expect(await passRenderGate(async () => heldRender(), noPrompt, e.env, decl)).toEqual(['渲染']);
+    expect(rounds()).toBe(2);
+    occupy('渲染副位', { decl: still('副') });
+    const f = sideEnv();
+    expect(await passRenderGate(async () => heldRender(), noPrompt, f.env, { kind: 'render' })).toEqual(['渲染', '渲染副位']);
+    expect(f.sleepLog).toEqual([]);
   });
 });
