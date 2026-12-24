@@ -43,8 +43,32 @@ export type Shock = {
 };
 
 /** 这一刻的透镜（单位格）：m、h 是剖面中心离冲击中心多远、半宽；amp 是往外推的幅度（最大推 1.54 × amp）；blur、blurRadius 见 Shock.blur；
- *  radius、maxScreen 照抄 Shock（画面层按它封顶） */
-export type ShockLens = { at: V3; m: number; h: number; amp: number; chroma: number; blur: number; blurRadius: number; rim: readonly [number, number, number]; radius: number; maxScreen?: number };
+ *  at、chroma、radius、maxScreen 照抄 Shock（画面层按 maxScreen 封顶）。
+ *  用类造，不写字面量：maxScreen 有的冲击给、有的不给，同一处字面量里它从小数变成没有，渲染页的 V8 迁移样板对象时会崩（光片项.ts 同理） */
+export class ShockLens {
+  readonly at: V3;
+  readonly m: number;
+  readonly h: number;
+  readonly amp: number;
+  readonly chroma: number;
+  readonly blur: number;
+  readonly blurRadius: number;
+  readonly rim: readonly [number, number, number];
+  readonly radius: number;
+  readonly maxScreen: number | undefined;
+  constructor(s: Shock, m: number, h: number, amp: number, blur: number, blurRadius: number, rim: readonly [number, number, number]) {
+    this.at = s.at;
+    this.m = m;
+    this.h = h;
+    this.amp = amp;
+    this.chroma = s.chroma ?? 0.12;
+    this.blur = blur;
+    this.blurRadius = blurRadius;
+    this.rim = rim;
+    this.radius = s.radius;
+    this.maxScreen = s.maxScreen;
+  }
+}
 
 /** 三档默认（at、sec 由调用方给）：轻击、重击、爆炸 */
 export const shockPresets = {
@@ -77,7 +101,6 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
   if (sec - s.sec < -START_EPS || sec >= shockEndSec(s)) return null;
   const tau = Math.max(0, sec - s.sec);
   const strength = s.strength ?? 1;
-  const chroma = s.chroma ?? 0.12;
   const sphereFrac = s.sphereFrac ?? 0.35;
   const ringSec = shockRingSec(s);
   if (s.implode) {
@@ -85,7 +108,7 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
     const rho = lerp(s.radius, s.radius * sphereFrac, easeInQuad(u));
     const h = Math.max(1e-3, rho * 0.3);
     const k = Math.sin(Math.PI * u);
-    return { at: s.at, m: rho - h, h, amp: strength * AMP_IMPLODE * h * k, chroma, blur: 0, blurRadius: 0, rim: rimOf(s, k), radius: s.radius, maxScreen: s.maxScreen };
+    return new ShockLens(s, rho - h, h, strength * AMP_IMPLODE * h * k, 0, 0, rimOf(s, k));
   }
   const blurSec = s.blurSec ?? 4 / 60;
   const blur = s.blur && tau < blurSec ? s.blur * (1 - tau / blurSec) ** 2 : 0;
@@ -95,14 +118,14 @@ export const shockLensAt = (s: Shock, sec: number): ShockLens | null => {
   if (tau < sphereSec) {
     // 折射球停着的这一下也往外鼓一点
     const rho = sphereRadius * lerp(0.8, 1, tau / sphereSec);
-    return { at: s.at, m: 0, h: rho, amp: strength * AMP_SPHERE * rho, chroma, blur, blurRadius, rim: rimOf(s, 1), radius: s.radius, maxScreen: s.maxScreen };
+    return new ShockLens(s, 0, rho, strength * AMP_SPHERE * rho, blur, blurRadius, rimOf(s, 1));
   }
   const u = (tau - sphereSec) / ringSec;
   const rho = lerp(sphereRadius, s.radius, easeOutCubic(u));
   const h = Math.min(rho, lerp(sphereRadius, s.radius * (s.ringFrac ?? 0.18), easeOutCubic(clamp01(u * 2))));
   // 球变成环的头 1/3 里幅度比例从球的过渡到环的，接得上
   const k = lerp(AMP_SPHERE, AMP_RING, easeOutCubic(clamp01(u * 3)));
-  return { at: s.at, m: rho - h, h, amp: strength * k * h * (1 - u) ** 1.5, chroma, blur, blurRadius, rim: rimOf(s, (1 - u) ** 1.5), radius: s.radius, maxScreen: s.maxScreen };
+  return new ShockLens(s, rho - h, h, strength * k * h * (1 - u) ** 1.5, blur, blurRadius, rimOf(s, (1 - u) ** 1.5));
 };
 
 /** 一串冲击在这一秒画得出的透镜 */
