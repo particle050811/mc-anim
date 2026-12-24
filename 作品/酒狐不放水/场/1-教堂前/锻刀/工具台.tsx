@@ -1,31 +1,37 @@
-// 拔刀剑锻造台的界面：左边一排排拔刀剑，中间十八格排成刀和鞘交叉的样子，右边「组件」一件件往下滚。界面零件切图在 库/界面/匠魂工具台.ts，版面数在 版面.ts。
+// 神匠锻铸之砧的界面，和四界篇锻长弓的是同一座：左边一栏金属工具，末格换成要打的这把刀；中间排出一把插在鞘里的刀；右边「组件」一件件往下滚。
+// 左栏在 库/界面/匠魂工具栏.ts，界面零件切图在 库/界面/匠魂工具台.ts，版面数在 版面.ts，每格放什么在 部件表.ts。
 // 分两张画布：界面一张；四个锭、落下来的部件、火星和闪光另一张铺满画面，界面淡掉以后部件还留在原来的地方，好接到三维里。
 import React, { useLayoutEffect, useRef } from 'react';
 import { AbsoluteFill } from 'remotion';
 import { clamp01, easeInCubic, easeInOutCubic, easeOutCubic, lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { drawArrow, drawButtonRack, drawRepairIcon, drawResultSlot, drawSidePane, drawSlot, drawStation, hexChannels, legibleOnDark, pngCanvas, stationWidth } from '@库/界面/匠魂工具台.ts';
+import { drawArrow, drawResultSlot, drawSidePane, drawSlot, drawStation, hexChannels, legibleOnDark, pngCanvas, stationWidth } from '@库/界面/匠魂工具台.ts';
+import { drawTools, layoutTools } from '@库/界面/匠魂工具栏.ts';
 import { makePixelFont } from '@库/界面/像素字表.ts';
 import glyphs from 'asset:字体/锻刀/像素字';
-import iconsPng from 'asset:贴图/锻刀/界面/icons';
-import panelPng from 'asset:贴图/锻刀/界面/panel';
-import stationPng from 'asset:贴图/锻刀/界面/toolstation';
+import panelPng from 'asset:贴图/天陨/材料栏';
+import stationPng from 'asset:贴图/天陨/装配台';
 import { ingotRow } from '../交料.ts';
-import { bladeDone, detachAt, ingotFlight, openAt, pickAt, placeAt, resultAt } from './时刻.ts';
-import { bladeIcon, bladeIcons, ingotSprite, partSprite } from './部件图.ts';
+import { bladeDone, detachAt, fadeAt, ingotFlight, openAt, pickAt, placeAt, resultAt } from './时刻.ts';
+import { bladeIcon, ingotSprite, partSprite } from './部件图.ts';
 import { parts, type Part } from './部件表.ts';
-import { arrowAt, cellCenter, cellCorner, gui, partSize, resultAtCell, toScreen } from './版面.ts';
+import { arrowAt, cellCorner, gui, partSize, partSpot, resultAtCell, toScreen } from './版面.ts';
 
 type Ctx = CanvasRenderingContext2D;
 export const forgeFont = makePixelFont(glyphs, '字体/锻刀/像素字');
 /** 界面画布上一个界面像素几个点：4K 下正好一比一 */
 const dots = 8;
 const toolName = '万物终结.无尽星空';
+const rack = layoutTools('forge', { key: 'blade', name: toolName });
+/** 这一件在刀上排到哪：柄头 0，鞘尾 1 */
+const alongBlade = (p: Part) => (p.x - p.y + 8) / 16;
+/** 成对落下来的一件顶半件 */
+const weight = (p: Part) => (p.ingot !== undefined ? 1.1 : parts.some((q) => q !== p && q.name === p.name) ? 0.42 : 0.6);
 
 /** 刚过去的那几下合起来的劲：界面跟着一沉，后面的炉火跟着一亮 */
 export const strikeAtTable = (t: number) => {
   let sum = 0;
-  placeAt.forEach((at, i) => { if (t >= at) sum += Math.exp(-(t - at) * 20) * (parts[i]!.ingot === undefined ? 0.6 : 1.1); });
+  placeAt.forEach((at, i) => { if (t >= at) sum += Math.exp(-(t - at) * 20) * weight(parts[i]!); });
   return Math.min(1.6, sum);
 };
 
@@ -47,7 +53,7 @@ const newRowAt = parts.flatMap((p, i) => (parts.findIndex((q) => q.name === p.na
 const scrollAt = (t: number) => newRowAt.slice(shownRows).reduce((n, at) => n + smoothstep(at - 0.05, at + 0.01, t), 0);
 
 const drawTable = (ctx: Ctx, t: number) => {
-  const station = png(stationPng), icons = png(iconsPng), chosen = t >= pickAt;
+  const station = png(stationPng), chosen = t >= pickAt;
   ctx.setTransform(dots, 0, 0, dots, 0, 0);
   ctx.clearRect(0, 0, gui.width, gui.height);
   ctx.imageSmoothingEnabled = false;
@@ -58,26 +64,23 @@ const drawTable = (ctx: Ctx, t: number) => {
     ctx.restore();
     return (forgeFont.textWidth(value) * size) / dots;
   };
-  // 左：修复加三十三把拔刀剑，末格就是要打的这把
-  const last = bladeIcons, near = t >= pickAt - 0.2;
-  drawButtonRack(ctx, station, icons, { x: 2, y: 9, count: bladeIcons + 1, columns: 5 },
-    (i) => (i === last ? (chosen ? 'selected' : near ? 'hover' : 'idle') : i === 0 && !chosen ? 'selected' : 'idle'),
-    (i) => (i === 0 ? drawRepairIcon(ctx, icons) : ctx.drawImage(pngCanvas(bladeIcon(i - 1)), 1, 1, 16, 16)));
+  // 左：神匠锻铸之砧那一栏工具，末格就是要打的这把
+  drawTools(ctx, rack, { x: 2, y: 9, sec: t, selected: chosen ? 'blade' : 'repair', ...(t >= pickAt - 0.2 && !chosen ? { hover: 'blade' } : {}), drawOwn: () => ctx.drawImage(pngCanvas(bladeIcon()), 1, 1, 16, 16) });
   const click = t - pickAt;
   if (click > -0.02 && click < 0.4) {
     const r = lerp(0, 5, easeOutCubic(click / 0.4));
     ctx.globalAlpha = 1 - clamp01(click / 0.4);
     ctx.strokeStyle = '#eafcff';
-    ctx.strokeRect(2 + (last % 5) * 22 - r, 9 + Math.floor(last / 5) * 22 - r, 18 + 2 * r, 18 + 2 * r);
+    ctx.strokeRect(2 + rack.last.x - r, 9 + rack.last.y - r, 18 + 2 * r, 18 + 2 * r);
     ctx.globalAlpha = 1;
   }
   // 中：台身、标题、格子、箭头、成品格
   ctx.save();
   ctx.translate(gui.rack, 0);
   drawStation(ctx, station, gui.height);
-  text('拔刀剑锻造台', gui.rack + 8, 7, '#404040', false);
+  text('神匠锻铸之砧', gui.rack + 10, 8, '#404040', false);
   const name = chosen ? toolName : '修复&强化';
-  text(name, gui.rack + stationWidth - 8 - forgeFont.textWidth(name), 7, '#404040', false);
+  text(name, gui.rack + stationWidth - 8 - forgeFont.textWidth(name), 8, '#404040', false);
   ctx.restore();
   if (chosen) {
     // 匠魂在格子后面垫一张放大的成品图，再盖一层八成多的底色
@@ -85,11 +88,11 @@ const drawTable = (ctx: Ctx, t: number) => {
     ctx.save();
     ctx.globalAlpha = 0.13 * pop;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(pngCanvas(bladeIcon(bladeIcons - 1)), gui.rack + 14, 29, 148, 148);
+    ctx.drawImage(pngCanvas(bladeIcon()), gui.rack + 14, 29, 148, 148);
     ctx.restore();
     parts.forEach((p, i) => {
-      // 格子沿着斜线一个个冒出来：刀从柄头往刀尖，鞘从鞘口往鞘尾
-      const k = easeOutCubic((t - pickAt - 0.013 * (i % 9)) / 0.1), c = cellCorner(p);
+      // 格子沿着斜线从柄头往鞘尾一路冒出来
+      const k = easeOutCubic((t - pickAt - 0.17 * alongBlade(p)) / 0.1), c = cellCorner(p);
       if (k <= 0) return;
       ctx.save();
       ctx.translate(c.x + 9, c.y + 9);
@@ -113,7 +116,7 @@ const drawTable = (ctx: Ctx, t: number) => {
   ctx.fillStyle = '#e5e5e5';
   ctx.fillRect(headX, 18, forgeFont.textWidth(head) - 0.5, 0.5);
   if (chosen) {
-    const mark = `${String(rows.reduce((n, r) => n + r.count, 0)).padStart(2, '0')}/18`;
+    const mark = `${String(rows.reduce((n, r) => n + r.count, 0)).padStart(2, '0')}/${parts.length}`;
     text(mark, pane + width - 10 - forgeFont.textWidth(mark) * 0.75, 10, '#b6b6b6', true, 6);
   }
   ctx.save();
@@ -131,7 +134,6 @@ const drawTable = (ctx: Ctx, t: number) => {
     ctx.globalAlpha = 1;
     const size = 15 + 2.5 * fresh;
     ctx.translate(pane + 16 + slide, y + 10.2);
-    if (part.flip) ctx.scale(-1, 1);
     ctx.drawImage(pngCanvas(partSprite(part.sheetRow, t)), -size / 2, -size / 2, size, size);
     ctx.restore();
     const x0 = pane + 27 + slide;
@@ -217,54 +219,56 @@ const drawImpact = (ctx: Ctx, x: number, y: number, age: number, color: readonly
 const inkOf = (p: Part) => (p.ingot !== undefined ? [255, 236, 250] : hexChannels(legibleOnDark(p.ink)));
 const drop = 0.085;
 
-const ingotAt = (i: number, t: number) => {
-  const { from, to } = ingotFlight[i]!, cell = toScreen(cellCenter(parts.find((p) => p.ingot === i)!)), k = easeInOutCubic((t - from) / (to - from)), start = { x: ingotRow.x[i]!, y: ingotRow.y + 5 * Math.sin((t - ingotFlight[0]!.from) * 5 + i) * smoothstep(0, 0.35, t - openAt + 0.426) };
+/** 四个锭各打成哪一件：在 部件表.ts 里的下标 */
+const forged = [0, 1, 2, 3].map((n) => parts.findIndex((p) => p.ingot === n));
+const ingotAt = (n: number, t: number) => {
+  const part = forged[n]!, to = placeAt[part]!, cell = partSpot(parts[part]!), k = easeInOutCubic((t - to + ingotFlight) / ingotFlight);
+  const start = { x: ingotRow.x[n]!, y: ingotRow.y + 5 * Math.sin((t - openAt) * 5 + n) * smoothstep(0, 0.35, t - openAt + 0.1) };
   // 先往上一提再往格子里砸
-  return { x: lerp(start.x, cell.x, k), y: lerp(start.y, cell.y, k) - 120 * Math.sin(Math.PI * clamp01(k)) * (1 - k * 0.5), size: lerp(ingotRow.size, 16 * gui.scale, k), k };
+  return { x: lerp(start.x, cell.x, k), y: lerp(start.y, cell.y, k) - 120 * Math.sin(Math.PI * clamp01(k)) * (1 - k * 0.5), size: lerp(ingotRow.size, 16 * gui.scale, k) };
 };
 
 const drawParts = (ctx: Ctx, t: number) => {
   ctx.setTransform(3, 0, 0, 3, 0, 0);
   ctx.clearRect(0, 0, 1280, 720);
   // 换成三维以前，余下的火星、光、成品格里那把刀都收干净
-  const last = placeAt.length - 1, left = clamp01((detachAt - t) / 0.08);
+  const left = clamp01((detachAt - t) / 0.08);
   parts.forEach((p, i) => {
-    const at = placeAt[i]!, c = toScreen(cellCenter(p)), size = partSize(p);
+    const at = placeAt[i]!, c = partSpot(p), size = partSize(p), flip = p.flip ?? false;
     if (t < at - drop) return;
     const k = clamp01((t - at + drop) / drop), age = t - at, tex = partSprite(p.sheetRow, t);
     if (age < 0) {
-      // 锭那几格不用另外飞东西进来，锭自己被砸成部件
-      if (p.ingot === undefined) drawSprite(ctx, tex, c.x, c.y - 46 * (1 - easeInCubic(k)), size * lerp(2.5, 1, easeInCubic(k)), { flip: p.flip, alpha: k, angle: 0.5 * (1 - k), white: 0.35 });
+      // 锭那几格不用另外飞东西进来，锭自己被砸成部件；鞘成对从两边往刀上合，别的从上面落
+      if (p.ingot !== undefined) return;
+      const away = 1 - easeInCubic(k), side = p.of === 'upper' ? -1 : p.of === 'lower' ? 1 : 0;
+      drawSprite(ctx, tex, c.x + 34 * side * away, c.y + (side ? 34 * side : -46) * away, size * lerp(side ? 1.5 : 2.5, 1, easeInCubic(k)), { flip, alpha: k, angle: side ? 0 : 0.5 * (1 - k), white: 0.35 });
       return;
     }
-    const spring = 1 + 0.32 * Math.exp(-age * 17) * Math.cos(age * 42);
-    // 齐了以后一道亮从一头扫到另一头
-    const sweepAt = p.of === 'blade' ? bladeDone : placeAt[last]!, along = p.of === 'blade' ? i / 8 : (i - 9) / 8, sweep = Math.exp(-((((t - sweepAt - 0.03) / 0.2 - along) * 5) ** 2));
-    drawSprite(ctx, tex, c.x, c.y, size * spring * (1 + 0.16 * sweep), { flip: p.flip, white: Math.max(1.3 * Math.exp(-age * 21), t > sweepAt ? 0.9 * sweep : 0, 0.95 * Math.exp(-Math.abs(t - resultAt) * 16)) });
+    const spring = 1 + 0.32 * Math.exp(-age * 17) * Math.cos(age * 42), along = alongBlade(p);
+    // 刀身齐了，一道亮从柄头跑到刀尖；整张表齐了，再从柄头跑到鞘尾
+    const sweep = Math.max(...[...(p.of === 'blade' ? [bladeDone + 0.03] : []), resultAt].map((from) => (t > from ? Math.exp(-((((t - from) / 0.24 - along) * 5) ** 2)) : 0)));
+    drawSprite(ctx, tex, c.x, c.y, size * spring * (1 + 0.14 * sweep), { flip, white: Math.max(1.3 * Math.exp(-age * 21), 0.9 * sweep) });
   });
-  for (let i = 0; i < 4; i++) {
-    const part = parts.findIndex((p) => p.ingot === i), at = placeAt[part]!;
-    if (t >= at) continue;
-    const q = ingotAt(i, t), landed = t - ingotFlight[i]!.to;
-    drawSprite(ctx, ingotSprite(t), q.x, q.y, q.size * (1 + 0.3 * Math.exp(-Math.max(0, landed) * 18) * (landed >= 0 ? Math.cos(landed * 40) : 0)), { white: landed >= 0 ? 0.9 * Math.exp(-landed * 16) : 0 });
-  }
+  forged.forEach((part, n) => {
+    if (t >= placeAt[part]!) return;
+    const q = ingotAt(n, t);
+    drawSprite(ctx, ingotSprite(t), q.x, q.y, q.size);
+  });
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = left;
-  for (let i = 0; i < 4; i++) {
-    const { from, to } = ingotFlight[i]!, cell = toScreen(cellCenter(parts.find((p) => p.ingot === i)!));
-    if (t > from && t < to + 0.12) for (let j = 1; j <= 14; j++) { const s = t - j * 0.007; if (s > from && s < to) { const q = ingotAt(i, s); glow(ctx, q.x, q.y, q.size * 0.62, [190, 226, 255], 0.13 * (1 - j / 15)); } }
-    drawImpact(ctx, cell.x, cell.y, t - to, [205, 232, 255], 0.8, 40 + i);
-  }
-  parts.forEach((p, i) => { const c = toScreen(cellCenter(p)); drawImpact(ctx, c.x, c.y, t - placeAt[i]!, inkOf(p), p.ingot !== undefined ? 1.25 : 0.9, 100 + i); });
-  const done = t - resultAt;
-  const q = toScreen({ x: resultAtCell.x + 13, y: resultAtCell.y + 13 });
+  forged.forEach((part, n) => {
+    const to = placeAt[part]!, from = to - ingotFlight;
+    if (t > from && t < to + 0.12) for (let j = 1; j <= 14; j++) { const s = t - j * 0.007; if (s > from && s < to) { const q = ingotAt(n, s); glow(ctx, q.x, q.y, q.size * 0.62, [190, 226, 255], 0.13 * (1 - j / 15)); } }
+  });
+  parts.forEach((p, i) => { const c = partSpot(p); drawImpact(ctx, c.x, c.y, t - placeAt[i]!, inkOf(p), p.ingot !== undefined ? 1.35 : p.of === 'upper' || p.of === 'lower' ? 0.75 : 0.9, 100 + i); });
+  const done = t - resultAt, q = toScreen({ x: resultAtCell.x + 13, y: resultAtCell.y + 13 });
   drawImpact(ctx, q.x, q.y, done, [150, 220, 255], 1.7, 300);
   ctx.globalCompositeOperation = 'source-over';
-  if (done >= 0) drawSprite(ctx, bladeIcon(bladeIcons - 1), q.x, q.y, 18 * gui.scale * (1 + 0.7 * Math.exp(-done * 15)), { alpha: left, white: Math.exp(-done * 14) });
+  if (done >= 0) drawSprite(ctx, bladeIcon(), q.x, q.y, 18 * gui.scale * (1 + 0.7 * Math.exp(-done * 15)), { alpha: left, white: Math.exp(-done * 14) });
 };
 
 /** 界面从弹开到退掉有多实 */
-export const tableShown = (t: number) => clamp01((t - openAt) / 0.07) * (1 - smoothstep(resultAt + 0.07, detachAt - 0.01, t));
+export const tableShown = (t: number) => clamp01((t - openAt) / 0.07) * (1 - smoothstep(fadeAt, detachAt - 0.01, t));
 export const ForgeTable: React.FC<{ t: number }> = ({ t }) => {
   const table = useRef<HTMLCanvasElement>(null), effects = useRef<HTMLCanvasElement>(null), shown = tableShown(t);
   useLayoutEffect(() => {

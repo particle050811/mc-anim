@@ -3,24 +3,80 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/战斗/雨爱DJ";
-import sound1 from "asset:音效/block.stone.step.1";
-import sound2 from "asset:音效/block.stone.step.2";
-import sound3 from "asset:音效/block.stone.step.3";
-import sound4 from "asset:音效/block.stone.step.4";
-import sound5 from "asset:音效/block.stone.step.5";
-import sound6 from "asset:音效/block.stone.step.6";
-import sound7 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound1 from "asset:音效/block.amethyst_block.hit.3";
+import sound2 from "asset:音效/block.azalea_leaves.hit.2";
+import sound3 from "asset:音效/block.azalea_leaves.hit.4";
+import sound4 from "asset:音效/block.deepslate.fall.6";
+import sound5 from "asset:音效/block.deepslate_bricks.break.2";
+import sound6 from "asset:音效/block.deepslate_bricks.break.6";
+import sound7 from "asset:音效/block.gravel.break.3";
+import sound8 from "asset:音效/block.stone.break.4";
+import sound9 from "asset:音效/block.stone.step.1";
+import sound10 from "asset:音效/block.stone.step.2";
+import sound11 from "asset:音效/block.stone.step.3";
+import sound12 from "asset:音效/block.stone.step.4";
+import sound13 from "asset:音效/block.stone.step.5";
+import sound14 from "asset:音效/block.stone.step.6";
+import sound15 from "asset:音效/block.tuff.break.1";
+import sound16 from "asset:音效/block.wool.place.1";
+import sound17 from "asset:音效/block.wool.place.2";
+import sound18 from "asset:音效/block.wool.step.2";
+import sound19 from "asset:音效/cataclysm.monstrosityland";
+import sound20 from "asset:音效/create.funnel_flap.2";
+import sound21 from "asset:音效/efn.whoosh_heavy_4";
+import sound22 from "asset:音效/entity.ender_dragon.flap.3";
+import sound23 from "asset:音效/entity.evoker.prepare_attack.1";
+import sound24 from "asset:音效/entity.generic.big_fall";
+import sound25 from "asset:音效/epicfight.sfx.slam_light";
+import sound26 from "asset:音效/epicfight.skill.rocket_jump";
+import sound27 from "asset:音效/item.armor.equip_generic.2";
+import sound28 from "asset:音效/item.armor.equip_generic.5";
+import sound29 from "asset:音效/item.armor.equip_iron.3";
+import sound30 from "asset:音效/item.elytra.flying";
+import sound31 from "asset:音效/item.trident.hit_ground.2";
+import sound32 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
+import sound33 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
+import sound34 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
+import sound35 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/战斗/雨爱DJ": sound0,
-    "音效/block.stone.step.1": sound1,
-    "音效/block.stone.step.2": sound2,
-    "音效/block.stone.step.3": sound3,
-    "音效/block.stone.step.4": sound4,
-    "音效/block.stone.step.5": sound5,
-    "音效/block.stone.step.6": sound6,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound7,
+    "音效/block.amethyst_block.hit.3": sound1,
+    "音效/block.azalea_leaves.hit.2": sound2,
+    "音效/block.azalea_leaves.hit.4": sound3,
+    "音效/block.deepslate.fall.6": sound4,
+    "音效/block.deepslate_bricks.break.2": sound5,
+    "音效/block.deepslate_bricks.break.6": sound6,
+    "音效/block.gravel.break.3": sound7,
+    "音效/block.stone.break.4": sound8,
+    "音效/block.stone.step.1": sound9,
+    "音效/block.stone.step.2": sound10,
+    "音效/block.stone.step.3": sound11,
+    "音效/block.stone.step.4": sound12,
+    "音效/block.stone.step.5": sound13,
+    "音效/block.stone.step.6": sound14,
+    "音效/block.tuff.break.1": sound15,
+    "音效/block.wool.place.1": sound16,
+    "音效/block.wool.place.2": sound17,
+    "音效/block.wool.step.2": sound18,
+    "音效/cataclysm.monstrosityland": sound19,
+    "音效/create.funnel_flap.2": sound20,
+    "音效/efn.whoosh_heavy_4": sound21,
+    "音效/entity.ender_dragon.flap.3": sound22,
+    "音效/entity.evoker.prepare_attack.1": sound23,
+    "音效/entity.generic.big_fall": sound24,
+    "音效/epicfight.sfx.slam_light": sound25,
+    "音效/epicfight.skill.rocket_jump": sound26,
+    "音效/item.armor.equip_generic.2": sound27,
+    "音效/item.armor.equip_generic.5": sound28,
+    "音效/item.armor.equip_iron.3": sound29,
+    "音效/item.elytra.flying": sound30,
+    "音效/item.trident.hit_ground.2": sound31,
+    "音效/诡厄巫法/goety.apostle_teleport.1": sound32,
+    "音效/诡厄巫法/goety.apostle_teleport.2": sound33,
+    "音效/诡厄巫法/goety.heavy_woosh.1": sound34,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound35,
   },
   表: soundTable,
 };
