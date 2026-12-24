@@ -10,7 +10,7 @@ const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-逐镜测试-'));
 process.env.ANIM_DATA = dataRoot;
 /** 交给拼图的每一页；gray 是每条第一格、最后一格的平均灰度（小图拼完就删，要当场量） */
 const sheets = vi.hoisted(() => [] as { spec: unknown; gray: number[][] }[]);
-vi.mock('../闸/闸.ts', async (actual) => ({ ...(await actual<object>()), passGate: (fn: () => unknown) => fn() }));
+vi.mock('../闸/闸.ts', async (actual) => ({ ...(await actual<object>()), passShortGate: (fn: () => unknown) => fn() }));
 vi.mock('../渲/拼图.ts', async (actual) => ({
   ...(await actual<object>()),
   writeGrids: async (list: { spec: GridSpec; out: string }[]) => {
