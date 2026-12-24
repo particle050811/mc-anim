@@ -24,10 +24,11 @@ import { foxBladeAt } from '../../../角色/酒狐.tsx';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { hues, type Hue } from '../../../特效/斩光.ts';
+import { UnhurtHits } from '../../../特效/没伤.tsx';
 import { limbTipsAt, wandAt, wandTipAt } from '../她的演出.ts';
 import { actionSec, foxStateAt, shotAt } from '../全场.ts';
 import { b } from './交接.ts';
-import { Band, beamEnd, beamTarget, contact, landedRocks, vanishSmoke } from './交手-特效.ts';
+import { Band, beamEnd, beamTarget, contact, heelFires, landedRocks, unhurt, vanishSmoke } from './交手-特效.ts';
 import { cue, foxAt, herAt, skullAt, skullFrom } from './交手-走位.ts';
 import { row } from './小工具.ts';
 
@@ -81,6 +82,9 @@ const Skull: React.FC<{ t: number }> = ({ t }) => {
 
 // ── 黑光束：起点跟着杖尖走，从北往南横扫 ──
 const Beam: React.FC<{ t: number }> = ({ t }) => (t < cue.beam + 0.012 || t >= beamEnd + 0.05 ? null : <SpellPerformance id="corruption" sec={t - cue.beam} from={wandTipAt(t)} target={beamTarget(t)} seed={171} />);
+
+// ── 酒狐脚后跟那一溜蓝火：只画在断柱那一镜里 ──
+const HeelFires: React.FC<{ t: number }> = ({ t }) => (Math.abs(t - cue.pillarA) >= 0.19 ? null : <>{heelFires.map((c, i) => <SpellPerformance key={i} id={c.id} sec={t - c.sec} from={wandTipAt(c.sec)} target={c.target} seed={c.seed} />)}</>);
 
 // ── 爆开的火 ──
 const fires = [
@@ -176,10 +180,12 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Swords t={t} />
       <Skull t={t} />
       <Beam t={t} />
+      <HeelFires t={t} />
       <FirePuffs puffs={fires} sec={t} />
       <ParticleNearFade.Provider value={[0.3, 0.9]}><DustPuffs puffs={vanishSmoke} sec={t} /></ParticleNearFade.Provider>
       {sweeps.length > 0 && <StreamRibbons items={sweeps} sec={t} />}
       <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t), ...backlight(t)]} />
+      <UnhurtHits items={unhurt} sec={t} faces={[vAdd(herAt(t), [0, 0, 1.5])]} />
       <InvertFlash state={impactFrame(t)} />
     </>
   );

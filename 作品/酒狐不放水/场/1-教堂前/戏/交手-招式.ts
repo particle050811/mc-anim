@@ -59,7 +59,7 @@ export const moves = {
   recoil: foxPose({ ground: 0, pitch: 16, bend: -12, twist: -30, head: [-2, 26, 0], armR: [-150, -10, 40, 20], armL: [-40, 0, -58, 20], legR: [44, 50, 12], legL: [22, 60, 12], aimR: [0.62, -0.3, 0.72, 0.3, 0.9, 0.1], ears: 0.6 }),
   /** 眼睛顺着紫线往左后方溜过去，看懂了，压低身子要走 */
   realizeLook: foxPose({ pitch: -8, bend: 10, twist: 4, head: [16, 8, 4], armR: [-16, 0, 30, 20], armL: [-10, 0, -26, 30], legR: [36, 58, 14], legL: [-6, 50, 14], aimR: [0.4, 0.7, -0.6, 0.2, -0.6, -0.75], ears: 0 }),
-  realizeTurn: foxPose({ pitch: -14, bend: 14, twist: 30, head: [26, 4, 10], armR: [-46, 56, -16, 60], armL: [20, 0, -44, 16], legR: [56, 84, 14], legL: [-10, 60, 14], aimR: [-0.8, -0.3, -0.4, 0.1, -0.8, 0.5], ears: 0.2 }),
+  realizeTurn: foxPose({ pitch: -14, bend: 14, twist: 30, head: [30, 10, 6], armR: [-46, 56, -16, 60], armL: [20, 0, -44, 16], legR: [56, 84, 14], legL: [-10, 60, 14], aimR: [-0.8, -0.3, -0.4, 0.1, -0.8, 0.5], ears: 0.2 }),
   // ── 三根柱子三种碎法 ──
   /** 一闪：贴着地冲过去，横着一刀，人停在柱子后头 */
   dashWind: foxPose({ pitch: -34, bend: 22, twist: 54, head: [44, -46, 0], armR: [-60, 58, -26, 34], armL: [40, 0, -60, 14], legR: [76, 76, 10], legL: [-52, 18, 10], aimR: [-0.9, -0.36, -0.1, 0.3, -0.9, 0], ears: 0.6 }),

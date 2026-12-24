@@ -13,6 +13,7 @@ import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon, RibbonLook } from '../../../特效/流光项.ts';
+import { unhurtImpacts, type Unhurt } from '../../../特效/没伤项.ts';
 import { cutArc, cutLine, dashStrands, hues, type Hue } from '../../../特效/斩光.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
@@ -74,18 +75,22 @@ export const contact = {
   clang: add(herAt(cue.clang), -0.05, -0.08, 1.95), skyCut: add(herAt(cue.skyCut), 0, 0.2, 1.3),
 } as const;
 
-/** 抡刀挡下来的几支箭 */
-const arrowsBlocked = row(5, (i) => cue.ascend + 0.06 + i * 0.066);
+/** 抡刀挡下来的几支箭。六支：自动打中的火星按次序发种子，「当」那一下自己画、不占次序，这里补一支，后面几段的火星才不换样子 */
+const arrowsBlocked = row(6, (i) => cue.ascend + 0.06 + i * 0.053);
 export const blows: readonly Blow[] = [
   { t: cue.flickA, who: 'fox', kind: 'clash', strength: 0.7, at: contact.flickA }, { t: cue.flickB, who: 'fox', kind: 'clash', strength: 0.7, at: contact.flickB },
   { t: cue.bat, who: 'fox', kind: 'clash', strength: 1.2, at: contact.bat },
   { t: cue.iai, who: 'both', kind: 'clash', strength: 1.9, at: contact.iai }, { t: cue.poke, who: 'both', kind: 'clash', strength: 1, at: contact.poke },
   ...cue.stabs.map((t, i): Blow => ({ t, who: 'fox', kind: 'clash', strength: 0.85 + 0.12 * i, at: contact.stabs[i] })),
   { t: cue.backCut, who: 'her', kind: 'hurt', strength: 1.6, at: contact.backCut }, { t: cue.blast, who: 'fox', kind: 'hurt', strength: 1.7, at: contact.blast },
-  { t: cue.clang, who: 'her', kind: 'clash', strength: 1.45, at: contact.clang },
+  { t: cue.clang, who: 'her', kind: 'clash', strength: 1.45, at: contact.clang, plain: true },
   ...arrowsBlocked.map((t, i): Blow => ({ t, who: 'fox', kind: 'clash', strength: 0.32, at: add(foxAt(t), 0.75 + 0.2 * (i % 2), (i % 3) * 0.5 - 0.5, 1.75) })),
   { t: cue.skyCut, who: 'her', kind: 'hurt', strength: 2.6, at: contact.skyCut, plain: true },
 ];
+
+/** 砍在护甲上那一下没伤着：一股灰白的烟往她背后喷，没有金火星。画在 交手-画面.tsx */
+export const unhurt: readonly Unhurt[] = [{ sec: cue.clang, at: contact.clang, dir: [0.5, 1, 0.15], power: 1.8, seed: 31 }];
+export const impacts = unhurtImpacts(unhurt);
 
 // ── 陨石 ──
 /** 斜着砸下来、t 那一刻正好经过 p */
@@ -117,17 +122,20 @@ const land = landing(herAt, foxAt, 100);
 /** 黑光束打在哪：打到四十格外，平着从北往南横扫，正从滑铲的酒狐头顶上过去。光束照原版不做深度测试，画面里压到人就是盖在人身上，所以一路都得比她高 */
 export const beamEnd = cue.beam + 0.44;
 export const beamTarget = (t: number): V3 => { const k = progress(t, cue.beam, beamEnd), her = herAt(t); return [her[0] + 40, her[1] + 13 - 42 * k, g - 0.4]; };
+/** 追着打：落雷劈在酒狐刚让开的地方，尖牙从她右手边一路咬过去。land 按调用次序发种子，这两发、蓝火、下面 casts 里的先后别动 */
+const chasers = [land('thunderbolt', cue.bolt, { at: [47.2, -124.4, g], end: cue.bolt + 0.14 }), land('biting', b(1, 2.1), { at: [49.4, -122.6, g], end: b(1, 2.9) })];
+/** 酒狐脚后跟窜起来的一溜蓝火。预兆要在地上先烧 0.6 秒，那时候正看着柱子和链子，不能抢：火只在断柱那一镜里画（交手-画面.tsx），施法和声音还照这里 */
+export const heelFires: readonly Cast[] = row(3, (i) => land('ghost_fire', cue.pillarA - 0.1 + i * 0.07, { at: [11.4 - i * 1.8, -124.3 - i * 0.8, g], loud: i === 0 }));
 export const casts: readonly Cast[] = [
-  // 追着打：落雷劈在酒狐刚让开的地方，尖牙从她右手边一路咬过去
-  land('thunderbolt', cue.bolt, { at: [47.2, -124.4, g], end: cue.bolt + 0.14 }), land('biting', b(1, 2.1), { at: [49.4, -122.6, g], end: b(1, 2.9) }),
+  ...chasers,
   // 从烟里横扫出来的黑光束：起点要跟着杖尖走、一路扫过去，画在 交手-画面.tsx，这里只留施法和声音
   { id: 'corruption', sec: cue.beam, target: beamTarget(cue.beam), seed: 171, end: cue.beam + 0.012, loud: true },
   // 抡杖带出来的风刃：原版那样子是一溜白像素团，画成月牙在下面 razorWind，这里只留声音
   { id: 'razor_wind', sec: cue.sweep, target: [24, -118.8, g], seed: 178, end: cue.sweep + 0.012, loud: true },
-  // 杖一拄，地皮掀着往外翻；柱子从里头顶出来
-  { id: 'quaking', sec: cue.stomp, target: [1.6, -118, g], seed: 185, end: cue.clang, loud: true },
+  // 杖一拄，地皮掀着往外翻；柱子从里头顶出来。翻起来的石块画到切镜为止，下一镜的镜头就在这条路上，会挡住她半身
+  { id: 'quaking', sec: cue.stomp, target: [1.6, -118, g], seed: 185, end: cue.linked, loud: true },
   // 酒狐去砍柱子，她追着打：脚后跟窜起一溜蓝火，红电抽在刚蹬开的地方，都慢一步
-  ...row(3, (i) => land('ghost_fire', cue.pillarA - 0.1 + i * 0.07, { at: [11.4 - i * 1.8, -124.3 - i * 0.8, g], end: cue.pillarB, loud: i === 0 })), land('killing', cue.pillarB - 0.1, { at: [4.9, -124.6, g], end: cue.pillarB + 0.2 }),
+  ...heelFires.map((c): Cast => ({ ...c, end: c.sec + 0.012 })), land('killing', cue.pillarB - 0.1, { at: [4.9, -124.6, g], end: cue.pillarB }),
   // 雨
   ...row(3, (i) => land('arrow_rain', cue.ascend + 0.08 + i * 0.16, { off: [2.5, (i - 1) * 2.2], loud: i === 0 })),
   land('thunderbolt', cue.steps[0] + 0.09, { off: [-1.6, 1.4, -0.8], end: cue.steps[1] }), { id: 'shocking', sec: cue.steps[2] - 0.12, target: add(foxAt(cue.steps[2]), 0, 0, -0.4), seed: 196, end: cue.steps[3] - 0.03, track: true, loud: true },
@@ -157,13 +165,13 @@ const flyingArc = (t0: number, rollDeg: number, t: number): Ribbon[] => {
   return [new Band(points.map((x) => add(at, side[0] * 2.3 * grow * Math.sin(x) - d[0] * 1.5 * (1 - Math.cos(x)), side[1] * 2.3 * grow * Math.sin(x) - d[1] * 1.5 * (1 - Math.cos(x)), side[2] * 2.3 * grow * Math.sin(x))), points.map((x) => 0.26 * Math.cos(x * 1.25) ** 0.7 + 0.01), 'blade', hues.white, 1, Math.round(t0 * 60), 14)];
 };
 
-/** 三根柱子各一条紫线，刀砍上去那一刻有光顺着线灌到她身上 */
-const feed = (pillars: readonly Pillar[], t: number): Ribbon[] => {
-  const u = progress(t, cue.clang, cue.clang + 0.3);
+/** 光顺着三条链子灌到她身上：刀砍上去那一刻一道，酒狐顺着链子看过去的时候再来一道。两头照链子的两头（特效/柱群.tsx、场景.tsx） */
+const feed = (pillars: readonly Pillar[], t: number): Ribbon[] => [cue.clang, cue.realize + 0.02].flatMap((from, n) => {
+  const u = progress(t, from, from + 0.3);
   if (u <= 0 || u >= 1) return [];
-  const her = chest(herAt(cue.clang));
-  return pillars.map((p, i): Ribbon => { const top = add(p.at, 0, 0, 3.1), head = Math.min(1, u * 2.4), tail = Math.max(0, head - 0.55); return new Band([lerpV(top, her, tail), lerpV(top, her, (tail + head) / 2), lerpV(top, her, head)], 0.1, 'comet', hues.purple, 0.8 * (1 - u ** 3), 300 + i); });
-};
+  const her = chest(herAt(from), 1);
+  return pillars.map((p, i): Ribbon => { const out = chest(p.at, 1.56), head = Math.min(1, u * 2.4), tail = Math.max(0, head - 0.55); return new Band([lerpV(out, her, tail), lerpV(out, her, (tail + head) / 2), lerpV(out, her, head)], 0.1, 'comet', hues.purple, 0.8 * (1 - u ** 3), 300 + 10 * n + i); });
+});
 const windHue: Hue = { core: [1, 0.95, 0.95], body: [1, 0.42, 0.42], edge: [0.55, 0.05, 0.16] };
 /** 抡杖带出来的三道风刃：贴着地往东飞，酒狐正从上面翻过去 */
 const razorWind = (t: number): Ribbon[] => row(3, (i): Ribbon | null => {
