@@ -1,11 +1,10 @@
 // 红圈这一段两个人的动作（纯数据）：酒狐的关键姿态、亚波伦的招式和翅膀、两个人的表情。时刻和位置取自 红圈-走位.ts。
 // 酒狐瞬步前后各一条连招轨，最后一镜套慢放的钟。刀往哪指用 aim 写：刃口总朝着刀走的方向，两个关键点之间才是平着扫过去，不会半路翻。
-import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, rad, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
-import { herPoses, stance, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
-import { wingBeat, wingShapes, type WingKey, type WingShape } from '../../../角色/亚波伦翅膀.ts';
+import { stance, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
+import { wingShapes, type WingKey, type WingShape } from '../../../角色/亚波伦翅膀.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import { foxPose, foxPoses, foxStand, type Aim, type Arm, type FoxKey, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { flowTrack, type FlowKey, type FlowKind } from '../../../角色/酒狐连招轨.ts';
@@ -113,11 +112,8 @@ export const herMoveKeys: readonly HerKey[] = [
   { t: cue.raise, pose: slack }, { t: cue.beam, pose: raised, ease: 'out' }, ...slow.keys([{ t: slow.act(cue.beam + 8 * f), pose: holdUp }, { t: hit, pose: holdUp }, { t: hit + 3 * f, pose: struck, ease: 'snap' as const }, { t: hit + 9 * f, pose: struck }, { t: slow.act(cue.end) - f, pose: 'reel' as const }]),
 ];
 export const herWingKeys: readonly WingKey[] = [
-  { t: cue.pinned - 3 * f, pose: 'body' }, { t: cue.pinned, pose: nailed, ease: 'out' }, { t: cue.hit, pose: nailed }, { t: cue.hit + 7 * f, pose: 'swept', ease: 'out' }, { t: cue.end - 5 * f, pose: 'swept' }, { t: cue.end + 1 * f, pose: 'full', ease: 'snap' }, { t: cue.end + 0.4, pose: 'full' }, { t: cue.end + 0.8, pose: 'body' },
+  { t: cue.pinned - 3 * f, pose: 'body' }, { t: cue.pinned, pose: nailed, ease: 'out' }, { t: cue.hit, pose: nailed }, { t: cue.hit + 7 * f, pose: 'swept', ease: 'out' }, { t: cue.end - 5 * f, pose: 'swept' }, { t: cue.end, pose: 'body', ease: 'snap' },
 ];
 export const herFaces: readonly HerFaceKey[] = [
   { t: starts.circle, face: 'smirk' }, { t: cue.sweep + 2 * f, face: 'calm' }, { t: cue.wide - 2 * f, face: 'glare' }, { t: cue.pinned, face: 'shock', sec: 0.04 }, { t: cue.tug[0] - 2 * f, face: 'strain', sec: 0.08 }, { t: cue.raise - 2 * f, face: 'shock', sec: 0.06 }, { t: cue.beam + 4 * f, face: 'strain' }, { t: cue.hit, face: 'hurt', sec: 0.03 },
 ];
-export { herPoses, wingBeat };
-/** 给画面那边用：她脚边站的地方 */
-export type { V3 };
