@@ -18,20 +18,22 @@ import type { Ribbon } from '../../../特效/流光项.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import { girlAt, wandTipAt } from '../她的演出.ts';
 import { b, starts } from './交接.ts';
-import { skullAt, skulls, type Skull } from './三柱-特效.ts';
-import { beamSpot, cue, herAt, ownChains, pillarA, pillarB, pillarC, slow } from './三柱-走位.ts';
+import { skullAt, skulls, tapAt, type Skull } from './三柱-特效.ts';
+import { beamSpot, cue, herAt, ownChains, pillarA, pillarB, pillarC, ringSec, slow } from './三柱-走位.ts';
 import { groundY, row } from './小工具.ts';
 
 const f = 1 / 60;
 const handAt = (t: number): V3 => { const { bonePose, pose } = girlAt(t), bones = bonePose ?? {}; return toScene(wandLine(bones).left, bones, pose); };
 
 // ── 黑光束 ──
-/** 这个法术的光束朝目标上方 0.9 格走、到目标那个高度为止：把目标沿着光束拉近，就正好停在 beamSpot 那一点的地面上 */
+/** 光束的头是平的：收在离地这么高，让地上那团光盖住 */
+const blunt = 0.3;
+/** 这个法术的光束朝目标上方 0.9 格走、到目标那个高度为止：把目标沿着光束拉近，就正好停在 beamSpot 那一点 */
 const beamTarget = (t: number): V3 => {
   const from = wandTipAt(t), at = beamSpot(t), drop = from[2] - at[2];
   if (drop <= 0.02) return [at[0], at[1], at[2] - 0.9];
-  const k = (from[2] - groundY - 0.9) / drop;
-  return k <= 0.02 ? [at[0], at[1], at[2] - 0.9] : [lerp(from[0], at[0], k), lerp(from[1], at[1], k), groundY];
+  const k = (from[2] - groundY - blunt - 0.9) / drop;
+  return k <= 0.02 ? [at[0], at[1], at[2] - 0.9] : [lerp(from[0], at[0], k), lerp(from[1], at[1], k), groundY + blunt];
 };
 const Beam: React.FC<{ t: number }> = ({ t }) => (t < cue.beam || t >= cue.beamOff ? null : <SpellPerformance id="corruption" sec={t - cue.beam} from={wandTipAt(t)} target={beamTarget(t)} seed={171} />);
 /** 光往杖尖收：从 from 攒到 to，攒满就放 */
@@ -56,7 +58,7 @@ const plowGlow = (t: number): GlowItem[] => {
     const o = beamSpot(born), a = rand() * 6.3, v = 2 + 5 * rand(), p = (s: number): V3 => [o[0] + Math.cos(a) * v * s, o[1] + Math.sin(a) * v * s, groundY + 0.1 + (4 + 4 * rand()) * 0 + 5.5 * s - 15 * s * s];
     return new Glow(p(Math.max(0, age - 0.03)), p(age), 0.022, [1, 0.42, 0.16], 1 - age / life, 0.4);
   }).filter((x): x is GlowItem => x !== null);
-  return [new Glow([at[0], at[1], at[2] + 0.15], undefined, 0.62 * beat, [1, 0.2, 0.1], 0.7, 0.1), new Glow([at[0], at[1], at[2] + 0.12], undefined, 0.26 * beat, [1, 0.62, 0.42], 0.9, 0.6), ...sparks];
+  return [new Glow([at[0], at[1], at[2] + 0.2], undefined, 1.05 * beat, [1, 0.2, 0.1], 0.85, 0.1), new Glow([at[0], at[1], at[2] + 0.18], undefined, 0.52 * beat, [1, 0.62, 0.42], 1, 0.7), ...sparks];
 };
 
 // ── 骷髅群：原版凋灵之首，8×8×8 一个方盒，贴图在 (0,0)；挨刀以后上下各半个 ──
@@ -98,7 +100,7 @@ const tops = [pillarA, pillarB, pillarC].map((p): V3 => [p[0], p[1], p[2] + 1.56
 const Chain: React.FC<{ path: (s: number) => V3; count: number; t: number; strength: number }> = ({ path, count, t, strength }) => <>{row(count, (i) => <MonolithLink key={i} from={path(i / count)} to={path((i + 1) / count)} sec={t} strength={strength} />)}</>;
 /** 刀磕在第一根柱子上：一个浪从柱子跑到她身上 */
 const shaking = (t: number, to: V3) => (s: number): V3 => {
-  const age = t - cue.tap, p = lerpV(tops[0]!, to, s), front = age / 0.16, near = Math.exp(-(((s - front) * 4) ** 2)), after = s < front ? Math.exp(-age * 7) : 0, sway = Math.sin(s * 15 - age * 46) * Math.sin(Math.PI * s);
+  const age = t - cue.tap, p = lerpV(tops[0]!, to, s), front = age / ringSec, near = Math.exp(-(((s - front) * 4) ** 2)), after = s < front ? Math.exp(-age * 7) : 0, sway = Math.sin(s * 15 - age * 46) * Math.sin(Math.PI * s);
   return [p[0], p[1] - 0.1 * sway * after, p[2] + 0.34 * near * Math.sin(Math.PI * clamp01(s)) + 0.2 * sway * after];
 };
 /** 柱子断了：那一头松开，整条甩起来往她背上抽；抽上去以后碎成几截落下 */
@@ -119,10 +121,10 @@ const Chains: React.FC<{ t: number }> = ({ t }) => {
 const tapGlow = (t: number): GlowItem[] => {
   const age = t - cue.tap;
   if (age < 0 || age > 0.34) return [];
-  const her = herAt(t), to: V3 = [her[0], her[1], her[2] + 1], path = shaking(t, to), k = clamp01(age / 0.16), purple = [0.86, 0.34, 1] as const;
+  const her = herAt(t), to: V3 = [her[0], her[1], her[2] + 1], path = shaking(t, to), k = clamp01(age / ringSec), purple = [0.86, 0.34, 1] as const;
   return [
-    ...(age < 0.12 ? [new Glow([pillarA[0] - 0.42, pillarA[1] - 0.42, groundY + 1.25], undefined, 0.3, [0.9, 0.95, 1], 1 - age / 0.12, 0.9)] : []),
-    ...(k < 1 ? row(5, (i) => new Glow(path(Math.max(0, k - i * 0.05)), undefined, 0.26 - 0.03 * i, purple, 0.9 - 0.16 * i, 0.4)) : [new Glow(to, undefined, 0.9, purple, 0.6 * (1 - (age - 0.16) / 0.18), 0.1)]),
+    ...(age < 0.12 ? [new Glow(tapAt, undefined, 0.24, [0.9, 0.95, 1], 1 - age / 0.12, 0.9)] : []),
+    ...(k < 1 ? row(5, (i) => new Glow(path(Math.max(0, k - i * 0.05)), undefined, 0.26 - 0.03 * i, purple, 0.9 - 0.16 * i, 0.4)) : [new Glow(to, undefined, 0.9, purple, 0.6 * Math.max(0, 1 - (age - ringSec) / 0.2), 0.1)]),
   ];
 };
 

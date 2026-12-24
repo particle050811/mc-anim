@@ -7,8 +7,9 @@ import type { Shot } from './类型.ts';
 const g = groundY;
 type At = readonly [x: number, y: number, up: number];
 const rig = (pos: At, tgt: At, fov: number, roll = 0) => cam([pos[0], pos[1], g + pos[2]], [tgt[0], tgt[1], g + tgt[2]], fov, roll);
-const pillars = spline([
-  [b(6, 2), rig([54.6, -117.2, 1.6], [53.1, -109.7, 1.15], 39)], [cue.caught, rig([58.8, -118, 1.7], [56.6, -110.2, 1.2], 40)], [cue.clang, rig([62.2, -117.6, 1.7], [58.9, -110.8, 1.1], 37)], [b(7, 0.6), rig([62.4, -117.8, 1.8], [59.1, -111, 1.05], 38)],
+/** 镜 3 的机位。红圈的样条末尾接 b(6, 2) 和 b(6, 2) + 0.001 这两刻，位置、速度都对得上，切过来看不出切口 */
+export const pillarsCam = spline([
+  [b(6, 2), rig([53.1, -118.7, 1.65], [52.45, -109.7, 1.15], 40)], [cue.caught, rig([58.8, -118, 1.7], [56.6, -110.2, 1.2], 40)], [cue.clang, rig([62.2, -117.6, 1.7], [58.9, -110.8, 1.1], 37)], [b(7, 0.6), rig([62.4, -117.8, 1.8], [59.1, -111, 1.05], 38)],
   [b(7, 1.3), rig([59.2, -118.9, 1.9], [56.9, -110.9, 1.05], 40)], [b(7, 2), rig([56.1, -117.1, 1.8], [56.6, -109.6, 1.3], 41)], [cue.tap, rig([54.6, -115.8, 1.6], [56.4, -109.2, 1.15], 41)], [cue.far, rig([54.2, -115.8, 1.6], [55.9, -109.3, 1.15], 41)],
 ]);
 const behindFox = spline([
@@ -18,7 +19,7 @@ const herFace = spline([
   [cue.close, rig([57.8, -110.3, 1.52], [50, -112.5, 1.34], 35)], [cue.smirk, rig([57.7, -110.3, 1.54], [50, -112.5, 1.36], 34)], [cue.smoke, rig([57.85, -110.25, 1.52], [50, -112.5, 1.3], 36)], [cue.end, rig([59.6, -109.4, 1.4], [51.4, -112.3, 1.22], 41)],
 ]);
 export const shots: readonly Shot[] = [
-  { name: '3 三根柱子', from: b(6, 2), cam: pillars },
+  { name: '3 三根柱子', from: b(6, 2), cam: pillarsCam },
   { name: '4甲 隔空拆柱', from: cue.far, cam: behindFox },
   { name: '4乙 她看懂了那把剑', from: cue.close, cam: herFace },
 ];

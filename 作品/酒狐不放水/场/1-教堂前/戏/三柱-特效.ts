@@ -5,14 +5,16 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { dustJet, dustRing, Puff } from '@库/特效/烟尘计划.ts';
 import type { Impact } from '@库/特效/震屏.ts';
+import { arcDrive, flyingArc, type FlyingArc } from '../../../特效/刀气项.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
-import { lamps } from '../../../特效/颜色.ts';
+import type { Ribbon } from '../../../特效/流光项.ts';
+import { hues, lamps } from '../../../特效/颜色.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { b, blades, starts } from './交接.ts';
-import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, slow, slowClock, stuckAt } from './三柱-走位.ts';
-import { add, blue, chest, crescent, groundY, norm, row, wave } from './小工具.ts';
+import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, ringSec, slow, slowClock, stuckAt } from './三柱-走位.ts';
+import { add, blue, chest, crescent, groundY, norm, row } from './小工具.ts';
 import type { Blow, Phantom, Stop } from './类型.ts';
 
 const f = 1 / 60, g = groundY;
@@ -23,9 +25,11 @@ export const pillars: readonly Pillar[] = [
   { at: pillarC, riseAt: cue.riseC, breakAt: cue.click, breakDir: [0.9, -0.3, 0], style: 'dice', clock: slowClock, seed: 23 },
 ];
 /** 刀尖磕在柱子西南角上 */
-export const tapAt: V3 = [pillarA[0] - 0.4, pillarA[1] - 0.44, g + 1.25];
+export const tapAt: V3 = [pillarA[0] - 0.45, pillarA[1] - 0.44, g + 0.95];
 export const blows: readonly Blow[] = [
   { t: cue.clang, who: 'her', kind: 'smoke', strength: 1.5, at: chest(herAt(cue.clang), 1.2), dir: [0.2, 0.9, 0.35] },
+  // 磕的是柱子，亮的是她身上的纹：护甲闪一下，火星和烟都不要
+  { t: cue.tap + ringSec, who: 'her', kind: 'smoke', strength: 2.2, at: chest(herAt(cue.tap), 1.3), plain: true },
   // 链子从背后（东北）抽上来
   { t: cue.lash, who: 'her', kind: 'hurt', strength: 1.25, at: add(herAt(cue.lash), 0.25, 0.25, 1.25), dir: [-0.8, -0.55, 0.2] },
 ];
@@ -57,7 +61,7 @@ export const skulls: readonly Skull[] = row(9, (i) => {
 const meet = (() => { const p = foxAt(cue.split), q = herAt(cue.split), d = norm([q[0] - p[0], q[1] - p[1], 0]); return { at: add(p, d[0] * 1.55, d[1] * 1.55, 1.22), d, side: [d[1], -d[0], 0] as V3 }; })();
 /** 骷髅头这一刻在哪。hand 是她左手（推出去以前绕着手转）；挨刀以后分成上下两半，half 是哪一半 */
 export const skullAt = (s: Skull, t: number, hand: V3, half: 0 | 1 | -1 = 0): V3 => {
-  const orbit = (x: number): V3 => { const a = s.seed + x * 7, r = 0.42 + 0.12 * Math.sin(s.seed * 3); return [hand[0] + Math.cos(a) * r, hand[1] + Math.sin(a) * r, hand[2] + 0.12 + 0.3 * Math.sin(a * 0.7 + s.seed)]; };
+  const orbit = (x: number): V3 => { const a = s.seed + x * 7, r = 0.42 + 0.12 * Math.sin(s.seed * 3); return [hand[0] - 0.75 + Math.cos(a) * r, hand[1] + Math.sin(a) * r, hand[2] - 0.05 + 0.34 * Math.sin(a * 0.7 + s.seed)]; };
   if (t < s.go) return orbit(t);
   const start = orbit(s.go), goal: V3 = [meet.at[0] + meet.side[0] * s.side + meet.d[0] * s.lag, meet.at[1] + meet.side[1] * s.side + meet.d[1] * s.lag, meet.at[2] + s.up];
   const clock = slow(t) - slow(s.go), long = slow(s.cut) - slow(s.go), u = Math.min(1, clock / long), swell = Math.sin(Math.PI * u) * 0.9, p = lerpV(start, goal, u ** 1.15);
@@ -72,11 +76,16 @@ export const previewDots = (t: number): V3[] => skulls.filter((s) => t >= s.born
 
 // ── 剑技 ──
 const cutAt = (c: V3, seed: number): SwordArt => ({ kind: 'jc', jc: { sec: cue.click, center: [c[0], c[1], c[2] + 1.56], radius: 1.95, buildSec: cue.click - cue.lit, lines: 26, variant: 'A', seed }, groundZ: undefined });
-const mid = lerpV(foxAt(cue.split), herAt(cue.split), 0.5);
+/** 两道飞出去的刀气：绕过柱子那一道斜着，打在护甲上；从鞘里抽出来那一道横着，把骷髅群拦腰剖开，到她跟前散完 */
+const waves: readonly FlyingArc[] = [
+  { sec: cue.slash + f, hit: cue.clang, from: add(chest(foxAt(cue.slash), 1.2), 0.5, 0.4, 0), to: chest(herAt(cue.clang), 1.1), roll: -24, radius: 1.7, past: 0.5 },
+  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1.24), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.3), roll: -9, radius: 2.5, width: 0.3, hue: hues.blue, past: 1.4 },
+];
+export const ribbons = (t: number): Ribbon[] => waves.flatMap((w) => flyingArc(w, t));
 export const arts: readonly SwordArt[] = [
-  crescent(foxAt, herAt)(cue.slash, 0.12, 1.9, blue, 0.7), wave(foxAt, herAt)(cue.slash, cue.clang, blue),
+  crescent(foxAt, herAt)(cue.slash, 0.12, 1.9, blue, 0.7), ...waves.map(arcDrive),
   crescent(foxAt, herAt)(cue.sweep, 0.06, 2, blue, 0.7), cutAt(pillarA, 41), cutAt(pillarB, 47), cutAt(pillarC, 53),
-  crescent(foxAt, herAt)(cue.split, 0.02, 2.2, blue, 1), { kind: 'drive', drive: { sec: cue.split, from: add(foxAt(cue.split), meet.d[0] * 0.6, meet.d[1] * 0.6, 1.24), dir: norm([mid[0] - foxAt(cue.split)[0], mid[1] - foxAt(cue.split)[1], 0]), roll: 0, speed: 30, radius: 2.3, lifeSec: 0.26, color: blue } },
+  crescent(foxAt, herAt)(cue.split, 0.02, 2.2, blue, 1),
   crescent(foxAt, herAt)(cue.hollow, 0.1, 1.9, blue, 0.7),
 ];
 

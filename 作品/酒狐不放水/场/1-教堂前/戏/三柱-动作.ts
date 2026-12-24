@@ -40,8 +40,8 @@ const moves = {
   gaze: foxStand(13.4, [4.6, 2.8], [-6, 3], { pitch: -6, bend: 4, twist: -16, head: [30, 10, 0], armR: [-14, 0, 38, 40], armL: [-30, 0, -18, 44], aimR: [0.5, 0.72, -0.46, 0.3, -0.6, -0.6], ears: 0.4 }),
   /** 刀尖往柱子上一磕：手腕一带一送 */
   tapWind: foxStand(14.6, [5, 2.6], [-5.8, 2.8], { pitch: -6, bend: 8, twist: -30, head: [0, 20, 0], armR: [-44, -10, 44, 52], armL: [2, 0, -26, 34], aimR: [0.5, 0.7, 0.5, 0.7, -0.7, 0], ears: 0 }),
-  tapHit: foxStand(14, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 8, twist: -6, head: [4, 0, 0], armR: [-74, 4, 14, 26], armL: [6, 0, -30, 30], aimR: [-0.16, 0.97, 0.16, -0.97, -0.16, 0], ears: 0 }),
-  tapEnd: foxStand(13.6, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 10, twist: -12, head: [8, 4, 0], armR: [-66, 0, 22, 38], armL: [2, 0, -34, 34], aimR: [0.12, 0.95, 0.28, -0.97, 0.12, 0], ears: 0 }),
+  tapHit: foxStand(14.8, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 8, twist: -6, head: [4, 0, 0], armR: [-86, 4, 14, 26], armL: [6, 0, -30, 30], aimR: [-0.1, 0.87, 0.48, -0.97, -0.1, 0], ears: 0 }),
+  tapEnd: foxStand(13.6, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 10, twist: -12, head: [8, 4, 0], armR: [-78, 0, 22, 38], armL: [2, 0, -34, 34], aimR: [0.16, 0.9, 0.42, -0.97, 0.16, 0], ears: 0 }),
   /** 蹬着柱脚往后跳开，刀拖回右边，落地就是横斩的预备 */
   spring: foxStand(10, [7, 2.4], [-3, 2.6], { pitch: -14, bend: 24, twist: -24, head: [16, 18, 0], armR: [-26, 0, 50, 36], armL: [-20, 0, -46, 24], aimR: [0.6, 0.7, 0.2, 0.7, -0.6, 0], ears: 0.4 }),
   aloft: foxPose({ ground: 0, pitch: 10, bend: 8, twist: -30, head: [-4, 26, 0], armR: [-20, -6, 66, 24], armL: [-60, 0, -40, 40], legR: [56, 64, 8], legL: [20, 74, 8], aimR: [0.84, 0.3, 0.3, 0.3, -0.9, 0], ears: 0.7 }),
@@ -61,12 +61,12 @@ const moves = {
 const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t: slow(t), pose, kind });
 const before = flowTrack([
   at(b(6, 2) - 0.1, moves.carried), at(cue.bare - 2 * f, moves.carried), at(cue.toss - 4 * f, moves.tossWind, 'wind'), at(cue.toss, moves.tossHit, 'hit'), at(cue.toss + 6 * f, moves.tossEnd, 'end'),
-  at(cue.slash - 5 * f, moves.waveWind, 'wind'), at(cue.slash, moves.waveHit, 'hit'), at(cue.slash + 5 * f, moves.waveEnd, 'end'), at(b(7, 0.24), moves.halt), at(cue.beam - 2 * f, moves.halt), at(cue.beam + 5 * f, moves.bolt), at(cue.out, moves.bolt),
+  at(cue.slash - 7 * f, moves.waveWind, 'wind'), at(cue.slash, moves.waveHit, 'hit'), at(cue.slash + 7 * f, moves.waveEnd, 'end'), at(b(7, 0.24), moves.halt), at(cue.beam - 2 * f, moves.halt), at(cue.beam + 5 * f, moves.bolt), at(cue.out, moves.bolt),
 ]), after = flowTrack([
   at(cue.in - 0.02, moves.hide), at(b(7, 2.02), moves.hide), at(b(7, 2.38), moves.gaze), at(cue.tap - 5 * f, moves.tapWind, 'wind'), at(cue.tap, moves.tapHit, 'hit'), at(cue.tap + 3 * f, moves.tapEnd, 'end'), at(cue.hop, moves.spring), at(cue.far + 1 * f, moves.aloft),
   at(cue.sweep - 6 * f, moves.landWind, 'wind'), at(cue.sweep, moves.sweepHit, 'hit'), at(cue.sweep + 5 * f, moves.sweepEnd, 'end'),
   at(b(8, 0.52), sheathing(32)), at(b(8, 0.76), sheathing(16)), at(b(8, 0.9), sheathing(8)), at(cue.click, sheathing(0)), at(b(8, 1.68), moves.sink, 'wind'), at(cue.split, moves.drawHit, 'hit'), at(cue.split + 5 * f, moves.drawEnd, 'end'),
-  at(b(8, 2.75), moves.carried), at(cue.hollow - 5 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 5 * f, moves.waveEnd, 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
+  at(b(8, 2.75), moves.carried), at(cue.hollow - 7 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 7 * f, moves.waveEnd, 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
 ]);
 /** 腿照跑步的几成、整个人照跑步的几成 */
 const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.split + 5 * f, 0], [cue.split + 15 * f, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
@@ -121,8 +121,8 @@ export const herBars: readonly PerformanceBar[] = [{ start: b(6, 2) - 0.2, dest:
 export const herMoveKeys: readonly HerKey[] = [
   // 往后飞出去，脚一沾地就刹住，低头看一眼伤口；看见剑又来了，杖往地上一砸
   { t: b(6, 2) + 5 * f, pose: 'reel' }, { t: b(6, 2.42), pose: wounded, ease: 'out' }, { t: b(6, 2.56), pose: wounded }, { t: cue.stomp - 4 * f, pose: lifted, ease: 'out' }, { t: cue.stomp, pose: 'stomp', ease: 'snap' }, { t: cue.riseB - 5 * f, pose: 'stomp' },
-  { t: cue.riseB, pose: summon, ease: 'out' }, { t: cue.riseC + 3 * f, pose: summon }, { t: b(6, 3.9), pose: gather }, { t: cue.clang - 1 * f, pose: gather }, { t: cue.clang + 3 * f, pose: nudged, ease: 'out' }, { t: b(7, 0.36), pose: gather }, { t: cue.beam - 3 * f, pose: gather },
-  { t: cue.beam + 3 * f, pose: touchAt(beamSpot, pouring), ease: 'snap' }, { t: cue.yank - 2 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank + 5 * f, pose: yanked, ease: 'out' }, { t: b(7, 2.3), pose: yanked },
+  { t: cue.riseB, pose: summon, ease: 'out' }, { t: cue.riseC + 3 * f, pose: summon }, { t: b(6, 3.9), pose: gather }, { t: cue.clang - 1 * f, pose: gather }, { t: cue.clang + 3 * f, pose: nudged, ease: 'out' }, { t: b(7, 0.36), pose: gather }, { t: cue.beam - 5 * f, pose: gather },
+  { t: cue.beam + 4 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank - 2 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank + 5 * f, pose: yanked, ease: 'out' }, { t: b(7, 2.3), pose: yanked },
   { t: b(7, 2.62), pose: seize }, { t: b(7, 3.3), pose: seize }, { t: cue.skulls - 6 * f, pose: 'pushWind' }, { t: cue.skulls - 3 * f, pose: 'pushWind' }, { t: cue.skulls + 3 * f, pose: 'push', ease: 'snap' }, { t: b(8, 0), pose: 'push' },
   { t: b(8, 0.45), pose: stalk }, { t: cue.lash - 1 * f, pose: stalk }, { t: cue.lash + 11 * f, pose: lashed, ease: 'out' }, { t: b(8, 2.12), pose: propped }, { t: cue.taken, pose: pull }, { t: cue.close + 3 * f, pose: studying }, { t: cue.raise - 2 * f, pose: studying }, { t: cue.smirk, pose: knowing }, { t: cue.smoke, pose: knowing },
 ];
