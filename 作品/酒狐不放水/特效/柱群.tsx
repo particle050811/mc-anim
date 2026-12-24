@@ -12,7 +12,7 @@ import stoneTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith'
 import glowTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_glow';
 import crackTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3';
 import { MonolithLink } from '../物品/黑曜石柱.tsx';
-import { fallSec, risenAt, type Pillar } from './柱群项.ts';
+import { brokenFor, fallSec, risenAt, type Pillar } from './柱群项.ts';
 
 const px = 1 / 16, wide = 14, tall = 50;
 /** 横着切两刀、竖着切九刀；像素数加起来是整根 */
@@ -80,7 +80,7 @@ const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
 };
 
 const pose = (p: Pillar, c: Chunk, i: number, sec: number): THREE.Matrix4 => {
-  const k = risenAt(p, sec), d = p.breakDir ?? [1, 0, 0], age = p.breakAt === undefined ? -1 : sec - p.breakAt, rand = mulberry32(p.seed * 131 + i * 17), r = [rand(), rand(), rand(), rand(), rand(), rand()];
+  const k = risenAt(p, sec), d = p.breakDir ?? [1, 0, 0], age = brokenFor(p, sec), rand = mulberry32(p.seed * 131 + i * 17), r = [rand(), rand(), rand(), rand(), rand(), rand()];
   const base = new THREE.Matrix4().makeTranslation(...p.at), rigid = age < 0 ? null : motion(p, c, d, r);
   if (!rigid) {
     const hit = Math.max(0, ...(p.chips ?? []).map((t) => (sec >= t ? Math.exp(-(sec - t) * 16) : 0)), age >= 0 ? Math.exp(-age * 14) : 0);
@@ -173,7 +173,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
       {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {
         // 断了以后线头往她那边抽回去
-        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
+        const gone = p.breakAt === undefined ? 0 : clamp01(brokenFor(p, sec) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
         return gone >= 1 ? null : <MonolithLink key={i} from={lerpV(top, to, gone)} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 + gone)} />;
       })}
       <GlowQuads items={live.flatMap((p) => sparks(p, sec))} />
