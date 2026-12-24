@@ -22,11 +22,11 @@ const veil = row(64, (i) => {
   const r = mulberry32(8100 + i * 17), h = i / 64, a = r() * Math.PI * 2, out = 0.24 + 0.22 * r();
   return new Puff({ sec: cue.tap + 0.115 * h + 0.03 * r(), p: add(hallSpot, Math.cos(a) * out, Math.sin(a) * out, 0.05 + 1.85 * h), v: [-Math.sin(a) * 2.4, Math.cos(a) * 2.4, 1.4 + 1.8 * r()], drag: 2.4, rise: 1.2, r0: 0.2 + 0.1 * r(), r1: 0.5 + 0.28 * r(), grow: 0.1, life: 0.4 + 0.35 * r(), alpha: 0.9, fadeIn: 0.03, color: tone(r()), colorEnd: dusk, heat: 0.16 * r(), cool: 0.12, angle: r() * 6.28, spin: (r() - 0.5) * 5, tex: i % 4 });
 });
-/** 从门洞里涌出来，绕着现身那一点卷拢 */
+/** 从门洞里涌出来，绕着现身那一点卷拢。切镜前就冒头的那几团不带火色：从暗处的教堂里望出去，带了就是一块块黄斑 */
 const heart: V3 = add(airSpot, 0, 0, 1.1);
 const gather = row(74, (i) => {
   const r = mulberry32(8400 + i * 23), born = cue.yard - 0.1 + 0.26 * (i / 74) + 0.03 * r(), arrive = cue.open - born + 0.02 * r();
-  return new Puff({ sec: born, p: [lerp(42.2, 44.8, r()), -75.6 - 1.6 * r(), lerp(9.2, 12, r())], to: add(heart, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7, (r() - 0.5) * 1.1), arrive, swirl: (r() < 0.8 ? 1 : -1) * (0.5 + 0.5 * r()), r0: 0.42 + 0.3 * r(), r1: 0.3, grow: 0.3, life: arrive, alpha: 0.86, fadeIn: 0.05, fadeOut: 0.12, color: tone(r()), heat: 0.12 * r(), cool: 0.3, angle: r() * 6.28, spin: (r() - 0.5) * 6, tex: i % 4, stretch: 0.05 });
+  return new Puff({ sec: born, p: [lerp(42.2, 44.8, r()), -75.6 - 1.6 * r(), lerp(9.2, 12, r())], to: add(heart, (r() - 0.5) * 0.7, (r() - 0.5) * 0.7, (r() - 0.5) * 1.1), arrive, swirl: (r() < 0.8 ? 1 : -1) * (0.5 + 0.5 * r()), r0: 0.42 + 0.3 * r(), r1: 0.3, grow: 0.3, life: arrive, alpha: 0.86, fadeIn: 0.05, fadeOut: 0.12, color: tone(r()), heat: born < cue.yard ? 0 : 0.12 * r(), cool: 0.3, angle: r() * 6.28, spin: (r() - 0.5) * 6, tex: i % 4, stretch: 0.05 });
 });
 /** 重拍那一下往四面炸开，一圈横着的跑得最远；人从里头现出来 */
 const burst = row(66, (i) => {
