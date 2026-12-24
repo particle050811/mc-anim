@@ -142,15 +142,15 @@ export type AutumnAirProps = {
   rig: Cam;
   /** 跳舞的她站在哪、埋着的那位的头在哪 */
   fox: V3; buried: V3;
-  /** 起舞、退开收尾、片尾呲牙的时刻 */
-  danceAt: number; closeAt: number; grinAt: number;
+  /** 起舞、退开收尾的时刻 */
+  danceAt: number; closeAt: number;
 };
-export const AutumnAir: React.FC<AutumnAirProps> = ({ t, rig, fox, buried, danceAt, closeAt, grinAt }) => {
+export const AutumnAir: React.FC<AutumnAirProps> = ({ t, rig, fox, buried, danceAt, closeAt }) => {
   const { meshes, uniforms } = useMemo(buildTiers, []);
   const waves = wavesAt(t, danceAt, closeAt);
   uniforms.head.value.set(waves[0]!.head, waves[1]!.head, waves[2]!.head);
   uniforms.gain.value.set(waves[0]!.gain, waves[1]!.gain, waves[2]!.gain);
-  const grin = t >= grinAt, far = waveHead([buried[0], buried[1], ground + 0.4]);
+  const far = waveHead([buried[0], buried[1], ground + 0.4]);
   /** 补脸的小灯：贴在脸前不到一格，朝镜头那边。放远了会把地上的影子冲掉 */
   const [dx, dy] = [rig.pos[0] - fox[0], rig.pos[1] - fox[1]], n = Math.hypot(dx, dy) || 1, lamp: V3 = [fox[0] + (dx / n) * 0.95, fox[1] + (dy / n) * 0.95, fox[2] + 1.6];
   return (
@@ -162,10 +162,12 @@ export const AutumnAir: React.FC<AutumnAirProps> = ({ t, rig, fox, buried, dance
         const k = clamp01((head - 1.6) / (far - 1.6));
         return <pointLight key={i} position={[crown[0], lerp(crown[1] - 1.2, buried[1] - 0.9, k), lerp(crown[2] - 0.6, ground + 1, k)]} color="#5ff2e4" intensity={9 * gain * smoothstep(0, 1.2, head) * (1 - smoothstep(far - 0.5, far + 2.4, head))} distance={5.5} decay={1.5} />;
       })}
-      <pointLight position={lamp} color="#ffe9d2" intensity={grin ? 0 : 0.95} distance={2.6} decay={1.5} />
+      <pointLight position={lamp} color="#ffe9d2" intensity={0.95} distance={2.6} decay={1.5} />
       {/* 晒亮的石板往上映的暖光：床和史蒂夫朝镜头的一面全在阴里，不给就是一团黑。灯埋在地面底下，石板自己吃不到 */}
-      <pointLight position={[fox[0] - 2.2, fox[1] - 1, ground - 0.5]} color="#ffdcb0" intensity={grin ? 0 : 2.6} distance={5} decay={1.2} />
-      <pointLight position={[buried[0] - 0.35, buried[1] - 1.5, ground + (grin ? 0.7 : 1)]} color="#ffd9b0" intensity={grin ? 3.6 : 3.2} distance={4} decay={1.4} />
+      <pointLight position={[fox[0] - 2.2, fox[1] - 1, ground - 0.5]} color="#ffdcb0" intensity={2.6} distance={5} decay={1.2} />
+      <pointLight position={[buried[0] - 0.35, buried[1] - 1.5, ground + 1]} color="#ffd9b0" intensity={3.2} distance={4} decay={1.4} />
+      {/* 埋着的那位背后是一整面黑砖，暗红的翅膀贴上去看不见：照亮她身后那几块，翅膀就显出来 */}
+      <pointLight position={[buried[0], buried[1] + 0.05, ground + 0.95]} color="#5ff2e4" intensity={1.5} distance={2.6} decay={1.2} />
       <RedLeaves t={t} rig={rig} fox={fox} buried={buried} danceAt={danceAt} />
     </>
   );

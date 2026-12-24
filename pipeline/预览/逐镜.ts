@@ -16,7 +16,7 @@ import { writeGrids, type GridTile } from '../渲/拼图.ts';
 import { frameSelectExpr } from '../验收/帧流.ts';
 import { flashSummary } from '../验收/闪光命令.ts';
 import { findCuts, scanFilm, type LumaScan } from '../验收/整屏亮度.ts';
-import { readFilmManifest, segFrameFromManifest, type SegFrame } from '../验收/对比配对.ts';
+import { filmFrameLabel, readFilmManifest, segFrameFromManifest, type SegFrame } from '../验收/对比配对.ts';
 import { newPreviewDir } from './预览.ts';
 
 const thumbWidth = 240;
@@ -98,10 +98,7 @@ export const reviewShots = async (video: string, topic: string, o: { events: boo
     const boundaries = mergeBoundaries(marks, total);
     const shots = shotsBetween(boundaries, total);
     const segFrame = (f: number) => manifest && segFrameFromManifest(manifest, f);
-    const at = (f: number) => {
-      const seg = segFrame(f);
-      return `${(f / fps).toFixed(2)} 秒，第 ${f} 帧${seg ? `（${seg.segKey}:${seg.frame}）` : ''}`;
-    };
+    const at = (f: number) => filmFrameLabel(f, fps, segFrame(f));
     const cuts = boundaries.map((b) => ({ ...b, before: around(b.frame, cutBefore, total), after: around(b.frame, cutAfter, total) }));
     const thumbs = await extractThumbs(proxy, [...shots.flatMap(evenly), ...cuts.flatMap((c) => [...c.before, ...c.after])], tmp);
     const strip = (frames: readonly number[]) => frames.map((f) => thumbs.get(f)!);

@@ -4,10 +4,10 @@ import { CageBody } from '../../特效/结界身.tsx';
 import { CageFire } from '../../特效/炼狱火.tsx';
 import type { CageBurn } from '../../特效/炼狱火项.ts';
 import { cageStateAt, stillBeats } from './她的结界.ts';
-import { spellSec } from './戏/蓄势.ts';
+import { stillSec } from './全场.ts';
 
 /** 谁闯进来了写在 burns。火和火星走停拍的那只钟，结界自己跟着她走真的秒，所以问的时候换回来 */
 export const Cage: React.FC<{ t: number; burns: readonly CageBurn[] }> = ({ t, burns }) => {
-  const still = spellSec(t), stateAt = (sec: number) => cageStateAt(t + sec - still);
+  const still = stillSec(t), stateAt = (sec: number) => cageStateAt(t + sec - still);
   return <><CageBody stateAt={stateAt} beats={stillBeats} sec={still} /><CageFire burns={burns} shapeAt={stateAt} sec={still} /></>;
 };

@@ -58,18 +58,19 @@ export const foxBladeAt = (loc: V3, yaw: number, p: FoxPose, hand: FoxHand, weap
   return { root, tip };
 };
 
-/** 双刀的一把鞘。side 1 右胯、−1 左胯 */
-const sheathAt = (which: DualBladeKey, side: 1 | -1, drawn: boolean, glow: number) => (
-  // 挂在上身骨骼上：腰侧，鞘口朝前上、鞘尾往后下；模型正面是 −Z
-  <group key={which} position={[side * 4.3, -1.6 - (side > 0 ? 0 : 1.1), -1.6]} rotation={[0, rad(side * 14), 0]}>
-    <group rotation={[rad(28), 0, 0]} scale={foxBladeScale * 0.92}>
-      <DualSheath which={which} blade={!drawn} glow={glow} charm={false} />
+/** 鞘在腰上怎么挂：鞘口在上身骨骼的哪儿（模型像素，正面是 −Z）、鞘尾往外撇几度、鞘口往上抬几度 */
+export type SheathSeat = { at: V3; turn: number; tilt: number };
+/** 双刀的一把鞘。side 1 右胯、−1 左胯；slip 刀顶出来几像素；seat 不给就是平常的挂法：鞘口朝前上、鞘尾往后下 */
+const sheathAt = (which: DualBladeKey, side: 1 | -1, drawn: boolean, glow: number, slip = 0, seat: SheathSeat = { at: [side * 4.3, -1.6 - (side > 0 ? 0 : 1.1), -1.6], turn: 14, tilt: 28 }) => (
+  <group key={which} position={seat.at} rotation={[0, rad(side * seat.turn), 0]}>
+    <group rotation={[rad(seat.tilt), 0, 0]} scale={foxBladeScale * 0.92}>
+      <DualSheath which={which} blade={!drawn && (slip || true)} glow={glow} charm={false} />
     </group>
   </group>
 );
 /** 腰上的双刀鞘：平时左右各一把；lone 是第二把刀还在裂缝里的时候，只有右手那把的，挂左胯（右手从左胯拔刀） */
-const dualSheaths = (hold: FoxHold, lone: boolean, glow: number) => (lone
-  ? sheathAt(foxHandBlade.R, -1, hold !== 'none', glow)
+const dualSheaths = (hold: FoxHold, lone: boolean, glow: number, slip: number, sling?: SheathSeat) => (lone
+  ? sheathAt(foxHandBlade.R, -1, hold !== 'none', glow, slip, sling)
   : <>{sheathAt(foxHandBlade.R, 1, hold !== 'none', glow)}{sheathAt(foxHandBlade.L, -1, hold === 'both', glow)}</>);
 
 /** 无尽拔刀剑的鞘挂在左腰哪儿：上身骨骼的坐标（模型像素）、绕竖轴转几度、鞘口往上抬几度 */
@@ -90,6 +91,8 @@ export type FightingFoxProps = {
   tail?: number; glow?: number;
   /** 腰上的鞘画不画；双刀的鞘只留右手那把 */
   sheaths?: boolean; loneSheath?: boolean;
+  /** 只有一把鞘时，拇指把刀顶出来几像素；鞘换个挂法（写死一份传进来，别每帧现造） */
+  slip?: number; sling?: SheathSeat;
   /** 头侧的狐狸面具戴不戴 */
   mask?: boolean;
   /** 整个人齐着这个面切掉过去的那半截：钻裂缝用 */
@@ -103,14 +106,14 @@ export type FightingFoxProps = {
   /** 另外挂的东西 */
   attach?: Record<string, React.ReactNode>;
 };
-export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, loneSheath = false, mask = false, cut, cutL, face, flow, attach }) => {
+export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold = 'R', weapon = 'dual', runes = [1, 0], tail = 0, glow = 1, sheaths = true, loneSheath = false, slip = 0, sling, mask = false, cut, cutL, face, flow, attach }) => {
   const loose = useMemo(() => flow ?? foxFlow(() => ({ loc, yaw, pose }), 0), [flow, loc, yaw, pose]);
   // 模型里面具那根骨骼平时缩成 0，戴上就是不缩
   const bones = foxBones(pose, tail), worn = { ...bones, ...loose, ...(face ? faceBones(face) : {}), ...(mask ? { Mask: {} } : {}) }, stance = foxStance(loc, yaw, pose), mounts = mountsOf(hold, pose, bones);
   const [lit, turn] = runes;
   const waist = useMemo(
-    () => (sheaths ? { UpperBody: weapon === 'infinity' ? infinitySheath(hold !== 'none', lit, turn) : dualSheaths(hold, loneSheath, glow) } : {}),
-    [sheaths, loneSheath, hold, glow, weapon, lit, turn],
+    () => (sheaths ? { UpperBody: weapon === 'infinity' ? infinitySheath(hold !== 'none', lit, turn) : dualSheaths(hold, loneSheath, glow, slip, sling) } : {}),
+    [sheaths, loneSheath, slip, sling, hold, glow, weapon, lit, turn],
   );
   const inHand = weapon === 'dual' ? { ...foxAttach({ R: mounts.R }, { glow }), ...foxAttach({ L: mounts.L }, { glow, clip: cutL && planeOf(cutL) }) } : mounts.R ? { [foxHandBone.R]: <group matrix={mounts.R} matrixAutoUpdate={false}><InfinityBlade runes={lit} runeTurn={turn} /></group> } : {};
   return (

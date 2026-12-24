@@ -1,7 +1,8 @@
 // 神匠锻铸之砧。18 个物品与格位一一对应，UI 和飞入三维空间的部件使用同一帧纹理。
 import { lerp, mod, smoothstep, rad } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import { animated, catalystAt } from '../../场/1-天陨/无尽动图.ts';
+import { animated } from '@库/物品/无尽动图.ts';
+import { catalystAt } from '../../场/1-天陨/无尽动图.ts';
 import block from 'asset:贴图/天陨/无尽块';
 import limb from 'asset:贴图/天陨/弓臂底图';
 import shined from 'asset:贴图/天陨/闪耀多彩合金';

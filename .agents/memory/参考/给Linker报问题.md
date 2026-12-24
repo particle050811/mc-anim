@@ -1,6 +1,6 @@
 ---
 name: 给Linker报问题
-description: 给 Linker 报问题时查重、缩小复现范围、收集和脱敏证据、整理反馈草稿
+description: 给 Linker 插件提 issue 的步骤：先查重、缩小原因、收集哪些日志和诊断包、怎么脱敏、草稿怎么写；用户要给 Linker 报问题时读
 type: project
 ---
 

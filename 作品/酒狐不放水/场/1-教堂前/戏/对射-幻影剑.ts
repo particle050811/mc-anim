@@ -1,0 +1,66 @@
+// 对射里的八把幻影剑（纯数据、纯函数）：在酒狐肩后一把一把亮成一面扇子；射四把，被箭打碎两把，拍飞一把，扎进她左翅膀一把；留下的四把跟着人跑，交给红圈那一段。
+// 剑插在哪、几时亮几时碎照 交接.ts 的 blades。
+import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, lerp, lerpV, rad, smoothstep01 } from '@engine/core/数学.ts';
+import { b, blades, onGround, starts, westBlade } from './交接.ts';
+import { cue, foxAt, foxWay, herAt } from './对射-走位.ts';
+import { add, norm, row } from './小工具.ts';
+import type { BladePose, Phantom } from './类型.ts';
+
+/** 剑尖离护手几格、扎进去几格（照 幻影剑项.ts） */
+const reach = 2.25 * 0.5, sink = 0.35;
+/** 跟着人跑，慢半拍：人已经到了，剑再收拢过来 */
+const lag = 0.07;
+const anchor = (t: number): V3 => {
+  // 瞬步那一下剑不闪，在后头追过去，比人晚几帧到
+  const k = smoothstep01(clamp01((t - cue.gone) / (cue.arrive - cue.gone + 0.07)));
+  return t > cue.gone ? lerpV(foxAt(cue.gone), foxAt(cue.arrive), k) : foxAt(t - lag);
+};
+/** 扇子上的一格：deg 离正上方几度（正 = 右边） */
+const fan = (deg: number, t: number): BladePose => {
+  const s = Math.sin(rad(deg)), c = Math.cos(rad(deg)), base = anchor(t), bob = 0.05 * Math.sin(t * 5 + deg * 0.1), out = 0.6 + bob, way = foxWay(t - lag, s * out * 1.15, -0.42, 1.3 + c * out);
+  return { at: add(base, ...way), dir: norm(foxWay(t - lag, s, -0.22, c * 0.95 + 0.12)), roll: deg };
+};
+const spread = [-78, -56, -34, -11, 11, 34, 56, 78] as const;
+/** 亮的次序：从当中往两边开 */
+const order = [3, 4, 2, 5, 1, 6, 0, 7], litAt = (slot: number) => cue.lit + order.indexOf(slot) * (3 / 60);
+/** 留下的四把占当中四格，那四把一走就匀开 */
+const keptSlots = [2, 3, 4, 5], roomy = [-63, -22, 22, 63];
+export const keptAt = (i: number) => (t: number): BladePose => fan(lerp(spread[keptSlots[i]!]!, roomy[i]!, smoothstep01(clamp01((t - cue.volley[3]) / 0.4))), t);
+/** 出手前六帧：往后缩一点，剑尖掉过来冲着她 */
+const aimed = (slot: number, shoot: number) => (t: number): BladePose => {
+  const p = fan(spread[slot]!, t), k = smoothstep01(clamp01((t - shoot + 0.13) / 0.12)), h = herAt(shoot + 0.3), d = norm([h[0] - p.at[0], h[1] - p.at[1], h[2] + 1.2 - p.at[2]]);
+  return { at: add(p.at, -0.3 * d[0] * k, -0.3 * d[1] * k, -0.3 * d[2] * k), dir: norm(lerpV(p.dir, d, k)), roll: p.roll };
+};
+/** 飞到一半碎掉的两把：几时出手、几时碎，每秒飞 44 格 */
+const flight = 44;
+const doomed = [{ slot: 1, shoot: cue.volley[0], end: cue.smashed[0] }, { slot: 6, shoot: cue.volley[1], end: cue.smashed[1] }].map(({ slot, shoot, end }) => {
+  const hold = aimed(slot, shoot), start = hold(shoot), pose = (t: number): BladePose => (t < shoot ? hold(t) : { at: add(start.at, ...(start.dir.map((v) => v * flight * (t - shoot)) as V3)), dir: start.dir, roll: start.roll });
+  return { slot, end, pose };
+});
+/** 两把剑碎在哪：箭就冲着这儿去 */
+export const smashSpots: readonly V3[] = doomed.map(({ pose, end }) => pose(end).at);
+/** 第三把：飞到她右翅膀跟前（画面左边那扇），一翅膀抽回去，打着转往西飞出画，插在地上 */
+const swatHer = herAt(blades.west.swat), foxThen = foxAt(blades.west.swat), toFox = norm([foxThen[0] - swatHer[0], foxThen[1] - swatHer[1], 0]);
+export const swatSpot: V3 = [swatHer[0] + toFox[0] * 0.75 + toFox[1] * 0.95, swatHer[1] + toFox[1] * 0.75 - toFox[0] * 0.95, swatHer[2] + 1.35];
+const west = { hold: aimed(0, blades.west.shoot), land: onGround(westBlade), into: norm([-0.42, -0.2, -0.88]) };
+const swatFrom = (() => { const d = norm(west.hold(blades.west.shoot).at.map((v, i) => swatSpot[i]! - v) as V3); return add(swatSpot, d[0] * (sink - reach), d[1] * (sink - reach), d[2] * (sink - reach)); })();
+const landed = add(west.land, west.into[0] * (sink - reach), west.into[1] * (sink - reach), west.into[2] * (sink - reach));
+const tumble = (t: number): BladePose => {
+  const u = clamp01((t - blades.west.swat) / (blades.west.hit - blades.west.swat)), p = lerpV(swatFrom, landed, u), a = 6.283 * 3.5 * u + 0.6, flat = norm([landed[0] - swatFrom[0], landed[1] - swatFrom[1], 0]), end = smoothstep01(clamp01((u - 0.8) / 0.2));
+  const spun: V3 = [flat[0] * Math.cos(a), flat[1] * Math.cos(a), -Math.sin(a)];
+  return { at: [p[0], p[1], p[2] + 5.2 * u * (1 - u) * 4 * 0.5], dir: norm(lerpV(spun, west.into, end)), roll: 200 * u };
+};
+export const phantoms: readonly Phantom[] = [
+  ...doomed.map(({ slot, end, pose }, i): Phantom => ({ id: `对射-碎${i}`, born: litAt(slot), end, stages: [{ from: litAt(slot), how: 'free', pose }] })),
+  { id: '西', born: litAt(0), end: blades.west.end, glints: blades.west.glints, stages: [
+    { from: litAt(0), how: 'free', pose: west.hold }, { from: blades.west.shoot, how: 'fly', to: swatSpot }, { from: blades.west.swat, how: 'free', pose: tumble }, { from: blades.west.hit, how: 'stuck', at: west.land, dir: west.into },
+  ] },
+  { id: '翅', born: litAt(7), end: blades.wing.end, glints: blades.wing.glints, stages: [{ from: litAt(7), how: 'free', pose: aimed(7, blades.wing.shoot) }, { from: blades.wing.shoot, how: 'fly' }, { from: blades.wing.hit, how: 'wing', side: 'L' }] },
+  ...row(4, (i): Phantom => ({ id: `肩后${i}`, born: litAt(keptSlots[i]!), end: starts.circle, gone: 'handover', quiet: i % 2 === 1, stages: [{ from: litAt(keptSlots[i]!), how: 'free', pose: keptAt(i) }] })),
+];
+/** 每把亮出来的那一下闪一闪 */
+export const births = row(8, (slot) => ({ sec: litAt(slot), deg: spread[slot]! }));
+export const birthSpot = (deg: number, t: number): V3 => fan(deg, t).at;
+/** 剑都亮齐的时刻 */
+export const allLit = b(3, 0.9);
