@@ -22,6 +22,7 @@ type: feedback
 
 ## 文档和合并
 - 文档写结论、最终数字、还要守的坑；每次的 A/B 数和试过放弃的细节写进提交信息或预览夹（[渲染性能.md](../优化/渲染性能.md) 曾写成 117 KB 的测速流水，用户嫌太长）。
+- 记忆超过 15 KB 的开头写「先看这里」（结论、最常用的做法、各节讲什么），索引 6 KB 以内。改名、挪节、删节前先 grep 谁指着它。`anim check rules` 拦死链接、找不到的「节名」和从索引走不到的篇，太长的只提示。
 - 合并前跑完整的 `anim check --all-works`，它会跑改动相关的 vitest（见 AGENTS.md）：11-15 远景发白只跑了 check、没跑 vitest，快照坏在 main 上，到下次合并才修好。
 
 相关：[架构只管结构](architecture-scope.md)、[验收比法](verify-comparison.md)、[并行子任务](../协作/parallel-subagent-worktrees.md)、[流程、代码和调度](../优化/optimization-flow-scheduling.md)
