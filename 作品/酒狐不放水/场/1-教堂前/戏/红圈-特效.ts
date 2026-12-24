@@ -72,9 +72,9 @@ export const puffs: readonly Puff[] = [
   // 瞬步刹住、转圈蹬地、一压
   ...dustRing({ sec: cue.in, at: add(foxAt(cue.in), 0, 0, 0.05), radius: 1.5, height: 0.35, count: 12, color: grit, floor: g, seed: 5010 }), ...dustRing({ sec: cue.spin + 5 * f, at: ringCenter, radius: 3.2, height: 0.5, count: 24, color: grit, floor: g, seed: 5011 }),
   ...dustRing({ sec: cue.pinned, at: spot, radius: 2.2, height: 0.5, count: 18, color: grit, floor: g, seed: 5012 }),
-  ...waves.flatMap(({ sec, k }, i) => dustRing({ sec, at: add(spot, 0, 0.6, 0.05), radius: 2.8 + 2.6 * k, height: 0.25 + 0.45 * k, count: Math.round(10 + 7 * k), color: [0.5, 0.33, 0.3], floor: g, seed: 5020 + i, speed: 1 + 0.6 * k })),
+  ...waves.flatMap(({ sec, k }, i) => dustRing({ sec, at: add(spot, 0, 0.6, 0.05), radius: 2.8 + 2.6 * k, height: 0.25 + 0.45 * k, count: Math.round(10 + 7 * k - 9 * k ** 6), color: [0.44, 0.36, 0.36], floor: g, seed: 5020 + i, speed: 1 + 0.6 * k })),
   // 炸开
-  ...fireBurst({ sec: cue.hit, at: burstAt, radius: 3.3, count: 78, floor: g, seed: 5031 }), ...smokePlume({ sec: cue.hit + 2 * f, at: add(burstAt, 0, 0.5, 0.4), radius: 3.2, count: 34, floor: g, seed: 5032 }), ...dustRing({ sec: cue.hit + f, at: add(spot, 0, 1.5, 0.05), radius: 7.5, height: 0.6, count: 11, color: [0.4, 0.32, 0.33], floor: g, seed: 5033, speed: 1.6 }),
+  ...fireBurst({ sec: cue.hit, at: burstAt, radius: 3.3, count: 78, floor: g, seed: 5031 }), ...smokePlume({ sec: cue.hit + 2 * f, at: add(burstAt, 0, 0.5, 0.4), radius: 3.2, count: 34, floor: g, seed: 5032 }), ...dustRing({ sec: cue.hit + f, at: add(spot, 1.5, 3.6, 0.05), radius: 6, height: 0.6, count: 9, color: [0.4, 0.35, 0.37], floor: g, seed: 5033, speed: 1.6 }),
   // 居合蹬地、往前追
   ...dustJet({ sec: cue.hit - 7 * f, at: add(foxAt(cue.hit - 7 * f), 0, 0, 0.06), dir: [-1, -0.2, 0.45], speed: 6, count: 12, cone: 0.6, size: 0.34, life: 0.6, color: grit, floor: g, seed: 5040, alpha: 0.6 }),
   ...row(6, (i) => { const t = cue.hit + (4 + i * 3.4) * f; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.06), dir: [-1, -0.15, 0.5], speed: 4, count: 4, cone: 0.5, size: 0.28, life: 0.5, color: grit, floor: g, seed: 5050 + i, alpha: 0.28 }); }).flat(),
