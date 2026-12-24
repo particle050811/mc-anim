@@ -9,6 +9,8 @@ import { groundY } from '../../地点/教堂外/战场.ts';
 import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
+import { cue as openingCue, opening } from './戏/开头.ts';
+import { clashFrom } from './戏/开头-旧交手.ts';
 import { clash } from './戏/交手.ts';
 import { dual } from './戏/双刀.ts';
 import { reveal } from './戏/看穿.ts';
@@ -19,7 +21,7 @@ import { slashAt, worldCut } from './戏/世界斩.ts';
 import { actionClock, chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
 import type { Act, Shot, Span } from './戏/类型.ts';
 
-export const acts: readonly Act[] = [clash, dual, reveal, order, catchBlade, brace, worldCut];
+export const acts: readonly Act[] = [opening, clashFrom(clash, openingCue.end), dual, reveal, order, catchBlade, brace, worldCut];
 for (let i = 1; i < acts.length; i++) if (Math.abs(acts[i]!.from - acts[i - 1]!.to) > 1e-9) throw new Error(`${acts[i - 1]!.name} 和 ${acts[i]!.name} 的时间没接上`);
 const actAt = (t: number): Act => { let i = 0; while (i + 1 < acts.length && acts[i + 1]!.from <= t + 1e-9) i++; return acts[i]!; };
 const all = <T,>(pick: (a: Act) => readonly T[] | undefined): readonly T[] => acts.flatMap((a) => pick(a) ?? []);
@@ -61,6 +63,7 @@ const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) 
 export const foxStateAt = withInertia(foxFeet, (a) => foxYaw(a) + (actAt(a).fox.spin?.(a) ?? 0), foxTrack(all((a) => a.fox.poses)), { cuts: foxCuts, exact: contacts, amount: (a) => actAt(a).fox.inertia?.(a) ?? 1, leftArm: (a) => (actAt(a).fox.gear(a).hold === 'R' ? 1 : 0) });
 export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
 export const foxGear = (t: number) => actAt(t).fox.gear(t);
+export const earFlicks = all((a) => a.fox.earFlicks);
 export const trails = all((a) => a.fox.trails);
 const ghosts = all((a) => a.fox.ghosts);
 export const ghostAt = (t: number) => ghosts.find((g) => within([g.span], t));

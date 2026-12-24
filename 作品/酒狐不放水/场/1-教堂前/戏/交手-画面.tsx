@@ -28,6 +28,7 @@ import { UnhurtHits } from '../../../特效/没伤.tsx';
 import { limbTipsAt, wandAt, wandTipAt } from '../她的演出.ts';
 import { actionSec, foxStateAt, shotAt } from '../全场.ts';
 import { b } from './交接.ts';
+import { cue as opening } from './开头.ts';
 import { Band, beamEnd, beamTarget, contact, heelFires, landedRocks, unhurt, vanishSmoke } from './交手-特效.ts';
 import { cue, foxAt, herAt, skullAt, skullFrom } from './交手-走位.ts';
 import { row } from './小工具.ts';
@@ -172,7 +173,7 @@ const backlight = (t: number): GlowItem[] => {
 };
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
-  if (t >= b(8)) return null;
+  if (t < opening.end || t >= b(8)) return null;
   const charge = gather(t);
   const sweeps = [...charge.ribbons, ...staffSweep(cue.sweep - 0.05, cue.sweep + 0.12, t, crimson), ...staffSweep(cue.stomp - 0.06, cue.stomp + 0.01, t, crimson), ...clawTrails(t), ...palmWind(t)];
   return (
