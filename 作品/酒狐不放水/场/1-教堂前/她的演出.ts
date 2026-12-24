@@ -9,7 +9,7 @@ import { herFaceAt } from '../../角色/亚波伦表情.ts';
 import { bowLine, type BowLine } from '../../角色/亚波伦拉弓.ts';
 import { limbTips, slideOf, toScene, wandLine, type Finger, type Side } from '../../角色/亚波伦骨架.ts';
 import { wearMoves } from '../../角色/亚波伦着装.ts';
-import { actionSec, apollyonAt, apollyonCuts, apollyonYaw, casts, foxAt, herBars, herFaces, herMoves, herWings } from './全场.ts';
+import { apollyonAt, apollyonCuts, apollyonYaw, casts, foxAt, herBars, herFaces, herMoves, herSec, herWings } from './全场.ts';
 import { slashAt } from './戏/世界斩.ts';
 
 const perform = definePerformance({
@@ -29,10 +29,10 @@ const posedAt = remember((a: number) => {
   return { ...props, gripOffset: slideOf(bones), bonePose: bones };
 });
 /** 这一刻她的样子，摊给 <GirlYaBoLun holdWand /> */
-export const girlAt = remember((t: number) => { const posed = posedAt(actionSec(t)); return wearMoves(posed, posed.bonePose, faceAt(t)); });
+export const girlAt = remember((t: number) => { const posed = posedAt(herSec(t)); return wearMoves(posed, posed.bonePose, faceAt(t)); });
 /** 杖这一刻在场景里：杖尖、杖头的芯、杖尾、从尾到尖的方向。脱手浮着时按浮着的地方算 */
 export const wandAt = remember((t: number): WandPose => {
-  const posed = posedAt(actionSec(t)), bones: HerPose = posed.bonePose;
+  const posed = posedAt(herSec(t)), bones: HerPose = posed.bonePose;
   if (!((bones.carry?.pos?.[6] ?? 0) > 0)) return holdWandPose(posed);
   const line = wandLine(bones), [tip, tail] = [toScene(line.tip, bones, posed.pose), toScene(line.tail, bones, posed.pose)];
   // 杖头的芯在杖尾到杖尖这条线的 27.5 / 31 处（库/物品/下界魔杖.tsx）
@@ -41,12 +41,12 @@ export const wandAt = remember((t: number): WandPose => {
 export const wandTipAt = (t: number): V3 => wandAt(t).tip;
 /** 天启长弓这一刻在场景里：握把、弓口（箭从这里出去）、箭往哪飞、上弓臂朝哪。弓在手里的那一段才作数（亚波伦机枪箭.ts 的 from 到 to） */
 export const bowAt = remember((t: number): BowLine => {
-  const { bonePose, pose } = posedAt(actionSec(t)), bones: HerPose = bonePose, line = bowLine(bones), put = (p: V3) => toScene(p, bones, pose), grip = put(line.grip), way = (d: V3) => vNorm(vSub(put(vAdd(line.grip, d)), grip));
+  const { bonePose, pose } = posedAt(herSec(t)), bones: HerPose = bonePose, line = bowLine(bones), put = (p: V3) => toScene(p, bones, pose), grip = put(line.grip), way = (d: V3) => vNorm(vSub(put(vAdd(line.grip, d)), grip));
   return { grip, mouth: put(line.mouth), dir: way(line.dir), up: way(line.up) };
 });
 export const bowMouthAt = (t: number): V3 => bowAt(t).mouth;
 /** 六根翅骨的梢这一刻在场景里哪儿：limbTipsAt(t).R.outer。L、R 是她的左右手边 */
 export const limbTipsAt = (t: number): Record<Side, Record<Finger, V3>> => {
-  const { bonePose, pose } = posedAt(actionSec(t)), bones: HerPose = bonePose, tips = limbTips(bones), put = (p: V3) => toScene(p, bones, pose);
+  const { bonePose, pose } = posedAt(herSec(t)), bones: HerPose = bonePose, tips = limbTips(bones), put = (p: V3) => toScene(p, bones, pose);
   return { L: { outer: put(tips.L.outer), middle: put(tips.L.middle), inner: put(tips.L.inner) }, R: { outer: put(tips.R.outer), middle: put(tips.R.middle), inner: put(tips.R.inner) } };
 };

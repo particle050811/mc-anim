@@ -958,7 +958,7 @@
 # 白旗帜 12-02 重导：旗面染底色（关键帧方块.py 的 BANNER_DYES），别的颜色的旗帜套它
 # 通用模组（资源许可允许再分发：Goety、Alex 的洞穴、BOMD、星月核心等）和原版新状态按批并进全局表（11-30 已并第一批并 --重判类别，
 # 334 种真半透明方块改判半透明，7 种不透明主体误标 translucent 的留回原类）；作品专用、保留所有权益的方块留在按作品的附加表。
-# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 .agents/memory/取材/世界.md「给方块表加模组方块」
+# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 .agents/memory/取材/方块表.md「给方块表加模组方块」
 [["sourcing"]]
 "displayName" = "关键帧方块"
 "requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta", "goety", "alexscaves", "bosses_of_mass_destruction", "celestial_core"]

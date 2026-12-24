@@ -1,5 +1,5 @@
 // 教堂前这一场的整张画面：给场里的秒，画这一刻。各段只管窗口，画面都在这里；谁在哪、出什么招在 戏/，拼起来在 全场.ts。
-// 动作用 actionSec（打中停顿），法术用 spellSec（抽空那一小节停住），镜头和特效用原来的秒。
+// 酒狐的动作用 actionSec（打中停顿），她的动作用 herSec，没主的东西（花瓣、烟、法术、结界、流光）用 stillSec（全场定住、抽空那一小节停住），镜头和剑技用原来的秒。
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import React from 'react';
@@ -51,7 +51,7 @@ import { Pillars } from '../../特效/柱群.tsx';
 import { UnhurtHits } from '../../特效/没伤.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt, onStill, stillSec } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -73,9 +73,9 @@ import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 const allShocks = [...shocks, ...cageHits];
-const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) })), stillMarks = marks.map((m) => ({ ...m, sec: spellSec(m.sec) }));
+const stillGusts = onStill(gusts), stillMarks = onStill(marks), stillPuffs = onStill(puffs), stillUnhurt = onStill(unhurt);
 /** 花瓣那只钟停过一会儿，往后比场里的秒慢这么多；问风的时候换回来 */
-const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
+const petalLag = slashAt - stillSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
@@ -127,7 +127,7 @@ const landOnGround = (p: readonly number[]): V3 => [p[0]!, p[1]!, groundY];
 const lives = casts.map((c) => spellDuration(getSpellMeta(c.id), wandNear(c.sec), c.target, c.options).长秒);
 const spellFade = [1.6, 3.6] as const;
 const Spells: React.FC<{ t: number }> = ({ t }) => {
-  const s = spellSec(t);
+  const s = stillSec(t);
   return (
     <>
       {casts.map((c, i) => (s < c.sec || s >= c.sec + lives[i]! || (c.end !== undefined && t >= c.end) ? null : (
@@ -152,8 +152,8 @@ export type TornWorld = {
 /** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
 export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld }> = ({ t, dpr, world }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
-  // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
-  const still = spellSec(t);
+  // 全场定住、抽空那一小节：没主的东西（花瓣、烟、结界、流光）跟法术走同一只钟
+  const still = stillSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
@@ -194,8 +194,8 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           <SwordArtLayer frame={sword} /><PhantomBlades t={t} /><BlinkFx t={t} />
-          <UnhurtHits items={unhurt} sec={t} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
-          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
+          <UnhurtHits items={stillUnhurt} sec={still} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
+          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={stillPuffs} sec={still} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} carry={rubble} />
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} carry={rubble} />
           <FireRocks items={rocks} sec={t} />

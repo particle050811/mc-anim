@@ -5,12 +5,14 @@
 // 出处里 M/<名>.md 指的记忆（根是主检出的 .agents/memory/，配置 记忆、ANIM_MEMORY 可改）要在；ANIM_MEMORY 指到本机没有的目录就跳过，不算违规。
 // 记忆分了子目录（用户 12-06 要分门别类）：只写文件名的在整个记忆目录里按名字找、要唯一，重名就写成 M/<子目录>/<名>.md；挪目录不用改出处。
 // 两张表都没有、代码里也没用 例外 就跳过；别的作品目录里的 例外 不归这里查。
+// 记忆自己的死链接、漏登记、太长没摘要也在这类里查（../记忆.ts）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { readContent } from '../../源码/内容.ts';
 import { config } from '../../环境/配置.ts';
 import { codeExtRegex, isRenderCode, type CheckReport, type CheckContext } from '../../源码/上下文.ts';
 import { cachedSourceFile, declaredNames, literalValue, propertyName, lineNo, walk, ts } from '../语法.ts';
+import { checkMemory } from '../记忆.ts';
 import type * as exceptionModuleType from '../../../engine/core/例外.ts';
 import type { RuleExceptionBasis } from '../../../engine/core/例外.ts';
 
@@ -218,6 +220,7 @@ const validateRuleTable = (
 };
 
 export const ruleCheck = async (c: CheckContext, report: CheckReport) => {
+  checkMemory(c, report);
   const workTable = ruleTablePath(c);
   const tables = [
     { path: workTable, general: false },

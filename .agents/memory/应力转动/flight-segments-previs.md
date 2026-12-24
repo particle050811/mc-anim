@@ -26,7 +26,7 @@ type: project
 ## 套件和共用
 - 扫帚照车万女仆 1.5.3 jar 的 `models/bedrock/entity/broom.json`、`textures/bedrock/entity/broom.png`（不用 `legacy_pack/`），`anim extract 扫帚`。外包一捆草丝给 6-战利品古卷出发 → 6-飞越主世界俯冲边城 的遮挡转场。单独的 `Broom` 用 `grassStrands={false}` 关，`RideBroom` 用 `broom={{ grassStrands: false }}`。
 - 骑乘套件 `RideBroom` 的接口、座次、坐标约定见文件头，改动只做追加；九胡跨坐是自写的，腿和裙子取材 YSM 酒狐的 ride 动画，小腿改成垂下。
-- 新段的天、光、雾、云用光照环境（[架构.md](../代码/架构.md)「光照环境」）；云照 Photon 搬（`engine/light/大气/云.ts`），镜头钻进云里要盖白。
+- 新段的天、光、雾、云用光照环境（[光照环境.md](../画面/光照环境.md)）；云照 Photon 搬（`engine/light/大气/云.ts`），镜头钻进云里要盖白。
 - 云比过的：湿度 0.6 太密；云底比过 400～4000 米；高积云原样从地面看是盖满天的一整张平面，所以减半。云底随位置连续变会把云拉成斜长条，要整团挪；用户要的是每团云的高度错开，不是分层、不是改厚度。
 - 暮色段界按 `场/6-暮色森林/6-1/段界.ts`（10-18、11-16 定）在切镜处分段，每刻 1/120 秒。`6-起飞` 在下蹲蓄力前结束，`6-穿塔斩首领` 从低机位开始，段间不共用帧。核对动作和机位的衔接，不要求首尾像素相同。
 
@@ -34,4 +34,3 @@ type: project
 - three r186 的 `vColor` 是 vec4，改着色器要写 `vColor.rgb`。
 - `航线.at()` 外推时会和 `dir()` 互相调用、无限递归，端点切线直接查表。
 - 同一标签页里换掉 ThreeCanvas（比如用 Freeze 在不同 Composition 间切）会报 byteLength of null：体素网格上传后 CPU 端数组已释放；一段一个 Composition 正常渲染不受影响。
-- 父会话和兄弟子 Agent 共用 scratchpad，临时脚本放子目录、起不重名的名字。
