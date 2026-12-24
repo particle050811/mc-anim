@@ -1,7 +1,8 @@
 import { createContext,useContext } from 'react';
 import { mod, lerp } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
-import { animated, catalystAt } from './无尽动图.ts';
+import { animated } from '@库/物品/无尽动图.ts';
+import { catalystAt } from './无尽动图.ts';
 import { Relic } from './神弓.tsx';
 import { splitCells } from './星弓/像素弓臂.ts';
 import type { V3 } from '@engine/core/坐标.ts';

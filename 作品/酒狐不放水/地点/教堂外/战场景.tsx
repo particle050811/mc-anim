@@ -12,7 +12,7 @@ import { fieldMaterial } from './战场材质.ts';
 import { FarPlain, farSize } from './远地.tsx';
 
 /** 上头没有叶子的那些面是树冠的边：顶边记 200、底边记 0，写进 tint 用不到的第四位（没记过的是 255），材质照它勾一圈亮边 */
-const markCrowns = (geometry: THREE.BufferGeometry, b: Builder) => {
+export const markCrowns = (geometry: THREE.BufferGeometry, b: Builder) => {
   const [pos, nor, tile, tint] = ['position', 'normal', 'tile', 'tint'].map((k) => geometry.getAttribute(k).array) as [Float32Array, Int8Array, Uint16Array, Uint8Array];
   for (let q = 0; q < pos.length / 12; q++) {
     if (tile[q * 16 + 3] !== 2) continue;

@@ -4,7 +4,7 @@ import { workshop } from './工坊营造.ts';
 import { catalogue } from '../../场/1-天陨/材料.ts';
 import { mergeTraits,omnipotentSlots } from '../../场/1-天陨/匠魂词条.ts';
 import { toolSelections } from './工具选择.ts';
-import { modTools } from './模组工具.ts';
+import { modTools } from '@库/界面/匠魂模组工具.ts';
 
 it('熔星坊从入口到主砧、浇筑台和部件制作台都有一格宽两格高的通路',()=>{
   const hall=workshop();

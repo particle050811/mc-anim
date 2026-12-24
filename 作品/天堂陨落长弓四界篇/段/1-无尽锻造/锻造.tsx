@@ -7,13 +7,13 @@ import { png } from '@engine/model/贴图.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import { Machine } from '@库/物品/匠魂工坊构件.tsx';
 import { ForgeSky } from '../../场/1-天陨/天空星图.tsx';
 import { Stage,Lens } from '../../场/1-天陨/星幕.tsx';
 import { Assembly } from './聚合.tsx';
 import { assemblyTime,detach,infinityBlockAt,partSprite } from './装配.ts';
 import { ForgeScreen } from './工具装配台.tsx';
 import { toolSelections } from './工具选择.ts';
-import { Machine } from './工坊构件.tsx';
 import { Masonry,smithy } from './工坊砌体.tsx';
 
 const taps:V3[]=[[-4,.829,-3.0625],[-2,.985,-3.0625],[0,.82,-4]];

@@ -4,7 +4,7 @@ import { AbsoluteFill } from 'remotion';
 import { deg } from '@engine/core/数学.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
 import { png,crop } from '@engine/model/贴图.ts';
-import { modTools } from '../../段/1-无尽锻造/模组工具.ts';
+import { modTools } from '@库/界面/匠魂模组工具.ts';
 import { bowAt } from '../../场/1-天陨/无尽动图.ts';
 import { HeavenBow,BowLimbs } from '../../场/1-天陨/长弓.tsx';
 import { Stage,Lens } from '../../场/1-天陨/星幕.tsx';
