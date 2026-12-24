@@ -75,7 +75,7 @@ export const contact = {
   clang: add(herAt(cue.clang), -0.05, -0.08, 1.95), skyCut: add(herAt(cue.skyCut), 0, 0.2, 1.3),
 } as const;
 
-/** 抡刀挡下来的几支箭。六支：自动打中的火星按次序发种子，「当」那一下自己画、不占次序，这里补一支，后面几段的火星才不换样子 */
+/** 抡刀挡下来的六支箭 */
 const arrowsBlocked = row(6, (i) => cue.ascend + 0.06 + i * 0.053);
 export const blows: readonly Blow[] = [
   { t: cue.flickA, who: 'fox', kind: 'clash', strength: 0.7, at: contact.flickA }, { t: cue.flickB, who: 'fox', kind: 'clash', strength: 0.7, at: contact.flickB },
