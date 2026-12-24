@@ -23,7 +23,7 @@ type: project
 ## 现状
 - 只有《把回忆拼好给你》套材质包（Faithful，11-07 起 64x，见该作品 `材质包.toml`），《应力转动》没套；模组都是 1.20.1 Forge。
 - `pipeline/取材/材质包.ts` 只换原版（minecraft 命名空间）贴图，要套模组包得先改这里。
-- 方块图集共 2478 格：原版 841、create 521、quark 362、twilightforest 357、tconstruct 281、iceandfire 116。
+- 11-05 时方块图集共 2478 格：原版 841、create 521、quark 362、twilightforest 357、tconstruct 281、iceandfire 116。之后并进了别的模组，现数看 `anim check assets`。
 
 ## 还没做（细查时接着做）
 - 改兼容层让它也换模组贴图；Create 包里还是 16x 的 160 张按现有的 2 倍放大补上；套上以后出静帧给用户看质感。

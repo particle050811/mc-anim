@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkTrialTable, trialShortName, formatSwitchTable } from './试看表.ts';
 import { parseTrialGroups, splitTrialName, trialParamLine, trialSuffix } from './试看组.ts';
-import { contactTile } from './试看静帧.ts';
+import { contactTile, stillTile } from './试看静帧.ts';
 
 describe('试看表', () => {
   it('不认识的键、子键、「关」的项当场报错；占位名只提醒', () => {
@@ -71,6 +71,11 @@ describe('still --trial 分组', () => {
     // 接触表：起了名两行（名字、参数），没起名一行（组号、短名），和起名以前一样
     expect(contactTile(g[1]!, 'x.png')).toEqual({ file: 'x.png', name: '1  旧浪（main 现在）', note: '雾曲线.起=0.8' });
     expect(contactTile(g[2]!, 'y.png')).toEqual({ file: 'y.png', name: '2  关=云' });
+  });
+
+  it('没给 --trial 的接触表：格子标段键、段内帧、段内时刻，望远、光影的几份再标后缀', () => {
+    expect(stillTile('/出/1-交手-第0120帧.jpg', 60)).toEqual({ file: '/出/1-交手-第0120帧.jpg', name: '1-交手:120　2.00 秒' });
+    expect(stillTile('/出/核对-亚波伦招式-第0007帧-望远-x960-y540-宽480.jpg', 60).name).toBe('核对-亚波伦招式:7　0.12 秒　望远-x960-y540-宽480');
   });
 
   it('起名的报错：名字重复、起名的值是数组、--baseline-name 空', () => {

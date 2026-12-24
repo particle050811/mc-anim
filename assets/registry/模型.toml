@@ -474,3 +474,11 @@ id = "模型/物品/女仆床"
 "license" = "CC-BY-NC-SA-4.0"
 "visibility" = "提取"
 "note" = "车万女仆 1.5.3 的 models/bedrock/block/maid_bed/pink.json（女仆床默认粉色）：床架、床头板、被子、枕头和蝴蝶结，贴图 128×128；第 12 句卧室里她那张床"
+
+[["asset"]]
+id = "模型/天陨/工坊构件"
+"category" = "模型"
+"source" = "提取:天陨工坊构件@707107f746ff+56b71336d2b4+1374dd7c55cd"
+"license" = "MIT AND LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"

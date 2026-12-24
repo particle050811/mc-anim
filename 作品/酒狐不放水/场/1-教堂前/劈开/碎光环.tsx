@@ -59,15 +59,15 @@ export const Plumes: React.FC<{ items: readonly Plume[] }> = ({ items }) => {
   return <>{items.map((p, i) => { const shape = shapes.get(p.nth) ?? plumeOf(p.nth); shapes.set(p.nth, shape); return <mesh key={i} geometry={shape} material={vane} position={p.at} rotation={p.turn} scale={0.7 / 16} />; })}</>;
 };
 
-/** at 这一堆的正中；yaw、tilt 光环朝哪（度，0 正面朝南，tilt 正 = 正面往下翻）；age 碎了几秒；bright 还剩多亮（断了线，慢慢熄） */
-export const BrokenHalo: React.FC<{ at: V3; yaw: number; tilt?: number; age: number; bright?: number }> = ({ at, yaw, tilt = 0, age, bright = 1 }) => {
+/** at 这一堆的正中；size 放大几倍；yaw、tilt 光环朝哪（度，0 正面朝南，tilt 正 = 正面往下翻）；age 碎了几秒；bright 还剩多亮（断了线，慢慢熄） */
+export const BrokenHalo: React.FC<{ at: V3; size?: number; yaw: number; tilt?: number; age: number; bright?: number }> = ({ at, size = 1, yaw, tilt = 0, age, bright = 1 }) => {
   const list = (made ??= pieces());
   const ember = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []);
   // 先崩开，再越漂越慢；两半绕着自己的中心往外掰
   const go = 1 - Math.exp(-age / 0.8) + 0.12 * age, half = patch.w * px * 0.25;
   ember.color.setScalar(bright);
   return (
-    <group position={at} rotation={[(tilt * Math.PI) / 180, 0, (yaw * Math.PI) / 180, 'ZYX']}>
+    <group position={at} scale={size} rotation={[(tilt * Math.PI) / 180, 0, (yaw * Math.PI) / 180, 'ZYX']}>
       {list.map((p, i) => {
         const a = p.side * 0.24 * go, x = p.at[0] - p.side * half, z = p.at[2];
         return (

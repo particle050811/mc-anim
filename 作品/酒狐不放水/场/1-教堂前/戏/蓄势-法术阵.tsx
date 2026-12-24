@@ -44,8 +44,8 @@ import { apollyonAt } from '../全场.ts';
 import { wandTipAt } from '../她的演出.ts';
 import { b, slashSpot } from './交接.ts';
 import { groundY } from './小工具.ts';
-import { closeUps } from './蓄势.ts';
-import { beamReach, focus, settled, stopAt, strays, wall, wallSec, type Beam, type Flyer, type Slab, type Stander, type WallSpell } from './蓄势-法术阵项.ts';
+import { beamReach, settled, strays, wall, wallSec, type Beam, type Flyer, type Slab, type Stander, type WallSpell } from './蓄势-法术阵项.ts';
+import { focus, shotFrom, stopAt } from './蓄势-机位.ts';
 import { CastCircles, fromWand, mouthAt } from './蓄势-起手阵.tsx';
 
 // ── 弹体走的路 ──
@@ -292,11 +292,13 @@ const straysOf = (clock: number) => {
 /** side：1 只画停在中线北边的，−1 只画南边的，不给就全画。停住以后画到什么时候由用的人定；alive 给了就只画它点头的那些（世界斩劈开以后一发发灭掉）；halo 弹体外面那圈柔光留几成 */
 export const SpellWall: React.FC<{ t: number; side?: 1 | -1; alive?: (s: WallSpell) => boolean; halo?: number }> = ({ t, side, alive, halo = 1 }) => {
   if (t < b(31)) return null;
-  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock, halo), passing = t < closeUps.nose ? straysOf(clock) : undefined;
+  // 全场停住以后拖尾、柔光褪掉大半：剩下一件件停在半空的东西，看得清是什么，也不糊住酒狐
+  const hush = lerp(1, 0.35, smoothstep01((t - stopAt - 0.03) / 0.3));
+  const clock = wallSec(t), spells = wall.filter((s) => (!side || (s.at[1] >= slashSpot[1] ? 1 : -1) === side) && (!alive || alive(s))), { ribbons, glows } = trailsOf(spells, clock, halo * hush), passing = t < shotFrom.thumb ? straysOf(clock) : undefined;
   return (
     <>
       {spells.map((s) => (s.kind === 'fly' ? <FlyerSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'stand' ? <StanderSpell key={s.seed} spell={s} clock={clock} /> : s.kind === 'slab' ? <FlyingSlab key={s.seed} spell={s} clock={clock} /> : <BeamSpell key={s.seed} spell={s} clock={clock} t={t} />))}
-      <StreamRibbons items={passing ? [...ribbons, ...passing.ribbons] : ribbons} sec={clock} />
+      <StreamRibbons items={(passing ? [...ribbons, ...passing.ribbons] : ribbons).map((r) => (hush < 1 ? { ...r, alpha: r.alpha * hush } : r))} sec={clock} />
       <CastCircles spells={spells} clock={clock} hueOf={hueOf} />
       <GlowQuads items={passing ? [...glows, ...passing.glows] : glows} nearFade={[1.2, 3]} />
     </>

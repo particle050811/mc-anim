@@ -154,86 +154,6 @@ id = "贴图/物品/无尽/infinity_ingot"
 "note" = "anim extract --register 自动登记（无尽.贴图/infinity_ingot.png）"
 
 [["asset"]]
-id = "贴图/特效/无尽星空/cosmic_0"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_0.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_1"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_1.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_2"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_2.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_3"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_3.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_4"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_4.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_5"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_5.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_6"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_6.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_7"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_7.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_8"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_8.png）"
-
-[["asset"]]
-id = "贴图/特效/无尽星空/cosmic_9"
-"category" = "贴图"
-"source" = "提取:无尽催化剂和星空@cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"
-
-[["asset"]]
 id = "贴图/生物/下界过客/僵尸猪灵"
 "category" = "贴图"
 "source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
@@ -290,50 +210,10 @@ id = "贴图/法术/死亡之箭"
 "note" = "anim extract --register 自动登记（死亡之箭.png）"
 
 [["asset"]]
-id = "贴图/锻刀/台腿"
-"category" = "贴图"
-"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（台腿.png）"
-
-[["asset"]]
-id = "贴图/锻刀/台面"
-"category" = "贴图"
-"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（台面.png）"
-
-[["asset"]]
-id = "贴图/锻刀/界面/icons"
-"category" = "贴图"
-"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（界面.贴图/icons.png）"
-
-[["asset"]]
-id = "贴图/锻刀/界面/panel"
-"category" = "贴图"
-"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（界面.贴图/panel.png）"
-
-[["asset"]]
-id = "贴图/锻刀/界面/toolstation"
-"category" = "贴图"
-"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
-"license" = "MIT"
-"visibility" = "提取"
-"note" = "anim extract --register 自动登记（界面.贴图/toolstation.png）"
-
-[["asset"]]
 id = "贴图/锻刀/刀图标"
 "category" = "贴图"
-"source" = "提取:锻刀部件和刀图标@2a6eb8d2ead2+29ae9c1dc670"
-"license" = "LicenseRef-All-Rights-Reserved AND MIT"
+"source" = "提取:锻刀部件和刀图标@29ae9c1dc670"
+"license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（出/刀图标.png）"
 
@@ -1384,3 +1264,51 @@ id = "贴图/粒子/落叶/leaf_0"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（落叶.贴图/leaf_0.png）"
+
+[["asset"]]
+id = "贴图/星空/银河银道8K"
+"category" = "贴图"
+"source" = "派生:NASA SVS 4851 starmap_2020_16k_gal.exr@20363595f309+sourcing/酒狐不放水/银河转码.mjs"
+"license" = "LicenseRef-NASA-SVS"
+"visibility" = "发布"
+"note" = "世界斩裂口外头的银河。NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. https://science.nasa.gov/svs/deep-star-maps-2020/ ，使用规定 https://www.nasa.gov/nasa-brand-center/images-and-media/ 。银道坐标，银纬 ±45°，带亮星；RGB8 数值按 (exp2(13*x)-1)/4096 还原线性光。转码出的 PNG 再转无损 webp。"
+
+[["asset"]]
+id = "贴图/星空/银心云16K"
+"category" = "贴图"
+"source" = "派生:NASA SVS 4851 milkyway_2020_16k_gal.exr@ee023f03e994+sourcing/酒狐不放水/银河转码.mjs"
+"license" = "LicenseRef-NASA-SVS"
+"visibility" = "发布"
+"note" = "世界斩断面上的银心云。NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC. https://science.nasa.gov/svs/deep-star-maps-2020/ ，使用规定 https://www.nasa.gov/nasa-brand-center/images-and-media/ 。银心左右 45°、上下 15°，16K 原密度，不带依巴谷、第谷的亮星；转码参数 1 15 45 0.3 0.5，大块明暗压平三成、尘带提五成。数值还原和无损 webp 同银河银道8K。"
+
+[["asset"]]
+id = "贴图/物品/合成树/小图"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4+72a80be67ac4"
+"license" = "LicenseRef-Minecraft-EULA AND MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/小图.png）"
+
+[["asset"]]
+id = "贴图/物品/合成树/耀魂结晶"
+"category" = "贴图"
+"source" = "提取:合成树图标@2a6eb8d2ead2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/耀魂结晶.png）"
+
+[["asset"]]
+id = "贴图/物品/合成树/龙蛋"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/龙蛋.png）"
+
+[["asset"]]
+id = "贴图/界面/合成树/按钮"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/按钮.png）"

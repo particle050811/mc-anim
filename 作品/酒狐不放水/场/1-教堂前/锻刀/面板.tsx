@@ -1,12 +1,12 @@
 // 成刀那一下弹出来的界面：左边是这把刀的物品说明，照用户指定的 BV1Sf4y1u7aF 里刚拿到手那一帧（4.0 秒，数都是 0）逐行抄；
-// 右边是匠魂的两块附加栏，上面一块写刀名和耐久，下面一块把十八件部件的词条并起来（同名的等级相加）。字的颜色照原版和 部件表.ts。
+// 右边是匠魂的两块附加栏，上面一块写刀名和耐久，下面一块把合成表上所有部件的词条并起来（同名的等级相加）。字的颜色照原版和 部件表.ts。
 import React, { useLayoutEffect, useRef } from 'react';
 import { AbsoluteFill } from 'remotion';
 import { clamp01, easeInCubic, easeOutCubic, mod } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import { drawSidePane, legibleOnDark } from '@库/界面/匠魂工具台.ts';
 import type { TextRun } from '@库/界面/像素字表.ts';
-import panelPng from 'asset:贴图/锻刀/界面/panel';
+import panelPng from 'asset:贴图/天陨/材料栏';
 import { forgeFont } from './工具台.tsx';
 import { flashAt, panelsOffAt } from './时刻.ts';
 import { parts } from './部件表.ts';
@@ -58,8 +58,8 @@ const drawLore = (ctx: Ctx, t: number) => {
 };
 
 // ── 匠魂附加栏 ──
-const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const;
-/** 十八件的词条并起来：匠魂 3 同名词条等级相加；龙之力显示的是科技等级，不加；没有等级的只写名字 */
+const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'] as const;
+/** 所有部件的词条并起来：匠魂 3 同名词条等级相加；龙之力显示的是科技等级，不加；没有等级的只写名字 */
 export const mergedTraits = (() => {
   const rows = new Map<string, { name: string; color: string; level: number }>();
   for (const p of parts) for (const [text, color] of p.traits) {

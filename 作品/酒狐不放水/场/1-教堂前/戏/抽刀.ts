@@ -1,22 +1,100 @@
-// 抽刀（10:1～11:2.8，一镜到底）：酒狐急停低头，扯下白狐面具甩掉，从撑开的裂缝里抽出第二把刀，两把刀点亮，冲出去。动作、光、声音都在 双刀-抽刀.ts，这里只管接在哪、朝哪、哪几拍。
+// 抽刀（10:1～11:2.8）：酒狐带着火滑停，扯下白狐面具甩掉，从撑开的裂缝里抽出第二把刀；她在那头朝天召了三颗陨石，头一颗到跟前正好被往上一挑从当中劈开，人从两半中间冲出去。
+// 前一镜在酒狐脸前（现成的小样，动作、光、声音在 双刀-抽刀.ts），她那边只看得见照到脸上的橙光，一刻比一刻亮。刀要往上挑的时候反打：从酒狐左后方往东看，陨石、她、她头顶悬着的那颗都在一条线上。
+// 后两颗从出手到落地都由这里写（落在「六柱」开头，两颗都砸在酒狐身后）；悬着的那颗用 hangingRock 交给「六柱」写进它的 rocks，几时拽下来由它说。
+import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, lerpV } from '@engine/core/数学.ts';
+import type { FxLight } from '@库/特效/动态光.tsx';
+import { stance, type HerKey } from '../../../角色/亚波伦招式.ts';
+import type { FireRock } from '../../../特效/火陨石项.ts';
+import { Lamp } from '../../../特效/逐帧件.ts';
 import { headingOf } from '../轨.ts';
-import { add, cam, key } from './小工具.ts';
-import { drawSpot, onGround, perch, starts } from './交接.ts';
+import { add, blue, cam, key, progress, spline } from './小工具.ts';
+import { b, drawSpot, onGround, perch, starts } from './交接.ts';
 import { drawBlade, slowBeats, type DrawBeats } from './双刀-抽刀.ts';
 import { dualPoses } from './双刀-招式.ts';
-import type { Act } from './类型.ts';
+import type { Act, SceneSound } from './类型.ts';
 
-const spot = onGround(drawSpot), late = Object.fromEntries(Object.entries(slowBeats).map(([k, v]) => [k, v + 1])) as DrawBeats;
+const spot = onGround(drawSpot), late = Object.fromEntries(Object.entries(slowBeats).map(([k, v]) => [k, v + 1])) as Record<keyof typeof slowBeats, number>;
+/** 比小样晚一拍；抽到头先提住，裂缝合上、第二把鞘落到腰上，再往上一挑 */
+const beats: DrawBeats = { ...late, shut: 5.06, flick: 5.46, spread: 5.7, sink: 5.9 };
 /** 面朝 perch：她在那边攒陨石、埋龙卷 */
-export const scene = drawBlade({ at: spot, heading: headingOf(perch[0] - spot[0], perch[1] - spot[1]), bar: 10, beats: late });
-const { act, when } = scene, { fox } = act, flying = fox.at(starts.ring);
+export const scene = drawBlade({ at: spot, heading: headingOf(perch[0] - spot[0], perch[1] - spot[1]), bar: 10, beats });
+const { act, when, way } = scene, { fox } = act, flying = fox.at(starts.ring), put = (p: V3): V3 => add(spot, ...way(p));
 /** 抽刀 → 六柱（11:2.8）：酒狐已经平飞出去，照起冲那一下的劲算的 */
 export const toRing = { t: starts.ring, fox: add(flying, 0, 0, -onGround([0, 0, 0])[2]), her: perch } as const;
 
+/** 几下的时刻：朝天连召三颗、头一颗压过来、按地埋龙卷、头顶悬起一颗、往上一挑劈开、推第二颗、推第三颗；reverse 反打那一刀切在挑之前五帧 */
+export const cue = {
+  call: [b(10, 1.7), b(10, 2.1), b(10, 2.5)], send: b(10, 2.9), bury: b(10, 3.7), hang: b(11, 0.3), split: b(10, beats.flick), pushA: b(11, 1.8), pushB: b(11, 2.4),
+  reverse: b(10, beats.flick) - 5 / 60,
+} as const;
+
+// ── 陨石 ──
+/** 天上悬着等的三处、压在她头顶那颗、按地埋龙卷的地方（第四根柱子前头） */
+const sky = { a: add(perch, -2, 9, 11), b: add(perch, -1, -8.5, 12), c: add(perch, 2, 4.5, 15.5), hang: add(perch, -1, 0, 8.2) } as const;
+export const twisterSpot: V3 = [60.1, -137.1, 0];
+/** 悬着轻轻晃，go 起越飞越快，land 那一刻到 to；中间往上拱 arc 格 */
+const flight = (from: V3, to: V3, go: number, land: number, arc: number, seed: number) => (t: number): V3 => {
+  const x = clamp01((t - go) / (land - go)), u = (x * x * 1.12) / (x + 0.12), sway = 1 - Math.min(1, x * 6), p = lerpV(onGround(from), to, u);
+  return [p[0] + 0.25 * sway * Math.sin(1.7 * t + seed), p[1] + 0.25 * sway * Math.cos(1.3 * t + seed), p[2] + 0.3 * sway * Math.sin(2.1 * t + 2 * seed) + 4 * arc * u * (1 - u)];
+};
+/** 反打以前镜头里看不见，早一点在场只是让火先长出来 */
+const lit = cue.reverse - 0.3;
+const splitAt = put([0.1, 2.1, 1.75]);
+const first: FireRock = { from: lit, to: cue.split + 1.2, at: flight(sky.a, splitAt, cue.send, cue.split, 1.5, 1), size: 2.4, seed: 5, cutAt: cue.split, cutDir: [0, 0, 1] };
+/** 后两颗：「六柱」里酒狐正往前冲，两颗都落在他身后两三格 */
+const chase = [{ go: cue.pushA, land: starts.ring + 13 / 60, from: sky.b, to: [25, -125.4, 0.4] as V3, size: 3, seed: 8 }, { go: cue.pushB, land: starts.ring + 25 / 60, from: sky.c, to: [37.6, -130.9, 0.4] as V3, size: 3.2, seed: 11 }] as const;
+export const chaseRocks: readonly FireRock[] = chase.map(({ go, land, from, to, size, seed }) => ({ from: lit, to: land, at: flight(from, onGround(to), go, land, 1.2, seed), size, seed }));
+/** 她头顶悬着、扣着不放的那颗，从反打那一镜一直悬到 pull 说的那一刻被拽下来：go 开始往下、land 砸到 to（场景坐标，z 写离地几格）。不给 pull 就一直悬着 */
+export const hangingRock = (pull?: { go: number; land: number; to: V3 }): FireRock => ({ from: lit, to: pull?.land ?? starts.finale, at: pull ? flight(sky.hang, onGround(pull.to), pull.go, pull.land, 0, 17) : flight(sky.hang, onGround(sky.hang), Infinity, Infinity, 0, 17), size: 4.4, seed: 17 });
+
+// ── 她 ──
+/** 左手一直往上托着头顶那颗，右手拿杖推别的 */
+const holding = { left: [-0.42, 0.2, 1.78] as V3, elbowL: [-1, 0.1, -0.3] as V3 };
+const patting = stance({ torso: { bend: 46, turn: 20 }, hip: 8, look: [0, 16], hand: [0.52, 0.16, 1.1], axis: [0.4, 0.1, 0.9], left: [-0.2, 0.62, 0.5], elbowL: [-0.9, 0, 0.2], legs: [52, 96, 6, 82], shift: [0, 0.04, -0.34], wings: 'raised' });
+const lifting = stance({ torso: { bend: -10 }, look: [0, 16], hand: [0.5, 0.12, 1.2], axis: [0.36, 0.1, 0.92], ...holding, legs: [10, 26, -8, 22], wings: 'full' });
+const pushWind = stance({ torso: { bend: -6, turn: 22 }, hip: 8, look: [0, 2], hand: [0.5, -0.1, 1.5], axis: [0.3, -0.5, 0.8], slide: 0.4, elbow: [0.9, -0.5, -0.5], ...holding, legs: [-8, 22, 16, 22], wings: 'raised' });
+const pushEnd = stance({ torso: { bend: 8, turn: -24 }, hip: -8, look: [0, 0], hand: [0.2, 0.58, 1.28], axis: [-0.06, 0.98, 0.14], slide: 0.5, elbow: [0.9, 0, -0.5], ...holding, legs: [24, 26, -16, 18], wings: 'pushed' });
+const herKeys: HerKey[] = [
+  { t: b(10, 1.3), pose: 'castWind' },
+  ...cue.call.flatMap((t): HerKey[] => [{ t: t - 0.06, pose: 'castWind' }, { t, pose: 'callHigh', ease: 'snap' }]),
+  { t: cue.send - 0.1, pose: 'castWind' }, { t: cue.send, pose: 'castEnd', ease: 'snap' }, { t: cue.send + 0.12, pose: 'castEnd' },
+  { t: cue.bury - 0.1, pose: 'dropWind' }, { t: cue.bury, pose: patting, ease: 'snap' }, { t: cue.bury + 0.2, pose: patting },
+  { t: cue.hang, pose: lifting, ease: 'out' }, { t: cue.pushA - 0.2, pose: lifting }, { t: cue.pushA - 0.05, pose: pushWind }, { t: cue.pushA + 0.03, pose: pushEnd, ease: 'snap' }, { t: cue.pushA + 0.1, pose: pushEnd },
+  { t: cue.pushB - 0.06, pose: pushWind }, { t: cue.pushB + 0.03, pose: pushEnd, ease: 'snap' }, { t: starts.ring - 0.02, pose: pushEnd },
+];
+
+// ── 光 ──
+/** 那头的火光照到酒狐脸上：每召一颗往上跳一档，头一颗压过来以后越来越亮。从镜头背后、她那边高处照过来。distance 写大只为排得进灯池，照的还是近处 */
+const heat = (t: number) => cue.call.reduce((sum, c) => sum + (t < c ? 0 : 1.6 + 2.2 * Math.exp(-(t - c) / 0.09)), 0) + 26 * progress(t, cue.send, cue.split) ** 2.2;
+const glowLamp = put([0.7, 3.2, 2.7]);
+const lights = (t: number): FxLight[] => [
+  ...(act.lights?.(t) ?? []).map((x) => new Lamp(x.at, x.color, x.intensity, 60)),
+  ...(t < cue.call[0]! || t >= cue.split ? [] : [new Lamp(glowLamp, '#ff8434', heat(t) * (1 + 0.1 * Math.sin(t * 43) + 0.07 * Math.sin(t * 71)), 60)]),
+];
+
+// ── 机位 ──
+/** 反打：酒狐在右边三分之一，左胯朝着镜头；她在当中偏左的远处。人冲出去以后镜头跟着往前追 */
+const behind = spline([
+  [cue.reverse, cam(put([-1.15, -4.5, 1.72]), put([-0.35, 14, 2.3]), 33)],
+  [when.dash, cam(put([-1.25, -5.1, 1.8]), put([-0.35, 14, 2.4]), 33)],
+  [starts.ring, cam(put([-1.2, 2.6, 1.9]), put([0, 24, 2.6]), 33)],
+]);
+const say = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name: `抽刀-${name}`, ...(rate === 1 ? {} : { 速率: rate }) });
+
 export const draw: Act = {
   ...act, to: starts.ring,
-  fox: { ...fox, poses: [...fox.poses, key(when.dash + 0.08, dualPoses.glide, 'out')] },
-  // 冲出去那一小截先从侧面跟着，接「六柱」的人定这一刀怎么切
-  shots: [...act.shots, { name: '抽刀-冲', from: when.dash, cam: (t) => { const p = fox.at(t), side = scene.way([-3.4, 0, 1.3]), back = scene.way([0, -1.6, 0.9]); return cam(add(p, ...side), add(p, ...back), 50); } }],
+  fox: {
+    ...fox, poses: [...fox.poses, key(when.dash + 0.08, dualPoses.glide, 'out')],
+    trails: [{ hand: 'L', from: cue.split - 0.05, to: cue.split + 0.1, color: '#46b4ff' }],
+  },
+  her: { at: () => onGround(perch), bars: [{ start: starts.draw, dest: starts.draw + 0.02, pose: '站立' }], moves: herKeys, faces: [{ t: b(10, 1.2), face: 'glare', sec: 0.1 }, { t: cue.bury, face: 'smirk', sec: 0.12 }] },
+  shots: [act.shots[0]!, { name: '抽刀-反打', from: cue.reverse, cam: behind }],
+  rocks: [first, ...chaseRocks], lights,
+  arts: [{ kind: 'arc', arc: { sec: cue.split - 0.035, center: put([0.1, 0.7, 1.35]), from: way([0, 0.5, -0.86]), normal: way([1, 0, 0]), sweepDeg: 150, radius: 2.1, color: blue, intensity: 0.9, sparks: 16, seed: 61 } }],
+  marks: [...(act.marks ?? []), { sec: cue.bury, at: onGround(twisterSpot), kind: 'scorch', size: 1.7, hold: b(12, 2.4) - cue.bury, seed: 62 }],
+  impacts: [...(act.impacts ?? []), { sec: cue.split, strength: 0.016, durationSec: 0.35 }],
+  shocks: [...(act.shocks ?? []), { at: splitAt, sec: cue.split, radius: 3.4, strength: 0.9, rim: 0.2, rimColor: [1, 0.6, 0.3], maxScreen: 0.7 }],
+  sounds: [...(act.sounds ?? []), ...cue.call.map((t, i) => say('诡厄巫法/goety.hell_blast_impact.1', t, -24 + 1.5 * i, `远处召陨石${i + 1}`, 0.7)), say('block.amethyst_block.hit.1', scene.sheathed, -13, '第二把鞘落到腰上', 0.8)],
   dim: scene.hush, spark: scene.spark,
 };

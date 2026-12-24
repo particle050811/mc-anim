@@ -1,7 +1,7 @@
 // 连着黑曜石柱时亚波伦身上那层护甲，这一刻亮成什么样 `planArmor`。只从柱子、打中、她在不在场这些现成的数据推，编排改了它跟着变。画在 护甲.tsx。纯数据、纯函数。
 // 游戏里（诡厄巫法 Apostle.isMonolithPower）只有两态：有柱子连着就罩着，一根不剩就没了。明暗是本片加的，给观众看懂规则、再看出破绽：
 // - 只有地上那几根时，碎一根暗一档，全碎就灭，灭了才砍得动她；
-// - 基岩底下还藏着一根时，地上碎多少根都只闪一下、不变暗，全碎了也不灭。
+// - 基岩底下还藏着一根时，地上碎一根照样暗一档，全碎了退到靴子那一圈就停，不灭；再挨没伤的刀，从靴子窜满全身又退下去；她再借力时重新爬满。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import type { Pillar } from './柱群项.ts';
@@ -40,7 +40,9 @@ export type ArmorSource = {
   boots: (t: number) => number;
   /** 整身收掉几成：她呲牙的时候，脸要比护甲先看到 */
   hush: (t: number) => number;
-  /** 纹路滚动的钟，和一个镜头贴着她看的时刻：左右来回的那一下在这时候正好停在头上，近景里只见它往上爬 */
+  /** 藏着的那根又把全身罩满：从几时开始往上爬 */
+  refill: number;
+  /** 纹路滚动、窜上退下都照这个钟走（全场定住时它也停），和一个镜头贴着她看的时刻：左右来回的那一下在这时候正好停在头上，近景里只见它往上爬 */
   clock: (t: number) => number;
   steadyAt: number;
   /** 世界斩的白线几时穿过她、过哪一点、断面朝哪边 */
@@ -78,23 +80,25 @@ const hiddenFrom = (pillars: readonly Pillar[], gone: readonly Span[]): number =
   return trips.find(cleared)?.[1] ?? Infinity;
 };
 
-/** 地上最后一根碎了，抖两下像要灭，又稳稳亮回来：过了几秒 → 亮几成 */
-const shiver: readonly (readonly [sec: number, k: number])[] = [[0, 1], [0.05, 0.12], [0.1, 0.85], [0.15, 0.06], [0.22, 0.5], [0.32, 1.45], [0.55, 1]];
-const shiverAt = (age: number) => {
-  let i = 0;
-  while (i + 1 < shiver.length && shiver[i + 1]![0] <= age) i++;
-  const [t0, k0] = shiver[i]!, next = shiver[i + 1];
-  return age < 0 || !next ? 1 : lerp(k0, next[1], (age - t0) / (next[0] - t0));
-};
+/** 藏着一根、地上全碎以后：纹退到身高几成（靴子那一圈）、那一圈多亮；退下去、挨刀窜上来、窜满停多久、她再借力时爬满各要几秒 */
+const ankle = 0.13, ankleGain = 0.55, sinkSec = 0.5, jumpSec = 0.1, holdSec = 0.35, refillSec = 0.35;
+/** 中间快、两头 0：线正在走的时候才亮 */
+const moving = (k: number) => 4 * k * (1 - k);
 
 export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null) => {
-  const { pillars, gone, blows, shotStarts, her, contactAt, boots, hush, clock, steadyAt, slash } = source, rounds = roundsOf(pillars), hidden = hiddenFrom(pillars, gone);
+  const { pillars, gone, blows, shotStarts, her, contactAt, boots, hush, refill, clock, steadyAt, slash } = source, rounds = roundsOf(pillars), hidden = hiddenFrom(pillars, gone);
   const within = ([from, to]: Span, t: number) => t >= from && t < to;
-  // 抖那两下要等镜头切到能看见她的地方；切点太远就当场抖
-  const shivers = rounds.filter((r) => r.to > hidden && r.to < Infinity).map((r) => { const next = shotStarts.find((s) => s > r.to); return next !== undefined && next < r.to + 0.8 ? next + 0.04 : r.to + 0.1; });
+  // 往下退要等镜头切到能看见她的地方；切点太远就过一会儿自己退
+  const drainFrom = (sec: number, wait: number) => { const next = shotStarts.find((s) => s > sec); return next !== undefined && next < sec + 0.8 ? next + 0.15 : sec + wait; };
   // 真砍中的不算：那时候身上没有护甲
   const landed = blows.filter((x) => x.who === 'her' && x.kind !== 'hurt').map((x) => ({ t: x.t, at: x.at ?? contactAt(x.t), power: Math.min(1.6, 1 + 0.35 * x.strength), jolt: 0.3 * clamp01(x.strength - 1.2) }));
   const steady = clock(steadyAt);
+  /** 全碎以后罩着身高的几成（0 = 只剩靴子，1 = 全身）：先退下去，挨一下窜满再退，她借力时爬满不再退 */
+  const climbed = (t: number, emptied: number): number => {
+    const s = clock(t), up = (from: number, sec: number) => smoothstep01((s - clock(from)) / sec), sunk = 1 - up(drainFrom(emptied, 0.1), sinkSec);
+    const jumps = landed.filter((x) => x.t > emptied && x.t <= t).map((x) => up(x.t, jumpSec) * (1 - up(drainFrom(x.t, holdSec), sinkSec)));
+    return Math.max(sunk, up(refill, refillSec), ...jumps);
+  };
   // 线一穿过去就断开；要是接着切了一镜给她近景，断口的白光重来一遍，剥落也等到那一镜再走，不然观众看不到。她被光吞掉之前剥完
   const cutAt = slash.sec, leaves = gone.find(([from]) => from >= cutAt)?.[0] ?? Infinity, seenAt = shotStarts.findLast((s) => s > cutAt && s < leaves - 0.2) ?? cutAt, cutSec = Math.min(peelSec, leaves - seenAt);
 
@@ -105,10 +109,16 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
     const age = t - round.from, down = t - round.to;
     if (!backed && down >= dieSec) return null;
     if (!backed && down >= 0) return { front: 1.1 * (1 - smoothstep01(down / dieSec)), gain: dying, above: 0, edge: 0.9 };
+    if (backed && down >= 0) {
+      const k = climbed(t, round.to), since = t >= refill ? calm : last, flash = 0.35 * decay(down, 0.12);
+      // 窜上来那几下比平时亮，退到底只留靴子一圈
+      const struck = landed.some((x) => x.t > round.to && x.t <= t) && t < refill ? 1 : since;
+      return { front: lerp(ankle, 1.1, k), gain: lerp(ankleGain, struck, k) + flash, above: 0, edge: 0.9 * moving(k) };
+    }
     const { breaks } = round, step = breaks.length > 1 ? (calm - last) / (breaks.length - 1) : 0;
-    const fallen = backed ? 0 : breaks.reduce((n, at) => n + smoothstep01((t - at) / 0.12), 0), flash = breaks.reduce((v, at) => Math.max(v, decay(t - at, 0.12)), 0);
-    const surge = age < riseSec ? 1 : 1 - smoothstep01((age - riseSec) / 0.3), shake = shivers.reduce((k, at) => k * shiverAt(t - at), 1);
-    return { front: 1.1 * clamp01(age / riseSec), gain: (lerp(calm - step * fallen, 1, surge) + 0.35 * flash) * shake, above: backed ? faint : 0, edge: age < riseSec ? 0.9 : 0 };
+    const fallen = breaks.reduce((n, at) => n + smoothstep01((t - at) / 0.12), 0), flash = breaks.reduce((v, at) => Math.max(v, decay(t - at, 0.12)), 0);
+    const surge = age < riseSec ? 1 : 1 - smoothstep01((age - riseSec) / 0.3);
+    return { front: 1.1 * clamp01(age / riseSec), gain: lerp(calm - step * fallen, 1, surge) + 0.35 * flash, above: backed ? faint : 0, edge: age < riseSec ? 0.9 : 0 };
   };
 
   return (t) => {

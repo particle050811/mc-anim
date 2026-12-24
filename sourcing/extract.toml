@@ -958,7 +958,7 @@
 # 白旗帜 12-02 重导：旗面染底色（关键帧方块.py 的 BANNER_DYES），别的颜色的旗帜套它
 # 通用模组（资源许可允许再分发：Goety、Alex 的洞穴、BOMD、星月核心等）和原版新状态按批并进全局表（11-30 已并第一批并 --重判类别，
 # 334 种真半透明方块改判半透明，7 种不透明主体误标 translucent 的留回原类）；作品专用、保留所有权益的方块留在按作品的附加表。
-# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 .agents/memory/取材/世界.md「给方块表加模组方块」
+# 全局表、图集随 Release 公开发：「需要」里只放资源许可允许再分发的 jar。怎么加见 .agents/memory/取材/方块表.md「给方块表加模组方块」
 [["sourcing"]]
 "displayName" = "关键帧方块"
 "requires" = ["client-1.20.1", "twilightforest", "iceandfire", "tconstruct", "mantle", "create", "quark", "zeta", "goety", "alexscaves", "bosses_of_mass_destruction", "celestial_core"]
@@ -1055,35 +1055,17 @@
 "数据/方块附加/方块表" = "附加/方块表.json"
 "贴图/方块附加/方块表" = "附加/方块表.png"
 
-# 《酒狐不放水》锻刀（第 26～31 小节）：匠魂的拔刀剑锻造台。界面三张底图是匠魂 2 的工具装配台、附加栏、图标表，拔刀剑锻造台用的就是它们；
-# 部件和左边那排刀的图标由 匠魂拔刀剑.py 照游戏现算（见它的文件头）；锻造台方块的台面取自附属，腿用水晶矩阵块。每一格的部件、材料、词条和依据见 作品/酒狐不放水/十八格来源.tsv。
-# 重锋的刀图标是保留所有权益的美术，只在本机提取，不随仓库发布。
-[["sourcing"]]
-"displayName" = "锻刀台界面"
-"work" = "酒狐不放水"
-"requires" = ["tconstruct_legacy", "slashbladetic", "avaritia"]
-"publicVersion" = "提取"
-"source" = "匠魂 2.13.0.183（1.12.2）；匠魂拔刀剑附属 1.5.0（1.12.2）；无尽贪婪 Re:Avaritia 1.4.5"
-"license" = "MIT"
-"steps" = [
-  ["导出模型", "{jar:tconstruct_legacy}", "界面.贴图", "toolstation=assets/tconstruct/textures/gui/toolstation.png", "panel=assets/tconstruct/textures/gui/panel.png", "icons=assets/tconstruct/textures/gui/icons.png"],
-  ["导出模型", "{jar:slashbladetic}", "台面.png", "top=assets/slashbladetic/textures/blocks/blade_forge_top.png"],
-  ["导出模型", "{jar:avaritia}", "台腿.png", "leg=assets/avaritia/textures/block/resource/crystal_matrix.png"],
-]
-["sourcing"."artifacts"]
-"贴图/锻刀/界面/*" = "界面.贴图/*.png"
-"贴图/锻刀/台面" = "台面.png"
-"贴图/锻刀/台腿" = "台腿.png"
-
+# 《酒狐不放水》锻刀（第 26～31 小节）：神匠锻铸之砧上那张合成表。界面底图、左边那栏工具、锻造台实物都是共用的（天陨匠魂台、天陨工具选样、天陨四界工具栏、天陨工坊构件）；
+# 合成表上的部件和成品的图标由 匠魂拔刀剑.py 照游戏现算（见它的文件头）。每一格的部件、材料、词条和依据见 作品/酒狐不放水/二十二格来源.tsv。
 [["sourcing"]]
 "displayName" = "锻刀部件和刀图标"
 "work" = "酒狐不放水"
-"requires" = ["slashbladetic", "tconstruct_legacy", "tconstruct", "ticex", "cloudertinker", "tinkersinnovation", "slashblade", "endless_sword"]
+"requires" = ["slashbladetic", "tconstruct_legacy", "tconstruct", "ticex", "cloudertinker", "tinkersinnovation", "endless_sword"]
 "publicVersion" = "提取"
 "visibility" = "提取"
-"source" = "部件：匠魂拔刀剑附属 1.5.0、匠魂 2.13.0.183、匠魂 3.12.1.231 的灰度图，按 TiCEX 0.7.2、浮云工坊 1.2.11、工匠创新 3.0.0 的材料色板换色；刀图标：拔刀剑重锋 1.9.65、无尽拔刀剑 b5 的 obj 模型"
+"source" = "部件：匠魂拔刀剑附属 1.5.0、匠魂 2.13.0.183、匠魂 3.12.1.231 的灰度图，按 TiCEX 0.7.2、浮云工坊 1.2.11、工匠创新 3.0.0 的材料色板换色；刀图标：无尽拔刀剑 b5 的 obj 模型"
 "steps" = [
-  ["uv", "run", "-q", "--with", "pillow==13.0.0", "--with", "numpy==2.4.6", "python", "{脚本}/匠魂拔刀剑.py", "{jar:slashbladetic}", "{jar:tconstruct_legacy}", "{jar:tconstruct}", "{jar:ticex}", "{jar:cloudertinker}", "{jar:tinkersinnovation}", "{jar:slashblade}", "{jar:endless_sword}", "{产物来源}"],
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "--with", "numpy==2.4.6", "python", "{脚本}/匠魂拔刀剑.py", "{jar:slashbladetic}", "{jar:tconstruct_legacy}", "{jar:tconstruct}", "{jar:ticex}", "{jar:cloudertinker}", "{jar:tinkersinnovation}", "{jar:endless_sword}", "{产物来源}"],
 ]
 ["sourcing"."artifacts"]
 "贴图/锻刀/部件" = "出/部件.png"
@@ -1117,7 +1099,7 @@
 "贴图/特效/聚变堆芯" = "聚变堆芯.png"
 
 # 《酒狐不放水》的道具和界面。无尽拔刀剑照原模型（用户 12-22）；黑曜石巨柱是障碍聚晶配下界魔杖召出来的那根，形状在 ObsidianMonolith 的模型类里，apostle_aura 是连着它的人身上那层护甲纹；
-# AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）和无尽物品那层流动星空用的十张小图（着色器 cosmic.fsh 照抄在 作品/酒狐不放水/特效/星空.ts）。
+# AE 终端、下单两页的底图；无尽催化剂、无尽锭的图标（竖着排的动画帧）。
 [["sourcing"]]
 "displayName" = "无尽拔刀剑"
 "work" = "酒狐不放水"
@@ -1253,11 +1235,9 @@
 "license" = "MIT"
 "steps" = [
   ["导出模型", "{jar:avaritia}", "无尽.贴图", "infinity_catalyst=assets/avaritia/textures/item/resource/infinity/infinity_catalyst.png", "infinity_ingot=assets/avaritia/textures/item/resource/infinity/infinity_ingot.png"],
-  ["导出模型", "{jar:avaritia}", "星空.贴图", "assets/avaritia/textures/misc/cosmic/cosmic_*.png"],
 ]
 ["sourcing"."artifacts"]
 "贴图/物品/无尽/*" = "无尽.贴图/*.png"
-"贴图/特效/无尽星空/*" = "星空.贴图/*.png"
 
 # 「合成」那一段 2D 动画（作品/酒狐不放水/场/1-教堂前/合成/）用的贴图。配料照 Re:Avaritia 1.4.5 的配方取：无尽催化剂 = 基岩、水晶矩阵锭、中子锭、寰宇肉丸、超级煲、终望珍珠、唱片残片、永恒奇点，
 # 再往下一层是肉丸的 12 种肉、超级煲的 26 种菜、珍珠和晶格的料；八种作物走神秘农业的种子 → 作物 → 精华。产线那组是方块贴图：耕地、作物、有机灌注器、物流管道、中子态素收集器，和各样料身后的墙。
@@ -1292,6 +1272,37 @@
 ]
 ["sourcing"."artifacts"]
 "贴图/方块/催化剂产线/*" = "产线.贴图/*.png"
+
+# 合成树（作品/酒狐不放水/场/1-教堂前/合成/）补的小图标：永恒奇点二十七种奇点各自的作物和精华、第二圈那些料的精华，加上原版按钮、龙蛋、耀魂结晶
+[["sourcing"]]
+"displayName" = "合成树图标"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1", "mysticalagriculture", "slashblade"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1；神秘农业 Mystical Agriculture 7.0.18；拔刀剑重锋 SlashBlade: Resharped 1.9.65"
+"license" = "Mojang EULA；MIT；拔刀剑重锋的资源 All Rights Reserved（代码 MIT）"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "--with", "numpy==2.4.6", "python", "{脚本}/合成图标.py", "{jar:client-1.20.1}", "{jar:mysticalagriculture}", "{jar:slashblade}", "{产物来源}"],
+]
+["sourcing"."artifacts"]
+"贴图/物品/合成树/小图" = "出/小图.png"
+"数据/合成树/小图表" = "出/小图表.json"
+"贴图/物品/合成树/龙蛋" = "出/龙蛋.png"
+"贴图/物品/合成树/耀魂结晶" = "出/耀魂结晶.png"
+"贴图/界面/合成树/按钮" = "出/按钮.png"
+
+[["sourcing"]]
+"displayName" = "合成像素字"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1 默认字体；GNU Unifont 15.0.06（资源索引 5 里的 unifont.zip）"
+"license" = "位图字 Mojang EULA；Unifont OFL-1.1 / GPL-2+ 带字体例外"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出像素字.py", "{jar:client-1.20.1}", "像素字.json", "{作品根}/界面/合成文案.txt"],
+]
+["sourcing"."artifacts"]
+"字体/合成/像素字" = "像素字.json"
 
 # 粉色教堂地上结构 → 体素方块列表（坐标、状态串），核对-体素教堂 用 方块拼搭 照附加方块表一格一格拼。输入是结构模板（配方「粉色教堂结构」在分支 亚波伦-教堂）
 [["sourcing"]]
@@ -3918,7 +3929,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨匠魂台"
-"work" = "天堂陨落长弓"
 "requires" = ["tconstruct_legacy"]
 "publicVersion" = "提取"
 "source" = "匠魂 2.13.0.183 金属工具装配台、弓臂、焦黑砖及冶炼炉"
@@ -4061,7 +4071,6 @@
 # 匠魂 2 的修复按钮和三态底图在 icons，工具依对应 tcon.json 的静止图层叠放。
 [["sourcing"]]
 "displayName" = "天陨工具选样"
-"work" = "天堂陨落长弓"
 "requires" = ["tconstruct_legacy"]
 "publicVersion" = "提取"
 "source" = "匠魂 1.12.2-2.13.0.183 工具装配台与锻造台共用按钮、工具静止图层"
@@ -4429,7 +4438,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨四界工具栏"
-"work" = "天堂陨落长弓四界篇"
 "requires" = ["avaritia_legacy", "projecte_legacy", "lolipickaxe_legacy", "manaita_plus_legacy", "last_sword_legacy"]
 "publicVersion" = "提取"
 "visibility" = "提取"
@@ -4484,7 +4492,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨工坊构件"
-"work" = "天堂陨落长弓四界篇"
 "requires" = ["tconstruct_legacy", "client-1.20.1", "资源索引-1.20.1"]
 "publicVersion" = "提取"
 "source" = "匠魂 2.13.0.183 机器模型、方块状态、熔融金属纹理和帧序。原版立方体父模型取客户端 1.20.1，橡木、铁块纹理取资源索引 5 的官方经典材质包。"

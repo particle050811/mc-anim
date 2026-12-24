@@ -111,8 +111,12 @@ const looseAssetPlugin = (importRecord?: Map<string, string[]>): Plugin => ({
 export type LoadResult = { modules?: Record<string, unknown>; errors?: string };
 
 /** 同一轮 --all-works 跨作品复用的只读缓存（以绝对路径为键，避免不同作品或外部作品撞键） */
-export type SharedCheckCache = { texts: Map<string, string> };
-export const createSharedCheckCache = (): SharedCheckCache => ({ texts: new Map() });
+export type SharedCheckCache = {
+  texts: Map<string, string>;
+  /** 不分作品的检查项，这一轮查过的名字 */
+  repoWideDone: Set<string>;
+};
+export const createSharedCheckCache = (): SharedCheckCache => ({ texts: new Map(), repoWideDone: new Set() });
 
 export class CheckContext {
   readonly root: string;
