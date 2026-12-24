@@ -7,17 +7,18 @@ import sound1 from "asset:音效/block.chain.hit.2";
 import sound2 from "asset:音效/block.chain.hit.5";
 import sound3 from "asset:音效/block.lava.ambient";
 import sound4 from "asset:音效/block.portal.trigger";
-import sound5 from "asset:音效/entity.blaze.burn";
-import sound6 from "asset:音效/entity.blaze.shoot";
-import sound7 from "asset:音效/entity.experience_orb.pickup";
-import sound8 from "asset:音效/entity.ghast.shoot";
-import sound9 from "asset:音效/entity.player.attack.nodamage.2";
-import sound10 from "asset:音效/entity.warden.heartbeat.1";
-import sound11 from "asset:音效/entity.warden.heartbeat.2";
-import sound12 from "asset:音效/entity.warden.heartbeat.3";
-import sound13 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
-import sound14 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
-import sound15 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
+import sound5 from "asset:音效/block.stone.step.1";
+import sound6 from "asset:音效/entity.blaze.burn";
+import sound7 from "asset:音效/entity.blaze.shoot";
+import sound8 from "asset:音效/entity.experience_orb.pickup";
+import sound9 from "asset:音效/entity.ghast.shoot";
+import sound10 from "asset:音效/entity.player.attack.nodamage.2";
+import sound11 from "asset:音效/entity.warden.heartbeat.1";
+import sound12 from "asset:音效/entity.warden.heartbeat.2";
+import sound13 from "asset:音效/entity.warden.heartbeat.3";
+import sound14 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
+import sound15 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound16 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -26,17 +27,18 @@ const soundUrl: SoundUrl = {
     "音效/block.chain.hit.5": sound2,
     "音效/block.lava.ambient": sound3,
     "音效/block.portal.trigger": sound4,
-    "音效/entity.blaze.burn": sound5,
-    "音效/entity.blaze.shoot": sound6,
-    "音效/entity.experience_orb.pickup": sound7,
-    "音效/entity.ghast.shoot": sound8,
-    "音效/entity.player.attack.nodamage.2": sound9,
-    "音效/entity.warden.heartbeat.1": sound10,
-    "音效/entity.warden.heartbeat.2": sound11,
-    "音效/entity.warden.heartbeat.3": sound12,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound13,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound14,
-    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound15,
+    "音效/block.stone.step.1": sound5,
+    "音效/entity.blaze.burn": sound6,
+    "音效/entity.blaze.shoot": sound7,
+    "音效/entity.experience_orb.pickup": sound8,
+    "音效/entity.ghast.shoot": sound9,
+    "音效/entity.player.attack.nodamage.2": sound10,
+    "音效/entity.warden.heartbeat.1": sound11,
+    "音效/entity.warden.heartbeat.2": sound12,
+    "音效/entity.warden.heartbeat.3": sound13,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound14,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound15,
+    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound16,
   },
   表: soundTable,
 };

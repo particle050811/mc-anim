@@ -47,8 +47,8 @@ import sound41 from "asset:音效/block.stone.place.1";
 import sound42 from "asset:音效/block.stone.place.2";
 import sound43 from "asset:音效/block.stone.place.3";
 import sound44 from "asset:音效/block.stone.place.4";
-import sound45 from "asset:音效/block.stone.step.3";
-import sound46 from "asset:音效/block.stone.step.5";
+import sound45 from "asset:音效/block.stone.step.2";
+import sound46 from "asset:音效/block.stone.step.4";
 import sound47 from "asset:音效/block.stone.step.6";
 import sound48 from "asset:音效/block.water.ambient";
 import sound49 from "asset:音效/cataclysm.heavy_smash";
@@ -181,8 +181,8 @@ const soundUrl: SoundUrl = {
     "音效/block.stone.place.2": sound42,
     "音效/block.stone.place.3": sound43,
     "音效/block.stone.place.4": sound44,
-    "音效/block.stone.step.3": sound45,
-    "音效/block.stone.step.5": sound46,
+    "音效/block.stone.step.2": sound45,
+    "音效/block.stone.step.4": sound46,
     "音效/block.stone.step.6": sound47,
     "音效/block.water.ambient": sound48,
     "音效/cataclysm.heavy_smash": sound49,

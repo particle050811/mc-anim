@@ -1,21 +1,31 @@
 // 世界斩那一段自己的画面：Extra 画在画布里（三维，场景坐标），Overlay 盖在画布外面（血条）。裂开的世界在 场景.tsx 里换场地，不在这里。
 import React from 'react';
+import * as THREE from 'three';
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, mulberry32 } from '@engine/core/数学.ts';
+import { clamp01, lerp, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
+import { JIUHU } from '@库/角色/九胡.tsx';
 import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import { foxBladeScale, foxBoneMatrix } from '../../../物品/双刀/握刀.tsx';
+import { InfinityBlade } from '../../../物品/无尽拔刀剑.tsx';
 import { Monolith, MonolithLink } from '../../../物品/黑曜石柱.tsx';
+import { foxBones, foxStance, infinitySheathSeat } from '../../../角色/酒狐.tsx';
 import { pillar } from '../../../地点/教堂外/战场.ts';
+import { CutAway } from '../../../特效/切齐.tsx';
+import { CageBody } from '../../../特效/结界身.tsx';
+import type { CageState } from '../../../特效/结界轨.ts';
 import { BrokenHalo } from '../劈开/碎光环.tsx';
 import { cutLine } from '../劈开/白线.ts';
 import { BreakingWall } from '../劈开/法术碎.tsx';
+import { DriftRocks } from '../劈开/漂着的石头.tsx';
 import { OpeningBurst } from '../劈开/裂开那一下.tsx';
-import { healthAt, shotAt } from '../全场.ts';
-import { b } from './交接.ts';
+import { actionSec, foxStateAt, healthAt, shotAt } from '../全场.ts';
+import { cageStateAt } from '../她的结界.ts';
+import { b, toCut } from './交接.ts';
 import { groundY } from './小工具.ts';
-import { armorCut, backAt, engulfWidth, haloAt, herSpot, lineAt, lineGlow, pillarCut, shotFrom, swallowed } from './世界斩.ts';
+import { armorCut, backAt, bladeOut, engulfWidth, foxLeft, haloAt, herSpot, lineAt, lineGlow, pillarCut, shotFrom, swallowed } from './世界斩.ts';
 
 /** 白线立在哪一列：出刀那一镜在酒狐身后、西边林子前头；她那一镜立在她身前；收刀那一镜从酒狐身后看，立在正东天边 */
 const lineAtX = (t: number) => (t < shotFrom.pillar ? -24 : t < shotFrom.sheathe ? herSpot[0] - 0.95 : 420);
@@ -56,8 +66,32 @@ const PillarCut: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
+/** 她的结界：出刀那一下连它一起切成了两半，没了柱子就撑不住。镜头升到她跟前时，两半顺着白线分开、往两边倒下去、灭掉 */
+const cageFrom = backAt - 0.42, cageSec = 0.95;
+const CutCage: React.FC<{ t: number }> = ({ t }) => {
+  const held = t >= cageFrom && t < cageFrom + cageSec ? cageStateAt(toCut.t - 0.001) : null;
+  if (!held) return null;
+  const stateAt = (sec: number): CageState => { const age = Math.max(0, sec - cageFrom); return { ...held, glow: lerp(0.9, 2.2, Math.exp(-10 * age)) * (1 - smoothstep(0.4, 1, age / cageSec)), alive: 0, stage: 'split', split: { age, progress: age / cageSec, normal: [0, 1, 0] } }; };
+  return <CageBody stateAt={stateAt} beats={[]} sec={t} />;
+};
 const Halo: React.FC<{ t: number }> = ({ t }) => { const h = haloAt(t); return h && <BrokenHalo {...h} />; };
-export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(33) ? null : <><Line t={t} /><BreakingWall t={t} /><OpeningBurst t={t} /><PillarCut t={t} /><Halo t={t} /></>);
+/** 收刀起腰上的刀和鞘。刀身进了鞘口的那一截不画：这把刀比鞘直，整把插进去后半截会从鞘旁边穿出来。mouth 是鞘口离握点几像素（刀的坐标） */
+const mouth = 5.1;
+const WaistBlade: React.FC<{ t: number }> = ({ t }) => {
+  if (t < shotFrom.sheathe || t >= foxLeft) return null;
+  const { loc, yaw, pose } = foxStateAt(actionSec(t)), { at, turn, tilt } = infinitySheathSeat, out = bladeOut(t);
+  const m = foxBoneMatrix(foxStance(loc, yaw, pose), foxBones(pose), 'UpperBody').multiply(new THREE.Matrix4().makeTranslation(...at)).multiply(new THREE.Matrix4().makeRotationY(rad(turn))).multiply(new THREE.Matrix4().makeRotationX(rad(tilt))).scale(new THREE.Vector3(foxBladeScale, foxBladeScale, foxBladeScale));
+  const lip = new THREE.Vector3(0, 0, mouth).applyMatrix4(m), hilt = new THREE.Vector3(0, 0, -1).transformDirection(m);
+  return (
+    <>
+      <group matrix={m} matrixAutoUpdate={false}><InfinityBlade sheath blade={false} runes={0} /></group>
+      <CutAway by={{ at: lip.toArray(), normal: hilt.toArray() }}>
+        <group matrix={m} matrixAutoUpdate={false}><group position={[0, 0, -out / (foxBladeScale * JIUHU.scale)]}><InfinityBlade runes={0.25 * clamp01((out - 0.08) / 0.2)} /></group></group>
+      </CutAway>
+    </>
+  );
+};
+export const Extra: React.FC<{ t: number }> = ({ t }) => (t < b(33) ? null : <><Line t={t} /><BreakingWall t={t} /><OpeningBurst t={t} /><DriftRocks t={t} /><PillarCut t={t} /><CutCage t={t} /><Halo t={t} /><WaistBlade t={t} /></>);
 
 /** 她的血条：光盖住她的时候才亮出来（先让人看清脸），白线正好从中间穿过去，光一收它断成两半，各自歪着滑走、暗掉。停在几成就是几成，不归零 */
 const barSpan = [swallowed - 0.32, shotFrom.sheathe] as const, barCut = swallowed + 0.04;

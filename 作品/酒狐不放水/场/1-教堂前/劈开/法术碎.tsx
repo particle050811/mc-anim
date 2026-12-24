@@ -1,4 +1,4 @@
-// 停在半空的那一墙法术怎么没的：贴着酒狐的那一圈尖的，刀一出去就碎；光束那时候也断；剩下的是亚波伦撑着的，她被光吞掉，一发发跟着灭掉。
+// 停在半空的那一墙法术怎么没的：贴着酒狐的那一圈尖的，刀一出去就碎；光束那时候也断；剩下的是亚波伦撑着的，她的力气来自地底那根柱子，柱子一断全跟着灭。
 // 法术自己怎么画在 戏/蓄势-法术阵.tsx，这里只定每一发几时碎、碎成什么样。
 import React from 'react';
 import { mulberry32 } from '@engine/core/数学.ts';
@@ -12,20 +12,18 @@ import { pillar } from '../../../地点/教堂外/战场.ts';
 import { slashSpot } from '../戏/交接.ts';
 import { SpellWall } from '../戏/蓄势-法术阵.tsx';
 import { focus, wall, type WallSpell } from '../戏/蓄势-法术阵项.ts';
-import { herSpot, lineAt, slashAt, swallowed, worldCut } from '../戏/世界斩.ts';
+import { lineAt, pillarCut, slashAt, worldCut } from '../戏/世界斩.ts';
 
 const cutY = -pillar.z;
 const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** 出刀那一镜的镜头就架在这一圈里：贴着它的几发不画，不然是糊在镜头上的几块颜色 */
 const lens = worldCut.shots[0]!.cam(slashAt).pos, onLens = (s: WallSpell) => far(s.at, lens) < 2.5;
-/** 镜头升到她脸前那一路上的几发也不画：她要看得清 */
-const onRise = (s: WallSpell) => s.at[0] > herSpot[0] - 10 && s.at[0] < herSpot[0] + 1.5 && Math.abs(s.at[1] - cutY) < 6.5;
-/** 停在她身后的只有出刀那一镜看得见：刀光从那边扫过去，当场劈碎；偏南的几发全在框外，不画，免得碎开的光蹭在画面左沿 */
+/** 停在酒狐身后的只有出刀那一镜看得见，正在刀和刀光后头：不画，刀尖要一直看得清 */
 const behindHer = (s: WallSpell) => s.at[0] < slashSpot[0];
 const breakAt = new Map(wall.map((s) => {
   const late = mulberry32(s.seed)();
   // 光束是她一口气撑着的，线一出来就全灭
-  return [s, onLens(s) || onRise(s) ? -Infinity : far(s.at, focus) < 4.3 ? slashAt + 0.01 + 0.012 * late : behindHer(s) ? (s.at[1] < cutY ? -Infinity : slashAt + 0.06 + 0.04 * late) : s.kind === 'beam' ? lineAt + 0.05 * late : swallowed - 0.06 + 0.2 * late] as const;
+  return [s, onLens(s) || behindHer(s) ? -Infinity : far(s.at, focus) < 4.3 ? slashAt + 0.01 + 0.012 * late : s.kind === 'beam' ? lineAt + 0.05 * late : pillarCut + 0.04 + 0.4 * late] as const;
 }));
 /** 最后一发也碎完、散完的时刻 */
 export const wallGone = Math.max(...breakAt.values()) + 0.75;
