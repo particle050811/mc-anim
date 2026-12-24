@@ -100,6 +100,7 @@ export const sounds: readonly SceneSoundDef<never, never>[] = [
   {"asset":"音效/block.wool.place.2","在":{"sec":2.37},"peakDb":-19,"name":"开头-戳1","速率":1.47},
   {"asset":"音效/block.amethyst_block.hit.3","在":{"sec":2.58172},"peakDb":-18,"name":"开头-眼睛亮","速率":0.7},
   {"asset":"音效/create.funnel_flap.2","在":{"sec":2.7},"peakDb":-21,"name":"开头-翅尖","速率":1.2},
+  {"asset":"音效/item.armor.equip_generic.5","在":{"sec":2.815},"peakDb":-20,"name":"开头-袍子一甩","速率":0.85},
   {"asset":"音效/item.trident.hit_ground.2","在":{"sec":3.64702},"peakDb":-17,"name":"开头-杖顿地","速率":1.15},
   {"asset":"音效/诡厄巫法/goety.apostle_teleport.1","在":{"sec":3.66702},"peakDb":-15,"name":"开头-化烟"},
   {"asset":"音效/诡厄巫法/goety.apostle_teleport.2","在":{"sec":4.2562},"peakDb":-14.7,"name":"开头-现身","速率":0.92},

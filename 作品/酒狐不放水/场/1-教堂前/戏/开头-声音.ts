@@ -9,9 +9,9 @@ export const sounds: readonly SceneSound[] = [
   // 樱花林：叶子窸窣；手握住刀柄、身子转过去
   at('block.azalea_leaves.hit.2', 0.12, -27, '叶子一', 0.8), at('block.azalea_leaves.hit.4', cue.eyes - 0.1, -28, '叶子二', 0.75),
   at('item.armor.equip_generic.2', cue.grip, -22, '握柄', 1.15), at('block.wool.step.2', cue.turn + 0.18, -25, '转身', 0.9),
-  // 教堂里：杖尾戳脸两下，门外眼睛一亮，翅尖立起来，杖顿地、化烟
+  // 教堂里：杖尾戳脸两下，门外眼睛一亮，翅尖立起来，袍子一甩转过身，杖顿地、化烟
   ...cue.pokes.map((t, i) => at(`block.wool.place.${i + 1}`, t, -19, `戳${i}`, 1.35 + 0.12 * i)),
-  at('block.amethyst_block.hit.3', cue.lit, -18, '眼睛亮', 0.7), at('create.funnel_flap.2', cue.perk + 0.02, -21, '翅尖', 1.2),
+  at('block.amethyst_block.hit.3', cue.lit, -18, '眼睛亮', 0.7), at('create.funnel_flap.2', cue.perk + 0.02, -21, '翅尖', 1.2), at('item.armor.equip_generic.5', cue.look + 0.05, -20, '袍子一甩', 0.85),
   at('item.trident.hit_ground.2', cue.tap, -17, '杖顿地', 1.15), at('诡厄巫法/goety.apostle_teleport.1', cue.tap + 0.02, -15, '化烟'),
   // 门外：炸开、张翅、那股风到酒狐身上；推镡；蹬地；落地
   at('诡厄巫法/goety.apostle_teleport.2', cue.open - 0.03, -12, '现身', 0.92), at('entity.ender_dragon.flap.3', cue.open, -11, '张翅', 1.12), at('诡厄巫法/goety.heavy_woosh.1', cue.open + 0.1, -18, '风扑过来', 0.8),

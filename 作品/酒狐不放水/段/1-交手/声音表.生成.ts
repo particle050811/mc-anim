@@ -172,6 +172,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "3f1fda9cf4a1"
     },
+    "音效/item.armor.equip_generic.5": {
+      "duration": 0.217333,
+      "peakDb": -7.9,
+      "loudness": -70,
+      "sha": "ba61b799d385"
+    },
     "音效/item.armor.equip_iron.3": {
       "duration": 0.482667,
       "peakDb": -6.2,

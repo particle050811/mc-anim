@@ -30,13 +30,14 @@ import sound24 from "asset:音效/entity.generic.big_fall";
 import sound25 from "asset:音效/epicfight.sfx.slam_light";
 import sound26 from "asset:音效/epicfight.skill.rocket_jump";
 import sound27 from "asset:音效/item.armor.equip_generic.2";
-import sound28 from "asset:音效/item.armor.equip_iron.3";
-import sound29 from "asset:音效/item.elytra.flying";
-import sound30 from "asset:音效/item.trident.hit_ground.2";
-import sound31 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
-import sound32 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
-import sound33 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
-import sound34 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound28 from "asset:音效/item.armor.equip_generic.5";
+import sound29 from "asset:音效/item.armor.equip_iron.3";
+import sound30 from "asset:音效/item.elytra.flying";
+import sound31 from "asset:音效/item.trident.hit_ground.2";
+import sound32 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
+import sound33 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
+import sound34 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
+import sound35 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -68,13 +69,14 @@ const soundUrl: SoundUrl = {
     "音效/epicfight.sfx.slam_light": sound25,
     "音效/epicfight.skill.rocket_jump": sound26,
     "音效/item.armor.equip_generic.2": sound27,
-    "音效/item.armor.equip_iron.3": sound28,
-    "音效/item.elytra.flying": sound29,
-    "音效/item.trident.hit_ground.2": sound30,
-    "音效/诡厄巫法/goety.apostle_teleport.1": sound31,
-    "音效/诡厄巫法/goety.apostle_teleport.2": sound32,
-    "音效/诡厄巫法/goety.heavy_woosh.1": sound33,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound34,
+    "音效/item.armor.equip_generic.5": sound28,
+    "音效/item.armor.equip_iron.3": sound29,
+    "音效/item.elytra.flying": sound30,
+    "音效/item.trident.hit_ground.2": sound31,
+    "音效/诡厄巫法/goety.apostle_teleport.1": sound32,
+    "音效/诡厄巫法/goety.apostle_teleport.2": sound33,
+    "音效/诡厄巫法/goety.heavy_woosh.1": sound34,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound35,
   },
   表: soundTable,
 };
