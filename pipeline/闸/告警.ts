@@ -108,7 +108,7 @@ const judgeConditions = (s: SchedulerState, now: number, thresholds: typeof defa
         const target = c?.task ?? t.name, extra = { pid: t.pid, segment: d?.segment, ticket: t.name, session: c?.initiator.session, source: c?.initiator.source, workspace: c?.initiator.workspace };
         if (c?.等内存起 !== undefined)
             addAlert('等内存', target, (now - c.等内存起) / 1000, thresholds.memory, extra);
-        if (estimatedSec === null ? d?.kind === 'still' : estimatedSec <= 60)
+        if (estimatedSec === null ? d?.kind === 'still' || t.file.includes('短活.排队') : estimatedSec <= 60)
             addAlert('小任务等待', target, waitSec, thresholds.smallTask, extra);
         addAlert('排队长', target, waitSec, Math.max(thresholds.anyTaskSec, 3 * (estimatedSec ?? 0)), extra);
         if (t.file.includes('放行.排队'))

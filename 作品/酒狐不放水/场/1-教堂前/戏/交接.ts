@@ -24,14 +24,14 @@ export const cageSpot: V3 = [61, -128.2, 0];
 /** 各段从几时起 */
 export const starts = { opening: 0, salvo: b(2, 2), circle: b(4, 2), trio: b(6, 2), dual: b(9), draw: b(10, 1), ring: b(11, 2.8), finale: b(14), reveal: b(17), order: b(20), catchBlade: b(26), brace: b(31), worldCut: b(33), end: b(41) } as const;
 
-/** 开头 → 对射（2:2）：酒狐在院子南沿，面朝教堂，手按着刀；她悬在正门外的半空 */
-export const toSalvo = { t: starts.salvo, fox: [46.8, -95, 0] as V3, her: [43.5, -80.5, 4.4] as V3 } as const;
+/** 开头 → 对射（2:2）：酒狐正往大门冲，每秒 18 格还在加，上身压低，左手拇指推开了镡、右手握着柄，刀还没拔；她刚落地，还往南滑着一点，右手平端着杖，杖尖那团红光最亮。相距 18.7 格 */
+export const toSalvo = { t: starts.salvo, fox: [46.1, -102.4, 0] as V3, foxSpeed: [-2.8, 18, 0] as V3, her: [43.2, -83.8, 0] as V3, herSpeed: [0, -4.6, 0] as V3, wand: [43.2, -85.5, 1.3] as V3 } as const;
 /** 对射 → 红圈（4:2）：酒狐顺着她左翅上那把剑刚闪到她跟前两格，刀已经拧到身后；她被十字顶退、杖还横着，身上起烟，脚下埋了火陷阱 */
 export const toCircle = { t: starts.circle, fox: [58.3, -101.6, 0.1] as V3, her: [60, -100.5, 0.15] as V3 } as const;
 /** 红圈 → 三柱（6:2）：她挨了头一刀真的，往东北东倒飞；酒狐刀还没落下，跟着往前压 */
 export const toTrio = { t: starts.trio, fox: [49.5, -110.5, 0] as V3, her: [56, -108.6, 0.7] as V3, health: 0.85 } as const;
-/** 三柱 → 诱饵（9:0）：三根柱子断了，链子抽了她一下。她带着剑化烟钻进地里，从 perch 钻出来；酒狐正往她刚才站的地方冲，扑了个空 */
-export const toBait = { t: starts.dual, fox: [41, -122.5, 0] as V3, her: perch, health: 0.7 } as const;
+/** 三柱 → 诱饵（9:0）：三根柱子断了，链子抽了她一下。她在第一根柱子边上捡到那把剑，带着它化烟钻进地里，从 perch 钻出来；酒狐一刀砍在烟上，刹着还往东北滑一点，正转头找人。这时他在她北边 18.6 格 */
+export const toBait = { t: starts.dual, fox: [57, -111, 0] as V3, foxSpeed: [2.1, 2.1, 0] as V3, her: perch, health: 0.7 } as const;
 /** 诱饵 → 抽刀（10:1）：酒狐顺着西边那把剑闪走，落在 drawSpot */
 export const toDraw = { t: starts.draw, fox: drawSpot, her: perch } as const;
 /** 六柱 → 大招（14:0）：六根全断了，酒狐劈完最后一根冲过了头，在东边转过身来；结界还套在她身上，护甲暗到只剩脚边一点 */

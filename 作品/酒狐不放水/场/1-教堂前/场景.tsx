@@ -31,6 +31,7 @@ import { NightfallBloom } from '@库/特效/夜幕刀光/泛光.tsx';
 import { shakeCam } from '@库/特效/震屏.ts';
 import { swordArtFrame } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { SwordArtLayer } from '@库/特效/拔刀剑剑技/剑技层.tsx';
+import { SpaceShatter } from '@库/特效/拔刀剑剑技/画面后期.tsx';
 import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
 import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
@@ -47,9 +48,10 @@ import { burnLights } from '../../特效/炼狱火.tsx';
 import { PetalField, type PetalFieldProps } from '../../特效/花瓣.tsx';
 import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
+import { UnhurtHits } from '../../特效/没伤.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -58,9 +60,10 @@ import { Cage } from './结界.tsx';
 import { b, starts } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
-import { aspect, blue, purple } from './戏/小工具.ts';
+import { aspect, blue, chest, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
 import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
+import { BlinkFx, PhantomBlades, phantomLights } from './幻影剑.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as OrderExtra } from './戏/下单-画面.tsx';
@@ -157,7 +160,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...cageGlow(t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t),
+    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...cageGlow(t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t), ...phantomLights(t),
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
@@ -172,6 +175,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={allShocks} drawsScene={false} />
+        <SpaceShatter shatter={sword.shatter} />
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
         {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
@@ -182,14 +186,15 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= starts.reveal && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
-          {t < foxLeft && <Fox t={t} />}
+          {t < foxLeft && !foxGone(t) && <Fox t={t} />}
           <Apollyon t={t} />
           <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
           {!buried && <Cage t={t} burns={cageBurns} />}
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
-          <SwordArtLayer frame={sword} />
+          <SwordArtLayer frame={sword} /><PhantomBlades t={t} /><BlinkFx t={t} />
+          <UnhurtHits items={unhurt} sec={t} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
           <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} carry={rubble} />
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} carry={rubble} />

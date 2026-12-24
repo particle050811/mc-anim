@@ -6,7 +6,7 @@ import { workRoot } from '../环境/作品.ts';
 import { config } from '../环境/配置.ts';
 import { codeRoot } from '../环境/路径.ts';
 import { lowPriority, runCapture } from '../环境/子进程.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { readWorkAssetLock } from '../资产/资产锁.ts';
 import { importBundled } from '../源码/打包加载.ts';
 import { auditCadence } from './成片节拍.ts';
@@ -27,7 +27,7 @@ export const runMotionAudit = async (args: string[]) => {
   const motion = auditMotion(profile, window ? (frame, sample) => {
     if (frame >= +window[1]! && frame <= +window[2]!) trace.push({ frame, ...sample });
   } : undefined);
-  const cadence = video ? await passGate(async () => auditCadence(runCapture(lowPriority([config('ffmpeg'), '-v', 'error', '-xerror', '-nostdin', '-copyts', '-i', path.resolve(video), '-map', '0:v:0', '-vf', 'scale=160:90:flags=area,format=gray', '-fps_mode', 'passthrough', '-enc_time_base', 'demux', '-f', 'framemd5', '-'])), motion.fps, motion.frames)) : null;
+  const cadence = video ? await passShortGate(async () => auditCadence(runCapture(lowPriority([config('ffmpeg'), '-v', 'error', '-xerror', '-nostdin', '-copyts', '-i', path.resolve(video), '-map', '0:v:0', '-vf', 'scale=160:90:flags=area,format=gray', '-fps_mode', 'passthrough', '-enc_time_base', 'demux', '-f', 'framemd5', '-'])), motion.fps, motion.frames), undefined, {}, { kind: 'verify motion' }) : null;
   const report = { profile: entry, video: video ? path.resolve(video) : null, motion, cadence, ...(window && { trace }) };
   if (out) fs.writeFileSync(out, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   console.log(`动作 ${motion.frames} 帧 @ ${motion.fps}，${motion.cuts.length} 镜，${motion.findings.length} 段超限。`);

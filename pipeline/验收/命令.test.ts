@@ -20,7 +20,7 @@ const renderCalls = vi.hoisted(() => [] as string[][]);
 vi.mock('../环境/作品.ts', async (actual) => ({ ...(await actual<typeof import('../环境/作品.ts')>()), listWorks: () => new Map([['应力转动', workRoot]]), workRoot: () => workRoot }));
 const segmentInfo = { key: '甲', segmentName: '甲', 章: 0, serial: null, segment: { frameCount: 48, fps: 24, width: 320, height: 180 } };
 vi.mock('../清单/清单.ts', async (actual) => ({ ...(await actual<typeof import('../清单/清单.ts')>()), loadAllSegments: async () => [segmentInfo], selectSegs: async () => [segmentInfo] }));
-vi.mock('../闸/闸.ts', async (actual) => ({ ...(await actual<typeof import('../闸/闸.ts')>()), lazyPassGate: () => async () => {}, passGate: <T>(fn: () => Promise<T>) => fn(), passRenderGate: <T>(fn: () => Promise<T>) => fn() }));
+vi.mock('../闸/闸.ts', async (actual) => ({ ...(await actual<typeof import('../闸/闸.ts')>()), passShortGate: <T>(fn: () => Promise<T>) => fn(), withShortGate: <T>(fn: (waitGate: unknown) => Promise<T>) => fn(Object.assign(async () => {}, { done: async () => {} })), passRenderGate: <T>(fn: () => Promise<T>) => fn() }));
 // 切片的路径、指纹照真的算法起名，指纹由 当前.指纹 定；测试的切片是 320×180 48 帧
 vi.mock('../渲/段产物.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../渲/段产物.ts')>();
