@@ -1,0 +1,78 @@
+// 六柱这一段谁在哪（纯数据、纯函数）：酒狐几时经过哪、多快，六根柱子几时断、怎么断。时刻从本段第 0 帧数（at），踩拍子的几下写 b()。
+// 亚波伦两脚钉在 perch 上，只转身子，所以没有她的走位。坐标是场景坐标，高写离地几格。
+import type { V3 } from '@engine/core/坐标.ts';
+import { clamp01, hermite } from '@engine/core/数学.ts';
+import type { Pillar } from '../../../特效/柱群项.ts';
+import type { PosAt } from '../轨.ts';
+import { b, onGround, perch, ringSpots, starts } from './交接.ts';
+import { toRing } from './抽刀.ts';
+import { norm } from './小工具.ts';
+
+/** 本段第 f 帧是场里的第几秒 */
+export const at = (f: number) => starts.ring + f / 60;
+/** 要紧的几下。迅冲斩穿过第一、二根 passes；断的时刻照定稿，第一、二根一起错开 */
+export const cue = {
+  rockA: at(13), rockB: at(25),
+  passA: at(24), passB: at(30), first: b(12, 0.6),
+  beam: at(50), lift: at(70), third: b(12, 2),
+  clap: at(87), twister: at(93), waves: b(12, 3.2), split: at(117), fourth: b(12, 3.6),
+  toss: b(13, 0.4), stuck: b(13, 0.9), step: at(159), grab: at(163), last: b(13, 2),
+  face: b(13, 2.7),
+} as const;
+
+/** 几时经过哪、那一刻往哪走多快（格/秒） */
+type Pass = { t: number; p: V3; v: V3 };
+/** 过点的路线：两点之间三次埃尔米特，过点不停、不拐硬弯 */
+const passTrack = (passes: readonly Pass[]): PosAt => (t) => {
+  let i = 0;
+  while (i + 1 < passes.length && passes[i + 1]!.t <= t) i++;
+  const a = passes[i]!, z = passes[i + 1];
+  if (!z || t <= a.t) return onGround(a.p);
+  const h = z.t - a.t, k = clamp01((t - a.t) / h), on = (j: 0 | 1 | 2) => hermite(a.p[j], a.v[j] * h, z.p[j], z.v[j] * h, k);
+  return onGround([on(0), on(1), Math.max(0, on(2))]);
+};
+const [p1, p2, p3, p4, p5, p6] = ringSpots as unknown as readonly [V3, V3, V3, V3, V3, V3];
+export const spots = { p1, p2, p3, p4, p5, p6 } as const;
+/** 火龙卷立在第四根前头，正挡着酒狐 */
+export const twisterSpot: V3 = [60.1, -137.1, 0];
+export const foxAt: PosAt = passTrack([
+  { t: starts.ring, p: toRing.fox, v: [34.5, -5.9, 0] },
+  { t: at(12), p: [27.3, -126, 0.35], v: [58, -20, 0] },
+  { t: cue.passA, p: [40.2, -132.9, 0.35], v: [80, -56, 0] },
+  { t: cue.passB, p: [49, -140, 0.25], v: [66, -46, 0] },
+  { t: at(39), p: [53.3, -142.5, 0], v: [14, -5, 0] },
+  { t: at(48), p: [54.3, -142.7, 0], v: [3, 1, 0] },
+  { t: at(66), p: [60, -139.8, 0], v: [6, 9, 0] },
+  { t: at(73), p: [60.3, -138.9, 0], v: [0, 0, 0] },
+  { t: at(78), p: [60.1, -138.9, 0], v: [-6, -1, 0] },
+  { t: cue.third, p: [58.9, -139.3, 0.1], v: [-20, -9, 0] },
+  { t: at(92), p: [56.4, -141, 0], v: [-7, -5, 0] },
+  { t: at(104), p: [55.8, -141.5, 0], v: [0, 0, 0] },
+  { t: cue.waves, p: [56.2, -141.1, 0], v: [7, 7, 0] },
+  { t: at(120), p: [57.2, -140.1, 0], v: [10, 10, 0] },
+  { t: at(131), p: [59.9, -137.3, 0.2], v: [15, 14, 0] },
+  { t: cue.toss, p: [61.2, -135.7, 0], v: [4, 5, 0] },
+  { t: at(152), p: [61.9, -134.9, 0.3], v: [7, 6, 5] },
+  { t: cue.step, p: [62.8, -134, 0.95], v: [5, 9, 2] },
+  { t: at(163), p: [63.1, -133.2, 1.5], v: [6, 22, 18] },
+  { t: at(174), p: [64.1, -128.9, 4.7], v: [2, 7, 2] },
+  { t: at(179), p: [64.25, -128.3, 4.5], v: [0, 3, -22] },
+  { t: cue.last, p: [64.3, -128, 0.1], v: [0, 1, -30] },
+  { t: at(190), p: [64.3, -127.8, 0], v: [0, 2, 0] },
+  { t: cue.face, p: [64.5, -127.2, 0], v: [6, 6, 0] },
+  { t: at(218), p: [68.6, -125.6, 0], v: [14, -3, 0] },
+  { t: starts.finale, p: [69.5, -127.4, 0], v: [-2, -2, 0] },
+]);
+
+/** 每根几时断、怎么断 */
+export const breaks = [
+  { breakAt: cue.first, breakDir: norm([16, -12.6, 0]), style: 'slice', stump: 0.8 },
+  { breakAt: cue.first, breakDir: norm([16, -12.6, 0]), style: 'dice' },
+  { breakAt: cue.third, breakDir: norm([-1, 0.25, 0]), style: 'pierce', stump: 0.8 },
+  { breakAt: cue.fourth, breakDir: norm([5.9, 7.6, 0]), style: 'topple' },
+  { breakAt: cue.last, breakDir: norm([0.4, 1, 0]), style: 'burst' },
+  { breakAt: cue.last, breakDir: norm([0.05, 1, 0]), style: 'split' },
+] as const satisfies readonly Pick<Pillar, 'breakAt' | 'breakDir' | 'style' | 'stump'>[];
+/** 「诱饵」那一路写升起的那一份到了就换成它：现在先自己顶着，9:1 一根接一根升起来 */
+export const pillars: readonly Pillar[] = ringSpots.map((p, i): Pillar => ({ at: onGround(p), riseAt: b(9, 1) + 0.05 * i, riseSec: 0.24, seed: 40 + i, ...breaks[i]! }));
+export const her = onGround(perch);
