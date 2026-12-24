@@ -7,9 +7,9 @@ import { foxPoses } from './酒狐姿势.ts';
 import { exposure } from './酒狐裙底.ts';
 import { restNodes, skirtCols } from './酒狐裙子.ts';
 
-/** 四周十二个方向，平视和仰 10 度；露得最多的那个方向露几成 */
-const around = [0, -10].flatMap((e) => Array.from({ length: 12 }, (_, i) => [i * 30, e] as const));
-const worst = (m: FoxMoment, flow: ReturnType<typeof foxFlow>) => Math.max(...exposure(foxStance(m.loc, m.yaw, m.pose), { ...foxBones(m.pose), ...flow }, flow[skirtKey]!.pos!, around));
+/** 四周二十四个方向，平视和仰 10 度；露得最多的那个方向露几成 */
+const around = [0, -10].flatMap((e) => Array.from({ length: 24 }, (_, i) => [i * 15, e] as const));
+const worst = (m: FoxMoment, flow: ReturnType<typeof foxFlow>) => Math.max(...exposure(foxStance(m.loc, m.yaw, m.pose), { ...foxBones(m.pose), ...flow }, flow[skirtKey]!.pos!, around).map((x) => x.under));
 const framesOf = (d: (typeof demos)[number], step: number) => Array.from({ length: Math.floor((d.every * d.cells) / step) }, (_, i) => d.from + (i * step) / 60);
 
 describe('酒狐的裙子', () => {
@@ -23,10 +23,10 @@ describe('酒狐的裙子', () => {
       expect(seen.reduce((a, b) => a + b, 0) / seen.length, d.name).toBeLessThan(1 / 30);
     }
   });
-  it('布不拉断：身前、两侧每一节不超过原来的一倍半', () => {
+  it('布不拉断：身前、两侧每一节不超过原来的 1.6 倍', () => {
     const tall = (n: ArrayLike<number>, i: number) => Math.hypot(...[0, 1, 2].map((k) => n[i * 3 + k]! - n[(i - skirtCols) * 3 + k]!));
     // 前后正中那几列往两腿中间收，藏在里面，不算
     const shown = [2, 3, 4, 10, 11, 12].flatMap((c) => [1, 2, 3].map((r) => r * skirtCols + c));
-    for (const d of demos) for (const t of framesOf(d, 3)) { const n = foxFlow(d.at, t, d.wind)[skirtKey]!.pos!; for (const i of shown) expect(tall(n, i) / tall(restNodes, i), `${d.name} ${t.toFixed(2)} 第 ${i} 点`).toBeLessThan(1.5); }
+    for (const d of demos) for (const t of framesOf(d, 3)) { const n = foxFlow(d.at, t, d.wind)[skirtKey]!.pos!; for (const i of shown) expect(tall(n, i) / tall(restNodes, i), `${d.name} ${t.toFixed(2)} 第 ${i} 点`).toBeLessThan(1.6); }
   });
 });

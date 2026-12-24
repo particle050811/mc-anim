@@ -14,6 +14,7 @@ import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
 import type { Whirl } from '../../../特效/旋风项.ts';
+import { velocity } from '../轨.ts';
 import { b } from './交接.ts';
 import { shotCam } from './双刀-镜头.ts';
 import { chase, finalSec, foxAt, foxCuts, foxSeen, herAt, near, passes, pillars } from './双刀-走位.ts';
@@ -27,7 +28,7 @@ const onScreen = (t: number, deg: number, depth = 0): V3 => { const [f, r, u] = 
 type Line = { deg: number; hue: Hue; reach?: number; width?: number; late?: number };
 type Arc = { hue: Hue; tail?: Hue; r: number; /** 从画面里哪个角度起、扫多少度 */ deg: number; sweep: number; /** 圆面往哪边倒，倒得越多越扁 */ tip: readonly [right: number, up: number]; off?: readonly [right: number, up: number]; late?: number };
 /** 一下砍中的光：斩线、圆弧、星芒多大 */
-type Cut = { t: number; at: V3; lines?: readonly Line[]; arcs?: readonly Arc[]; star?: number; starDir?: V3; /** 斩线、圆弧各留几秒 */ life?: number; linger?: number };
+type Cut = { t: number; at: V3; lines?: readonly Line[]; arcs?: readonly Arc[]; star?: number; starDir?: V3; /** 星芒跟着往哪边漂 */ drift?: V3; /** 斩线、圆弧各留几秒 */ life?: number; linger?: number };
 const post = (i: number, h: number): V3 => chest(pillars[i]!.at, h);
 
 /** 打烂六根柱子：颜色、方向、圆弧的倒法一根一个样。光的中心在柱子上，人在它朝镜头那一面 */
@@ -50,14 +51,14 @@ const passCuts: Cut[] = passes.map(({ t, up }, i): Cut => ({
   lines: [{ deg: [8, 118, 62, 154][i]!, hue: [hues.purple, hues.blue, hues.red, hues.purple][i]!, reach: 12, width: 0.09 }],
   arcs: [{ hue: [hues.blue, hues.red, hues.purple, hues.blue][i]!, tail: [hues.purple, hues.gold, hues.blue, hues.red][i]!, r: [1.7, 1.5, 1.9, 2][i]!, deg: [170, 60, -30, 250][i]!, sweep: [-230, 240, 225, -250][i]!, tip: ([[0.2, 0.9], [0.8, 0.2], [-0.4, 0.8], [0.5, -0.5]] as const)[i]! }],
 }));
-/** 绞碎迎面来的东西 */
-const chaseCuts: Cut[] = [
-  { t: b(10, 1), at: near(...chase.first), lines: [{ deg: 6, hue: hues.purple, reach: 14, width: 0.12 }, { deg: -8, hue: hues.blue, reach: 14, width: 0.1, late: 0.02 }], star: 0.9 },
-  { t: b(10, 1.5), at: near(...chase.skullsA), arcs: [{ hue: hues.blue, tail: hues.purple, r: 2.3, deg: 180, sweep: 330, tip: [0, 1.6] }], star: 0.5 },
-  { t: b(10, 2), at: near(...chase.second), lines: [{ deg: 74, hue: hues.red, reach: 14, width: 0.13 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: -80, sweep: 200, tip: [0.5, 0.2] }], star: 0.9 },
-  { t: b(10, 2.5), at: near(...chase.skullsB), arcs: [{ hue: hues.purple, tail: hues.blue, r: 2.2, deg: 30, sweep: -330, tip: [0.35, 0.2] }], star: 0.5 },
+/** 绞碎迎面来的东西。人和镜头都在往前冲，星芒跟着她走 */
+const chaseCuts: Cut[] = ([
+  { t: b(10, 1), at: near(...chase.first), lines: [{ deg: 6, hue: hues.purple, reach: 14, width: 0.12 }, { deg: -8, hue: hues.blue, reach: 14, width: 0.1, late: 0.02 }], star: 0.75 },
+  { t: b(10, 1.5), at: near(...chase.skullsA), arcs: [{ hue: hues.blue, tail: hues.purple, r: 2.3, deg: 180, sweep: 330, tip: [0, 1.6] }], star: 0.42 },
+  { t: b(10, 2), at: near(...chase.second), lines: [{ deg: 74, hue: hues.red, reach: 14, width: 0.13 }], arcs: [{ hue: hues.purple, tail: hues.red, r: 2.6, deg: -80, sweep: 200, tip: [0.5, 0.2] }], star: 0.75 },
+  { t: b(10, 2.5), at: near(...chase.skullsB), arcs: [{ hue: hues.purple, tail: hues.blue, r: 2.2, deg: 30, sweep: -330, tip: [0.35, 0.2] }], star: 0.42 },
   { t: b(10, 3), at: near(...chase.giant), lines: [{ deg: 48, hue: hues.purple, reach: 16, width: 0.17 }, { deg: 132, hue: hues.blue, reach: 16, width: 0.17, late: 0.02 }], star: 1 },
-];
+] satisfies Cut[]).map((c) => ({ ...c, drift: velocity(foxAt, c.t) }));
 /** 近身的每一下：短的斩线贴着刀口，不大放光，留得出她的脸 */
 const nearCut = (t: number, deg: number, hue: Hue, up = 1, star = 0.22): Cut => ({ t, at: mix(chest(herAt(t), up), chest(foxAt(t), 0.8), 0.45), lines: [{ deg, hue, reach: 3.4, width: 0.045 }], star, life: 0.3 });
 export const flurryAt = (i: number) => b(14, 2 + i * 0.25);
@@ -101,7 +102,7 @@ export const ribbons = (t: number): readonly Ribbon[] => [...cutRibbons.flatMap(
 /** 流光满场跑的时候她往天上召的几颗：都砸在酒狐刚离开的地方。第几拍落地、往东往北几格、多大 */
 const misses = ([[0.66, 3.6, -5.4, 1.5], [1.42, 9.6, -1.6, 1.8], [1.9, -5.6, 0.4, 1.3], [3.3, -0.4, 5.8, 1.6], [3.82, 3.2, -5.4, 1.5]] as const).map(([beat, x, y, size]) => ({ t: b(11, beat), p: near(x, y, 0.35), size }));
 export const starbursts: readonly Starburst[] = [
-  ...cuts.flatMap((c, i) => (c.star ? [{ sec: c.t, at: c.at, dir: c.starDir, strength: c.star, seed: 60 + i }] : [])),
+  ...cuts.flatMap((c, i) => (c.star ? [{ sec: c.t, at: c.at, dir: c.starDir, strength: c.star, drift: c.drift, seed: 60 + i }] : [])),
   // 她单手一推，火浪顶着酒狐出去
   { sec: b(8, 3.48), at: mix(chest(herAt(b(8, 3.48)), 1.2), chest(foxAt(b(8, 3.48)), 1), 0.75), dir: [-1, 0.2, 0.25], strength: 1, color: [1, 0.36, 0.1], seed: 99 },
   ...misses.map(({ t, p }, i): Starburst => ({ sec: t, at: p, dir: [0, 0, 1], strength: 0.7, color: [1, 0.42, 0.1], seed: 140 + i })),
@@ -131,9 +132,9 @@ export const whirls: readonly Whirl[] = [
 const meet = (p: V3, at: number, v: V3) => (t: number): V3 => vMad(p, v, t - at);
 const rand = mulberry32(77);
 export const rocks: readonly FireRock[] = [
-  { from: b(10, 0) - 0.1, to: b(10, 1) + 0.9, at: meet(near(...chase.first), b(10, 1), [-24, 3, -5]), size: 1.7, seed: 1, cutAt: b(10, 1), cutDir: [0.95, -0.2, 0.1] },
-  { from: b(10, 0.4), to: b(10, 2) + 0.9, at: meet(near(...chase.second), b(10, 2), [-26, 8, -7]), size: 2.1, seed: 2, cutAt: b(10, 2), cutDir: [0.6, -0.3, 0.8] },
-  { from: b(10, 0.8), to: b(10, 3) + 1.1, at: meet(near(...chase.giant), b(10, 3), [-22, 4, -5]), size: 3.6, seed: 3, cutAt: b(10, 3), cutDir: [0.9, -0.4, 0] },
+  { from: b(10, 0) - 0.1, to: b(10, 1) + 0.9, at: meet(near(...chase.first), b(10, 1), [-24, 3, -5]), size: 1.7, seed: 1, cutAt: b(10, 1), cutDir: [0.95, -0.2, 0.1], quiet: true },
+  { from: b(10, 0.4), to: b(10, 2) + 0.9, at: meet(near(...chase.second), b(10, 2), [-26, 8, -7]), size: 2.1, seed: 2, cutAt: b(10, 2), cutDir: [0.6, -0.3, 0.8], quiet: true },
+  { from: b(10, 0.8), to: b(10, 3) + 1.1, at: meet(near(...chase.giant), b(10, 3), [-22, 4, -5]), size: 3.6, seed: 3, cutAt: b(10, 3), cutDir: [0.9, -0.4, 0], quiet: true },
   ...misses.map(({ t, p, size }, i): FireRock => ({ from: t - 0.62, to: t + 0.9, at: meet(p, t, [7 - 4 * (i % 2), 9 - 6 * (i % 3), -27]), size, seed: 40 + i, cutAt: t, cutDir: vNorm([0.8, i % 2 ? 0.6 : -0.6, 0.3]) })),
   // 擦身过去的：离她的路线两三格到七八格，砸在地上
   ...row(9, (i): FireRock => {

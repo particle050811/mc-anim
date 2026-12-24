@@ -32,7 +32,7 @@ export const moves = {
   pokeWind: foxPose({ pitch: -8, bend: 8, twist: -40, head: [8, 36, 0], armR: [10, 20, 24, 112], armL: [-70, -20, -20, 20], legR: [-18, 40, 14], legL: [44, 52, 14], aimR: [-0.06, 0.96, 0.26, 0.9, 0, 0.4] }),
   pokeHit: foxPose({ pitch: -18, bend: 2, twist: 34, head: [18, -30, 0], armR: [-112, 26, 0, 0], armL: [46, 0, -52, 10], legR: [66, 66, 12], legL: [-54, 6, 12], aimR: [0.02, 0.93, 0.36, 0.9, 0, 0.4], ears: 0.4 }),
   /** 仰身让过杖尾 */
-  leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [-60, 0, -50, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
+  leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [30, 0, -60, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
   // ── 连格蛛腿：四下四个架法 ──
   guardRight: foxPose({ pitch: -10, bend: 10, twist: -26, head: [12, 24, 0], armR: [-78, -6, 30, 74], armL: [-40, 0, -30, 70], legR: [-16, 40, 14], legL: [44, 56, 14], aimR: [0.3, 0.32, 0.9, 0.9, 0.3, -0.3] }),
   guardLeft: foxPose({ pitch: -12, bend: 14, twist: 34, head: [26, -30, 0], armR: [-98, 46, -16, 66], armL: [24, 0, -46, 30], legR: [40, 58, 14], legL: [-22, 40, 14], aimR: [-0.4, 0.38, -0.84, -0.9, 0.2, 0.4] }),
@@ -59,15 +59,15 @@ export const moves = {
   recoil: foxPose({ ground: 0, pitch: 16, bend: -12, twist: -30, head: [-2, 26, 0], armR: [-150, -10, 40, 20], armL: [-40, 0, -58, 20], legR: [44, 50, 12], legL: [22, 60, 12], aimR: [0.62, -0.3, 0.72, 0.3, 0.9, 0.1], ears: 0.6 }),
   /** 眼睛顺着紫线往左后方溜过去，看懂了，压低身子要走 */
   realizeLook: foxPose({ pitch: -8, bend: 10, twist: 4, head: [16, 8, 4], armR: [-16, 0, 30, 20], armL: [-10, 0, -26, 30], legR: [36, 58, 14], legL: [-6, 50, 14], aimR: [0.4, 0.7, -0.6, 0.2, -0.6, -0.75], ears: 0 }),
-  realizeTurn: foxPose({ pitch: -14, bend: 14, twist: 30, head: [26, 4, 10], armR: [-46, 56, -16, 60], armL: [20, 0, -44, 16], legR: [56, 84, 14], legL: [-10, 60, 14], aimR: [-0.8, -0.3, -0.4, 0.1, -0.8, 0.5], ears: 0.2 }),
+  realizeTurn: foxPose({ pitch: -14, bend: 14, twist: 30, head: [30, 10, 6], armR: [-46, 56, -16, 60], armL: [20, 0, -44, 16], legR: [56, 84, 14], legL: [-10, 60, 14], aimR: [-0.8, -0.3, -0.4, 0.1, -0.8, 0.5], ears: 0.2 }),
   // ── 三根柱子三种碎法 ──
   /** 一闪：贴着地冲过去，横着一刀，人停在柱子后头 */
   dashWind: foxPose({ pitch: -34, bend: 22, twist: 54, head: [44, -46, 0], armR: [-60, 58, -26, 34], armL: [40, 0, -60, 14], legR: [76, 76, 10], legL: [-52, 18, 10], aimR: [-0.9, -0.36, -0.1, 0.3, -0.9, 0], ears: 0.6 }),
   dashEnd: foxPose({ pitch: -30, bend: 14, twist: -56, head: [36, 48, 0], armR: [-36, -24, 88, 0], armL: [-60, 0, -30, 40], legR: [82, 72, 14], legL: [-62, 6, 14], aimR: [0.86, -0.5, 0.06, 0.5, 0.86, 0], ears: 0.6 }),
   /** 蹬着半截柱子折回来 */
   kick: foxPose({ ground: 0, pitch: -8, bend: 24, twist: 24, head: [20, -20, 0], armR: [20, 0, 40, 40], armL: [-60, 0, -40, 40], legR: [104, 112, 6], legL: [86, 118, 6], aimR: [0.4, -0.86, 0.1, 0, 0, -1] }),
-  /** 突刺：人横成一条线，刀在最前头 */
-  thrust: foxPose({ ground: 0, pitch: -78, bend: -4, twist: -16, head: [58, 10, 0], armR: [-176, 6, 0, 0], armL: [22, 0, -34, 8], legR: [-14, 10, 5], legL: [4, 40, 5], aimR: [-0.04, 0.02, 1, 0, 0.98, 0], ears: 1 }),
+  /** 突刺：人横成一条线，刀在最前头。身子和脸往左翻（镜头在她左下方），右臂贴着头的那一侧伸直，袖子才不会垂到脸前 */
+  thrust: foxPose({ ground: 0, pitch: -78, bend: -4, twist: 22, head: [26, 48, 0], armR: [-176, 0, -20, 0], armL: [30, 0, -16, 8], legR: [-14, 10, 5], legL: [4, 40, 5], aimR: [-0.04, 0.02, 1, 0, 0.98, 0], ears: 1 }),
   /** 十字刀气：刹住、一挑、一劈 */
   waveWind: foxPose({ pitch: -24, bend: 30, twist: -46, head: [32, 40, 0], armR: [36, 0, 40, 10], armL: [-60, 0, -36, 20], legR: [-30, 40, 16], legL: [70, 100, 16], aimR: [0.5, -0.8, -0.34, 0.1, -0.5, -0.9], ears: 0.5 }),
   waveUp: foxPose({ pitch: -6, bend: -12, twist: -20, head: [8, 16, 0], armR: [-159, -4, -50, 14], armL: [40, 0, -54, 12], legR: [50, 56, 14], legL: [-42, 24, 14], aimR: [0.55, -0.25, 0.8, 0.1, 0.9, 0.2] }),

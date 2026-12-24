@@ -14,7 +14,7 @@ import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { b, onGround, starts, toDual } from './交接.ts';
 import { foxEyes, foxFaceKeys, foxLook, foxPoseKeys, foxSpin, herBars, herFaceKeys, herLook, herMoveKeys } from './交手-动作.ts';
 import { shots } from './交手-机位.ts';
-import { arts, blows, bursts, casts, glowsAt, gusts, lightsAt, marks, puffs, ribbonsOf, rocks, shocks, starbursts, trails } from './交手-特效.ts';
+import { arts, blows, bursts, casts, glowsAt, gusts, impacts, lightsAt, marks, puffs, ribbonsOf, rocks, shocks, starbursts, trails } from './交手-特效.ts';
 import { sounds } from './交手-声音.ts';
 import { cue, foxAt, herAt, pillarSpots, stops } from './交手-走位.ts';
 import { progress } from './小工具.ts';
@@ -22,9 +22,9 @@ import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Act } from './类型.ts';
 
 const pillars: readonly Pillar[] = [
-  { at: onGround(pillarSpots.a), riseAt: cue.stomp + 0.05, breakAt: cue.pillarA, breakDir: [-0.9, -0.44, 0], style: 'slice', seed: 1 },
+  { at: onGround(pillarSpots.a), riseAt: cue.launch + 0.05, breakAt: cue.pillarA, breakDir: [-0.9, -0.44, 0], style: 'slice', seed: 1 },
   { at: onGround(pillarSpots.b), riseAt: cue.launch, breakAt: cue.pillarB, breakDir: [-0.9, 0.42, 0], style: 'pierce', seed: 2 },
-  { at: onGround(pillarSpots.c), riseAt: cue.stomp, breakAt: cue.pillarC, breakDir: [1, -0.1, 0], style: 'dice', seed: 3 },
+  { at: onGround(pillarSpots.c), riseAt: cue.launch + 0.115, breakAt: cue.pillarC, breakDir: [1, -0.1, 0], style: 'dice', seed: 3 },
 ];
 export const clash: Act = {
   name: '交手', from: starts.clash, to: starts.dual,
@@ -37,7 +37,7 @@ export const clash: Act = {
   her: { at: herAt, bars: herBars, moves: herMoveKeys, faces: herFaceKeys, lookAt: herLook, cuts: [cue.vanish + 0.02], gone: [[cue.vanish, b(8) + 0.01]] },
   // 最后一根碎了线就断干净：这时镜头正顺着线看她，缩回去的那截会糊在她胸口
   links: (t) => 1 - progress(t, cue.pillarC, cue.pillarC + 0.05),
-  shots, blows, stops, pillars, casts, arts, bursts, shocks, rocks, starbursts, puffs, gusts, marks,
+  shots, blows, stops, pillars, casts, arts, bursts, shocks, impacts, rocks, starbursts, puffs, gusts, marks,
   ribbons: ribbonsOf(pillars), glows: glowsAt, lights: lightsAt,
   health: [[cue.backCut, 0.93], [cue.skyCut, toDual.health]],
   sounds,
