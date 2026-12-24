@@ -1,5 +1,5 @@
 // 世界声明的 [flesh]：在一处真实地形上种血肉重铸（Biomancy）的温床，长成肉山，烘成区段包；再给它盖上雪，烘成第二个包。
-// 命令 anim world grow，做法见 .agents/memory/取材/世界.md「血肉生长」。
+// 命令 anim world grow，做法见 .agents/memory/取材/种子地形和血肉.md「血肉生长」。
 import type { Crown } from './封雪.ts';
 import type { Cradle } from './形状.ts';
 
