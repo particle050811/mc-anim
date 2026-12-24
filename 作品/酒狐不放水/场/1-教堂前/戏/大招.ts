@@ -237,7 +237,8 @@ export const finale: Act = {
   blinks: [{ out: gone, in: behind, quiet: true }, { out: vanish, in: back, quiet: true }],
   cageMoves: [
     { t: b(14), act: 'wear', still: true, bright: 0.5 }, { t: gather, act: 'gather', sec: 0.3, bright: 0.4 },
-    throwToLand(land, { to: onGround(cageSpot), sec: 20 / 60, bright: 0.8, flash: 0.45 }), { t: squeeze, act: 'crush', sec: burst - squeeze, bright: 0.45 },
+    // 出手时杖尖离镜头只有一米多，闪大了一帧就整屏发白
+    throwToLand(land, { to: onGround(cageSpot), sec: 20 / 60, bright: 0.6, flash: 0.16 }), { t: squeeze, act: 'crush', sec: burst - squeeze, bright: 0.45 },
   ],
   burns: [{ who: foxPath, sec: at(49), from: [cageSpot[0] - 2.6, cageSpot[1] + 0.4, her[2] + 3.4], out: gone, lingers: burst - gone, power: 0.42, surges: [stab] }],
   dim: hush,
