@@ -1,4 +1,4 @@
-// 教堂前这一场按戏拆成几个文件（交手、双刀、看穿、下单、接刀、世界斩），一个文件管自己那几小节：谁在哪、什么姿势和表情、机位、法术、打中、特效、声音。
+// 教堂前这一场按戏拆成几个文件（打戏一两镜一个，再是看穿、下单、接刀、蓄势、世界斩），一个文件管自己那几小节：谁在哪、什么姿势和表情、机位、法术、打中、特效、声音。
 // 这里是它们共同的形状；拼起来在 ../全场.ts，段与段之间谁站在哪写死在 交接.ts。纯类型。
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -101,6 +101,12 @@ export type Act = {
   stops?: readonly Stop[];
   /** 她的血条：几时掉到几成 */
   health?: readonly (readonly [sec: number, to: number])[];
+  /** 她的血条这一刻亮几成，不写就不画：真掉血前后才亮出来 */
+  healthBar?: (t: number) => number;
+  /** 全场再压暗几成（抽刀时冷光一亮，背景沉下去） */
+  dim?: (t: number) => number;
+  /** 刀上缠的电多强，不写就没有 */
+  spark?: (t: number) => number;
   bursts?: readonly HitBurstPlan[];
   shocks?: readonly Shock[];
   impacts?: readonly Impact[];

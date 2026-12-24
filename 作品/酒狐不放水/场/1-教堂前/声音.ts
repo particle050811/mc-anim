@@ -26,7 +26,7 @@ const spells = casts
   // 抽空那一小节全场停住，不起新的声音
   .filter((x) => x.在.sec < b(32) || x.在.sec > b(33));
 /** 酒狐在地面上打的那几段：脚步、起跳、落地、起冲从走位里认 */
-const onField = [[b(1), b(17)], [b(20), b(21, 2)], [b(30, 1), b(32)]] as const;
+const onField = [[b(2, 2), b(17)], [b(20), b(21, 2)], [b(30, 1), b(32)]] as const;
 
 /** 全片只有世界斩让音效盖过歌：从出刀到世界裂开的那一下 */
 export const sounds: readonly SceneSound[] = settleCrowd([

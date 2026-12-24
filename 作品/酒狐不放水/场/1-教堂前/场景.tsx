@@ -49,7 +49,7 @@ import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -60,9 +60,7 @@ import { spellSec } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
-import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
-import { sparkAt } from './戏/双刀-特效.ts';
-import { Extra as DualExtra, Overlay as DualOverlay } from './戏/双刀-画面.tsx';
+import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as OrderExtra } from './戏/下单-画面.tsx';
@@ -200,12 +198,12 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
+          <FightExtras t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
         </group>}
       </ThreeCanvas>
-      <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} />{world && <world.Overlay t={t} rig={rig} />}
-      {t >= b(1) && t < starts.reveal && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}
+      <FightOverlays t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} />{world && <world.Overlay t={t} rig={rig} />}
+      {healthBarAt(t) > 0 && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={healthBarAt(t)} />}
     </AbsoluteFill>
   );
 };

@@ -10,8 +10,14 @@ import { cageBeats, cageGusts, cageImpacts, cagePuffs } from '../../特效/结�
 import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
-import { clash } from './戏/交手.ts';
-import { dual } from './戏/双刀.ts';
+import { opening } from './戏/开头.ts';
+import { salvo } from './戏/对射.ts';
+import { circle } from './戏/红圈.ts';
+import { trio } from './戏/三柱.ts';
+import { bait } from './戏/诱饵.ts';
+import { draw } from './戏/抽刀.ts';
+import { ring } from './戏/六柱.ts';
+import { finale } from './戏/大招.ts';
 import { reveal } from './戏/看穿.ts';
 import { order } from './戏/下单.ts';
 import { catchBlade } from './戏/接刀.ts';
@@ -20,7 +26,7 @@ import { slashAt, worldCut } from './戏/世界斩.ts';
 import { actionClock, chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
 import type { Act, Shot, Span } from './戏/类型.ts';
 
-export const acts: readonly Act[] = [clash, dual, reveal, order, catchBlade, brace, worldCut];
+export const acts: readonly Act[] = [opening, salvo, circle, trio, bait, draw, ring, finale, reveal, order, catchBlade, brace, worldCut];
 for (let i = 1; i < acts.length; i++) if (Math.abs(acts[i]!.from - acts[i - 1]!.to) > 1e-9) throw new Error(`${acts[i - 1]!.name} 和 ${acts[i]!.name} 的时间没接上`);
 const actAt = (t: number): Act => { let i = 0; while (i + 1 < acts.length && acts[i + 1]!.from <= t + 1e-9) i++; return acts[i]!; };
 const all = <T,>(pick: (a: Act) => readonly T[] | undefined): readonly T[] => acts.flatMap((a) => pick(a) ?? []);
@@ -91,6 +97,10 @@ export const healthAt = (t: number) => {
 };
 /** 火花、震屏随机成什么样按时刻定：前面多打少打一下，后面的样子不跟着变 */
 const seedAt = (t: number) => Math.round(t * 1000);
+/** 血条亮几成、全场再压暗几成、刀上的电多强：各段自己说，不说就没有 */
+export const healthBarAt = (t: number) => actAt(t).healthBar?.(t) ?? 0;
+export const dimAt = (t: number) => actAt(t).dim?.(t) ?? 0;
+export const sparkAt = (t: number) => actAt(t).spark?.(t) ?? 0;
 export const bursts = [
   ...all((a) => a.bursts),
   ...blows.filter((x) => !x.plain).map((x) => {
