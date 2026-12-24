@@ -23,7 +23,7 @@ import { runCuesBeforeRender } from '../段框架/自动.ts';
 import { fullTableEnv } from '../渲/地形注入.ts';
 import { studioPlanEnv } from '../渲/加载计划.ts';
 import { gridTilesFromPairs, readGridManifest, writeGrid, type GridSpec } from '../渲/拼图.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { readFilmManifest, segFrameFromManifest } from '../验收/对比配对.ts';
 
 /** Remotion CLI 的 js 入口：用 node 直接跑，不经 npx（Windows 上 npx 是 .cmd） */
@@ -44,7 +44,7 @@ const framesHelp = () =>
     '从成片（或任何 ffmpeg 读得了的视频）按帧号抽图，代替自己写 ffmpeg。帧号是视频里的第几帧（从 0 数），空格或逗号隔开，起-止是闭区间，:步长 隔几帧取一张（300-600:30）。',
     '主题以「工作-」开头（出到 run/草稿/，Agent 自己看）默认长边缩到 1920（4K 成片出 1920×1080）、JPEG；--full 出原样 PNG（原分辨率、无损），要当证据时用；给用户看的主题（预览/）一律出原样。',
     '文件名 <视频名>-第NNNN帧.jpg（或 .png）。视频旁边有 anim film 的 manifest.json 就另写 00-帧表.tsv：成片帧、段、段内帧，接着用 anim still <段> <段内帧> --tele … 看细节。',
-    '恒定帧率的视频按帧号算时刻跳着解（和从头解逐字节一样，隔得远的几帧各跳一次），帧率不恒定的从头解。一次要解的超过 600 帧才排放行闸。',
+    '恒定帧率的视频按帧号算时刻跳着解（和从头解逐字节一样，隔得远的几帧各跳一次），帧率不恒定的从头解。一次要解的超过 600 帧才占短活位（没有别的短活就立刻开始）。',
     '',
     '  anim preview frames ~/mc-anim-data/交付/应力转动/1205-1035-古城发布版/古城发布版.mp4 120 300-900:60 --to-preview 工作-看片-古城',
   ].join('\n');
@@ -69,9 +69,9 @@ const runFrames = async (args: string[], runRecord: { artifacts: string[] }) => 
   const starts = manifest?.file?.film === path.basename(video) ? manifest.segment?.map((s) => s.filmStartFrame) ?? [] : [];
   const full = p.toggles.has('--full') || !isDraft(topic);
   const dir = newPreviewDir(topic);
-  // 跳着抽几帧一两秒就完，不排放行闸（12-06 负载高时 9 帧排了 13 分钟）；从头解或一次要解一大段（同 anim verify motion 解整片）才排
+  // 跳着抽几帧一两秒就完，不占短活位；从头解或一次要解一大段（同 anim verify motion 解整片）才占
   const run = () => extractFrames(video, frames, dir, { full, probe, starts });
-  const files = await (decodedFrames(frames, probe.fps, starts) > gateAboveFrames ? passGate(run) : run());
+  const files = await (decodedFrames(frames, probe.fps, starts) > gateAboveFrames ? passShortGate(run, undefined, {}, { kind: 'preview frames' }) : run());
   runRecord.artifacts.push(...files);
   if (manifest) {
     const rows = frames.map((f, i) => {
@@ -170,7 +170,7 @@ export const previewCommands: Record<string, Command> = {
         '例：anim preview clip 成片.mp4 0-209 190-420 --to-preview 工作-看片。成片从第 0 帧数，闭区间，可重叠。要切整片，用 --split 代替帧号，每段约 12 秒，切点前后各多留半秒。1080p60 AV1 MP4 默认直接截取，解码失败时加 --h264。其他片源和 --h264 输出长边至多 960 的 H.264 MP4。保留帧率、原声轨直拷，帧号对照见 00-帧表.tsv。只供审片，原声按音频包边界收尾，查细节和精确采样回原片。',
         '',
         `用法：anim ${shotsUsage}`,
-        '一镜一条、从头到尾等距八格，另把每个切口前后各四格排在一起，拼成几页 JPEG（一页 8 条、宽 1920），附 00-镜头表.tsv（起止帧、秒长、段内帧、切口依据、切前切后亮度），末尾报一句整屏闪光（同 verify flash）。切口取成片清单的段首、时间轴里的镜头、自动认的硬切；叠化、甩镜这类软转场自动认不出，--events 把成片旁边时间轴文件里的场时间线事件也当切口。67 秒的 4K 约 15 秒，过放行闸。',
+        '一镜一条、从头到尾等距八格，另把每个切口前后各四格排在一起，拼成几页 JPEG（一页 8 条、宽 1920），附 00-镜头表.tsv（起止帧、秒长、段内帧、切口依据、切前切后亮度），末尾报一句整屏闪光（同 verify flash）。切口取成片清单的段首、时间轴里的镜头、自动认的硬切；叠化、甩镜这类软转场自动认不出，--events 把成片旁边时间轴文件里的场时间线事件也当切口。67 秒的 4K 约 15 秒，占短活位。',
         '',
         framesHelp(),
         '',

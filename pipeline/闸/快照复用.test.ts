@@ -18,7 +18,7 @@ let e: GateEnv;
 beforeEach(() => {
   vi.resetAllMocks();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-快照复用-'));
-  e = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), memFloor: 30, readMemory: () => makeMemory(80), readPressure: () => 1, load1Min: () => 0, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
+  e = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), memFloor: 30, readMemory: () => makeMemory(80), readPressure: () => 1, load1Min: () => 0, watchIdleCores: () => () => null, readFootprintGb: async () => null, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
   vi.mocked(readMachineSnapshot).mockReturnValue(fakeMachine(45));
   vi.mocked(readMachineSnapshotParallel).mockResolvedValue(fakeMachine());
 });

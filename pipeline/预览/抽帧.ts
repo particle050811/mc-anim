@@ -53,7 +53,7 @@ export const clusterFrames = (frames: readonly number[], gap = seekGapFrames, st
   return groups;
 };
 
-/** 一次要解的帧超过这么多才排放行闸：4K 成片解 600 帧十来秒（12-06 量的，整片 5052 帧从头解 111 秒） */
+/** 一次要解的帧超过这么多才占短活位：4K 成片解 600 帧十来秒（12-06 量的，整片 5052 帧从头解 111 秒） */
 export const gateAboveFrames = 600;
 
 /** 组间按段首跳解，组内帧号连续；超长列表再按平台命令行预算切批。 */
@@ -62,7 +62,7 @@ export const extractionGroups = (frames: readonly number[], fps: number | null, 
 
 export const decodedFrames = (frames: readonly number[], fps: number | null, starts: readonly number[] = []) =>
   extractionGroups(frames, fps, starts).reduce((n, group) => {
-    // -ss 跳到目标前半帧。新拆的小组也要把段首关键帧到目标的预滚计入放行闸，不能只数选中的帧。
+    // -ss 跳到目标前半帧。新拆的小组也要把段首关键帧到目标的预滚算进去，不能只数选中的帧。
     const first = group[0]!;
     const from = fps === null ? 0 : (starts.findLast((k) => k < first) ?? first);
     return n + group.at(-1)! - from + 1;

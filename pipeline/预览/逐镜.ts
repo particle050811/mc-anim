@@ -9,7 +9,7 @@ import { UsageError } from '../cli/参数.ts';
 import { config } from '../环境/配置.ts';
 import { registerCleanup } from '../环境/收尾.ts';
 import { lowPriority, runCmd } from '../环境/子进程.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { timelineFileName, type FilmTimeline } from '../出片/时间轴.ts';
 import { probeVideo } from '../渲/探测.ts';
 import { writeGrids, type GridTile } from '../渲/拼图.ts';
@@ -87,7 +87,7 @@ export const reviewShots = async (video: string, topic: string, o: { events: boo
   const undo = registerCleanup(() => fs.rmSync(tmp, { recursive: true, force: true }));
   try {
     const proxy = path.join(tmp, '小片.mp4');
-    const scan = await passGate(() => scanFilm(video, fps, { file: proxy, width: thumbWidth }));
+    const scan = await passShortGate(() => scanFilm(video, fps, { file: proxy, width: thumbWidth }), undefined, {}, { kind: 'preview shots' });
     const total = scan.mean.length;
     const marks: BoundaryMark[] = [
       ...findCuts(scan).map((frame) => ({ frame, basis: '硬切' as const })),

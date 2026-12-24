@@ -16,7 +16,7 @@ describe('看片抽帧', () => {
     expect(clusterFrames([])).toEqual([]);
   });
 
-  it('要解的帧数：跳着解按各组首尾算，从头解算到最后一帧（放行闸看它）', () => {
+  it('要解的帧数：跳着解按各组首尾算，从头解算到最后一帧（占不占短活位看它）', () => {
     expect(decodedFrames([120, 300, 420, 4800, 5000], 60)).toBe(301 + 201);
     expect(decodedFrames([0, 500, 1000, 1500], 60)).toBe(1501);
     expect(decodedFrames([30, 40], null)).toBe(41);
