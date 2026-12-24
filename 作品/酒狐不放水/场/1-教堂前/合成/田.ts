@@ -6,8 +6,8 @@ import { hex, white, type Brush } from './笔.ts';
 import { cue } from './时刻.ts';
 import { near, rowAt, viewAt, type View } from './镜头.ts';
 import { paintBranch, paintHero, paintSparks, paintWave } from './部件.ts';
-import { block, emerald, essence, green, ground, oreColor, ores, texel } from './版式.ts';
-import { essenceCells } from './合成树.ts';
+import { block, emerald, essence, green, ground, oreColor, ores, singularityCells, texel } from './版式.ts';
+import { essenceNodes } from './星盘.ts';
 
 /** 二十七棵各种在哪：最下一行奇点在最前排，中间那排错开半格 */
 export const plots = ores.map((_, i) => { const row = Math.floor(i / 9); return { column: (i % 9) - 4 + (row === 1 ? 0.5 : 0), depth: near + 2 - row, front: row === 2 }; });
@@ -21,7 +21,7 @@ const fanFrom = 660;
 export const fanX = (x0: number, x1: number, y: number) => x0 + Math.sign(x1 - x0) * Math.min(Math.abs(x1 - x0), Math.max(0, y - fanFrom));
 /** 第 i 份精华这一刻落到哪（树的坐标的 y）：跟着镜头一起往下，镜头停稳它才落地 */
 const fallY = (i: number, u: number, cy: number) => {
-  const cell = essenceCells[i]!, t0 = cue.detach + 0.006 * Math.abs((i % 9) - 4), lead0 = cell.y - viewAt(cue.detach)[1];
+  const cell = essenceNodes[i]!, t0 = cue.detach + 0.006 * Math.abs((i % 9) - 4), lead0 = cell.y - viewAt(cue.detach)[1];
   return u < t0 ? cell.y : Math.min(ground, Math.max(cell.y, cy + lerp(lead0, ground - viewAt(cue.settled)[1], rush(span(u, 9.1, landAt(i)), 1.7))));
 };
 
@@ -86,22 +86,22 @@ export const paintFarm = (g: Brush, u: number, view: View) => {
   // 往下冲、往上冲时两边掠过去的光丝
   const rushing = clamp01(Math.abs(viewAt(u + 0.02)[1] - viewAt(u - 0.02)[1]) / 0.04 / 2200), way = viewAt(u + 0.02)[1] > cy ? 1 : -1;
   if (rushing > 0.05) for (let i = 0; i < 70; i++) { const x = (i * 211.7) % 1280, fast = 0.7 + ((i * 37) % 60) / 60, long = 60 + 240 * rushing * fast, y = ((((i * 97.3) - (cy * zoom * fast * 0.9)) % 1100) + 1100) % 1100 - 200; if (Math.abs(x - 640) > 90) g.box(x, y, x + 2.67, y + long, way > 0 ? hex('#7dffb0') : hex('#cfd8ff'), 0.3 * rushing * fast); }
-  // 九根线：精华落到哪拖到哪，熟了换成那样料的颜色
+  // 九根线：去的时候从星盘上各自那一格拖下来，镜头停在田里时换成通往九列奇点格的，精华落到哪拖到哪，熟了换成那样料的颜色
   g.push(640, 360, zoom, view[0], cy);
   for (let c = -4; c <= 4; c++) {
-    const i = emerald + c, x0 = essenceCells[i]!.x, x1 = plots[i]!.column * block, end = Math.min(fallY(i, u, cy) - 14, ground - 105), mine = span(u, ripeAt(i), ripeAt(i) + 0.1);
-    if (u < cue.detach || end <= 490) continue;
-    const color = lerpV(green, oreColor[i]!, mine), points: readonly (readonly [number, number])[] = end <= fanFrom ? [[x0, 460], [x0, end]] : [[x0, 460], [x0, fanFrom], [fanX(x0, x1, end), Math.min(end, fanFrom + Math.abs(x1 - x0))], ...(end > fanFrom + Math.abs(x1 - x0) ? [[x1, end] as const] : [])];
+    const i = emerald + c, down = u < cue.ripe, x0 = (down ? essenceNodes : singularityCells)[i]!.x, top = down ? essenceNodes[i]!.y : 460, x1 = plots[i]!.column * block, end = Math.min(fallY(i, u, cy) - 14, ground - 105), mine = span(u, ripeAt(i), ripeAt(i) + 0.1);
+    if (u < cue.detach || end <= top + 30) continue;
+    const color = lerpV(green, oreColor[i]!, mine), points: readonly (readonly [number, number])[] = end <= fanFrom ? [[x0, top], [x0, end]] : [[x0, top], [x0, fanFrom], [fanX(x0, x1, end), Math.min(end, fanFrom + Math.abs(x1 - x0))], ...(end > fanFrom + Math.abs(x1 - x0) ? [[x1, end] as const] : [])];
     paintBranch(g, points, 4.8, 1, color, 0.8, 1.05);
     // 订单一截截往下走；开始收了就换成光往上走
     const up = u >= reapAt(i) + 0.38;
-    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > 470 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, lerpV(color, white, 0.7), 0.85, 1.3); }
+    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > top + 10 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, lerpV(color, white, 0.7), 0.85, 1.3); }
   }
   g.pop();
   // 落下来的精华
   if (u >= cue.detach && u < 10) plots.forEach((plot, i) => {
     if (u >= landAt(i)) return;
-    const y = fallY(i, u, cy), depth = lerp(near, plot.depth, smoothstep01(span(y, 700, 1700))), r = rowAt(view, depth), x = r.x(fanX(essenceCells[i]!.x, plot.column * block, y) / block), py = r.y - ((ground - y) / block) * r.size, size = (16 * texel * r.size) / block, fast = clamp01((y - essenceCells[i]!.y) / 400) * (1 - 0.6 * span(u, 9.5, 9.8));
+    const y = fallY(i, u, cy), depth = lerp(near, plot.depth, smoothstep01(span(y, 700, 1700))), r = rowAt(view, depth), x = r.x(fanX(essenceNodes[i]!.x, plot.column * block, y) / block), py = r.y - ((ground - y) / block) * r.size, size = (16 * texel * r.size) / block, fast = clamp01((y - essenceNodes[i]!.y) / 400) * (1 - 0.6 * span(u, 9.5, 9.8));
     g.beam(x, py, x, py - 150 * fast, size * 1.1, oreColor[i]!, 0.55 * fast, 1, 0);
     g.icon(essence(i), x, py, size * (1 + 0.5 * flash(u - cue.detach, 8)), 1, 1.05 + 0.5 * flash(u - cue.detach, 6));
   });

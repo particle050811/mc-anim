@@ -1,17 +1,17 @@
-// 合成树（纯函数）：03 刀 → 4 个锭 → 44 颗催化剂；04 八道枝一起炸开；05 一圈圈长到底，最外圈一起变绿；09 八样料一样样做好，枝从红变成自己的颜色，光往正中流；10 整棵树往里一收就是催化剂的图标。
-// 红是还没有、绿是有了。坐标是树的坐标（版式.ts），镜头在 镜头.ts。
+// 合成树（纯函数）：03 刀 → 4 个锭 → 44 颗催化剂；04 八样料一起炸开；05 小节点一圈圈往外炸，长满一颗八角星，最外圈一起变绿；09 八样料一样样做好，料钻进去，那道角整个亮成自己的颜色，光往正中流；10 整颗星往里一收就是催化剂的图标。
+// 红是还没有、绿是有了。坐标是树的坐标（版式.ts），每样东西在哪一格见 星盘.ts，镜头在 镜头.ts。
 import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, settle, span } from './缓动.ts';
 import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { cue, litAt } from './时刻.ts';
-import { toPage, type View } from './镜头.ts';
-import { breathing, paintBranch, paintCount, paintFrame, paintRecipe, paintSlot, paintSparks, paintWave } from './部件.ts';
+import type { View } from './镜头.ts';
+import { breathing, paintBranch, paintCount, paintFrame, paintNode, paintSparks, paintWave } from './部件.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
-import { cellsOf, deepGreen, green, pitch, rays, red, seatOf, texel, trunk, type Cell, type Ray } from './版式.ts';
+import { deepGreen, green, rays, red, trunk, type Ray } from './版式.ts';
+import { coreCell, mainCell, nodeCell, nodePitch, seatOf, starNodes, type StarNode } from './星盘.ts';
 
-/** 枝上一粒多大；八样料的图标、正中那颗图标一格多大 */
-const grain = 4.8, itemCell = 3.6, coreCell = 5.4;
-const innerCells = new Map<Ray, readonly Cell[]>(rays.map((r) => [r, cellsOf(r.inner)])), outerCells = new Map<Ray, readonly (readonly Cell[])[]>(rays.map((r) => [r, r.outer.map(cellsOf)]));
+/** 树干的枝一粒多大；树干上那几样的图标一格多大 */
+const grain = 4.8, itemCell = 3.6;
 
 // ── 03 树干 ──
 const paintTrunk = (g: Brush, u: number) => {
@@ -39,11 +39,12 @@ const paintTrunk = (g: Brush, u: number) => {
   }
   g.pop(); g.pop();
 };
-/** 一个带框的节点：count 是要几份 */
-const node = (g: Brush, icon: string, x: number, y: number, cell: number, color: Rgb, count: string, gain = 1, frame = 0, a = 1) => {
-  paintFrame(g, x, y, cell, color, a);
-  g.icon(icon, x, y, 16 * cell, a, gain, frame);
-  if (count) paintCount(g, count, x + 8 * cell, y + 8 * cell, (cell * 2) / 3, a);
+/** 一个带框的节点：count 是要几份，tint 是框里染上几成框的颜色 */
+const node = (g: Brush, icon: string, x: number, y: number, cell: number, color: Rgb, count: string, gain = 1, frame = 0, tint = 0) => {
+  paintFrame(g, x, y, cell, color);
+  if (tint > 0) g.box(x - 10 * cell, y - 10 * cell, x + 10 * cell, y + 10 * cell, color, tint);
+  g.icon(icon, x, y, 16 * cell, 1, gain, frame);
+  if (count) paintCount(g, count, x + 8 * cell, y + 8 * cell, (cell * 2) / 3);
 };
 
 // ── 正中那颗催化剂：图标上哪一粒归哪道光，做好哪样亮哪道 ──
@@ -55,84 +56,108 @@ const paintCore = (g: Brush, u: number, x: number, y: number, size: number) => {
   }
 };
 
-// ── 04、05、09 八道枝和一圈圈的配方 ──
-const starAt = cue.star - 0.02;
-const paintStar = (g: Brush, u: number) => {
-  const age = u - cue.star, fold = rush(span(u, cue.fold, cue.one), 2.2), working = u >= 13.6, ordering = span(u, cue.start, cue.start + 0.05) * (1 - span(u, 9, 9.3));
-  // 第一圈、第二圈和连过去的线：在田里的时候不画；往回做的时候只剩第一圈，做好一样收走一样
-  if (u >= cue.inner - 0.2 && u < 9.4) for (const r of rays) paintRings(g, r, u, ordering);
-  if (u >= 11.6 && u < 15.7) for (const r of rays) if (r.id !== 'S') paintReturn(g, r, u);
-  rays.forEach((r, i) => {
-    const [x, y] = seatOf(r), grown = settle(span(u, starAt + 0.008 * i, starAt + 0.16 + 0.008 * i), 2), lit = litAt[r.id], on = u >= lit, [dx, dy] = r.dir, side = dx && dy ? 0.75 : 1, start = 62 * side;
-    if (grown <= 0) return;
-    const from = [dx * start, dy * start] as const, to = [x * grown, y * grown] as const;
-    if (Math.abs(to[0]) + Math.abs(to[1]) > Math.abs(from[0]) + Math.abs(from[1]) && fold < 1) {
-      if (on) {
-        // 做好了：一道亮光顺着枝往正中流，刚通的那一下从外往里点着
-        const reachIn = span(u, lit, lit + 0.12);
-        paintBranch(g, [to, from], grain, 3, r.color, 0.95, 1.05 + 0.5 * flash(u - lit, 5), 0, reachIn, 0.55, u * 3.2, 14);
-        if (reachIn < 1) paintBranch(g, [to, from], grain, 1, breathing(u, i), 0.8, 1, reachIn, 1);
-      } else paintBranch(g, [from, to], grain, 1, u < cue.star + 0.6 ? red : breathing(u, i * 0.6), 0.85, 1 + 0.4 * flash(age, 6), 0, 1, 0.35 + ordering * 1.6, ordering > 0 ? (u - cue.start) * 5 : u * 1.2, ordering > 0 ? 34 : 24);
-    }
-  });
-  rays.forEach((r, i) => {
-    const t0 = cue.star + 0.05 + 0.012 * i, k = pop(span(u, t0, t0 + 0.16), 2.4), lit = litAt[r.id], on = u >= lit, [x, y] = seatOf(r), hit = on ? flash(u - lit, 5) : 0;
-    if (k <= 0) return;
-    if (hit > 0.02) { g.glow(x, y, 190, r.color, 0.6 * hit); paintWave(g, x, y, u - lit, 0.5, 50, 130, 5, r.color, 0.8); paintSparks(g, x, y, u - lit, 0.55, 16, 110, 7, r.color, i); }
-    const cell = itemCell * k * (1 + 0.22 * hit);
-    node(g, r.icon, x, y, cell, on ? lerpV(green, white, 0.6 * hit) : u < cue.star + 0.6 ? red : breathing(u, i * 0.6), '44', on ? 1.12 + 0.5 * hit : working ? 0.62 : 0.85 + 0.5 * flash(u - t0, 6), u * r.fps * 0.426);
-  });
-  // 正中
-  const punch = 1 + 0.26 * flash(age, 8) * (age > 0 ? 1 : 0), cell = lerp(6, coreCell, smoothstep01(span(u, 3.4, 4.2))) * punch * (1 + 0.05 * rays.reduce((s, r) => s + flash(u - litAt[r.id], 7), 0));
-  if (u >= cue.catalyst - 0.08) {
-    const k = pop(span(u, cue.catalyst - 0.08, cue.catalyst + 0.06), 2.2), ready = u >= cue.start && u < 9.4, all = u >= litAt.SE;
-    paintFrame(g, 0, 0, cell * k, ready || all ? lerpV(green, white, 0.6 * flash(u - (all ? litAt.SE : cue.start), 5)) : lerpV(red, white, 0.55 * flash(u - cue.catalyst, 7)), 1);
-    if (working) paintCore(g, u, 0, 0, 16 * cell); else g.icon('infinity_catalyst', 0, 0, 16 * cell * k, 1, 1 + 0.5 * flash(u - cue.catalyst, 6), (0.5 + 0.5 * Math.sin(u * Math.PI)) * 3);
-    paintCount(g, String(Math.max(1, Math.round(44 * settle(span(u, cue.catalyst, cue.catalyst + 0.36), 2)))), 8 * cell, 8 * cell, 3.6);
-    paintWave(g, 0, 0, u - cue.catalyst, 0.5, 60, 200, 6, red, 0.7);
+// ── 04、05、09 八样料和一圈圈的小节点 ──
+const litOf = (k: number) => litAt[rays[k]!.id];
+/** 小节点几时炸出来：里圈踩第 5 拍，外圈踩第 6 拍，越靠外越晚一点点 */
+const openAt = (n: StarNode) => (n.outer ? cue.outer + 0.035 * (n.far - 7) : cue.inner + 0.03 * (n.far - 5)) - 0.05;
+/** 那道角亮起来：从主料往角尖扫，最后一道也赶在往里收之前亮完 */
+const glowAt = (n: StarNode) => Math.min(litOf(n.side) + 0.026 * (n.far - 4), cue.fold - 0.05);
+/** 料几时动身、几时钻进主料：外圈的先走，正好赶在做好那一下全进去 */
+const leaveAt = (n: StarNode) => litOf(n.owner) - 0.46 + 0.016 * (10 - n.far);
+const flight = 0.34;
+/** 奇点那道的料下单以后全用掉了：精华松开掉下去，奇点并成了永恒奇点 */
+const used = (n: StarNode, u: number) => rays[n.owner]!.id === 'S' && u >= (n.outer ? cue.detach : 12);
+/** 八道全亮的那一下再往上提一把，数字收掉；停够五帧才往里收 */
+const allLit = (u: number) => span(u, litAt.SE, cue.fold), holdTo = cue.fold + 0.14;
+/** 有了的画绿：第 7 拍起是最外圈，从田里回来以后连奇点那道 */
+const ready = (n: StarNode, u: number) => (n.outer && u >= cue.ready) || (u > 13 && used(n, u));
+/** 下单的光一圈圈往外扎，两道 */
+const orderWave = (u: number, far: number) => [0, 0.2].reduce((s, lag) => { const t = u - cue.start - lag; return s + (t > 0 && t < 0.6 ? Math.exp(-(((far - 1 - 20 * t) / 1.3) ** 2)) : 0); }, 0);
+
+const paintNodes = (g: Brush, u: number) => {
+  for (const n of starNodes) {
+    const k = settle(span(u, openAt(n), openAt(n) + 0.24), 3), on = u >= glowAt(n), light = orderWave(u, n.far) + (on ? inflow(u, n) : 0) + 0.8 * flash(u - openAt(n) - 0.15, 4);
+    if (k <= 0) continue;
+    // 往外炸的那一下拖一道光；站稳以后只剩格子缝里短短一截线，接到靠里的那一格，长出来、下单、做好以后才亮
+    if (k < 1) g.beam(n.x * k, n.y * k, n.x * (4 / n.far), n.y * (4 / n.far), 22, red, 0.8 * (1 - k), 1, 0, 1.1);
+    else g.dot(n.x - Math.sign(n.x) * (Math.abs(n.x) >= Math.abs(n.y) ? 0.5 : 0) * nodePitch, n.y - Math.sign(n.y) * (Math.abs(n.y) >= Math.abs(n.x) ? 0.5 : 0) * nodePitch, 7, lerpV(on ? rays[n.side]!.color : ready(n, u) ? green : breathing(u, n.far * 0.5), white, Math.min(0.8, 0.7 * light)), Math.min(1, 0.4 + light), 1 + 0.5 * light);
+  }
+  for (const n of starNodes) {
+    const t0 = openAt(n), k = span(u, t0, t0 + 0.24);
+    if (k <= 0) continue;
+    const e = lerp(4 / n.far, 1, settle(k, 3)), x = n.x * e, y = n.y * e, fresh = flash(u - t0 - 0.1, 6) * (k > 0.4 ? 1 : 0), wave = orderWave(u, n.far), ripe = ready(n, u), on = u >= glowAt(n), hit = on ? flash(u - glowAt(n), 13) : 0, color = rays[n.side]!.color;
+    const tone = on ? lerpV(color, white, 0.7 * hit) : ripe ? lerpV(green, white, 0.75 * flash(u - cue.ready - 0.02 * (n.far - 7), 4)) : breathing(u, n.far * 0.5), cell = nodeCell * pop(k, 1.6) * (1 + 0.16 * Math.min(1, wave) + 0.14 * hit);
+    const flow = on ? inflow(u, n) : 0, back = u > 13 && !on ? 0.72 : 1;
+    paintNode(g, x, y, cell, lerpV(tone, white, Math.min(0.85, 0.8 * wave + 0.6 * fresh + 0.22 * flow)), back, 1 + 0.5 * fresh + 0.5 * wave + 0.25 * flow, on ? 1 : 0);
+    if (used(n, u) || u >= leaveAt(n)) continue;
+    g.icon(n.icon, x, y, 16 * cell, 1, (u > 13 ? 0.82 : 0.95) + 0.5 * fresh + 0.5 * wave + (ripe ? 0.5 * flash(u - cue.ready, 4) : 0), u * 4);
+    if (n.count > 1 && k >= 1) paintCount(g, n.count >= 1000 ? '1K' : String(n.count), x + 8 * cell, y + 8 * cell, cell * 0.8);
   }
 };
-const paintRings = (g: Brush, r: Ray, u: number, ordering: number) => {
-  const inner = innerCells.get(r)!, [x, y] = seatOf(r), last = r.wires[0]!.at(-1)!, ripe = u - cue.ready, busy = ordering * 1.4, phase = (u - cue.start) * 5;
-  const wire = settle(span(u, cue.inner - 0.16, cue.inner), 2), far = settle(span(u, cue.outer - 0.16, cue.outer), 2);
-  for (const w of r.wires) paintBranch(g, w, grain, 0.75, breathing(u, 1), 0.9, 1, 0, wire, 0.4 + busy, busy ? phase : u * 1.2);
-  const near = u >= cue.outer ? 1 : 0;
-  paintRecipe(g, inner, u, cue.inner, last[0], last[1], () => lerpV(red, white, 0), 1, 0.92 - 0.12 * near, u * 4, r.id === 'S' && u > 12);
-  if (far <= 0) return;
-  const turned = ripe >= 0, tone = turned ? lerpV(green, white, 0.75 * flash(ripe, 4)) : breathing(u, 1);
-  for (const w of r.far) paintBranch(g, w, grain, 0.75, turned ? green : breathing(u, 1), 0.85, 1, 0, far, 0.35 + busy, busy ? phase : u * 1.2);
-  if (r.id === 'S') for (let c = -4; c <= 4; c++) paintBranch(g, [[c * pitch, 451], [c * pitch, 480]], grain, 0.75, turned ? green : breathing(u, 1), 0.85, 1, 0, far, busy, phase);
-  const dropped = r.id === 'S' && u >= cue.detach;
-  outerCells.get(r)!.forEach((cells) => paintRecipe(g, cells, u, cue.outer, x, y, () => tone, dropped ? 1 - span(u, cue.detach, cue.detach + 0.3) : 1, 1 + 0.7 * flash(ripe, 4), 0, dropped));
+/** 做好以后，光一段段往正中流 */
+const inflow = (u: number, n: StarNode) => (1 - 0.6 * allLit(u)) * Math.max(0, Math.cos(2 * Math.PI * (n.far / 4.5 + (u - litOf(n.side)) * 2.3))) ** 3;
+/** 往回做：料顺着那道角一样样钻进主料底下 */
+const paintReturn = (g: Brush, u: number) => {
+  for (const n of starNodes) {
+    const k = span(u, leaveAt(n), leaveAt(n) + flight);
+    if (k <= 0 || k >= 1 || used(n, u)) continue;
+    const [tx, ty] = seatOf(rays[n.owner]!), e = rush(k, 1.9), x = lerp(n.x, tx, e), y = lerp(n.y, ty, e), color = rays[n.owner]!.color, tail = rush(Math.max(0, k - 0.2), 1.9);
+    g.beam(x, y, lerp(n.x, tx, tail), lerp(n.y, ty, tail), 20, color, 0.75, 1, 0, 1.1);
+    g.icon(n.icon, x, y, 16 * nodeCell * lerp(1.15, 0.8, e), 1, 1.05 + 0.5 * e, u * 4);
+  }
 };
-/** 往回做：第一圈里的料顺着线一样样钻进节点 */
-const paintReturn = (g: Brush, r: Ray, u: number) => {
-  const cells = innerCells.get(r)!, lit = litAt[r.id], [x, y] = seatOf(r), last = r.wires[0]!.at(-1)!, shut = span(u, lit - 0.12, lit + 0.1), n = cells.length;
-  if (shut < 1) { g.veil(1 - shut); for (const w of r.wires) paintBranch(g, [...w].reverse(), grain, 0.75, u > lit - 0.5 ? r.color : breathing(u, 1), 0.9, 1, 0, 1, 0.8, u * 4, 20); g.pop(); }
-  cells.forEach((c, i) => {
-    const t0 = lit - 0.5 + 0.3 * (i / n), k = span(u, t0, t0 + 0.2);
-    if (k >= 1) return;
-    if (k <= 0) { const a = 1 - shut; g.veil(a); paintSlot(g, c.x, c.y, breathing(u, 1), 1); g.icon(c.icon, c.x, c.y, 16 * texel, 1, 0.8, u * 4); g.pop(); return; }
-    // 先并到线头，再顺着线进框
-    const e = k * k * (3 - 2 * k), p = Math.min(1, e * 2), q = Math.max(0, e * 2 - 1), sx = lerp(c.x, last[0], p), sy = lerp(c.y, last[1], p);
-    g.icon(c.icon, lerp(sx, x, q), lerp(sy, y, q), 16 * texel * (1 - 0.35 * e), 1, 1 + 0.5 * e, u * 4);
+
+const starAt = cue.star - 0.03, halo = hex('#4a2f8c'), plate = hex('#23173a');
+const paintStar = (g: Brush, u: number) => {
+  const age = u - cue.star, working = u >= 13, wave = orderWave(u, 3);
+  // 星底下垫一层淡光，轮廓从黑底里浮出来；正中九格见方垫一块底，八样料之间的缝看着是一整块
+  const lift = smoothstep01(span(u, cue.outer, cue.ready)), core = settle(span(u, cue.star + 0.05, cue.star + 0.3), 2) * (1 - allLit(u)), half = 4.4 * nodePitch;
+  if (lift > 0) g.glow(0, 0, 13 * nodePitch, halo, (0.5 + 0.5 * flash(u - cue.ready, 3) + 0.4 * allLit(u)) * lift);
+  if (core > 0) g.box(-half, -half, half, half, plate, 0.8 * core);
+  if (u >= cue.inner - 0.1) paintNodes(g, u);
+  if (u > 13 && u < cue.fold) paintReturn(g, u);
+  // 八样料从正中一起炸出来，贴着催化剂站成一圈
+  rays.forEach((r, i) => {
+    const k = span(u, starAt, starAt + 0.2), lit = litAt[r.id], on = u >= lit, hit = on ? flash(u - lit, 5) : 0, [sx, sy] = seatOf(r), e = pop(k, 1.5), x = sx * e, y = sy * e;
+    if (k <= 0) return;
+    if (k < 1) g.beam(x, y, 0, 0, 60, red, 0.8 * (1 - k), 1, 0.2, 1.1);
+    if (hit > 0.02) { g.glow(x, y, 200, r.color, 0.7 * hit); paintWave(g, x, y, u - lit, 0.5, 55, 170, 5, r.color, 0.8); paintSparks(g, x, y, u - lit, 0.55, 18, 150, 7, r.color, i); }
+    const cell = mainCell * lerp(0.4, 1, k) * (1 + 0.18 * hit), tone = on ? lerpV(r.color, white, 0.65 * flash(u - lit, 11)) : lerpV(u < cue.star + 0.6 ? red : breathing(u, i * 0.6), white, Math.min(0.8, wave));
+    node(g, r.icon, x, y, cell, tone, u < litAt.SE ? '44' : '', on ? 1.12 + 0.5 * hit : working ? 0.62 : 0.95 + 0.5 * flash(u - starAt, 6) + 0.4 * wave, u * r.fps * 0.426, on ? lerp(0.55, 0.95, allLit(u)) : 0);
+    // 做好的那样把光送进正中
+    if (on) { const p = span(u, lit, lit + 0.22); if (p < 1) g.beam(lerp(x, 0, rush(p, 1.5)), lerp(y, 0, rush(p, 1.5)), x, y, 46, r.color, 1 - p, 1, 0.2, 1.3); }
   });
+  // 正中
+  const punch = 1 + 0.26 * flash(age, 8) * (age > 0 ? 1 : 0) + 0.08 * flash(u - cue.start, 8), cell = lerp(6, coreCell, smoothstep01(span(u, 3.4, 4.2))) * punch * (1 + 0.05 * rays.reduce((s, r) => s + flash(u - litAt[r.id], 7), 0));
+  if (u >= cue.catalyst - 0.08) {
+    const k = pop(span(u, cue.catalyst - 0.08, cue.catalyst + 0.06), 2.2), ready = u >= cue.start && u < 9.6, all = u >= litAt.SE;
+    paintFrame(g, 0, 0, cell * k, ready || all ? lerpV(green, white, 0.6 * flash(u - (all ? litAt.SE : cue.start), 5)) : lerpV(red, white, 0.55 * flash(u - cue.catalyst, 7)), 1);
+    if (working) paintCore(g, u, 0, 0, 16 * cell); else g.icon('infinity_catalyst', 0, 0, 16 * cell * k, 1, 1 + 0.5 * flash(u - cue.catalyst, 6), (0.5 + 0.5 * Math.sin(u * Math.PI)) * 3);
+    if (!all) paintCount(g, String(Math.max(1, Math.round(44 * settle(span(u, cue.catalyst, cue.catalyst + 0.36), 2)))), 8 * cell, 8 * cell, 3.6);
+    paintWave(g, 0, 0, u - cue.catalyst, 0.5, 60, 200, 6, red, 0.7);
+  }
 };
 
 // ── 10 收成一颗 ──
 const tips: Record<Ray['id'], readonly [number, number]> = { N: [0.5, -7.5], NE: [5.5, -5.5], E: [7.5, 0.5], SE: [5.5, 5.5], S: [-0.5, 7.5], SW: [-5.5, 5.5], W: [-7.5, -0.5], NW: [-5.5, -5.5] };
 /** 收成以后图标一格多大（页面像素） */
 export const bigCell = 24;
+/** 星盘和图标本来就是一个形状：整颗星先原样往里缩、格子缝合上，最后两帧每一格再吸到图标上同一道光离它最近的那一粒 */
 const paintFold = (g: Brush, u: number, view: View) => {
-  const k = rush(span(u, cue.fold, cue.one), 2.4), zoom = view[2], cell = lerp(coreCell * zoom, bigCell, k);
-  // 八个框缩成光尖上的一粒，枝跟着缩短、变粗，正好压在图标的八道光上
-  for (const r of rays) {
-    const [px, py] = toPage(view, ...seatOf(r)), [tx, ty] = tips[r.id], x = lerp(px, 640 + tx * bigCell, k), y = lerp(py, 360 + ty * bigCell, k), wide = lerp(3 * grain * zoom, bigCell, k), x0 = 640 + Math.sign(tx) * (Math.abs(tx) > 1 ? 40 : 12) * k, y0 = 360 + Math.sign(ty) * (Math.abs(ty) > 1 ? 40 : 12) * k, n = Math.max(1, Math.ceil(Math.max(Math.abs(x - x0), Math.abs(y - y0)) / Math.min(wide, 6)));
-    for (let i = 1; i <= n; i++) g.dot(lerp(x0, x, i / n), lerp(y0, y, i / n), wide, lerpV(r.color, white, 0.3 * k * (1 - i / n)), 1, 1.1);
-    if (k < 0.98) node(g, r.icon, x, y, itemCell * zoom * lerp(1, 0.22, k), lerpV(green, r.color, k), '', 1.1, u * r.fps * 0.426, 1 - rush(k, 4));
-  }
-  if (k < 0.3) paintFrame(g, 640, 360, coreCell * zoom * (1 + 0.5 * k), green, 1 - k / 0.3, 1.12, 0);
-  for (const p of pixelsOf(g.atlas, 'infinity_catalyst', 0)) g.pixel(p, 640, 360, 16 * cell, 1, 1.05 + 0.4 * k);
+  const k = rush(span(u, holdTo, cue.one), 2), snap = smoothstep01(span(k, 0.45, 1)), zoom = view[2], cell = lerp(coreCell * zoom, bigCell, k), pixels = pixelsOf(g.atlas, 'infinity_catalyst', 0), ratio = lerp(zoom, (8 * bigCell) / (10.5 * nodePitch), k), heat = Math.sin(Math.PI * k);
+  const shrink = (x: number, y: number, wide: number, side: number) => {
+    const px = (x * 8) / (10.5 * nodePitch * 16), py = (y * 8) / (10.5 * nodePitch * 16), p = pixels.filter((q) => sectorOf(q) === side).reduce((a, b) => (Math.hypot(b.x - px, b.y - py) < Math.hypot(a.x - px, a.y - py) ? b : a));
+    g.dot(lerp(640 + (x - view[0]) * ratio, 640 + p.x * 16 * bigCell, snap), lerp(360 + (y - view[1]) * ratio, 360 + p.y * 16 * bigCell, snap), lerp(wide * ratio * lerp(1, 1.09, clamp01(k * 6)), bigCell, snap), lerpV(lerpV(rays[side]!.color, white, 0.3 * heat), p.rgb, snap), 1, 1.05 + 0.4 * k);
+  };
+  g.glow(640, 360, 13 * nodePitch * ratio, halo, 0.9 * (1 - k));
+  for (const n of starNodes) shrink(n.x, n.y, 20 * nodeCell, n.side);
+  rays.forEach((r, side) => {
+    const [x, y] = seatOf(r);
+    shrink(x, y, 22 * mainCell, side);
+    if (k < 0.5) g.icon(r.icon, 640 + (x - view[0]) * ratio, 360 + (y - view[1]) * ratio, 16 * mainCell * ratio, 1 - k / 0.5, 1.12, u * r.fps * 0.426);
+  });
+  if (k < 0.3) paintFrame(g, 640, 360, coreCell * zoom * (1 + 0.5 * k), green, 1 - k / 0.3, 1.12, 0.92);
+  for (const p of pixels) g.pixel(p, 640, 360, 16 * cell, 1, 1.05 + 0.4 * k);
 };
 /** 停住的那一拍：不闪白，亮从正中一圈圈往外推，推到光尖以后顺着八道枝的方向接着往外走 */
 export const paintOne = (g: Brush, u: number, size = 16 * bigCell, a = 1) => {
@@ -160,12 +185,10 @@ const paintRush = (g: Brush, u: number) => {
 };
 export const paintTree = (g: Brush, u: number, view: View) => {
   if (u >= cue.one) { paintOne(g, u); return; }
-  if (u >= cue.fold) { paintFold(g, u, view); return; }
+  if (u >= holdTo) { paintFold(g, u, view); return; }
   paintRush(g, u);
   g.push(640, 360, view[2], view[0], view[1]);
   paintTrunk(g, u);
   paintStar(g, u);
   g.pop();
 };
-export const singularityCells = innerCells.get(rays[4]!)!;
-export const essenceCells = outerCells.get(rays[4]!)![0]!;

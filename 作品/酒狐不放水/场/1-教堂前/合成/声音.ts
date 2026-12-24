@@ -49,9 +49,9 @@ const packing = [
 ];
 /** 09 每做好一样：同一声「合成好了」，再加这样料自己的声 */
 const own: readonly (readonly [keyof typeof litAt, readonly (readonly [string, number, Extra?])[]])[] = [
-  ['S', [['block.respawn_anchor.set_spawn.1', -12, { rate: 0.7, long: 0.9, fade: 0.4 }]]], ['SW', [['create.spout.1', -14], ['entity.generic.eat.3', -15]]],
+  ['S', [['block.respawn_anchor.set_spawn.1', -12, { rate: 0.7, long: 0.9, fade: 0.4 }]]], ['SW', [['block.metal.break.1', -12, { rate: 0.7 }]]],
   ['W', [['block.anvil.land', -12, { rate: 0.55 }], ['cataclysm.heavy_smash', -15, { long: 0.9, fade: 0.6 }]]], ['NW', [['create.slime_added.1', -13]]],
-  ['N', [['item.shield.break', -13], ['block.glass.break.2', -15, { rate: 0.8 }]]], ['NE', [['block.metal.break.1', -12, { rate: 0.7 }]]],
+  ['N', [['item.shield.break', -13], ['block.glass.break.2', -15, { rate: 0.8 }]]], ['NE', [['create.spout.1', -14], ['entity.generic.eat.3', -15]]],
   ['E', [['entity.illusioner.mirror_move.1', -15, { rate: 1.2, long: 0.6, fade: 0.3 }]]], ['SE', [['block.amethyst_block.break.1', -12], ['block.amethyst_block.break.3', -13]]],
 ];
 const branches = own.flatMap(([ray, list], k) => [on(litAt[ray], 'create.crafter_craft', -13, { rate: 0.94 + 0.03 * k }), on(litAt[ray], `block.amethyst_block.hit.${(k % 4) + 5}`, -15, { rate: scale(k) }), ...list.map(([asset, db, extra]) => on(litAt[ray], asset, db, extra))]);
