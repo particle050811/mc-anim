@@ -12,8 +12,8 @@ import sound6 from "asset:音效/block.chain.hit.3";
 import sound7 from "asset:音效/block.chain.hit.4";
 import sound8 from "asset:音效/block.lever.click";
 import sound9 from "asset:音效/block.metal.hit.2";
-import sound10 from "asset:音效/block.stone.step.5";
-import sound11 from "asset:音效/block.stone.step.6";
+import sound10 from "asset:音效/block.stone.step.2";
+import sound11 from "asset:音效/block.stone.step.5";
 import sound12 from "asset:音效/cataclysm.strongswingattack.2";
 import sound13 from "asset:音效/efn.parry.4";
 import sound14 from "asset:音效/efn.whoosh_heavy_4";
@@ -62,8 +62,8 @@ const soundUrl: SoundUrl = {
     "音效/block.chain.hit.4": sound7,
     "音效/block.lever.click": sound8,
     "音效/block.metal.hit.2": sound9,
-    "音效/block.stone.step.5": sound10,
-    "音效/block.stone.step.6": sound11,
+    "音效/block.stone.step.2": sound10,
+    "音效/block.stone.step.5": sound11,
     "音效/cataclysm.strongswingattack.2": sound12,
     "音效/efn.parry.4": sound13,
     "音效/efn.whoosh_heavy_4": sound14,
