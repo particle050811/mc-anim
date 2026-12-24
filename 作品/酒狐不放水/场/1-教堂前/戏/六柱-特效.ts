@@ -202,9 +202,16 @@ export const lights = (t: number): readonly FxLight[] => {
   out.push(new Lamp(add(struck, 0, 0, 0.6), lamps.fire, 170 * flare(t, cue.last, 0.16), 18), new Lamp(add(split, -1, -1, 0), lamps.fox, 80 * flare(t, cue.last, 0.1), 11));
   return out.filter((l) => l.intensity > 0.5);
 };
+/** 光束啃着地面的那一点：一团烫的，火星往她那头反溅 */
+const biting = (t: number): GlowItem[] => {
+  if (!ploughing(t)) return [];
+  const p = beamTarget(t), rand = mulberry32(6100 + Math.floor((t - cue.beam) * 30)), on = Math.min(1, (t - cue.beam) / 0.05), out: GlowItem[] = [new Glow(add(p, 0, 0, 0.12), undefined, 0.85 * on, [1, 0.42, 0.12], 0.75 * on, 0.35), new Glow(add(p, 0, 0, 0.12), undefined, 0.3 * on, [1, 0.8, 0.55], on, 0.8)];
+  for (let i = 0; i < 9; i++) { const a = rand() * Math.PI * 2, r = 0.5 + 1.1 * rand(), q = add(p, Math.cos(a) * r, Math.sin(a) * r, 0.25 + 1.1 * rand()); out.push(new Glow(lerpV(p, q, 0.45), q, 0.028, [1, 0.6, 0.2], 0.95 * on, 0.7)); }
+  return out;
+};
 export const glows = (t: number): readonly GlowItem[] => {
   const u = (t - cue.clap) / 0.24;
-  if (u <= 0 || u >= 1) return [];
+  if (u <= 0 || u >= 1) return biting(t);
   // 合掌那一下，掌心迸一圈火星
   const at0 = palms(t), k = 1 - u, rand = mulberry32(77), out: GlowItem[] = [new Glow(at0, undefined, 0.34 * k, [1, 0.5, 0.16], 0.9 * k, 0.6)];
   for (let i = 0; i < 14; i++) { const a = rand() * Math.PI * 2, r = (0.2 + 0.9 * rand()) * easeOutCubic(u), p = add(at0, Math.cos(a) * r, 0.2 * Math.sin(a) * r, Math.sin(a) * r); out.push(new Glow(lerpV(at0, p, 0.7), p, 0.02, [1, 0.6, 0.2], k, 0.7)); }

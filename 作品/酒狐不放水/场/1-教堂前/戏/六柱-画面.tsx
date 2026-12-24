@@ -13,8 +13,14 @@ import { add, progress, row } from './小工具.ts';
 import { beamSpan, beamTarget, hangingAt } from './六柱-特效.ts';
 import { at, cue } from './六柱-走位.ts';
 
+/** 光束要正好打在 aim 上。腐化自己会瞄目标脚底往上 0.9 格、再顺着打到地面（腐化.元.ts 的 corruptBeam），直接把落点给它会越过去好几格；所以取光束上离地 0.9 格的那一点，再减掉 0.9 */
+const aimed = (from: V3, aim: V3): V3 => { const drop = from[2] - aim[2], waist = 0.9, on = drop > waist + 0.02 ? lerpV(from, aim, (drop - waist) / drop) : aim; return [on[0], on[1], on[2] - waist]; };
 /** 起点跟着杖尖走，落点从他脚后跟一路犁过去，到柱子跟前翘上天 */
-const Beam: React.FC<{ t: number }> = ({ t }) => (t < beamSpan[0] + 0.012 || t >= beamSpan[1] ? null : <SpellPerformance id="corruption" sec={t - beamSpan[0]} from={wandTipAt(t)} target={beamTarget(t)} seed={173} />);
+const Beam: React.FC<{ t: number }> = ({ t }) => {
+  if (t < beamSpan[0] + 0.012 || t >= beamSpan[1]) return null;
+  const from = wandTipAt(t);
+  return <SpellPerformance id="corruption" sec={t - beamSpan[0]} from={from} target={aimed(from, beamTarget(t))} seed={173} />;
+};
 
 /** 杖尖牵着悬在头顶那颗：攥住时两股绷直，往下拽时跟着抽 */
 const tether = (t: number): Ribbon[] => {
