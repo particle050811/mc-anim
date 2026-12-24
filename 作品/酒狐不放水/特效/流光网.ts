@@ -30,8 +30,16 @@ const pickAt = <T,>(list: readonly T[], x: number, mix: (a: T, b: T, k: number) 
   const i = clamp(Math.floor(x), 0, list.length - 1), j = Math.min(list.length - 1, i + 1);
   return i === j ? list[i]! : mix(list[i]!, list[j]!, x - i);
 };
+/** 带子上的一个点：在哪、落在原来第几个点之间。用类造，不写字面量：头一个点的序号总是整数、后面是小数，渲染页的 V8 会在迁移样板对象时崩（@库/特效/光片项.ts） */
+class Knot {
+  readonly p: V3;
+  readonly order: number;
+  /** 离头多远（格） */
+  readonly s: number;
+  constructor(p: V3, order: number, s: number) { this.p = p; this.order = order; this.s = s; }
+}
 /** 把稀的点连成细折线：过每个点，切线按前后两段的长短加权，点疏密不匀也不会绕圈；straight 直着连（黑电要棱角）。order 是它落在原来第几个点之间 */
-const thread = (path: readonly V3[], straight: boolean): { p: V3; order: number }[] => {
+const thread = (path: readonly V3[], straight: boolean): Knot[] => {
   const kept: number[] = [];
   path.forEach((p, i) => { if (!kept.length || vLen(vSub(p, path[kept[kept.length - 1]!]!)) > 1e-4) kept.push(i); });
   if (kept.length < 2) return [];
@@ -40,12 +48,12 @@ const thread = (path: readonly V3[], straight: boolean): { p: V3; order: number 
     const h0 = chord[i - 1], h1 = chord[i], before = h0 && vScale(vSub(at(i), at(i - 1)), 1 / h0), after = h1 && vScale(vSub(at(i + 1), at(i)), 1 / h1);
     return !before ? (after as V3) : !after ? before : vScale(vAdd(vScale(before, h1!), vScale(after, h0!)), 1 / (h0! + h1!));
   });
-  const subs = straight ? 3 : 8, out = [{ p: at(0), order: kept[0]! }];
+  const subs = straight ? 3 : 8, out = [new Knot(at(0), kept[0]!, 0)];
   chord.forEach((h, i) => {
     for (let j = 1; j <= subs; j++) {
       const t = j / subs, t2 = t * t, t3 = t2 * t, p = at(i), q = at(i + 1), a = tangent[i]!, b = tangent[i + 1]!;
       const point = straight ? lerpV(p, q, t) : (row(3, (k) => (2 * t3 - 3 * t2 + 1) * p[k]! + (t3 - 2 * t2 + t) * h * a[k]! + (3 * t2 - 2 * t3) * q[k]! + (t3 - t2) * h * b[k]!) as V3);
-      out.push({ p: point, order: lerp(kept[i]!, kept[i + 1]!, t) });
+      out.push(new Knot(point, lerp(kept[i]!, kept[i + 1]!, t), 0));
     }
   });
   return out;
@@ -64,7 +72,7 @@ export const layStrip = (ribbon: Ribbon, sec: number): Strip | null => {
     const s = straight ? run[i]! : (length * i) / (count - 1);
     while (j + 2 < run.length && run[j + 1]! < s) j++;
     const t = clamp01((s - run[j]!) / (run[j + 1]! - run[j]!)), a = fine[j]!, b = fine[j + 1]!;
-    return { s, p: lerpV(a.p, b.p, t), order: lerp(a.order, b.order, t) };
+    return new Knot(lerpV(a.p, b.p, t), lerp(a.order, b.order, t), s);
   });
   let points = nodes.map((n) => n.p);
   // 正对镜头的带子把死折抹圆一点，折返的地方才摊得开
