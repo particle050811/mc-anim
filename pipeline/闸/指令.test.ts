@@ -285,6 +285,6 @@ it('领票打印前面几张和约几分；没人挡不打印；暂缓提示带�
   await passRenderGate(async()=>{},s=>hints.push(s),{...schedEnv,sleep:async()=>{fs.rmSync(path.join(queue,newTicketName),{force:true});}});
   expect(hints[0]).toBe('渲染排队（前面 1 张，约1.5 分）');
   const deferred:string[]=[];let loopCount=0;fs.writeFileSync(path.join(queue,newTicketName),JSON.stringify({v:1,task:'前2',start:Date.now(),heartbeat:Date.now(),initiator:readCaller({},[],dir,false),decl:{kind:'still'}}));
-  await passRenderGate(async()=>{},s=>deferred.push(s),{...schedEnv,sleep:async()=>{if(++loopCount===1){changeScheduler('last',listTickets(queue).find(x=>x.pid===process.pid)!.name,parseParams(['--why','让产出先走','--minutes','0.001']),e,{state:()=>readState(e,fakeMachine,false),output:()=>{}});fs.rmSync(path.join(queue,newTicketName));}await new Promise(r=>setTimeout(r,20));}});
+  await passRenderGate(async()=>{},s=>deferred.push(s),{...schedEnv,sleep:async()=>{if(++loopCount===1){changeScheduler('last',listTickets(queue).find(x=>x.pid===process.pid)!.name,parseParams(['--why','让产出先走','--minutes','0.02']),e,{state:()=>readState(e,fakeMachine,false),output:()=>{}});fs.rmSync(path.join(queue,newTicketName));}await new Promise(r=>setTimeout(r,20));}});
   expect(deferred.some(x=>/暂缓至 \S+：让产出先走/.test(x))).toBe(true);
 });

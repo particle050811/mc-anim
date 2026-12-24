@@ -53,6 +53,9 @@
 # 渲染放行要的空闲内存百分比。环境变量 ANIM_RENDER_FREE_MIN。默认 30
 # render_free_min = 30
 
+# 整段渲染同段开几个页面交错出帧。环境变量 ANIM_RENDER_PAGES。默认 auto：按空闲内存定，不够就 1 页，渲到一半变紧当场少开；写 1～8 就固定几页、不看内存
+# render_pages = 1
+
 # 本机名（写进锁旁的 .主机 文件和运行记录）。环境变量 ANIM_HOST。默认取系统主机名
 # host = "笔记本"
 
