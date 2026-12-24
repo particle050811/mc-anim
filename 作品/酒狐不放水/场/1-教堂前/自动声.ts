@@ -5,6 +5,7 @@ import { groundY } from '../../地点/教堂外/战场.ts';
 import { fallSec, landsAt, type Pillar } from '../../特效/柱群项.ts';
 import { velocity, type PosAt } from './轨.ts';
 import { b } from './戏/交接.ts';
+import { caveAt, sinkAt } from './戏/看穿.ts';
 import type { SceneSound, Span } from './戏/类型.ts';
 
 const at = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset, 在: { sec }, peakDb, name: `${name}${sec.toFixed(3)}`, ...(rate === 1 ? {} : { 速率: rate }) });
@@ -40,9 +41,9 @@ export const pillarSounds = (items: readonly Pillar[]): SceneSound[] => items.fl
 
 /** 地狱的底噪：整场垫着；抽空那一小节和世界劈开以后换成风，镜头进地下时换成更闷的 */
 export const ambience: readonly SceneSound[] = [
-  { asset: '音效/酒狐不放水/ambient.nether_wastes.loop', 在: { sec: 0 }, end: { sec: b(18, 1) }, 循环: true, loudness: -34, name: '地狱底噪前' },
-  { asset: '音效/酒狐不放水/ambient.soul_sand_valley.loop', 在: { sec: b(18, 1) }, end: { sec: b(20) }, loudness: -28, name: '地底' },
-  { asset: '音效/block.lava.ambient', 在: { sec: b(18, 2.4) }, peakDb: -20, name: '岩浆冒泡' },
+  { asset: '音效/酒狐不放水/ambient.nether_wastes.loop', 在: { sec: 0 }, end: { sec: sinkAt }, 循环: true, loudness: -34, name: '地狱底噪前' },
+  { asset: '音效/酒狐不放水/ambient.soul_sand_valley.loop', 在: { sec: sinkAt }, end: { sec: b(20) }, loudness: -28, name: '地底' },
+  { asset: '音效/block.lava.ambient', 在: { sec: caveAt }, peakDb: -20, name: '岩浆冒泡' },
   { asset: '音效/酒狐不放水/ambient.nether_wastes.loop', 在: { sec: b(20) }, end: { sec: b(21, 2) }, loudness: -34, name: '地狱底噪中' },
   { asset: '音效/酒狐不放水/ambient.basalt_deltas.loop', 在: { sec: b(30, 1) }, end: { sec: b(41) }, loudness: -30, fadeOutSec: 0.6, name: '地狱风' },
 ];

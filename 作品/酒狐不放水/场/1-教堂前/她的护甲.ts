@@ -5,8 +5,9 @@ import type { HerFace } from '../../角色/亚波伦表情.ts';
 import { planArmor } from '../../特效/护甲项.ts';
 import { apollyonAt, apollyonGone, blows, foxAt, herFaces, pillars, shots, stillSec } from './全场.ts';
 import { starts } from './戏/交接.ts';
-import { footLink } from './戏/看穿.ts';
+import { bootPulse, footLink } from './戏/看穿.ts';
 import { armorCut } from './戏/世界斩.ts';
+import { herBoots } from './戏/蓄势.ts';
 import { axes, chest, mix } from './戏/小工具.ts';
 
 /** 她摆着某个表情的那几段（0～1，两头各缓一下） */
@@ -21,7 +22,7 @@ const foundAt = (() => { let t = starts.reveal; while (t < starts.order && footL
 export const armorAt = planArmor({
   pillars, blows, gone: apollyonGone, shotStarts: shots.map((s) => s.from), her: apollyonAt,
   contactAt: (t) => chest(mix(apollyonAt(t), foxAt(t), 0.18), 1.15),
-  boots: (t) => Math.max(0.3 * lookingDown(t), 0.35 * footLink(t)),
+  boots: (t) => Math.max(0.3 * lookingDown(t), 0.35 * footLink(t), bootPulse(t), herBoots(t)),
   // 呲牙是这一镜的笑点，脸要最亮、最先看到：护甲收一半，退到后面（主 Agent 12-23 看样定）
   hush: (t) => 0.5 * grinning(t),
   clock: stillSec, steadyAt: foundAt,
