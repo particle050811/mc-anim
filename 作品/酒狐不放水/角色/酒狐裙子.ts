@@ -286,6 +286,8 @@ const drapeAt = (b: SkirtBody): Drape => {
 };
 export const freshCloth = (b: SkirtBody): Cloth => ({ x: drapeAt(b).x, v: new Float64Array(count * 3) });
 export const copyCloth = (c: Cloth): Cloth => ({ x: c.x.slice(), v: c.v.slice() });
+/** 同一刻的两份布，换过去 k 成 */
+export const mixCloth = (a: Cloth, b: Cloth, k: number): Cloth => ({ x: a.x.map((v, i) => lerp(v, b.x[i]!, k)), v: a.v.map((v, i) => lerp(v, b.v[i]!, k)) });
 /** 瞬移、换场：跟着身子整个搬过去 */
 export const carryCloth = (c: Cloth, from: SkirtBody, to: SkirtBody) => {
   const turn = to.q.clone().multiply(from.q.clone().invert()), a = vec();
