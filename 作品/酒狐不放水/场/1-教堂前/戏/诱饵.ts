@@ -15,6 +15,7 @@ import { Lamp } from '../../../特效/逐帧件.ts';
 
 import { headingOf, moveTrack, type MoveKey } from '../轨.ts';
 import { b, blades, blinks, onGround, perch, ringSpots, starts, toBait } from './交接.ts';
+import { scene as drawScene } from './抽刀.ts';
 import { add, cam, key, lift, progress, row, spline } from './小工具.ts';
 import type { Act, FoxGear, Phantom, SceneSound } from './类型.ts';
 
@@ -25,6 +26,8 @@ export const cue = { snap: b(9, 1), tugA: b(9, 1.85), tugB: b(9, 2.45), stomp: b
 // ── 走位 ──
 const [goneSec, inSec] = blinks.toPerch;
 export const [leaveSec] = blinks.toWest;
+/** 比交接里的 toWest 早五帧到：黑光打出来那一刻，远处那把剑边上亮一下、人已经在那儿了。落点又比「抽刀」开头站的地方靠后两格——落点那盏灯在胸口上，切过去正好是他的脸，早一点、靠后一点才不把脸照成一片白；这么远看不出差两格 */
+const landSec = cue.fire, landing = add(drawScene.act.fox.at(starts.draw), ...drawScene.way([0, -2, 0]));
 /** 酒狐钉在她北边 2.4 格、离地半格多：刀差半格够不着她，她的杖一伸就到 */
 const pinned = at(perch[0] - 0.12, perch[1] + 2.4, 0.62);
 /** 两个人都往镜头这边（东）让开这么多度：正对着站，两张脸就都只剩一条侧边了 */
@@ -33,10 +36,12 @@ const facing = (north: 1 | -1, deg: number): V3 => [Math.sin((deg * Math.PI) / 1
 const foxFacing = facing(-1, cheat.fox), herFacing = facing(1, cheat.her);
 /** 从 t 起往她那边挣 far 格，又被猛地拽回来 */
 const tug = (t: number, far: number): MoveKey[] => [{ t, p: pinned }, { t: t + 0.1, p: at(pinned[0] + far * 0.27, pinned[1] - far, pinned[2] - 0.03), ease: 'fling' }, { t: t + 0.18, p: at(pinned[0] - 0.02, pinned[1] + 0.08, pinned[2] + 0.05), ease: 'smooth' }, { t: t + 0.25, p: pinned, ease: 'smooth' }];
+/** 刀差半格停住：结界在他刀劈到一半时撑开（9:1），多走两帧才定死 */
+const held = cue.snap + 2 / 60;
 export const foxAt = moveTrack(lift([
   // 还在北边刹着，镜头里看不见
   { t: starts.dual, p: toBait.fox }, { t: goneSec, p: at(57.45, -110.55), ease: 'fling' },
-  { t: inSec, p: at(pinned[0] - 0.16, pinned[1] + 0.62, 1), cut: true }, { t: cue.snap, p: pinned, ease: 'linear' },
+  { t: inSec, p: at(pinned[0] - 0.16, pinned[1] + 0.62, 1), cut: true }, { t: held, p: pinned, ease: 'linear' },
   // 往前挣两下，回回被拽回原处
   ...tug(cue.tugA, 0.26), ...tug(cue.tugB, 0.36),
   { t: starts.draw, p: pinned },
@@ -63,7 +68,7 @@ const downward: FoxPose = { ...poses.hung, bend: 12, head: [2, 8, 3] };
 const shiver = (p: FoxPose, size: number) => foxShiver(p, size);
 const foxKeys: FoxKey[] = [
   key(starts.dual + 0.1, 'brake'), key(goneSec - 0.02, 'guard'),
-  key(inSec, poses.over, 'hold'), key(inSec + 0.035, poses.over), key(cue.snap - 0.005, poses.held, 'snap'),
+  key(inSec, poses.over, 'hold'), key(cue.snap - 1.6 / 60, poses.over), key(held, poses.held, 'linear'),
   key(cue.tugA - 0.04, shiver(poses.held, 0.7)), key(cue.tugA + 0.09, poses.strain, 'out'), key(cue.tugA + 0.18, poses.yanked, 'out'),
   key(cue.tugB - 0.01, poses.hung), key(cue.tugB + 0.1, poses.strain, 'out'), key(cue.tugB + 0.19, poses.yanked, 'out'),
   key(cue.stomp + 0.1, shiver(downward, 0.6)), key(blades.west.glints[1] + 0.12, shiver(westward, 0.5)), key(b(10, 0.35), shiver(westward, 0.5)), key(leaveSec - 0.02, mixPose(westward, poses.held, 0.4)),
@@ -114,8 +119,9 @@ const gear: FoxGear = { hold: 'R', weapon: 'dual', sheaths: true, loneSheath: tr
 const baitSpot = at(perch[0] + 0.3, perch[1] + 0.62), baitDir: V3 = [-0.05, -0.12, -0.99];
 /** 头五帧：反握着、剑尖朝下，跟着她从地里出来，举到胸口高再插下去（剑尖离护手 1.13 格） */
 const stabbing = (t: number) => { const u = progress(t, starts.dual, blades.bait.planted), up = lerp(-1.4, 0.55, Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.5)) - 0.9 * smoothstep01(progress(u, 0.66, 1)); return { at: onGround(at(baitSpot[0] + 0.06, baitSpot[1] + 0.13, up + 1.12)), dir: baitDir }; };
+/** 「三柱」用 handover 交过来的那一把：id 要和那边一样，不然当成新的又亮一次 */
 const baitBlade: Phantom = {
-  id: 'bait', born: starts.dual, glints: [blades.bait.glints[1]], end: blades.bait.end, gone: 'shatter',
+  id: '诱饵', born: starts.dual, glints: [blades.bait.glints[1]], end: blades.bait.end, gone: 'shatter',
   stages: [{ from: starts.dual, how: 'free', pose: stabbing }, { from: blades.bait.planted, how: 'stuck', at: onGround(baitSpot), dir: baitDir }],
 };
 
@@ -127,8 +133,8 @@ const puffs: readonly Puff[] = [
   ...dustJet({ sec: starts.dual, at: onGround(at(perch[0], perch[1], 0.1)), dir: [0, 0, 1], speed: 4.2, count: 10, cone: 0.7, size: 0.24, life: 0.6, color: grit, floor: ground, seed: 411 }),
   ...dustRing({ sec: cue.stomp, at: onGround(at(baitSpot[0], baitSpot[1], 0.05)), radius: 1.5, height: 0.35, count: 14, color: grit, floor: ground, seed: 412 }),
 ];
-/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高。人一走，火往他刚才站的地方一合。火心往他身前挪一点：他往前扑着，脸不在脚的正上方，照脚底算会把脸烧没 */
-const burn: CageBurn = { who: (t) => add(foxAt(t), 0.05, -0.34, -0.12), sec: cue.snap, from: onGround(at(pinned[0], pinned[1] + 2.2, -1.2)), out: leaveSec, lingers: 0.7, power: 0.4, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 23 };
+/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高，人一走就塌下去，光束看得清。起火的那点放在西北边、齐胸高：火舌只从离那点不太远的线上甩出来，镜头贴着的东面就一条都没有。火心往他身前挪一点：他往前扑着，脸不在脚的正上方，照脚底算会把脸烧没 */
+const burn: CageBurn = { who: (t) => add(foxAt(t), 0.05, -0.34, -0.12), sec: cue.snap, from: onGround(at(pinned[0] - 4.1, pinned[1] + 0.1, 1.1)), out: leaveSec, chase: 0.1, power: 0.34, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 23 };
 const say = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name: `诱饵-${name}`, ...(rate === 1 ? {} : { 速率: rate }) });
 const sounds: readonly SceneSound[] = [
   say('诡厄巫法/goety.apostle_teleport.1', starts.dual, -16, '钻出来'),
@@ -138,14 +144,14 @@ const sounds: readonly SceneSound[] = [
 
 export const bait: Act = {
   name: '诱饵', from: starts.dual, to: starts.draw,
-  fox: { at: foxAt, poses: foxKeys, faces, gear: () => gear, yaw: () => headingOf(foxFacing[0], foxFacing[1]) },
+  fox: { at: (t) => (t < landSec ? foxAt(t) : landing), cuts: [starts.draw], poses: foxKeys, faces, gear: () => gear, yaw: () => headingOf(foxFacing[0], foxFacing[1]) },
   // 下一段酒狐已经在西边四十多格外：不跨过去看，不然她提前半秒就转身
   her: { at: herAt, bars, moves: herKeys, faces: herFaceKeys, lookAt: () => add(perch, herFacing[0] * 3, herFacing[1] * 3, 0), cuts: [starts.draw] },
   shots: [{ name: '诱饵', from: starts.dual, cam: rail }],
   phantoms: [
     baitBlade,
   ],
-  blinks: [{ out: blinks.toPerch[0], in: blinks.toPerch[1] }, { out: blinks.toWest[0], in: blinks.toWest[1] }],
+  blinks: [{ out: blinks.toPerch[0], in: blinks.toPerch[1] }, { out: leaveSec, in: landSec }],
   // 撑开以后线压暗：镜头离结界只有两格多，近的那几道横在酒狐身前
   cageMoves: [{ t: cue.snap, act: 'wear', sec: 0.4, bright: 0.7 }, { t: b(9, 1.5), act: 'dim', bright: 0.34, sec: 0.35 }],
   burns: [burn], puffs, sounds,

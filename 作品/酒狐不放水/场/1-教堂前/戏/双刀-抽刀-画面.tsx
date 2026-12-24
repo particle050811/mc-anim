@@ -74,28 +74,28 @@ const bladeLight = (t: number, { act, when, rift, drawn }: DrawScene, stateAt: S
   return { ribbons, glows };
 };
 
-// ── 裂缝合上：碎光从并拢的那道线上脱开，绕半圈落到左胯，凝成第二把鞘 ──
-/** 左胯那把鞘挂在哪：同 角色/酒狐.tsx 的 sheathAt；鞘口在原点，往 +Z 是鞘尾 */
-const sheathSeat = new THREE.Matrix4().makeTranslation(-4.3, -2.7, -1.6).multiply(new THREE.Matrix4().makeRotationY(rad(-14))).multiply(new THREE.Matrix4().makeRotationX(rad(28))).multiply(new THREE.Matrix4().makeScale(foxBladeScale * 0.92, foxBladeScale * 0.92, foxBladeScale * 0.92));
-const shardCount = 26, sheathRows = 8, afterglow = 0.26;
+// ── 裂缝合上：碎光从并拢的那道线上脱开，从背后绕过去落到右胯，凝成第二把鞘（这时镜头在她身后） ──
+/** 右胯那把鞘挂在哪：同 角色/酒狐.tsx 的 sheathAt；鞘口在原点，往 +Z 是鞘尾 */
+const sheathSeat = new THREE.Matrix4().makeTranslation(4.3, -1.6, -1.6).multiply(new THREE.Matrix4().makeRotationY(rad(14))).multiply(new THREE.Matrix4().makeRotationX(rad(28))).multiply(new THREE.Matrix4().makeScale(foxBladeScale * 0.92, foxBladeScale * 0.92, foxBladeScale * 0.92));
+const shardCount = 26, sheathRows = 8, afterglow = 0.36;
 const sheathLight = (t: number, { rift, sheathed, way }: DrawScene, stateAt: StateAt): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const age = t - sheathed, ribbons: Ribbon[] = [], glows: GlowItem[] = [];
-  if (age < -0.1 || age > afterglow) return { ribbons, glows };
+  if (age < -0.12 || age > afterglow) return { ribbons, glows };
   const m = boneAt(stateAt(t), 'UpperBody').multiply(sheathSeat), end = sheathLength('vergil'), on = (k: number): V3 => new THREE.Vector3(0, dualBladeCenterY('vergil', k * end) * 0.6, k * end).applyMatrix4(m).toArray() as V3;
-  const up = vNorm(rift.up), out = way([-0.35, 0.9, 0.1]);
+  const up = vNorm(rift.up), out = way([0.15, -0.85, 0.4]);
   for (let i = 0; i < shardCount; i++) {
     const rand = mulberry32(1700 + i * 31), k = (i + 0.5) / shardCount, leave = -0.09 + 0.05 * rand(), land = lerp(-0.012, 0.045, k * 0.7 + 0.3 * rand()), u = (age - leave) / (land - leave);
     if (u <= 0 || u >= 1) continue;
-    const from = vMad(rift.at, up, rift.tall * lerp(-0.95, 0.95, rand())), to = on(k), swell = 0.24 + 0.2 * rand();
+    const from = vMad(rift.at, up, rift.tall * lerp(-0.95, 0.95, rand())), to = on(k), swell = 0.4 + 0.25 * rand();
     const at = (x: number): V3 => { const s = clamp01(x) ** 1.5; return vMad(lerpV(from, to, s), out, swell * Math.sin(Math.PI * s)); };
-    ribbons.push(new Band([at(u - 0.34), at(u - 0.17), at(u)], [0, 0.017, 0.009], 'beam', hues.blue, 1, 1740 + i, 0.7, 0, 3));
+    ribbons.push(new Band([at(u - 0.34), at(u - 0.17), at(u)], [0, 0.026, 0.014], 'beam', hues.blue, 1, 1740 + i, 0.7, 0, 3));
   }
   // 鞘身从鞘口往鞘尾亮过去，再慢慢暗回本色
   const lit = age < 0 ? smoothstep(-0.035, 0, age) : (1 - age / afterglow) ** 1.6, reach = clamp01((age + 0.035) / 0.05);
   if (lit > 0.02 && reach > 0.05) {
     const line = Array.from({ length: sheathRows + 1 }, (_, i) => on((reach * i) / sheathRows));
-    ribbons.push(new Band(line, 0.062, 'beam', hues.blue, 0.85 * lit, 1770, 1.1, 0, 2), new Band(line, 0.02, 'beam', hues.white, lit, 1771, 0.5, 0, 2.2));
-    glows.push(new Glow(on(0), undefined, 0.1 + 0.2 * lit, hues.blue.body, 0.8 * lit, 0.7, 0.2));
+    ribbons.push(new Band(line, 0.11, 'beam', hues.blue, 0.95 * lit, 1770, 1.2, 0, 2), new Band(line, 0.036, 'beam', hues.white, lit, 1771, 0.7, 0, 2.2));
+    glows.push(new Glow(on(0.35), undefined, 0.2 + 0.45 * lit, hues.blue.body, 0.9 * lit, 0.7, 0.3));
   }
   return { ribbons, glows };
 };

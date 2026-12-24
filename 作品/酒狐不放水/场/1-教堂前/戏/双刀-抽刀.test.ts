@@ -10,7 +10,10 @@ import { foxBones, foxStance } from '../../../角色/酒狐骨骼.ts';
 import { foxTrack } from '../../../角色/酒狐姿势.ts';
 import { exposure } from '../../../角色/酒狐裙底.ts';
 import { b, onGround } from './交接.ts';
+import { draw, relay } from './抽刀.ts';
 import { drawBlade, slowBeats, type DrawBeats } from './双刀-抽刀.ts';
+import { rocks } from './六柱-特效.ts';
+import { twisterSpot } from './六柱-走位.ts';
 
 const at = onGround([5.6, -121, 0]), frame = 1 / 60;
 /** 撑开到冲出去只有两拍半的快版 */
@@ -73,5 +76,20 @@ describe.each([['慢版', slowBeats], ['快版', quickBeats]] as const)('抽刀 
     const times = fox.poses.map((k) => k.t);
     expect(times).toEqual([...times].sort((x, y) => x - y));
     for (const t of s.between(when.start, when.dash)) expect(Math.hypot(...vSub(fox.at(t + frame), fox.at(t)))).toBeLessThan(0.35);
+  });
+});
+
+describe('抽刀交给六柱的', () => {
+  it('三颗陨石：六柱那颗出场的那一刻，正好接在这边飞到的地方，一样大', () => {
+    relay.forEach(({ land, to, size, seed }, i) => {
+      const next = rocks[i]!, from = onGround(to), start = next.at(next.from);
+      expect([next.size, next.seed]).toEqual([size, seed]);
+      expect(Math.abs(next.from - land)).toBeLessThan(0.002);
+      expect(Math.hypot(...vSub(start, from))).toBeLessThan(0.05);
+    });
+  });
+
+  it('按地埋龙卷的印子就在六柱起龙卷的地方', () => {
+    expect(draw.marks!.some((m) => m.kind === 'scorch' && Math.hypot(...vSub(m.at, onGround(twisterSpot))) < 0.01)).toBe(true);
   });
 });

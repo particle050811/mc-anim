@@ -58,10 +58,10 @@ const shot = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const from = wandTipAt(cue.fire), d = vNorm(vSub(chestOf(t), from), [0, 1, 0]), dir = vNorm([d[0], d[1], 0]), age = t - cue.fire, ribbons: Ribbon[] = [], glows: GlowItem[] = [], through = chestOf(t), side = vNorm(vCross(dir, [0, 0, 1]));
   // 头一帧就打满：整镜里只露五帧。黑芯占半宽的三成，外头是红橙的光
   const wide = 0.95 * easeOutCubic(clamp01((age + 1 / 60) / 0.035)) * (1 + 0.08 * Math.sin(t * 90)), path = row(17, (k) => vMad(from, dir, beamFar * (k / 16) ** 1.6));
-  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.5 + 0.3 * k)), 'bolt', dark, 1, 880, 1.1, undefined, 1));
-  // 两股细的绕着它拧
-  for (const i of [0, 1]) ribbons.push(new Band(row(40, (k): V3 => { const far = 9 * (k / 39), a = i * Math.PI + far * 2.1 - t * 40, r = 0.42 * Math.min(1, far / 0.8); return vMad(vMad(vMad(from, dir, far), side, r * Math.cos(a)), [0, 0, 1], r * Math.sin(a)); }), 0.05, 'beam', hues.red, 0.85, 890 + i, 0.6, undefined, 1.2));
-  glows.push(new Glow(from, undefined, 0.55, dark.body, 0.9, 0.35), new Glow(through, undefined, 0.8, dark.body, 0.6 * Math.exp(-age / 0.08), 0.2));
+  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.72 + 0.14 * k)), 'bolt', dark, 1, 880, 1.1, undefined, 1));
+  // 贴着边往前窜的几道细光
+  row(7, (i) => { const rand = mulberry32(890 + i * 11), a = rand() * 6.3, r = lerp(0.3, 0.62, rand()), near = ((rand() + age * 9) % 1) * 7, long = lerp(1.6, 3.4, rand()), on = (x: number): V3 => vMad(vMad(vMad(from, dir, x), side, r * Math.cos(a)), [0, 0, 1], r * Math.sin(a)); ribbons.push(new Band([on(near), on(near + 0.5 * long), on(near + long)], [0.006, 0.026, 0.004], 'beam', hues.red, 0.9, 890 + i, 0.6)); });
+  glows.push(new Glow(from, undefined, 0.3, dark.body, 0.6, 0.35));
   // 残影被冲散：青蓝的碎光顺着光束往后飞
   row(22, (i) => {
     const rand = mulberry32(900 + i * 7), a = rand() * 6.3, off = lerp(0.1, 0.75, rand()), v = lerp(4, 13, rand()), life = lerp(0.1, 0.24, rand());
