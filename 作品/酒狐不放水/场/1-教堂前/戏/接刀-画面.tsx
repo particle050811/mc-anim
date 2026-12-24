@@ -18,7 +18,7 @@ import { bladeScale, heroRunes, heroSword, viewAt } from '../锻刀/聚合动作
 import { catchBlade, palm } from './接刀.ts';
 import { aspect } from './小工具.ts';
 
-const probe = new THREE.PerspectiveCamera(), inHand = foxBladeScale * JIUHU.scale, size = new THREE.Vector3(inHand, inHand, inHand);
+export const probe = new THREE.PerspectiveCamera(), inHand = foxBladeScale * JIUHU.scale, size = new THREE.Vector3(inHand, inHand, inHand);
 /** 锻刀那座舞台 → 场景：摆在这一刻的镜头前，按刀在她手里的大小整个等比缩，画面上和成刀那一帧重合 */
 const stageAt = (t: number) => {
   placeCamera(probe, catchBlade.shots[0]!.cam(t), aspect);
@@ -39,7 +39,7 @@ const gripPx = 7.4;
 /** 接住那一刻刀横成什么样：身子的坐标里，鞘尾朝后上、偏左，刃口朝下。还差一截才横平，跟着手往下带的时候再转完 */
 const caughtTurn = (() => { const z = new THREE.Vector3(-0.72, 0.3, 0.42).normalize(), y = new THREE.Vector3(0, 0, 1); y.addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); })();
 /** 攥在手里：刀轴穿过手心；最后一帧收到腰上那个位置，和 酒狐.tsx 接着画的那把分毫不差 */
-const heldAt = (t: number): Seat => {
+export const heldAt = (t: number): Seat => {
   const { hand, waist } = bodyAt(t), turn = caughtTurn.clone().slerp(waist.turn, smoothstep(catchAt - 0.05, beltAt - 0.09, t)), at = hand.sub(new THREE.Vector3(0, 0, gripPx * inHand).applyQuaternion(turn));
   return { at: at.lerp(waist.at, smoothstep(beltAt - 0.017, beltAt, t)), turn };
 };

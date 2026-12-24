@@ -28,7 +28,7 @@ const luminous = (rings: boolean): ObjGroup => {
 const ownFaces = 274;
 const faces = ({ pos, uv }: ObjGroup, from: number, to?: number): ObjGroup => ({ pos: pos.slice(from * 9, to && to * 9), uv: uv.slice(from * 6, to && to * 6) });
 let shared: { blade: THREE.BufferGeometry; edge: THREE.BufferGeometry; runes: THREE.BufferGeometry; sheath: THREE.BufferGeometry; own: THREE.BufferGeometry; twin: THREE.BufferGeometry; texture: THREE.DataTexture } | undefined;
-const parts = () => {
+export const parts = () => {
   if (shared) return shared;
   const image = png(skin), texture = new THREE.DataTexture(image.px, image.w, image.h, THREE.RGBAFormat), sheath = model.groups.sheath!;
   texture.colorSpace = THREE.SRGBColorSpace;
