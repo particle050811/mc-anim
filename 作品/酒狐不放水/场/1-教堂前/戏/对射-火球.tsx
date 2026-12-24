@@ -8,6 +8,7 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
+import { Band } from '../../../特效/逐帧件.ts';
 import { ember, hues } from '../../../特效/颜色.ts';
 import { ballAt, ballSize, cue, splitSpot, blockSpot } from './对射-走位.ts';
 import { add, groundY, norm } from './小工具.ts';
@@ -48,7 +49,7 @@ void main() {
 #include <logdepthbuf_fragment>
   vec3 p = floor( vAt * 11.0 ) / 11.0, flow = vec3( 0.0, sec * 2.2, 0.0 );
   float n = 0.6 * vn( p * 2.4 + flow ) + 0.4 * vn( p * 5.3 + flow * 1.7 + 7.0 ), r = length( vAt ), rim = clamp( abs( vEye.z ), 0.0, 1.0 );
-  float heat = mix( 0.12 + 1.05 * n * ( 0.55 + 0.6 * rim ), 0.72 + 0.35 * ( 1.0 - r ) + 0.25 * n, vIn );
+  float heat = mix( 0.12 + 1.05 * n * ( 0.55 + 0.6 * rim ), 1.02 - 0.75 * smoothstep( 0.15, 1.0, length( p ) ) + 0.75 * ( n - 0.5 ), vIn );
   heat = clamp( heat * mix( 0.35, 1.0, left ), 0.0, 1.0 );
   if ( n + 0.25 < ( 1.0 - left ) * 1.2 ) discard;
   vec3 c = mix( vec3( 0.34, 0.02, 0.01 ), vec3( 0.95, 0.16, 0.02 ), smoothstep( 0.1, 0.42, heat ) );
@@ -61,12 +62,12 @@ void main() {
 /** 四瓣各往哪一角（画面上的右、上） */
 const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 /** 劈开以后还烧多久 */
-const lasting = 0.52;
-/** 第 k 瓣的芯在哪 */
+const lasting = 0.4;
+/** 第 k 瓣的芯在哪：往四角让得快、往镜头来得慢，人从当中穿过去的时候不会被盖住 */
 const pieceAt = (k: number, t: number): V3 => {
   const age = t - cue.split;
   if (age <= 0) return ballAt(t);
-  const [x, y] = corners[k]!, apart = 0.16 * smoothstep01(clamp01(age / 0.05)) + 3.1 * age, on = 10.5 * age, rise = y > 0 ? apart * 0.72 : -apart * 0.35;
+  const [x, y] = corners[k]!, apart = 0.16 * smoothstep01(clamp01(age / 0.05)) + 2.6 * (1 - Math.exp(-3.4 * age)), on = 4.5 * age, rise = y > 0 ? apart * 0.72 : -apart * 0.35;
   return [splitSpot[0] + ahead[0] * on + right[0] * x * apart, splitSpot[1] + ahead[1] * on + right[1] * x * apart, Math.max(groundY + 0.28, splitSpot[2] + rise - 1.6 * age * age)];
 };
 /** 一圈火舌：贴着球面从腰上往外、往后窜 */
@@ -76,7 +77,7 @@ const tongues = (t: number, size: number, left: number): Ribbon[] => {
     const rand = mulberry32(3100 + i), a = ((i + 0.6 * rand()) / 26) * Math.PI * 2, k = corners.findIndex(([x, y]) => x * Math.cos(a) > 0 && y * Math.sin(a) > 0), c = pieceAt(split && k >= 0 ? k : 0, t), R = (size / 2) * (split ? left : 1), long = lerp(0.5, 1.15, rand()) * R * 1.7, sway = 0.3 * Math.sin(t * 17 + i * 2.1), aim = a + sway * 0.5;
     if (split && k < 0) continue;
     const path: V3[] = Array.from({ length: 7 }, (_, j) => { const s = 1 - j / 6, w = R * 0.86 + long * 0.62 * s, back = long * 1.1 * s * s; return add(c, right[0] * Math.cos(aim) * w - ahead[0] * back, right[1] * Math.cos(aim) * w - ahead[1] * back, Math.sin(aim) * w + 0.3 * long * s * s); });
-    out.push({ path, width: [0.03, 0.09, 0.16, 0.22, 0.26, 0.27, 0.2].map((w) => w * R * lerp(0.9, 1.5, rand())), look: 'fire', ...hues.fire, alpha: 0.95 * left, seed: 400 + i, flow: 8.5, glow: 0.5, spread: undefined, burn: 0, veil: undefined, lift: 0 });
+    out.push(new Band(path, [0.03, 0.09, 0.16, 0.22, 0.26, 0.27, 0.2].map((w) => w * R * lerp(0.9, 1.5, rand())), 'fire', hues.fire, 0.95 * left, 400 + i, 0.5, 8.5));
   }
   return out;
 };
@@ -108,12 +109,12 @@ export const BigFire: React.FC<{ t: number; tip: V3 }> = ({ t, tip }) => {
   const material = useMemo(boiling, []), size = ballSize * smoothstep01(clamp01((t - cue.fire + 0.03) / 0.16)) * (1 + 0.03 * Math.sin(t * 31)), left = 1 - clamp01((t - cue.split - 0.08) / (lasting - 0.08));
   if (t < cue.swat || t > cue.split + lasting) return null;
   material.uniforms.sec!.value = t % 60; material.uniforms.left!.value = left;
-  const flying = t >= cue.fire, age = Math.max(0, t - cue.split), basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(...right), new THREE.Vector3(...ahead).negate(), new THREE.Vector3(0, 0, 1));
+  const half = (size / 2) * (0.45 + 0.55 * left), flying = t >= cue.fire, age = Math.max(0, t - cue.split), basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(...right), new THREE.Vector3(...ahead).negate(), new THREE.Vector3(0, 0, 1));
   return (
     <>
       {flying && corners.map((_, k) => {
         // 每瓣往自己那一角翻开一点，断面露给镜头看
-        const m = new THREE.Matrix4().makeTranslation(...pieceAt(k, t)).multiply(basis).multiply(new THREE.Matrix4().makeRotationY(-0.14 - (k * Math.PI) / 2)).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-1, 0, 1).normalize(), 1.1 * Math.min(1, age * 3.2))).multiply(new THREE.Matrix4().makeScale(size / 2, size / 2, size / 2));
+        const m = new THREE.Matrix4().makeTranslation(...pieceAt(k, t)).multiply(basis).multiply(new THREE.Matrix4().makeRotationY(-0.14 - (k * Math.PI) / 2)).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(-1, 0, 1).normalize(), 1.1 * Math.min(1, age * 3.2))).multiply(new THREE.Matrix4().makeScale(half, half, half));
         return <mesh key={k} geometry={wedge} material={material} matrix={m} matrixAutoUpdate={false} frustumCulled={false} />;
       })}
       <GlowQuads items={[...gathering(t, tip), ...(flying ? embers(t) : []), ...(flying && age === 0 ? [new Glow(ballAt(t), undefined, size * 1.05, hues.fire.body, 0.42, 0)] : [])]} />
