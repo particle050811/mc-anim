@@ -18,8 +18,9 @@ import type { Act, SceneSound } from './类型.ts';
 const spot = onGround(drawSpot), late = Object.fromEntries(Object.entries(slowBeats).map(([k, v]) => [k, v + 1])) as Record<keyof typeof slowBeats, number>;
 /** 比小样晚一拍；抽到头先提住，裂缝合上、第二把鞘落到腰上，再往上一挑，顺势就冲出去 */
 const beats: DrawBeats = { ...late, shut: 5.06, flick: 5.77, spread: 5.9, sink: 5.99 };
+const reverse = b(11, 1.22);
 /** 面朝 perch：她在那边攒陨石、埋龙卷 */
-export const scene = drawBlade({ at: spot, heading: headingOf(perch[0] - spot[0], perch[1] - spot[1]), bar: 10, beats });
+export const scene = drawBlade({ at: spot, heading: headingOf(perch[0] - spot[0], perch[1] - spot[1]), bar: 10, beats, aside: reverse });
 const { act, when, way } = scene, { fox } = act, flying = fox.at(starts.ring), put = (p: V3): V3 => add(spot, ...way(p));
 /** 抽刀 → 六柱（11:2.8）：酒狐已经平飞出去，照起冲那一下的劲算的 */
 export const toRing = { t: starts.ring, fox: add(flying, 0, 0, -onGround([0, 0, 0])[2]), her: perch } as const;
@@ -27,13 +28,13 @@ export const toRing = { t: starts.ring, fox: add(flying, 0, 0, -onGround([0, 0, 
 /** 几下的时刻：朝天连召三颗、头一颗压过来、按地埋龙卷、头顶悬起一颗、往上一挑劈开、推第二颗、推第三颗；reverse 反打切在第二把鞘刚落定、还亮着，陨石压到跟前十几帧再劈 */
 export const cue = {
   call: [b(10, 1.7), b(10, 2.1), b(10, 2.5)], send: b(10, 2.9), bury: b(10, 3.7), hang: b(11, 0.3), split: b(10, beats.flick), pushA: b(11, 1.85), pushB: b(11, 2.35),
-  reverse: b(11, 1.22),
+  reverse,
 } as const;
 
 // ── 陨石 ──
 /** 天上悬着等的三处、压在她头顶那颗、按地埋龙卷的地方（同 六柱-走位.ts 的 twisterSpot，它引着这个文件，不能反过来引） */
 const sky = { a: add(perch, -2, 9, 11), b: add(perch, -1, -8.5, 10), c: add(perch, 2, 7, 12.2), hang: add(perch, -1, 0, 7.6) } as const;
-const twisterSpot: V3 = [60.1, -137.1, 0];
+export const buried: V3 = [60.1, -137.1, 0];
 /** 悬着轻轻晃，go 起越飞越快，land 那一刻到 to；中间往上拱 arc 格 */
 const flight = (from: V3, to: V3, go: number, land: number, arc: number, seed: number) => (t: number): V3 => {
   const x = t <= go ? 0 : clamp01((t - go) / (land - go)), u = (x * x * 1.12) / (x + 0.12), sway = 1 - Math.min(1, x * 6), p = lerpV(onGround(from), to, u);
@@ -100,7 +101,7 @@ export const draw: Act = {
   rocks: [first, ...rising],
   lights,
   arts: [arcDrive(upcut)], ribbons: (t) => [...(act.ribbons?.(t) ?? []), ...flyingArc(upcut, t)],
-  marks: [...(act.marks ?? []), { sec: cue.bury, at: onGround(twisterSpot), kind: 'scorch', size: 1.7, hold: b(12, 2.4) - cue.bury, seed: 62 }],
+  marks: [...(act.marks ?? []), { sec: cue.bury, at: onGround(buried), kind: 'scorch', size: 1.7, hold: b(12, 2.4) - cue.bury, seed: 62 }],
   impacts: [...(act.impacts ?? []), { sec: cue.split, strength: 0.016, durationSec: 0.35 }],
   shocks: [...(act.shocks ?? []), { at: splitAt, sec: cue.split, radius: 3.4, strength: 0.9, rim: 0.2, rimColor: [1, 0.6, 0.3], maxScreen: 0.7 }],
   sounds: [...(act.sounds ?? []), ...cue.call.map((t, i) => say('诡厄巫法/goety.hell_blast_impact.1', t, -24 + 1.5 * i, `远处召陨石${i + 1}`, 0.7)), say('block.amethyst_block.hit.1', scene.sheathed, -13, '第二把鞘落到腰上', 0.8), say('block.fire.extinguish', b(10, 1.35), -21, '身上的火灭了', 0.9), say('诡厄巫法/goety.fire_projectile_fly.1', cue.pushA, -20, '推出去第二颗', 0.8), say('诡厄巫法/goety.fire_projectile_fly.1', cue.pushB, -18, '推出去第三颗', 0.75)],

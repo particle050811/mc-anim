@@ -74,15 +74,15 @@ const bladeLight = (t: number, { act, when, rift, drawn }: DrawScene, stateAt: S
   return { ribbons, glows };
 };
 
-// ── 裂缝合上：碎光从并拢的那道线上脱开，从背后绕过去落到右胯，凝成第二把鞘（这时镜头在她身后） ──
-/** 右胯那把鞘挂在哪：同 角色/酒狐.tsx 的 sheathAt；鞘口在原点，往 +Z 是鞘尾 */
-const sheathSeat = new THREE.Matrix4().makeTranslation(4.3, -1.6, -1.6).multiply(new THREE.Matrix4().makeRotationY(rad(14))).multiply(new THREE.Matrix4().makeRotationX(rad(28))).multiply(new THREE.Matrix4().makeScale(foxBladeScale * 0.92, foxBladeScale * 0.92, foxBladeScale * 0.92));
+// ── 裂缝合上：碎光从并拢的那道线上脱开，在她身后兜半圈落到左胯，凝成第二把鞘（这时镜头在她身后） ──
+/** 左胯那把鞘挂在哪：同 角色/酒狐.tsx 的 sheathAt；鞘口在原点，往 +Z 是鞘尾 */
+const sheathSeat = new THREE.Matrix4().makeTranslation(-4.3, -2.7, -1.6).multiply(new THREE.Matrix4().makeRotationY(rad(-14))).multiply(new THREE.Matrix4().makeRotationX(rad(28))).multiply(new THREE.Matrix4().makeScale(foxBladeScale * 0.92, foxBladeScale * 0.92, foxBladeScale * 0.92));
 const shardCount = 26, sheathRows = 8, afterglow = 0.36;
 const sheathLight = (t: number, { rift, sheathed, way }: DrawScene, stateAt: StateAt): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const age = t - sheathed, ribbons: Ribbon[] = [], glows: GlowItem[] = [];
   if (age < -0.12 || age > afterglow) return { ribbons, glows };
   const m = boneAt(stateAt(t), 'UpperBody').multiply(sheathSeat), end = sheathLength('vergil'), on = (k: number): V3 => new THREE.Vector3(0, dualBladeCenterY('vergil', k * end) * 0.6, k * end).applyMatrix4(m).toArray() as V3;
-  const up = vNorm(rift.up), out = way([0.15, -0.85, 0.4]);
+  const up = vNorm(rift.up), out = way([-0.45, -0.8, 0.35]);
   for (let i = 0; i < shardCount; i++) {
     const rand = mulberry32(1700 + i * 31), k = (i + 0.5) / shardCount, leave = -0.09 + 0.05 * rand(), land = lerp(-0.012, 0.045, k * 0.7 + 0.3 * rand()), u = (age - leave) / (land - leave);
     if (u <= 0 || u >= 1) continue;

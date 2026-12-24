@@ -6,7 +6,7 @@ import { clamp01, easeOutCubic, lerp, mulberry32, smoothstep } from '@engine/cor
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
-import { vCross, vMad, vNorm, vSub } from '@库/特效/向量.ts';
+import { vCross, vDot, vMad, vNorm, vSub } from '@库/特效/向量.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { hues, type Hue } from '../../../特效/颜色.ts';
@@ -53,12 +53,12 @@ const gathered = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
 
 // ── 放：从杖尖直着穿过残影，打到画面外头 ──
 /** 光束往哪边去：平着往北，稍稍往下 */
-const beamFar = 26;
+const beamFar = 11;
 const shot = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const from = wandTipAt(cue.fire), d = vNorm(vSub(chestOf(t), from), [0, 1, 0]), dir = vNorm([d[0], d[1], 0]), age = t - cue.fire, ribbons: Ribbon[] = [], glows: GlowItem[] = [], through = chestOf(t), side = vNorm(vCross(dir, [0, 0, 1]));
-  // 头一帧就打满：整镜里只露五帧。黑芯占半宽的三成，外头是红橙的光
-  const wide = 0.95 * easeOutCubic(clamp01((age + 1 / 60) / 0.035)) * (1 + 0.08 * Math.sin(t * 90)), path = row(17, (k) => vMad(from, dir, beamFar * (k / 16) ** 1.6));
-  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.72 + 0.14 * k)), 'bolt', dark, 1, 880, 1.1, undefined, 1));
+  // 头一帧就打满：整镜里只露五帧。路径从远处写到杖尖：黑电在开头那头收得短、末尾收得长，反过来写杖尖前头会空一截。她一放手杖就往后坐，光束的根跟着杖尖退黑芯占半宽的三成，外头是红橙的光
+  const wide = 0.95 * easeOutCubic(clamp01((age + 1 / 60) / 0.035)) * (1 + 0.08 * Math.sin(t * 90)), kick = vSub(wandTipAt(t), from), back = vDot(kick, dir), sideways = vMad(kick, dir, -back), path = row(17, (k) => { const u = 1 - k / 16; return vMad(vMad(from, dir, lerp(back - 0.45, beamFar, u ** 1.4)), sideways, (1 - u) ** 3); });
+  ribbons.push(new Band(path, path.map((_, k) => wide * Math.min(1, 0.62 + 0.13 * (16 - k))), 'bolt', dark, 1, 880, 1.1, undefined, 1));
   // 贴着边往前窜的几道细光
   row(7, (i) => { const rand = mulberry32(890 + i * 11), a = rand() * 6.3, r = lerp(0.3, 0.62, rand()), near = ((rand() + age * 9) % 1) * 7, long = lerp(1.6, 3.4, rand()), on = (x: number): V3 => vMad(vMad(vMad(from, dir, x), side, r * Math.cos(a)), [0, 0, 1], r * Math.sin(a)); ribbons.push(new Band([on(near), on(near + 0.5 * long), on(near + long)], [0.006, 0.026, 0.004], 'beam', hues.red, 0.9, 890 + i, 0.6)); });
   glows.push(new Glow(from, undefined, 0.3, dark.body, 0.6, 0.35));

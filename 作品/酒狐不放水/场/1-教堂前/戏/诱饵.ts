@@ -133,8 +133,8 @@ const puffs: readonly Puff[] = [
   ...dustJet({ sec: starts.dual, at: onGround(at(perch[0], perch[1], 0.1)), dir: [0, 0, 1], speed: 4.2, count: 10, cone: 0.7, size: 0.24, life: 0.6, color: grit, floor: ground, seed: 411 }),
   ...dustRing({ sec: cue.stomp, at: onGround(at(baitSpot[0], baitSpot[1], 0.05)), radius: 1.5, height: 0.35, count: 14, color: grit, floor: ground, seed: 412 }),
 ];
-/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高，人一走就塌下去，光束看得清。起火的那点放在西北边、齐胸高：火舌只从离那点不太远的线上甩出来，镜头贴着的东面就一条都没有。火心往他身前挪一点：他往前扑着，脸不在脚的正上方，照脚底算会把脸烧没 */
-const burn: CageBurn = { who: (t) => add(foxAt(t), 0.05, -0.34, -0.12), sec: cue.snap, from: onGround(at(pinned[0] - 4.1, pinned[1] + 0.1, 1.1)), out: leaveSec, chase: 0.1, power: 0.34, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 23 };
+/** 火从脚底下那一圈线上起，顺着脚往上卷；挣的那两下蹿高，人一走就塌下去，光束看得清。起火的那点放在西北边、齐胸高：火舌只从离那点不太远的线上甩出来，镜头贴着的东面就少。seed 是算过投影挑的：扑到镜头跟前、盖住两个人的最少。火心往他身前挪一点：他往前扑着，脸不在脚的正上方，照脚底算会把脸烧没 */
+const burn: CageBurn = { who: (t) => add(foxAt(t), 0.05, -0.34, -0.12), sec: cue.snap, from: onGround(at(pinned[0] - 4.1, pinned[1] + 0.1, 1.1)), out: leaveSec, chase: 0.1, power: 0.34, surges: [cue.tugA + 0.1, cue.tugB + 0.1], seed: 154 };
 const say = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset: `音效/${asset}`, 在: { sec }, peakDb, name: `诱饵-${name}`, ...(rate === 1 ? {} : { 速率: rate }) });
 const sounds: readonly SceneSound[] = [
   say('诡厄巫法/goety.apostle_teleport.1', starts.dual, -16, '钻出来'),
