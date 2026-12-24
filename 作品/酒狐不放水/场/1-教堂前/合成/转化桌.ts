@@ -12,7 +12,7 @@ import { mainCell, seatOf } from './星盘.ts';
 
 /** 要几份；一份值多少 EMC */
 export const lots = 44;
-const price: Record<Ray['id'], number> = { S: 575_530_000, SE: 458_752, E: 337_944, SW: 41_472, NE: 26_009, W: 20_000, NW: 5_376, N: 1_024 };
+export const price: Record<Ray['id'], number> = { S: 575_530_000, SE: 458_752, E: 337_944, SW: 41_472, NE: 26_009, W: 20_000, NW: 5_376, N: 1_024 };
 /** 原来的存款，数是 Agent 填的，约合 6.7 颗永恒奇点。用户 12-24：要有零头，别凑成刚好够几颗，像真实的存款 */
 export const savings = 3_862_917_453;
 /** 料从桌上飞到树上要几拍；几时取的 */
