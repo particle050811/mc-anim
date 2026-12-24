@@ -13,13 +13,14 @@ import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon, RibbonLook } from '../../../特效/流光项.ts';
-import { cutArc, cutLine, dashStream, hues, type Hue } from '../../../特效/斩光.ts';
+import { cutArc, cutLine, dashStrands, hues, type Hue } from '../../../特效/斩光.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
+import { lamps, white } from '../../../特效/颜色.ts';
 import { b, onGround } from './交接.ts';
 import { stabPoint } from './交手-动作.ts';
 import { cue, fireAt, foxAt, herAt, pillarSpots, skullAt, skullFrom, stepSpots } from './交手-走位.ts';
-import { add, chest, fast, groundY, landing, norm, progress, purple, row, swing } from './小工具.ts';
+import { add, chest, fast, groundY, landing, norm, progress, row, swing } from './小工具.ts';
 import type { Blow, Cast, Trail } from './类型.ts';
 
 const g = groundY;
@@ -144,7 +145,7 @@ const waveFrom = (t: number) => chest(foxAt(t), 1.25), target = chest(onGround(p
 const wave = (t: number, roll: number): SwordArt => {
   const from = waveFrom(t), d: V3 = [target[0] - from[0], target[1] - from[1], target[2] - from[2]], start = cue.waves[1] + 0.02;
   // 先挑出去的那道慢一点，让后一道追上，叠成十字一起到
-  return { kind: 'drive', drive: { sec: t + 0.02, from, dir: norm(d), roll, speed: Math.hypot(...d) / (cue.pillarC - Math.min(start, t + 0.02)), radius: 2.5, lifeSec: cue.pillarC - t + 0.05, color: purple, intensity: 1.3 } };
+  return { kind: 'drive', drive: { sec: t + 0.02, from, dir: norm(d), roll, speed: Math.hypot(...d) / (cue.pillarC - Math.min(start, t + 0.02)), radius: 2.5, lifeSec: cue.pillarC - t + 0.05, color: white, intensity: 1.3 } };
 };
 export const arts: readonly SwordArt[] = [wave(cue.waves[0], -62), wave(cue.waves[1], 28)];
 
@@ -153,7 +154,7 @@ const flyingArc = (t0: number, rollDeg: number, t: number): Ribbon[] => {
   if (t <= t0 || t >= cue.pillarC + 0.02) return [];
   const from = waveFrom(cue.waves[0]), k = progress(t, t0, cue.pillarC), at = lerpV(from, target, k), d = norm([target[0] - from[0], target[1] - from[1], target[2] - from[2]]), a = (rollDeg * Math.PI) / 180;
   const flat = norm([d[1], -d[0], 0]), side: V3 = [flat[0] * Math.cos(a), flat[1] * Math.cos(a), Math.sin(a)], grow = Math.min(1, (t - t0) / 0.05), points = row(17, (i) => (i / 8 - 1) * 1.15);
-  return [new Band(points.map((x) => add(at, side[0] * 2.3 * grow * Math.sin(x) - d[0] * 1.5 * (1 - Math.cos(x)), side[1] * 2.3 * grow * Math.sin(x) - d[1] * 1.5 * (1 - Math.cos(x)), side[2] * 2.3 * grow * Math.sin(x))), points.map((x) => 0.26 * Math.cos(x * 1.25) ** 0.7 + 0.01), 'blade', hues.purple, 1, Math.round(t0 * 60), 14)];
+  return [new Band(points.map((x) => add(at, side[0] * 2.3 * grow * Math.sin(x) - d[0] * 1.5 * (1 - Math.cos(x)), side[1] * 2.3 * grow * Math.sin(x) - d[1] * 1.5 * (1 - Math.cos(x)), side[2] * 2.3 * grow * Math.sin(x))), points.map((x) => 0.26 * Math.cos(x * 1.25) ** 0.7 + 0.01), 'blade', hues.white, 1, Math.round(t0 * 60), 14)];
 };
 
 /** 三根柱子各一条紫线，刀砍上去那一刻有光顺着线灌到她身上 */
@@ -177,22 +178,22 @@ const dusty: Hue = { core: [1, 0.93, 0.88], body: [0.8, 0.62, 0.6], edge: [0.42,
 const groundRing = (t: number): Ribbon[] => {
   const age = t - cue.crash;
   if (age <= 0 || age > 0.42) return [];
-  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return new Band(row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), 'wind', k ? hues.purple : dusty, (k ? 0.9 : 0.62) * (1 - u) ** 1.2, 340 + k); });
+  return [0, 1].map((k): Ribbon => { const u = Math.max(0, age - k * 0.05) / 0.42, r = 0.6 + (k ? 6.4 : 9) * (1 - (1 - u) ** 2.6); return new Band(row(49, (i) => { const a = (i / 48) * Math.PI * 2; return [43.5 + Math.cos(a) * r, -113.5 + Math.sin(a) * r, g + 0.12] as V3; }), row(49, () => (0.5 - 0.3 * u) * (k ? 0.6 : 1)), 'wind', k ? hues.blue : dusty, (k ? 0.9 : 0.62) * (1 - u) ** 1.2, 340 + k); });
 };
 const pillarA = chest(onGround(pillarSpots.a), 1.25), pillarC = chest(onGround(pillarSpots.c), 1.5);
 export const ribbonsOf = (pillars: readonly Pillar[]) => (t: number): readonly Ribbon[] => [
   ...razorWind(t), ...feed(pillars, t),
-  // 一闪断柱、突刺：人跑成一道紫光
-  ...(t > cue.pillarA - 0.17 && t < cue.pillarA + 0.1 ? dashStream({ at: foxAt, lag: 0.13, width: 0.42, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 1 - clamp01((t - cue.pillarA) / 0.1) }, t) : []),
-  ...(t > cue.pillarA + 0.25 && t < cue.pillarB + 0.16 ? dashStream({ at: foxAt, lag: 0.12, width: 0.5, height: 1.2, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 1 - clamp01((t - cue.pillarB - 0.04) / 0.12) }, t) : []),
-  ...cutLine({ sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.28], reach: 7, width: 0.12, hue: hues.purple, life: 0.42 }, t),
+  // 一闪断柱、突刺：身后拖两缕细光，冷白和蓝。斩线、流光都不用紫：紫的是柱子和连着她的锁链，混在一起就看不出断的是哪条
+  ...(t > cue.pillarA - 0.17 && t < cue.pillarA + 0.1 ? dashStrands({ at: foxAt, lag: 0.18, width: 0.15, alpha: 1 - clamp01((t - cue.pillarA) / 0.1) }, t) : []),
+  ...(t > cue.pillarA + 0.25 && t < cue.pillarB + 0.1 ? dashStrands({ at: foxAt, lag: 0.16, width: 0.18, height: 1.2, alpha: 1 - clamp01((t - cue.pillarB - 0.02) / 0.09) }, t) : []),
+  ...cutLine({ sec: cue.pillarA, at: pillarA, dir: [-0.86, -0.42, 0.28], reach: 7, width: 0.12, life: 0.42 }, t),
   ...cue.waves.flatMap((t0, i) => flyingArc(t0 + 0.02, [-62, 28][i]!, t)),
-  ...cutLine({ sec: cue.pillarC, at: pillarC, dir: [0.1, 0.72, 0.7], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2 }, t), ...cutLine({ sec: cue.pillarC + 0.015, at: pillarC, dir: [0.1, -0.8, 0.6], reach: 3.4, width: 0.1, hue: hues.purple, life: 0.2, seed: 77 }, t),
+  ...cutLine({ sec: cue.pillarC, at: pillarC, dir: [0.1, 0.72, 0.7], reach: 3.4, width: 0.1, life: 0.2 }, t), ...cutLine({ sec: cue.pillarC + 0.015, at: pillarC, dir: [0.1, -0.8, 0.6], reach: 3.4, width: 0.1, life: 0.2, seed: 77 }, t),
   // 从天上往下砸：头顶拖一道光。等人掉开一截再画，不然缠在最高点那儿盖住脸
-  ...(t > cue.skyCut - 0.1 && t < cue.crash ? dashStream({ at: foxAt, lag: 0.16, cuts: [cue.skyCut - 0.14], width: 0.46, height: 1.3, hue: hues.purple, right: hues.purple, left: hues.white, alpha: 0.85 * (1 - 0.7 * progress(t, cue.skyCut, cue.crash)) }, t) : []),
-  ...cutLine({ sec: cue.skyCut, at: contact.skyCut, dir: [0.06, -0.42, -0.9], reach: 18, width: 0.3, hue: hues.purple, life: 0.55 }, t),
-  ...cutArc({ sec: cue.skyCut + 0.02, center: add(contact.skyCut, 0, 0.9, 0.2), from: [0, 0.35, 1], axis: [1, 0, 0], sweepDeg: 200, radius: 3.1, hue: hues.purple, tail: hues.white, linger: 0.34 }, t),
-  ...cutArc({ sec: cue.hollow, center: chest(foxAt(cue.hollow), 0.95), from: [-1, 0.3, 0], axis: [0, 0, 1], sweepDeg: 210, radius: 2.5, width: 0.3, hue: hues.purple }, t).map((r) => ({ ...r, veil: { at: chest(foxAt(t), 1.25), radius: 0.8, keep: 0.12 } })),
+  ...(t > cue.skyCut - 0.1 && t < cue.crash ? dashStrands({ at: foxAt, lag: 0.2, cuts: [cue.skyCut - 0.14], width: 0.16, height: 1.3, alpha: 0.85 * (1 - 0.7 * progress(t, cue.skyCut, cue.crash)) }, t) : []),
+  ...cutLine({ sec: cue.skyCut, at: contact.skyCut, dir: [0.06, -0.42, -0.9], reach: 18, width: 0.3, life: 0.55 }, t),
+  ...cutArc({ sec: cue.skyCut + 0.02, center: add(contact.skyCut, 0, 0.9, 0.2), from: [0, 0.35, 1], axis: [1, 0, 0], sweepDeg: 200, radius: 3.1, linger: 0.34 }, t),
+  ...cutArc({ sec: cue.hollow, center: chest(foxAt(cue.hollow), 0.95), from: [-1, 0.3, 0], axis: [0, 0, 1], sweepDeg: 210, radius: 2.5, width: 0.3 }, t).map((r) => ({ ...r, veil: { at: chest(foxAt(t), 1.25), radius: 0.8, keep: 0.12 } })),
   ...groundRing(t),
 ];
 const burstSec = cue.skyCut + 0.052;
@@ -281,6 +282,6 @@ export const lightsAt = (t: number): readonly FxLight[] => {
   if (t >= cue.beam && t < cue.iai) put(add(foxAt(t), -0.6, -0.2, 1.7), '#9a4cff', 16 * (1 - clamp01((t - cue.iai + 0.18) / 0.1)), 7);
   put(contact.clang, '#a050ff', flash(t, cue.clang, 46, 0.12), 9);
   // 离开她身边再亮起来：灯贴着胸口的那一两帧会把脸照白
-  for (const t0 of cue.waves) if (t > t0 && t < cue.pillarC) { const k = progress(t, t0, cue.pillarC); put(lerpV(waveFrom(t0), target, k), '#b266ff', 24 * clamp01(4 * k), 8); }
+  for (const t0 of cue.waves) if (t > t0 && t < cue.pillarC) { const k = progress(t, t0, cue.pillarC); put(lerpV(waveFrom(t0), target, k), lamps.fox, 24 * clamp01(4 * k), 8); }
   return out;
 };
