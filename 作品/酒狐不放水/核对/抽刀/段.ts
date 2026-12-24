@@ -7,7 +7,7 @@ import soundTable from './声音表.生成.ts';
 const timeline = defineSceneTimeline({
   scene: '核对',
   events: { start: { 在: { sec: window.from } }, end: { 在: { sec: window.to } } },
-  sound: settleCrowd([{ asset: '配乐/战斗/雨爱DJ', 在: { sec: 0 }, loudness: -16, name: '雨爱' }, ...scene.act.sounds!]),
+  sound: () => settleCrowd([{ asset: '配乐/战斗/雨爱DJ', 在: { sec: 0 }, loudness: -16, name: '雨爱' }, ...scene.act.sounds!]),
 });
 
 export default windowSeg(timeline, { start: 'start', end: 'end', soundTable });
