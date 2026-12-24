@@ -13,7 +13,7 @@ import { JIUHU } from '@库/角色/九胡.tsx';
 import foxModel from 'asset:模型/角色/九胡';
 import { earFold, foxBones, foxStance, sleevePivot } from './酒狐骨骼.ts';
 import type { FoxPose } from './酒狐姿势.ts';
-import { carryCloth, clothOnBody, copyCloth, freshCloth, stepCloth, type Cloth, type Limb, type SkirtBody } from './酒狐裙子.ts';
+import { carryCloth, clothOnBody, copyCloth, freshCloth, mixCloth, stepCloth, type Cloth, type Limb, type SkirtBody } from './酒狐裙子.ts';
 
 export type FoxMoment = { loc: V3; yaw: number; pose: FoxPose };
 /** 这一刻的身子：站在哪，模型原点（前后倾绕着转的那一点）比脚下那点挪开多少，朝哪、倾多少，全身骨骼；头发往哪垂（度），弯腰几度，耳朵塌多少，腾空了多少，脚下是不是地面 */
@@ -23,8 +23,8 @@ const figureOf = ({ loc, yaw, pose }: FoxMoment): Figure => ({
   bend: Math.max(0, pose.bend), ears: [earFold(pose, 'R'), earFold(pose, 'L')], aloft: 1 - clamp01(pose.ground), onGround: pose.ground > 0.5 || pose.lift < -0.1,
 });
 
-/** 一个采样多长、里面走几小步；每隔 block 个采样换一个起点，起点至少在 memory 个采样以前 */
-const sampleSec = 1 / 60, substeps = 3, memory = 90, block = 30;
+/** 一个采样多长、里面走几小步；每隔 block 个采样换一个起点，起点至少在 memory 个采样以前。换之前的 seam 个采样里从旧起点算的慢慢过到新起点算的：尾巴末节、裙子一秒半还忘不干净，直接换会跳一下 */
+const sampleSec = 1 / 60, substeps = 3, memory = 90, block = 30, seam = 20;
 /** 喂进去的速度上限；一个采样里超过这么快、转过这么多就当成瞬移 */
 const speedCap = 10, cutSpeed = 150, cutTurn = Math.cos(rad(60) / 2);
 
@@ -173,7 +173,7 @@ const nearest = (a: number, b: number) => a + mod(b - a + 180, 360) - 180;
 const capped = (v: THREE.Vector3) => v.multiplyScalar(1 / Math.sqrt(1 + (v.length() / speedCap) ** 2));
 
 const vec = () => new THREE.Vector3(), quat = () => new THREE.Quaternion();
-const v1 = vec(), v2 = vec(), v3 = vec(), v4 = vec(), joint = vec(), target = vec(), wind = vec(), travel = vec(), wake = vec(), flow = vec(), pull3 = vec();
+const v1 = vec(), v2 = vec(), v3 = vec(), v4 = vec(), joint = vec(), target = vec(), wind = vec(), travel = vec(), wake = vec(), flow = vec(), pull3 = vec(), force = vec();
 const still3: V3 = [0, 0, 0];
 const q1 = quat(), q2 = quat(), parent = quat();
 
@@ -187,6 +187,16 @@ const confine = (r: Rod, d: THREE.Vector3) => {
   return d.copy(r.dir).multiplyScalar(Math.cos(limit)).addScaledVector(r.side, Math.sin(limit) * ux).addScaledVector(r.out, Math.sin(limit) * uy).normalize();
 };
 
+/** 一次最多隔着多少度使劲：再远劲就小了，隔着半圈正好没劲 */
+const farPull = rad(100);
+/** 绕着轴转的那种（袖子）只转得到两头的 limit，剩下一段过不去。劲 f 要是隔着那一段，就改成绕静止那边走：照直使劲会顶在尽头回不来，从不同的起点算过来还停在不同的地方。d 现在的方向；改的是 f */
+const roundTheBack = (r: Rod, f: THREE.Vector3, d: THREE.Vector3, parent: THREE.Quaternion) => {
+  q1.copy(parent).invert();
+  const at = v3.copy(d).applyQuaternion(q1), now = Math.atan2(at.dot(r.side), at.dot(r.dir)), to = v3.copy(f).applyQuaternion(q1), a = to.dot(r.side), b = to.dot(r.dir), gap = Math.atan2(a, b) - now;
+  if (Math.abs(gap) <= farPull) return;
+  const angle = now + Math.sign(gap) * farPull, size = Math.hypot(a, b);
+  f.copy(r.dir).multiplyScalar(Math.cos(angle) * size).addScaledVector(r.side, Math.sin(angle) * size).applyQuaternion(parent);
+};
 /** 一节的末端：x、v 是按 arm 长的小棍算的位置和速度，aim 是上一步该在的位置，rest、d 是没人碰时和现在的方向（场景坐标） */
 type Tip = { x: THREE.Vector3; v: THREE.Vector3; aim: THREE.Vector3; rest: THREE.Vector3; d: THREE.Vector3; ready: boolean };
 const fresh = (): Tip => ({ x: vec(), v: vec(), aim: vec(), rest: vec(), d: vec(), ready: false });
@@ -226,8 +236,11 @@ const stepChain = (rig: Rig, tips: Tip[], lead: readonly Tip[], q: THREE.Quatern
       const { x, v, aim } = tip;
       v3.copy(v2).sub(aim).divideScalar(h); // 目标自己走多快
       aim.copy(v2);
-      v4.copy(v2).sub(x).multiplyScalar(r.stiff).addScaledVector(v, -r.damp - r.air).addScaledVector(v3, r.damp).addScaledVector(wind, r.air);
-      v.addScaledVector(v4, h);
+      // 该去的地方和风一起拉，减掉自己甩着的
+      v4.copy(v).multiplyScalar(-r.damp - r.air).addScaledVector(v3, r.damp);
+      force.copy(target).multiplyScalar(r.stiff * L).addScaledVector(wind, r.air);
+      if (rig.hinge) roundTheBack(r, force, tip.d, parent);
+      v.addScaledVector(v4.add(force).addScaledVector(v2.copy(x).sub(joint), -r.stiff), h);
       v1.copy(x).addScaledVector(v, h).sub(joint).normalize();
       const swung = tip.d.angleTo(v1), most = r.quick * h;
       if (swung > most) v1.lerpVectors(tip.d, v1, most / swung).normalize();
@@ -338,15 +351,25 @@ const flowOf = (figureAt: FigureAt, who: object, t: number, windAt: WindAt): Rec
   const last = Math.floor(t / sampleSec + 1e-6), first = Math.floor((last - memory) / block) * block;
   const byWind = walked.get(who) ?? new WeakMap<WindAt, Map<number, Sim[]>>(), runs = byWind.get(windAt) ?? new Map<number, Sim[]>();
   walked.set(who, byWind.set(windAt, runs));
-  let run = runs.get(first);
-  if (!run) {
-    if (runs.size > 5) runs.delete(runs.keys().next().value!);
-    runs.set(first, (run = [start(sampleOf(figureAt(first * sampleSec)), first * sampleSec)]));
-  }
-  while (run.length <= last - first) { const end = (first + run.length) * sampleSec; run.push(advance(run[run.length - 1]!, sampleOf(figureAt(end)), end, windAt(end))); }
-  const whole = run[last - first]!, now = t - whole.at > 1e-6 ? advance(whole, sampleOf(figureAt(t)), t, windAt(t)) : whole;
-  return bonesOf(now, t);
+  /** 从第 from 个采样起步，走到 t */
+  const walk = (from: number): Sim => {
+    let run = runs.get(from);
+    if (!run) {
+      if (runs.size > 5) runs.delete(runs.keys().next().value!);
+      runs.set(from, (run = [start(sampleOf(figureAt(from * sampleSec)), from * sampleSec)]));
+    }
+    while (run.length <= last - from) { const end = (from + run.length) * sampleSec; run.push(advance(run[run.length - 1]!, sampleOf(figureAt(end)), end, windAt(end))); }
+    const whole = run[last - from]!;
+    return t - whole.at > 1e-6 ? advance(whole, sampleOf(figureAt(t)), t, windAt(t)) : whole;
+  };
+  const older = walk(first), fade = smoothstep(block - seam, block, t / sampleSec - memory - first);
+  return bonesOf(fade > 0 ? mixSim(older, walk(first + block), fade) : older, t);
 };
+/** 同一刻从两个起点算出来的，换过去 k 成 */
+const mixSim = (a: Sim, b: Sim, k: number): Sim => ({
+  ...a, speed: lerp(a.speed, b.speed, k), airborne: lerp(a.airborne, b.airborne, k), cloth: mixCloth(a.cloth, b.cloth, k),
+  tips: a.tips.map((c, i) => c.map((tip, j) => ({ ...tip, d: tip.d.clone().lerp(b.tips[i]![j]!.d, k).normalize() }))),
+});
 /** 换成骨骼转角：再叠上站着的轻摆、跑起来的抖、腾空时尾巴自己甩 */
 const bonesOf = ({ from, tips, speed, airborne, cloth }: Sim, t: number): Record<string, BonePose> => {
   const out: Record<string, BonePose> = {}, fast = smoothstep01(clamp01((speed - 3.5) / 5)), still = 1 - 0.8 * fast;
