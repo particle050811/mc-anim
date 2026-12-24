@@ -40,7 +40,7 @@ const shine = (x: number) => (x <= 0 || x >= 1 ? 0 : (1 - x) ** 1.4);
 export const swordHalo = (at: V3, dir: V3, scale: number, alpha: number, glint: number, far: number): Lights => {
   const tip = vAddScaled(at, dir, swordTip * scale), end = vAddScaled(at, dir, -swordPommel * scale), out = noLights();
   out.glows.push(new Glow(end, tip, scale * (0.36 + 0.3 * glint), blue, alpha * (0.2 + 0.4 * glint)), new Glow(vAddScaled(at, dir, -0.3 * scale), tip, scale * 0.05, white, alpha * (0.42 + 0.5 * glint), 0.6, 0.12));
-  if (glint > 0.02) out.flares.push(new Flash('Star', at, Math.max(0.5 + 0.9 * glint, far * 0.05 * glint), 0, white, Math.min(1, 1.3 * glint), 0.8), new Flash('Halo', at, Math.max(0.5, far * 0.035) * (0.6 + 0.8 * glint), 0.7, blue, 0.55 * glint, 0.8));
+  if (glint > 0.02) out.flares.push(new Flash('Star', at, Math.max(0.4 + 0.6 * glint, far * 0.028 * glint), 0, white, Math.min(1, 1.3 * glint), 0.8), new Flash('Halo', at, Math.max(0.5, far * 0.025) * (0.6 + 0.8 * glint), 0.7, blue, 0.55 * glint, 0.8));
   return out;
 };
 /** 亮出来那一下：剑心一颗小四芒星 */
@@ -56,7 +56,7 @@ export const swordHit = (tip: V3, dir: V3, age: number, seed: number): Lights =>
   const r = rngFor(seed, 9), births: SparkBirth[] = Array.from({ length: 12 }, () => ({ sec: 0, p: tip, v: vAdd(vScale(dir, -(3 + 6 * r())), vScale(unitOnSphere(r), 4.5)) }));
   return {
     glows: sparkGlows(births, age, { life: 0.38, drag: 6, gravity: 10, width: 0.024, seed }),
-    flares: [...(age < 0.1 ? [new Flash('Star', tip, 0.9, 0.3, white, shine(age / 0.1), 0.5)] : []), ...(age < 0.2 ? [new Flash('Halo', tip, 0.2 + 0.75 * easeOutCubic(age / 0.2), (seed % 9) * 0.4, blue, 0.75 * shine(age / 0.2), 0.5)] : [])],
+    flares: [...(age < 0.1 ? [new Flash('Star', tip, 0.45, 0.3, white, shine(age / 0.1), 0.5)] : []), ...(age < 0.2 ? [new Flash('Halo', tip, 0.15 + 0.5 * easeOutCubic(age / 0.2), (seed % 9) * 0.4, blue, 0.75 * shine(age / 0.2), 0.5)] : [])],
     ribbons: [],
   };
 };

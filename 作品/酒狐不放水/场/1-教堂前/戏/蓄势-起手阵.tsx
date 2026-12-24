@@ -8,7 +8,8 @@ import type { Hue } from '../../../特效/斩光.ts';
 import { apollyonAt } from '../全场.ts';
 import { b, slashSpot } from './交接.ts';
 import { groundY } from './小工具.ts';
-import { focus, stopAt, wall, type Beam, type Flyer, type WallSpell } from './蓄势-法术阵项.ts';
+import { wall, type Beam, type Flyer, type WallSpell } from './蓄势-法术阵项.ts';
+import { focus, stopAt } from './蓄势-机位.ts';
 
 /** 从杖尖出去的几道，别的都从四周的阵里出来 */
 export const fromWand = new Set(['corruption', 'shocking']);
