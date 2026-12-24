@@ -84,25 +84,32 @@ uniform vec4 cloudAim;
 uniform vec2 cloudFlow;
 uniform vec4 voidLook;
 vec3 galaxyLight( vec3 coded ) { return ( exp2( 13.0 * coded ) - 1.0 ) / 4096.0; }
+/* 一颗星在离星心 far 的地方多亮。size 是星的半径，seen 是一个像素多大，单位都跟 far 一样。
+   一个像素只取一个样，星比两个多像素还小时，挪零点几个像素就忽亮忽暗，镜头一动满天都在闪：摊到 2.4 个像素，照摊开的倍数减暗，总的光不变（光按平方减，换成画面数值再除以 2.2，约 0.9 次方） */
+float starReach( float size, float seen ) { return max( size, 2.4 * seen ); }
+float starSpot( float far, float size, float seen ) {
+  float r = starReach( size, seen ), k = max( 0.0, 1.0 - far * far / ( r * r ) );
+  return k * k * pow( size / r, 0.9 );
+}
 /* 细碎的星：把方向放到 n 格的立方格里，每格最多一颗；亮度拉得很开，少数几颗特别亮 */
 vec3 cosmicDust( vec3 d, float n, float density, float px ) {
   vec3 p = d * n, c = floor( p );
   float h = cosmicHash( c + n );
   if ( h > density ) return vec3( 0.0 );
   vec3 at = c + 0.25 + 0.5 * vec3( cosmicHash( c + 11.3 ), cosmicHash( c + 27.9 ), cosmicHash( c + 41.7 ) );
-  float far = length( cross( normalize( at ), d ) ) * n, lum = pow( cosmicHash( c + 63.1 ), 5.0 ), r = max( px * n, 0.035 + 0.05 * lum );
-  float k = smoothstep( r, r * 0.25, far ) * min( 1.0, ( 0.035 + 0.05 * lum ) / ( px * n ) );
-  return mix( vec3( 1.0, 0.80, 0.70 ), vec3( 0.66, 0.80, 1.0 ), cosmicHash( c + 80.2 ) ) * k * ( 0.16 + 1.3 * lum );
+  float far = length( cross( normalize( at ), d ) ) * n, lum = pow( cosmicHash( c + 63.1 ), 5.0 );
+  return mix( vec3( 1.0, 0.80, 0.70 ), vec3( 0.66, 0.80, 1.0 ), cosmicHash( c + 80.2 ) ) * starSpot( far, 0.043 + 0.062 * lum, px * n ) * ( 0.16 + 1.3 * lum );
 }
-/* 裂口外头补的星点：圆的，亮的大一点、带一小圈晕。整颗都落在自己那一格里的才画，不会切掉半边 */
+/* 裂口外头补的星点：圆的，亮的大一点、带一小圈晕。离格子边太近的画不全，越近越暗，到放不下整颗时正好没了：像素大小跟着视角变，直接丢掉的话会忽然冒出一颗 */
 vec3 pinStar( vec3 d, float n, float density, float px ) {
   vec3 c = floor( d * n );
   if ( cosmicHash( c + n ) > density ) return vec3( 0.0 );
   vec3 at = normalize( c + 0.25 + 0.5 * vec3( cosmicHash( c + 11.3 ), cosmicHash( c + 27.9 ), cosmicHash( c + 41.7 ) ) ), off = abs( at * n - c - 0.5 );
-  float lum = pow( cosmicHash( c + 63.1 ), 3.2 ), size = 0.032 + 0.078 * lum, r = max( size, px * n * 1.1 );
-  if ( max( off.x, max( off.y, off.z ) ) > 0.5 - 2.4 * r ) return vec3( 0.0 );
+  float lum = pow( cosmicHash( c + 63.1 ), 3.2 ), size = 0.042 + 0.101 * lum, r = starReach( size, px * n ), room = ( 0.5 - max( off.x, max( off.y, off.z ) ) ) / r;
+  if ( room < 1.0 ) return vec3( 0.0 );
   float far = length( cross( at, d ) ) * n;
-  return mix( vec3( 1.0, 0.85, 0.72 ), vec3( 0.74, 0.86, 1.0 ), smoothstep( 0.05, 0.35, cosmicHash( c + 80.2 ) ) ) * ( smoothstep( r, r * 0.3, far ) * min( 1.0, size / ( px * n * 1.1 ) ) * ( 0.46 + 1.1 * lum ) + 0.34 * lum * exp( - far * far / ( 1.6 * r * r ) ) );
+  return mix( vec3( 1.0, 0.85, 0.72 ), vec3( 0.74, 0.86, 1.0 ), smoothstep( 0.05, 0.35, cosmicHash( c + 80.2 ) ) )
+    * ( starSpot( far, size, px * n ) * ( 0.46 + 1.1 * lum ) * smoothstep( 1.0, 1.3, room ) + 0.34 * lum * exp( - far * far / ( 0.95 * r * r ) ) * smoothstep( 1.5, 2.2, room ) );
 }
 /* 一层离表面 back 格深的星，跟着 drift 慢慢流。at 是表面上的点、cam 是镜头（都在这块东西自己的坐标里，表面朝 y），cell 几格一颗：镜头一动，深浅几层互相错开，看得出表面后头是空的 */
 vec3 cosmicDeep( vec3 at, vec3 cam, float back, float cell, vec2 drift, float px ) {
@@ -113,8 +120,7 @@ vec3 cosmicDeep( vec3 at, vec3 cam, float back, float cell, vec2 drift, float px
   if ( keep > 0.55 ) return vec3( 0.0 );
   vec2 own = c + 0.2 + 0.6 * vec2( cosmicHash( vec3( c, back + 3.1 ) ), cosmicHash( vec3( c, back + 7.7 ) ) );
   vec3 star = vec3( own.x * cell + drift.x, hit.y, own.y * cell + drift.y );
-  float far = length( cross( star - at, v ) ), lum = pow( cosmicHash( vec3( c, back + 13.3 ) ), 3.0 ), size = cell * ( 0.035 + 0.075 * lum ), seen = px * length( star - cam ), r = max( size, seen );
-  float k = smoothstep( r, r * 0.2, far ) * min( 1.0, size / seen );
+  float far = length( cross( star - at, v ) ), lum = pow( cosmicHash( vec3( c, back + 13.3 ) ), 3.0 ), k = starSpot( far, cell * ( 0.041 + 0.088 * lum ), px * length( star - cam ) );
   // 擦着表面看过去时一颗星只在窄窄一条里找得到，会拉成横道，淡掉
   return mix( vec3( 0.62, 0.86, 1.0 ), vec3( 0.95, 0.72, 1.0 ), cosmicHash( vec3( c, back + 21.9 ) ) ) * k * ( 0.35 + 1.5 * lum ) * smoothstep( 0.05, 0.26, abs( v.y ) );
 }
@@ -162,8 +168,9 @@ vec3 starVoid( vec3 dir, float px ) {
     vec3 cold = k * mix( mix( vec3( 0.24, 0.38, 0.90 ), vec3( 0.68, 0.81, 1.0 ), smoothstep( 0.10, 0.72, k ) ), vec3( 1.0, 0.92, 0.82 ), 0.45 * smoothstep( 0.60, 0.95, k ) );
     c = mix( c, vec3( 0.007, 0.010, 0.026 ) + cold, voidLook.x );
   }
-  c = c * voidLook.z + cosmicDust( dir, 190.0, 0.05 + 0.10 * crowd, px ) * 0.8 + cosmicDust( dir, 74.0, 0.016 + 0.03 * crowd, px );
-  if ( voidLook.w > 0.0 ) c += voidLook.w * ( pinStar( dir, 96.0, 0.46, px ) * 0.75 + pinStar( dir, 41.0, 0.44, px ) );
+  // 补的星钉在银河上（g，不是 dir），跟着它一起转
+  c = c * voidLook.z + cosmicDust( g, 190.0, 0.05 + 0.10 * crowd, px ) * 0.8 + cosmicDust( g, 74.0, 0.016 + 0.03 * crowd, px );
+  if ( voidLook.w > 0.0 ) c += voidLook.w * ( pinStar( g, 96.0, 0.46, px ) * 0.75 + pinStar( g, 41.0, 0.44, px ) );
   return c;
 }`;
 
