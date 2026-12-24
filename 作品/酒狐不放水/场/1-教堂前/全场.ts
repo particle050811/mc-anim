@@ -41,7 +41,8 @@ const foxTurn = facing(foxAt, (t) => (actAt(t).fox.lookAt ?? apollyonAt)(t), fox
 export const foxYaw = (t: number) => { const own = actAt(t).fox.yaw; return own ? own(t) : foxTurn(t); };
 /** 她一直朝着酒狐；挨了世界斩以后不再跟着转 */
 export const apollyonYaw = (t: number) => {
-  const act = actAt(t), lazy = act.her.lazy?.(t) ?? 0;
+  const act = actAt(t), own = act.her.yaw?.(t), lazy = act.her.lazy?.(t) ?? 0;
+  if (own !== undefined) return own;
   let [x, y] = [0, 0];
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);

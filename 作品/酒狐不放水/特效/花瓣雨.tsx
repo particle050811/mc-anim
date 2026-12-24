@@ -28,20 +28,25 @@ const placeGlsl = /* glsl */ `
 attribute vec4 spot;
 attribute vec4 way;
 attribute vec4 rush;
+uniform vec2 petalClose;
+uniform float petalLight;
 varying float petalGlow;
 mat3 petalTurn( float spin, float tilt ) {
   float a = cos( spin ), b = sin( spin ), c = cos( tilt ), d = sin( tilt );
   return mat3( a, b, 0.0, - b * c, a * c, d, b * d, - a * d, c );
 }`;
-const material = () => {
+/** 离镜头多近开始缩小、多近缩没；亮几成 */
+type Look = { petalClose: { value: THREE.Vector2 }; petalLight: { value: number } };
+const material = (look: Look) => {
   const m = new THREE.MeshBasicMaterial({ map: petalStrip(), alphaTest: 0.5, side: THREE.DoubleSide });
   m.customProgramCacheKey = () => '花瓣雨';
   m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, look);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${placeGlsl}`)
       // 离得远了四个缺角只会闪，整片取中间那个颜色
-      .replace('#include <uv_vertex>', `float petalNear = distance( spot.xyz, vec3( cameraPosition.x, - cameraPosition.z, cameraPosition.y ) ), petalFar = smoothstep( 16.0, 30.0, petalNear );\n  vMapUv = vec2( ( way.x + mix( 0.002 + 0.996 * uv.x, 0.5, petalFar ) ) / ${petalFrames}.0, mix( uv.y, 0.5, petalFar ) );\n  petalGlow = way.w;`)
-      .replace('#include <begin_vertex>', `float petalSize = spot.w * smoothstep( 0.8, 1.7, petalNear ) * ( 1.0 + 0.5 * smoothstep( 7.0, 26.0, petalNear ) );
+      .replace('#include <uv_vertex>', `float petalNear = distance( spot.xyz, vec3( cameraPosition.x, - cameraPosition.z, cameraPosition.y ) ), petalFar = smoothstep( 16.0, 30.0, petalNear );\n  vMapUv = vec2( ( way.x + mix( 0.002 + 0.996 * uv.x, 0.5, petalFar ) ) / ${petalFrames}.0, mix( uv.y, 0.5, petalFar ) );\n  petalGlow = way.w * petalLight;`)
+      .replace('#include <begin_vertex>', `float petalSize = spot.w * smoothstep( petalClose.x, petalClose.y, petalNear ) * ( 1.0 + 0.5 * smoothstep( 7.0, 26.0, petalNear ) );
   vec3 transformed = vec3( 0.0, 0.0, - 1e4 );
   if ( petalSize > 0.0 ) {
     // 落得快，快门里拉成一小道竖着的短线
@@ -59,10 +64,10 @@ const build = (count: number) => {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   for (const name of ['spot', 'way', 'rush']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
   g.instanceCount = count;
-  const mesh = new THREE.Mesh(g, material());
+  const look: Look = { petalClose: { value: new THREE.Vector2() }, petalLight: { value: 1 } }, mesh = new THREE.Mesh(g, material(look));
   mesh.name = '花瓣雨';
   mesh.frustumCulled = false;
-  return mesh;
+  return { mesh, look };
 };
 /** 一点到一条线段（只看水平）多远 */
 const aside = (x: number, y: number, p: V3, q: V3) => { const [dx, dy] = [q[0] - p[0], q[1] - p[1]], k = clamp01(((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1)); return Math.hypot(x - p[0] - dx * k, y - p[1] - dy * k); };
@@ -91,8 +96,11 @@ const fill = (mesh: THREE.Mesh, { x, y, top, floor, count, seed, clear = [], bla
   }
   for (const a of [spot, way, rush]) a!.needsUpdate = true;
 };
-export const PetalRain: React.FC<{ plan: PetalRainPlan; sec: number }> = ({ plan, sec }) => {
-  const mesh = useMemo(() => build(plan.count), [plan.count]);
+/** near 离镜头几格以内缩没、几格以外原样；light 亮几成（从暗处望出去的时候压低） */
+export const PetalRain: React.FC<{ plan: PetalRainPlan; sec: number; near?: readonly [number, number]; light?: number }> = ({ plan, sec, near = [0.8, 1.7], light = 1 }) => {
+  const { mesh, look } = useMemo(() => build(plan.count), [plan.count]);
+  look.petalClose.value.set(...near);
+  look.petalLight.value = light;
   fill(mesh, plan, sec);
   return <primitive object={mesh} />;
 };
