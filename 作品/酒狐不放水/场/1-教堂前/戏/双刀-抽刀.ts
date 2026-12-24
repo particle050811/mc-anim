@@ -2,6 +2,7 @@
 // 几个时刻都在 slowBeats 里，要快的版本另给一张表，别的都跟着走。在哪、朝哪由 drawBlade 的参数定，返回的 act 和别的戏一样接进 全场.ts；要骨骼才画得了的（裂缝、甩出去的面具、刀上的光）在 双刀-抽刀-画面.tsx。
 // 位置写在站位坐标里：右 +X、前 +Y、上 +Z，脚底正中是原点，她的左边是负的。左臂的角度、刀尖的方向是照骨骼正解反解出来的，手心离该在的地方不到 1 厘米；一行里改一个数，整行都要重解。
 // 抽的时候她边抽边往右拧身、往右让，脸一直朝着镜头：手臂只有 0.56 格，刀有 1.26 格，光靠手抽不出来。
+// 裂缝合上那一下，碎光聚成第二把鞘落到左胯，原来那把挪到右胯，往后都是两把。
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutQuad, hermite, lerp, mulberry32, rad, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 import { Glow } from '@库/特效/光片项.ts';
@@ -39,7 +40,8 @@ export const slowBeats = {
   shut: 4.15, spread: 4.55, sink: 4.85, dash: 5,
 } as const;
 export type DrawMoment = keyof typeof slowBeats;
-export type DrawBeats = Readonly<Record<DrawMoment, number>>;
+/** flick 给了，就是抽到头以后先提住，到这一拍左手刀从身前往上一挑（迎面来的东西从当中劈开），再张开两臂；不给就是抽完顺着甩开 */
+export type DrawBeats = Readonly<Record<DrawMoment, number>> & { readonly flick?: number };
 
 // ── 往外抽的那一路 ──
 /** 左手走了 s 格时：整个人往左转几度、上身再往左拧几度、往右让几格、往哪边歪、髋多高、左臂、刀尖朝哪。一开始刀斜着，柄头朝镜头，不从自己袖口里穿过去 */
@@ -104,6 +106,9 @@ const drawPoses = {
   enter: planted(17.4, 0, 0, { bend: 4, twist: 22, head: [2, -22, 0], armL: [-8, 44, -43, 55], aimL: aimOf(pullRows[0]!.tip) }),
   /** 抽出来以后刀先往上挑，绕过镜头，再往左下甩开。肘往外抬平：袖子从小臂底下垂着，肘低了柄头会从袖口里穿过去 */
   lift: planted(16.8, 0.33, -15, { bend: 1, twist: -20, lean: 2, head: [0, 34, 0], armL: [5, -5, -64, 99], aimL: [...spun([-0.5, 0.05, 0.87], 15), 0.8, 0.2, 0.45] }),
+  /** 迎面来了东西：刀从左边压到身前底下，再贴着身前一路挑过头顶。刃口冲着挑的方向 */
+  scoop: planted(16, 0.34, -20, { bend: 15, twist: -16, lean: 2, head: [4, 30, 0], armL: [-34, 0, -16, 18], aimL: [...spun([-0.34, 0.66, -0.67], 20), ...spun([-0.23, 0.44, 0.55], 20)] }),
+  flicked: planted(18, 0.3, -8, { bend: -9, twist: 6, head: [8, 4, 0], armL: [-158, 0, -14, 12], aimL: [...spun([-0.12, -0.14, 0.98], 8), ...spun([0.02, -0.99, -0.14], 8)] }),
   across: planted(17.3, 0.28, -6, { bend: -3, twist: -8, head: [-2, 13, 0], armL: [-26, -12, -76, 39], aimL: [...spun([-0.62, 0.16, 0.77], 6), -0.7, 0.3, -0.6] }),
   /** 张开两臂，两把刀朝两边斜下 */
   spread: { ...foxStand(16, [-3, 3.4], [3.6, 3.4], { bend: -9, twist: 0, head: [-2, 0, 0] }), armR: [-6, 0, 56, 10], armL: [-6, 0, -56, 10], aimR: [0.84, 0.3, -0.34, 0.2, 0.25, -1], aimL: [-0.84, 0.3, -0.34, -0.2, 0.25, -1] } as FoxPose,
@@ -130,6 +135,8 @@ export type DrawScene = {
   way: (v: V3) => V3;
   /** 面具：离手时脸朝哪、耳朵朝哪（站位方向）；离手 age 秒挪开多少（场景坐标）、转了几弧度 */
   mask: { front: V3; up: V3; move: (age: number) => V3; turn: (age: number) => number };
+  /** 第二把鞘几时落到腰上：裂缝并成一道线、崩出碎光的那一下，往后都是两把 */
+  sheathed: number;
   /** 往外抽到几成（刀尖脱出是 1） */
   drawn: (t: number) => number;
   /** 全场再压暗几成：冷光一亮背景就沉下去，裂缝合上才回来 */
@@ -143,12 +150,13 @@ class Gear implements FoxGear {
   readonly hold: FoxGear['hold'];
   readonly weapon = 'dual';
   readonly sheaths = true;
-  readonly loneSheath = true;
+  readonly loneSheath: boolean;
   readonly mask: boolean;
   readonly cutL: CutPlane | undefined;
   readonly glow: number;
-  constructor(hold: FoxGear['hold'], mask: boolean, cutL: CutPlane | undefined, glow: number) {
+  constructor(hold: FoxGear['hold'], loneSheath: boolean, mask: boolean, cutL: CutPlane | undefined, glow: number) {
     this.hold = hold;
+    this.loneSheath = loneSheath;
     this.mask = mask;
     this.cutL = cutL;
     this.glow = glow;
@@ -157,7 +165,7 @@ class Gear implements FoxGear {
 
 /** at 脚底在哪（停稳以后），heading 朝哪（度，0 朝北、正 = 往左转）。her 是亚波伦这几拍在干什么，不给就在柱子上头待着 */
 export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at: () => onGround(perch), bars: [] } }: { at: V3; heading: number; beats?: DrawBeats; bar?: number; her?: HerPart }): DrawScene => {
-  const when = Object.fromEntries(Object.entries(beats).map(([k, v]) => [k, b(bar, v)])) as Record<DrawMoment, number>, T = when;
+  const when = Object.fromEntries(Object.entries(beats).map(([k, v]) => [k, b(bar, v)])) as Record<DrawMoment, number>, T = when, flick = beats.flick === undefined ? undefined : b(bar, beats.flick);
   const [c, s] = [Math.cos(rad(heading)), Math.sin(rad(heading))], way = ([r, f, u]: V3): V3 => [r * c - f * s, r * s + f * c, u];
   const put = (p: V3): V3 => vMad(at, way(p), 1);
 
@@ -176,7 +184,7 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
   // ── 站哪：往后滑着停住；抽刀时往右让，张开时再让回来一点；最后冲出去 ──
   const slide = (t: number) => 0.8 * (1 - easeOutQuad(progress(t, T.start - 0.02, T.settle)));
   /** 抽完以后：刀举起来、甩过身前、两臂张开，各在几时 */
-  const held = T.out + 0.07, lifted = lerp(T.shut, T.spread, 0.45), crossed = lerp(T.shut, T.spread, 0.72);
+  const held = T.out + 0.07, lifted = flick === undefined ? lerp(T.shut, T.spread, 0.45) : flick + frame, crossed = flick === undefined ? lerp(T.shut, T.spread, 0.72) : lerp(lifted, T.spread, 0.45);
   /** 整个人转几度、往右让几格 */
   const lastRow = pullRows[pullRows.length - 1]!, settling = [[held, lastRow.turn, lastRow.shift], [lifted, -15, 0.33], [crossed, -6, 0.28], [T.spread, 0, 0.2]] as const;
   const bodyAt = (t: number, k: 0 | 1): number => {
@@ -194,7 +202,7 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
   const poses: FoxKey[] = [
     key(T.start, P.bowed), key(T.start + 0.45 * (T.touch - T.start), P.bowed), key(T.touch, P.touch, 'out'), key(T.chill + 2 * frame, P.touch), key(T.raise, P.raise), key(T.rip, P.raise),
     key(T.open, P.rip, 'in'), key(T.fling, P.fling, 'linear'), key(Math.min(T.fling + 5 * frame, lerp(T.fling, T.enter, 0.45)), P.over, 'out'), key(lerp(T.fling, T.enter, 0.72), P.ready), key(T.enter, P.enter, 'in'), key(T.grip, pulling, 'out'), key(held, pulling),
-    key(lifted, P.lift), key(crossed, P.across, 'linear'), key(T.spread, mixPose(P.across, P.spread, 1.1), 'out'), key(lerp(T.spread, T.sink, 0.55), P.spread), key(T.sink, P.sink), key(T.dash - 2 * frame, P.sink), key(T.dash, mixPose(P.sink, dualPoses.glide, 0.35), 'in'),
+    ...(flick === undefined ? [key(lifted, P.lift)] : [key(flick - 6 * frame, pulling), key(flick - 2.5 * frame, P.scoop), key(lifted, P.flicked, 'snap')]), key(crossed, P.across, 'linear'), key(T.spread, mixPose(P.across, P.spread, 1.1), 'out'), key(lerp(T.spread, T.sink, 0.55), P.spread), key(T.sink, P.sink), key(T.dash - 2 * frame, P.sink), key(T.dash, mixPose(P.sink, dualPoses.glide, 0.35), 'in'),
   ];
   const faces: FaceKey[] = [
     { t: T.start, face: 'closed', sec: 0.01 }, { t: T.chill + 2 * frame, face: 'cold', sec: 0.1 }, { t: T.rip, face: stare, sec: 0.07 }, { t: lerp(T.pull, T.rush, 0.55), face: effort, sec: 0.15 }, { t: T.out - 3 * frame, face: stare, sec: 0.06 }, { t: lifted, face: 'shout', sec: 0.07 }, { t: T.sink, face: 'fierce', sec: 0.1 },
@@ -279,7 +287,7 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
     name: '抽刀', from: T.start, to: T.dash,
     fox: {
       at: foxAt, poses, faces, yaw: (t) => heading + bodyAt(t, 0),
-      gear: (t) => new Gear(t < T.grip ? 'R' : 'both', t < T.rip, t >= T.grip && t < T.out ? rift : undefined, 1 + 0.8 * smoothstep(T.rush, T.out, t) + 2.4 * flash(t) + 2 * smoothstep(T.shut, T.spread, t) * Math.exp(-Math.max(0, t - T.spread) / 0.25)),
+      gear: (t) => new Gear(t < T.grip ? 'R' : 'both', t < shutSec, t < T.rip, t >= T.grip && t < T.out ? rift : undefined, 1 + 0.8 * smoothstep(T.rush, T.out, t) + 2.4 * flash(t) + 2 * smoothstep(T.shut, T.spread, t) * Math.exp(-Math.max(0, t - T.spread) / 0.25)),
       // 这一段都不加惯性：急停会自动低头、手会甩过头，起冲前还会自动往下蹲，这里都是摆好的。冲出去以后再放开
       inertia: (a) => smoothstep01(progress(a, T.dash, T.dash + 0.1)),
     },
@@ -293,7 +301,7 @@ export const drawBlade = ({ at, heading, beats = slowBeats, bar = 9, her = { at:
     marks: [{ sec: shutSec, at, kind: 'sweep', size: 4 }],
   };
   return {
-    act, when, rift, way,
+    act, when, rift, way, sheathed: shutSec,
     mask: { front: [0.28, 0.95, -0.1], up: [-0.45, 0, 0.9], move: (age) => way([maskFlight.v[0] * age, maskFlight.v[1] * age, maskFlight.v[2] * age - (maskFlight.fall * age * age) / 2]), turn: (age) => maskFlight.turn * age },
     drawn: (t) => pulled(t) / tipOut,
     hush: (t) => 0.42 * chill(t) * (1 - smoothstep01(progress(t, T.shut, T.spread))),

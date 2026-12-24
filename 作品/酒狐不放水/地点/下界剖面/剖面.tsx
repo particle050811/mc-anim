@@ -75,6 +75,40 @@ const apronParts = () => {
   return (apron = cutInTwo(partsOf(buildMeshes({ grid: b })), true));
 };
 
+/** 战场东西两头各取一条，镜像着一段接一段铺到天边：站在里面往哪头看，林子都没有尽头。只取刀口两边近处的，远处有 远地.tsx 的平地 */
+const strips = { east: { lo: 128, hi: bounds.max[0] }, west: { lo: bounds.min[0], hi: -24 } } as const, beside = 96;
+export type Way = keyof typeof strips;
+const stripCache = new Map<Way, Record<Side, Part[]>>();
+const stripParts = (way: Way) => {
+  let out = stripCache.get(way);
+  if (out) return out;
+  const { lo, hi } = strips[way], from = groundParts(false);
+  const pick = ({ kind, geometry }: Part): Part => {
+    const pos = geometry.getAttribute('position').array as Float32Array, old = geometry.getIndex()!.array as Uint32Array, keep: number[] = [];
+    for (let i = 0; i < old.length; i += 6) {
+      const o = Math.floor(old[i]! / 4) * 12, x = (pos[o]! + pos[o + 3]! + pos[o + 6]! + pos[o + 9]!) / 4, y = (pos[o + 1]! + pos[o + 4]! + pos[o + 7]! + pos[o + 10]!) / 4;
+      if (x > lo && x < hi && Math.abs(y + slab.cutZ) < beside) for (let k = 0; k < 6; k++) keep.push(old[i + k]!);
+    }
+    const g = new THREE.BufferGeometry();
+    for (const name of Object.keys(geometry.attributes)) g.setAttribute(name, geometry.getAttribute(name));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
+    return { kind, geometry: g };
+  };
+  out = { north: from.north.map(pick), south: from.south.map(pick) };
+  stripCache.set(way, out);
+  return out;
+};
+/** 第 i 段接在哪：单数段照原样挪过去，双数段翻过来，接缝两边正好对上 */
+const stripPlace = (way: Way, i: number): { x: number; flip: 1 | -1 } => {
+  const { lo, hi } = strips[way], wide = hi - lo, out = way === 'east' ? 1 : -1, edge = way === 'east' ? hi : lo;
+  return i % 2 === 0 ? { x: 2 * edge + out * i * wide, flip: -1 } : { x: out * (i + 1) * wide, flip: 1 };
+};
+/** 从战场边上往外接第 from～to 段 */
+export const Endless: React.FC<{ side: Side; way: Way; from?: number; to: number }> = ({ side, way, from = 0, to }) => {
+  const parts = useMemo(() => Array.from({ length: to - from }, (_, k) => { const { x, flip } = stripPlace(way, from + k); return stripParts(way)[side].map((p) => { const m = meshOf(p, false); m.position.x = x; m.scale.x = flip; m.frustumCulled = false; return m; }); }).flat(), [side, way, from, to]);
+  return <>{parts.map((m, i) => <primitive key={i} object={m} />)}</>;
+};
+
 /** 用战场自己的材质：落花、裂缝、打过的痕迹都跟着自己那半边走。大全景的树用基地那套：战场的树冠边上映着火光，外头多接的那一圈树没有，隔远了看是一道缝 */
 const meshOf = ({ kind, geometry }: Part, wide: boolean) => {
   const m = new THREE.Mesh(geometry, wide && kind !== '实心' ? baseMaterial(kind) : fieldMaterial(kind));
@@ -91,14 +125,22 @@ export const Carry: React.FC<{ pose: HalfPose; children?: React.ReactNode }> = (
   </group>
 );
 
-/** 半边世界：剖面、地面，children 是跟着这半边走的别的东西（教堂、人） */
-export const WorldHalf: React.FC<{ side: Side; pose: HalfPose; look: SlabLook; cave: () => Builder; /** 大全景才要：地面往外多接一圈 */ wide?: boolean; children?: React.ReactNode }> = ({ side, pose, look, cave, wide = false, children }) => {
-  const mesh = useMemo(() => { const m = new THREE.Mesh(bodyGeometry(cave)[side], slabMaterial()); m.scale.setScalar(positionScale); m.frustumCulled = false; return m; }, [side]);
+/** 剖面那一块：按 at 给的几处各画一份，翻过来的那几份从东西两头接出去 */
+const Body: React.FC<{ side: Side; look: SlabLook; cave: () => Builder; at: readonly (readonly [x: number, flip: 1 | -1])[] }> = ({ side, look, cave, at }) => {
+  const meshes = useMemo(() => { const material = slabMaterial(); return at.map(([x, flip]) => { const m = new THREE.Mesh(bodyGeometry(cave)[side], material); m.position.x = x; m.scale.set(positionScale * flip, positionScale, positionScale); m.frustumCulled = false; return m; }); }, [side, at]);
+  applyLook(meshes[0]!.material, look);
+  return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
+};
+const wideSpan = slab.x1 - slab.x0, once = [[0, 1]] as const;
+/** 往西一直接到雾里 */
+export const westward = [[0, 1], [2 * slab.x0, -1], [-2 * wideSpan, 1], [2 * slab.x0 - 2 * wideSpan, -1]] as const;
+
+/** 半边世界：剖面、地面，children 是跟着这半边走的别的东西（教堂、人）。look 给 null 就不画剖面：断面还让星空整个盖着，后头什么都看不见 */
+export const WorldHalf: React.FC<{ side: Side; pose: HalfPose; look: SlabLook | null; cave: () => Builder; /** 大全景才要：地面往外多接一圈 */ wide?: boolean; at?: readonly (readonly [x: number, flip: 1 | -1])[]; children?: React.ReactNode }> = ({ side, pose, look, cave, wide = false, at = once, children }) => {
   const top = useMemo(() => groundParts(wide)[side].map((p) => meshOf(p, wide)), [side, wide]), more = useMemo(() => (wide ? apronParts()[side].map((p) => meshOf(p, wide)) : []), [side, wide]);
-  applyLook(mesh.material, look);
   return (
     <Carry pose={pose}>
-      <primitive object={mesh} />
+      {look && <Body side={side} look={look} cave={cave} at={at} />}
       {[...top, ...more].map((m, i) => <primitive key={i} object={m} />)}
       {children}
     </Carry>
