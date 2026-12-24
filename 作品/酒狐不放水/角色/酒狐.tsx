@@ -17,6 +17,7 @@ import { faceBones, type FoxFace } from './酒狐表情.ts';
 import { FoxFaceMesh } from './酒狐脸.tsx';
 import type { Aim, FoxPose } from './酒狐姿势.ts';
 import { foxFlow, skirtKey } from './酒狐飘动.ts';
+import { foxDance, foxDanceFlow } from './酒狐舞.ts';
 import { foxBones, foxStance, sleevePivot } from './酒狐骨骼.ts';
 import { FoxSkirt } from './酒狐裙面.tsx';
 import { skirtBones } from './酒狐裙子.ts';
@@ -93,4 +94,10 @@ export const FightingFox: React.FC<FightingFoxProps> = ({ loc, yaw, pose, hold =
       </group>
     </group>
   );
+};
+
+/** 跳结算那支舞的她（酒狐舞.ts）：站在原点、朝 0 度，位置和朝向外面自己套。sec 是舞的第几秒 */
+export const DancingFox: React.FC<{ sec: number; face: FoxFace }> = ({ sec, face }) => {
+  const flow = useMemo(() => foxDanceFlow(sec), [sec]);
+  return <BedrockModelView model={flowingModel} scale={JIUHU.scale} pose={{ ...foxDance(sec), ...flow, ...faceBones(face) }} attach={{ UpBody: <FoxSkirt nodes={flow[skirtKey]!.pos!} />, Head: <FoxFaceMesh face={face} /> }} />;
 };

@@ -3,8 +3,8 @@ import React from 'react';
 import { rad } from '@engine/core/数学.ts';
 import { CheckGround, useCheckView } from '@engine/段/核对画面.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
-import { FightingFox } from '../../角色/酒狐.tsx';
-import { faceTrack } from '../../角色/酒狐表情.ts';
+import { DancingFox, FightingFox } from '../../角色/酒狐.tsx';
+import { faceTrack, foxFaces } from '../../角色/酒狐表情.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { foxBehindNeck, foxPose } from '../../角色/酒狐姿势.ts';
 import { CellSheet, type Cell } from './格子.tsx';
@@ -61,6 +61,10 @@ const picture: React.FC = () => {
       <>{ground}<GirlYaBoLun pose={{ loc: [0, 0, 0], yaw: 0 }} sec={0} /><mesh position={[0, -0.95, 1.42]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.62, 0.02, 6, 40]} /><meshBasicMaterial color="#7fd8ff" /></mesh><FightingFox loc={foxBehindNeck(herNeck, 0)} yaw={0} pose={pose} hold={hold} glow={0.4} /></>
     ) })))} />
   );
+  if (v.kind === 'dance') {
+    const a = rad(90 - v.side), eye = [Math.cos(a) * v.far, Math.sin(a) * v.far, v.up] as const;
+    return <CellSheet title={v.title} cols={v.secs.length > 24 ? 8 : 6} fontSize={12} cells={v.secs.map((sec): Cell => ({ title: `${sec.toFixed(2)} 秒`, shot: { eye, target: [0, 0, 0.93], fov: v.up < 0.5 ? 34 : 27 }, node: <>{ground}<DancingFox sec={sec} face={foxFaces.calm} /></> }))} />;
+  }
   if (v.kind === 'angles') return <CellSheet title={v.title} cols={4} cells={v.rows.flatMap(([title, demo, t]) => angles.map(([n, side, up, far, fov]): Cell => ({ title: `${title} ${t} · ${n}`, ...shotOf(demo, t, side, up, far, fov) })))} />;
   return <CellSheet title={v.title} cols={4} rows={3} cells={v.poses.map(([title, pose, hold]): Cell => ({ title, shot: { eye: [0, -14, 1.9], target: [0, 0, 1.05], fov: 14 }, node: <>{ground}<FightingFox loc={[0, 0, 0]} yaw={v.yaw} pose={pose} hold={hold} glow={0.4} /></> }))} />;
 };
