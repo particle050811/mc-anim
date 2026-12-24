@@ -39,5 +39,5 @@ export const order: Act = {
     return cam([f[0] + near, f[1] - 0.08, f[2] + 1.4], [f[0], f[1] + 0.17, f[2] + 1.34], 58, 4 - 3 * k);
   } }],
   // 屏幕的光照在脸上
-  lights: (t) => { if (t >= q(2.2)) return []; const f = foxAt(t); return [{ at: [f[0] + 0.62, f[1] + 0.22, f[2] + 1.42], color: '#c3c8ff', intensity: 5, distance: 2.6 }]; },
+  lights: (t) => { if (t < starts.order || t >= q(2.2)) return []; const f = foxAt(t); return [{ at: [f[0] + 0.62, f[1] + 0.22, f[2] + 1.42], color: '#c3c8ff', intensity: 5, distance: 2.6 }]; },
 };

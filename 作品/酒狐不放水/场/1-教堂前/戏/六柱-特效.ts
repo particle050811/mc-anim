@@ -126,7 +126,7 @@ const [inward, rightward, upward] = viewOf(long(cue.passB)), leftArc = (sec: num
 const down = foxAt(cue.last);
 export const ribbons = (t: number): readonly Ribbon[] => [
   // 冲进来：身后两缕细光。远的时候人才占一成高，画宽一点
-  ...(t < at(38) ? dashStrands({ at: foxAt, lag: lerp(0.34, 0.2, progress(t, at(16), at(30))), width: lerp(0.32, 0.045, progress(t, at(6), at(28))), loose: 0.34, alpha: 1 - progress(t, at(29), at(38)) }, t) : []),
+  ...(t >= at(0) && t < at(38) ? dashStrands({ at: foxAt, lag: lerp(0.34, 0.2, progress(t, at(16), at(30))), width: lerp(0.32, 0.045, progress(t, at(6), at(28))), loose: 0.34, alpha: 1 - progress(t, at(29), at(38)) }, t) : []),
   // 第一根：右手刀拦腰过去，多甩出去的那道刀气先一步撞上第二根
   ...cutLine({ sec: cue.passA, at: pass1, dir: [run[0], run[1], -0.16], reach: 5.5, width: 0.15, hue: hues.purple, thin: hues.white, life: 0.4 }, t),
   ...flyingArc(thrown, t),

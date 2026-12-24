@@ -247,7 +247,7 @@ export const finale: Act = {
   lights: (t) => [
     ...riftLights(floorRift, t, { gain: 1.6 }), ...neckRifts.flatMap((r) => riftLights(r, t, { gain: 0.8 })), ...crawl(t).lights, ...wardRing(t).lights,
     // 她一身黑，背后又是黑墙：每一镜从镜头那边给她脸上补一盏。甲镜照低头扫地那一眼；丙镜照脸；丁镜她站在斩线中间，远远地也得认得出；戊镜烟一散，画面里最亮的得是她
-    ...(t < at(26) ? [new Lamp([her[0] + 0.8, her[1] - 1.1, her[2] + 1.2], '#ffb8a0', 7 * (1 - smoothstep01((t - at(14)) / 0.2)), 3)] : []),
+    ...(t >= starts.finale && t < at(26) ? [new Lamp([her[0] + 0.8, her[1] - 1.1, her[2] + 1.2], '#ffb8a0', 7 * (1 - smoothstep01((t - at(14)) / 0.2)), 3)] : []),
     ...(t >= at(92) && t < at(179) ? [new Lamp([her[0] + 2.4, her[1] + 0.9, her[2] + 1.9], '#ffdccd', 11, 5)] : []),
     ...(t >= at(179) && t < at(241) ? [new Lamp([her[0] - 1.8, her[1] - 0.9, her[2] + 1.8], '#ffd2c4', 30, 5)] : []),
     ...(t >= at(241) && t < b(17) + 0.4 ? [new Lamp([her[0] - 1.9, her[1] - 0.2, her[2] + 1.7], '#ffeadd', 24 * handOver(t) * smoothstep01((t - at(245)) / 0.3), 5), new Lamp([her[0] - 0.9, her[1] - 1.4, her[2] + 0.7], '#ffd9c8', 7 * handOver(t) * smoothstep01((t - at(250)) / 0.3), 3)] : []),
