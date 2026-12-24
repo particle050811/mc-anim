@@ -12,5 +12,7 @@ export type Starburst = {
   strength: number;
   /** 不给就是金橙色 */
   color?: Rgb;
+  /** 整团往哪边漂（格/秒，很快慢下来）；不给就停在原地。追着跑砍出来的火星带着刀的冲劲，镜头又跟着人跑：停在原地的话镜头会从爆点里穿过去，满屏发白 */
+  drift?: V3;
   seed: number;
 };

@@ -132,7 +132,7 @@ export const FireRocks: React.FC<{ items: readonly FireRock[]; sec: number }> = 
     // 劈开之前拖着的那条火尾留在原处，很快烧完
     const left = r.cutAt === undefined || sec < r.cutAt ? 0 : 1 - (sec - r.cutAt) / 0.28;
     if (left > 0) ribbons.push(...flamesOf(r, r.at, r.cutAt!, 0, 1, r.from).map((x) => ({ ...x, alpha: x.alpha * left, burn: 1 - left })));
-    if (r.cutAt !== undefined) burst.push(...streaksOf({ sec: r.cutAt, at: r.at(r.cutAt), strength: 0.34 * r.size, seed: r.seed + 9 }, sec));
+    if (r.cutAt !== undefined && !r.quiet) burst.push(...streaksOf({ sec: r.cutAt, at: r.at(r.cutAt), strength: 0.34 * r.size, seed: r.seed + 9 }, sec));
   });
   return (
     <>

@@ -135,7 +135,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** ч┤лч
       mask: shade,
       geometry: g,
       cracks: only,
-      stone: new THREE.MeshStandardMaterial({ map: stoneMap, emissive: '#ffffff', emissiveMap: stoneMap, emissiveIntensity: 0.4, roughness: 0.5, metalness: 0.1 }),
+      stone: new THREE.MeshStandardMaterial({ map: stoneMap, emissive: '#ffffff', emissiveMap: stoneMap, emissiveIntensity: 0.4, roughness: 0.92 }),
       shine: new THREE.MeshBasicMaterial({ map: load(glowTexture), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1 }),
       crack: new THREE.MeshBasicMaterial({ map: load(crackTexture), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     };
