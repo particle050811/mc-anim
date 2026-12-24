@@ -42,8 +42,8 @@ export const shots: readonly Shot[] = [
   { name: '1-11 从脚底下顶起来', from: cue.stomp + 0.045, cam: (t) => { const f = followed(foxAt, t, 0.04), up = f[2] - g; return cam([f[0] + 3.5, f[1] - 2.9, g + Math.max(0.7, up + 0.8)], [f[0] + 0.1, f[1], g + Math.max(1.15, up + 0.6)], 53, 5); } },
   // 正面从低处推上去：她背后那根还在往上顶，三条紫链从画面两边和背后连到她胸口，护甲从脚亮到帽顶；酒狐从镜头头顶砸进来，刀砍在帽子上她眼皮都不抬
   { name: '1-12 链子连上、当的一声', from: cue.linked, cam: (t) => { const k = eased(t, cue.linked - 0.05, cue.clang - 0.03); return cam([lerp(10.2, 12, k), lerp(-120.9, -119.6, k), g + lerp(0.95, 2.2, k)], [lerp(16.3, 16.1, k), lerp(-118.7, -119, k), g + lerp(1.45, 1.6, k)], 45, -3); } },
-  // 从她那边看过去：酒狐落了地，背后就是下一刀要砍的那根柱子，紫链从她身边一直拉到画面边上
-  { name: '1-13 看懂了', from: cue.clang + 0.17, cam: (t) => { const f = foxAt(t), k = progress(t, cue.clang + 0.17, cue.pillarA - 0.19); return cam([16.25 - 0.2 * k, -120 - 0.2 * k, g + 1], [13.6, -122.6, g + lerp(1.55, 1.3, eased(t, cue.realize, cue.realize + 0.12)) + 1.2 * (f[2] - g)], 44, 3); } },
+  // 从她那边看过去：酒狐落了地，背后就是下一刀要砍的那根柱子，紫链从她身边一直拉到画面边上。人快踩到地、脸进了画面才切过来，早一帧画面正中是腿
+  { name: '1-13 看懂了', from: cue.clang + 0.185, cam: (t) => { const f = foxAt(t), k = progress(t, cue.clang + 0.185, cue.pillarA - 0.19); return cam([16.25 - 0.2 * k, -120 - 0.2 * k, g + 1], [13.6, -122.6, g + lerp(1.55, 1.3, eased(t, cue.realize, cue.realize + 0.12)) + 1.2 * (f[2] - g)], 44, 3); } },
   // 迎着她的刀：人从柱子左后方冲过来，一刀斩穿，停在镜头跟前，柱子在她背后往下滑
   { name: '1-14 一闪断柱', from: cue.pillarA - 0.19, cam: (t) => { const k = eased(t, cue.pillarA - 0.02, cue.pillarA + 0.14); return cam([0.8 - 0.3 * k, -127.35 - 0.2 * k, g + 0.6], mix([7, -125.6, g + 1.35], [4.5, -127.35, g + 1.15], k), lerp(31, 50, eased(t, cue.pillarA - 0.17, cue.pillarA + 0.02)), -4 + 7 * k); } },
   // 贴着地从柱子西边看：柱子、紫链、她连成一条线，酒狐从右边横着捅进来，刀尖从左面透出来。不从西北边看，柱子那一面正好反光，会成一片土黄
