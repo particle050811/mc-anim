@@ -67,7 +67,7 @@ const stripParts = (way: Way) => {
   let out = stripCache.get(way);
   if (out) return out;
   const { lo, hi } = strips[way], from = groundParts();
-  const pick = ({ kind, geometry }: Part): Part => {
+  const clipped = ({ kind, geometry }: Part): Part => {
     const pos = geometry.getAttribute('position').array as Float32Array, old = geometry.getIndex()!.array as Uint32Array, keep: number[] = [];
     for (let i = 0; i < old.length; i += 6) {
       const o = Math.floor(old[i]! / 4) * 12, x = (pos[o]! + pos[o + 3]! + pos[o + 6]! + pos[o + 9]!) / 4, y = (pos[o + 1]! + pos[o + 4]! + pos[o + 7]! + pos[o + 10]!) / 4;
@@ -78,7 +78,7 @@ const stripParts = (way: Way) => {
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
     return { kind, geometry: g };
   };
-  out = { north: from.north.map(pick), south: from.south.map(pick) };
+  out = { north: from.north.map(clipped), south: from.south.map(clipped) };
   stripCache.set(way, out);
   return out;
 };

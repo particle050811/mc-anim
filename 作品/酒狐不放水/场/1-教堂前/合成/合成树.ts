@@ -1,8 +1,8 @@
 // 合成树（纯函数）：03 刀 → 4 个锭 → 44 颗催化剂；04 八道枝一起炸开；05 一圈圈长到底，最外圈一起变绿；09 八样料一样样做好，枝从红变成自己的颜色，光往正中流；10 整棵树往里一收就是催化剂的图标。
 // 红是还没有、绿是有了。坐标是树的坐标（版式.ts），镜头在 镜头.ts。
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, settle, span } from './缓动.ts';
-import { blend, hex, white, type Brush, type Rgb } from './笔.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { cue, litAt } from './时刻.ts';
 import { toPage, type View } from './镜头.ts';
 import { breathing, paintBranch, paintCount, paintFrame, paintRecipe, paintSlot, paintSparks, paintWave } from './部件.ts';
@@ -32,7 +32,7 @@ const paintTrunk = (g: Brush, u: number) => {
   for (const [icon, y, t, n] of [['blade', blade, cue.blade, 1], ['infinity_ingot', ingot, cue.ingot, 4]] as const) {
     const k = icon === 'blade' ? 1 + 0.22 * flash(u - t, 9) : pop(span(u, t - 0.08, t + 0.06), 2.2);
     if (k <= 0 || u < t - 0.08) continue;
-    paintFrame(g, 0, y, cell * k, blend(red, white, 0.6 * flash(u - t, 7)), span(u, t - 0.08, t));
+    paintFrame(g, 0, y, cell * k, lerpV(red, white, 0.6 * flash(u - t, 7)), span(u, t - 0.08, t));
     if (icon !== 'blade' || u >= cue.blade) g.icon(icon, 0, y, 16 * cell * k, 1, 1 + 0.4 * flash(u - t, 6), icon === 'blade' ? 0 : u * 5);
     paintCount(g, String(Math.max(1, Math.round(n * span(u, t, t + 0.2)))), 8 * cell, y + 8 * cell, 3.6);
     paintWave(g, 0, y, u - t, 0.5, 60, 190, 6, red, 0.7);
@@ -80,13 +80,13 @@ const paintStar = (g: Brush, u: number) => {
     if (k <= 0) return;
     if (hit > 0.02) { g.glow(x, y, 190, r.color, 0.6 * hit); paintWave(g, x, y, u - lit, 0.5, 50, 130, 5, r.color, 0.8); paintSparks(g, x, y, u - lit, 0.55, 16, 110, 7, r.color, i); }
     const cell = itemCell * k * (1 + 0.22 * hit);
-    node(g, r.icon, x, y, cell, on ? blend(green, white, 0.6 * hit) : u < cue.star + 0.6 ? red : breathing(u, i * 0.6), '44', on ? 1.12 + 0.5 * hit : working ? 0.62 : 0.85 + 0.5 * flash(u - t0, 6), u * r.fps * 0.426);
+    node(g, r.icon, x, y, cell, on ? lerpV(green, white, 0.6 * hit) : u < cue.star + 0.6 ? red : breathing(u, i * 0.6), '44', on ? 1.12 + 0.5 * hit : working ? 0.62 : 0.85 + 0.5 * flash(u - t0, 6), u * r.fps * 0.426);
   });
   // 正中
   const punch = 1 + 0.26 * flash(age, 8) * (age > 0 ? 1 : 0), cell = lerp(6, coreCell, smoothstep01(span(u, 3.4, 4.2))) * punch * (1 + 0.05 * rays.reduce((s, r) => s + flash(u - litAt[r.id], 7), 0));
   if (u >= cue.catalyst - 0.08) {
     const k = pop(span(u, cue.catalyst - 0.08, cue.catalyst + 0.06), 2.2), ready = u >= cue.start && u < 9.4, all = u >= litAt.SE;
-    paintFrame(g, 0, 0, cell * k, ready || all ? blend(green, white, 0.6 * flash(u - (all ? litAt.SE : cue.start), 5)) : blend(red, white, 0.55 * flash(u - cue.catalyst, 7)), 1);
+    paintFrame(g, 0, 0, cell * k, ready || all ? lerpV(green, white, 0.6 * flash(u - (all ? litAt.SE : cue.start), 5)) : lerpV(red, white, 0.55 * flash(u - cue.catalyst, 7)), 1);
     if (working) paintCore(g, u, 0, 0, 16 * cell); else g.icon('infinity_catalyst', 0, 0, 16 * cell * k, 1, 1 + 0.5 * flash(u - cue.catalyst, 6), (0.5 + 0.5 * Math.sin(u * Math.PI)) * 3);
     paintCount(g, String(Math.max(1, Math.round(44 * settle(span(u, cue.catalyst, cue.catalyst + 0.36), 2)))), 8 * cell, 8 * cell, 3.6);
     paintWave(g, 0, 0, u - cue.catalyst, 0.5, 60, 200, 6, red, 0.7);
@@ -97,9 +97,9 @@ const paintRings = (g: Brush, r: Ray, u: number, ordering: number) => {
   const wire = settle(span(u, cue.inner - 0.16, cue.inner), 2), far = settle(span(u, cue.outer - 0.16, cue.outer), 2);
   for (const w of r.wires) paintBranch(g, w, grain, 0.75, breathing(u, 1), 0.9, 1, 0, wire, 0.4 + busy, busy ? phase : u * 1.2);
   const near = u >= cue.outer ? 1 : 0;
-  paintRecipe(g, inner, u, cue.inner, last[0], last[1], () => blend(red, white, 0), 1, 0.92 - 0.12 * near, u * 4, r.id === 'S' && u > 12);
+  paintRecipe(g, inner, u, cue.inner, last[0], last[1], () => lerpV(red, white, 0), 1, 0.92 - 0.12 * near, u * 4, r.id === 'S' && u > 12);
   if (far <= 0) return;
-  const turned = ripe >= 0, tone = turned ? blend(green, white, 0.75 * flash(ripe, 4)) : breathing(u, 1);
+  const turned = ripe >= 0, tone = turned ? lerpV(green, white, 0.75 * flash(ripe, 4)) : breathing(u, 1);
   for (const w of r.far) paintBranch(g, w, grain, 0.75, turned ? green : breathing(u, 1), 0.85, 1, 0, far, 0.35 + busy, busy ? phase : u * 1.2);
   if (r.id === 'S') for (let c = -4; c <= 4; c++) paintBranch(g, [[c * pitch, 451], [c * pitch, 480]], grain, 0.75, turned ? green : breathing(u, 1), 0.85, 1, 0, far, busy, phase);
   const dropped = r.id === 'S' && u >= cue.detach;
@@ -128,8 +128,8 @@ const paintFold = (g: Brush, u: number, view: View) => {
   // 八个框缩成光尖上的一粒，枝跟着缩短、变粗，正好压在图标的八道光上
   for (const r of rays) {
     const [px, py] = toPage(view, ...seatOf(r)), [tx, ty] = tips[r.id], x = lerp(px, 640 + tx * bigCell, k), y = lerp(py, 360 + ty * bigCell, k), wide = lerp(3 * grain * zoom, bigCell, k), x0 = 640 + Math.sign(tx) * (Math.abs(tx) > 1 ? 40 : 12) * k, y0 = 360 + Math.sign(ty) * (Math.abs(ty) > 1 ? 40 : 12) * k, n = Math.max(1, Math.ceil(Math.max(Math.abs(x - x0), Math.abs(y - y0)) / Math.min(wide, 6)));
-    for (let i = 1; i <= n; i++) g.dot(lerp(x0, x, i / n), lerp(y0, y, i / n), wide, blend(r.color, white, 0.3 * k * (1 - i / n)), 1, 1.1);
-    if (k < 0.98) node(g, r.icon, x, y, itemCell * zoom * lerp(1, 0.22, k), blend(green, r.color, k), '', 1.1, u * r.fps * 0.426, 1 - rush(k, 4));
+    for (let i = 1; i <= n; i++) g.dot(lerp(x0, x, i / n), lerp(y0, y, i / n), wide, lerpV(r.color, white, 0.3 * k * (1 - i / n)), 1, 1.1);
+    if (k < 0.98) node(g, r.icon, x, y, itemCell * zoom * lerp(1, 0.22, k), lerpV(green, r.color, k), '', 1.1, u * r.fps * 0.426, 1 - rush(k, 4));
   }
   if (k < 0.3) paintFrame(g, 640, 360, coreCell * zoom * (1 + 0.5 * k), green, 1 - k / 0.3, 1.12, 0);
   for (const p of pixelsOf(g.atlas, 'infinity_catalyst', 0)) g.pixel(p, 640, 360, 16 * cell, 1, 1.05 + 0.4 * k);

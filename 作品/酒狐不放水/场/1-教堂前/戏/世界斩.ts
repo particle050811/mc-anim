@@ -209,8 +209,8 @@ export const worldCut: Act = {
     // 柱子一断，悬着的法术全灭；接着结界两半倒下、护甲裂开掉光，一样一声
     { asset: '音效/block.glass.break.1', 在: { sec: pillarCut + 0.1 }, peakDb: -14, name: '法术碎', 速率: 0.8 }, { asset: '音效/block.glass.break.3', 在: { sec: backAt - 0.3 }, peakDb: -13, name: '结界倒下', 速率: 0.6 }, { asset: '音效/entity.item.break', 在: { sec: armorCut }, peakDb: -9, name: '护甲裂开', 速率: 0.75 },
     { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: openAt }, peakDb: -9, name: '收刀', 速率: 1.6 },
-    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
-    { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, peakDb: -11, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -12, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -12, name: '石头裂2', 速率: 0.45 },
+    { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, end: { sec: b(41) }, fadeOutSec: 0.8, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
+    { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, end: { sec: b(41) }, fadeOutSec: 0.8, peakDb: -11, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -12, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -12, name: '石头裂2', 速率: 0.45 },
     // 歌淡出去，底下的岩浆才听得见
     { asset: '音效/block.lava.ambient', 在: { sec: b(39, 3) }, end: { sec: b(41) }, fadeOutSec: 0.6, peakDb: -20, name: '断口底下的岩浆' },
   ],
