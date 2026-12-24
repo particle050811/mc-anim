@@ -56,7 +56,7 @@ import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
-import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
+import { cutIn, foxLeft, pillarCut, risingAt, slashAt, splitWorldAt } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
@@ -136,10 +136,10 @@ const Spells: React.FC<{ t: number }> = ({ t }) => {
 };
 /** 世界劈开那一段才有的东西，由 段/7-世界斩 递进来：别的段不用跟着装下那一整块下界，改它也不用重渲 */
 export type TornWorld = {
-  /** 镜头退到维度外面那一镜，整个场景换成它 */
-  Outside: React.FC<{ t: number; church: React.ReactNode }>;
   /** 按南北两半画的场地、天和地底 */
   SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode }>;
+  /** 镜头从地底升到地面那一路：地底剖开着画 */
+  OpenGround: React.FC<{ t: number; eyeZ: number; church: React.ReactNode }>;
   /** 地上的断柱碎块、砸坑碎渣、花瓣各跟着自己那半边走；花瓣还越积越厚 */
   rubbleCarry: (t: number) => (at: V3) => THREE.Matrix4 | null;
   petals: (t: number) => Pick<PetalFieldProps, 'carry' | 'pile'>;
@@ -151,7 +151,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
   const still = spellSec(t);
-  const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, sword = swordArtFrame(arts, t);
+  const mood = moodAt(t), slash = t - slashAt, buried = underground && !splitWorldAt(t) && !risingAt(t), sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
@@ -161,26 +161,25 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
+  const inChurch = t < b(1), torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
   /** 开场从教堂里飞出来：门洞在 y −75，到门口时屋里的灯收掉、门口的灯接上（镜头贴着树过，只开一半） */
   const out = smoothstep01(clamp01((-rig.pos[1] - 60) / 17));
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
-        {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
+        <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />
         <PlaceRig rig={rig} exposure={fieldExposure} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={shocks} drawsScene={false} />
-        {/* 镜头退到维度外面那一镜，场景整个换掉 */}
-        {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
+        <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
+          {buried ? <Underground sec={t} /> : world && risingAt(t) ? <world.OpenGround t={t} eyeZ={rig.pos[2]} church={litChurch} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
           {inChurch && <ChurchIndoor power={1 - out} />}
           {inChurch && <LyingSteve />}
           <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
-          {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
-          {t >= b(16) && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
+          {buried && t < pillarCut && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
+          {t >= b(16) && t < pillarCut && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && <Fox t={t} />}
           <Apollyon t={t} />
@@ -201,7 +200,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <GlowQuads items={glowsAt(t)} />
           <ClashExtra t={t} /><DualExtra t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
-        </group>}
+        </group>
       </ThreeCanvas>
       <ClashOverlay t={t} rig={rig} /><DualOverlay t={t} rig={rig} /><RevealOverlay t={t} rig={rig} /><BraceOverlay t={t} rig={rig} />{world && <world.Overlay t={t} rig={rig} />}
       {t >= b(1) && t < b(17, 1) && <YaBoLunHealthBar width={page.width} s={guiScale} healthRatio={healthAt(t)} opacity={clamp01((t - b(1)) / 0.2)} />}

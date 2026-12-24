@@ -13,7 +13,7 @@ export type ShellShape = { center: V3; half: number; north: number; south: numbe
 /** 罩在剖面那一块上头的：大全景用 */
 export const smallShell: ShellShape = { center: [64, -pillar.z, groundY], half: 160, north: 173, south: 147, top: 118, boxy: 0.62, cell: 2, bite: 5, crumbs: 0.35, open: 120 };
 /** 站在场地里抬头看的：远得看不出是个壳 */
-export const bigShell: ShellShape = { center: [36, -pillar.z, groundY], half: 900, north: 900, south: 900, top: 900, boxy: 0, cell: 13, bite: 22, crumbs: 0.06 };
+export const bigShell: ShellShape = { center: [36, -pillar.z, groundY], half: 2400, north: 2400, south: 2400, top: 2400, boxy: 0, cell: 24, bite: 44, crumbs: 0.06 };
 
 const geometryOf = ({ center, half, north, south, top, boxy }: ShellShape, side: Side) => {
   const nu = 128, nv = 48, s = side === 'north' ? 1 : -1, deep = side === 'north' ? north : south, e = 1 - boxy, position: number[] = [], index: number[] = [];
@@ -54,7 +54,7 @@ void main() {
   vec3 cell = floor( vAt / torn.x ) * torn.x;
   float rough = mix( cosmicNoise( cell / ( torn.x * 5.0 ) ), cosmicHash( cell ), torn.w ), bite = ( abs( cell.y + 0.5 * torn.x - cutAt ) - rough * torn.y );
   if ( bite < 0.0 ) discard;
-  float edge = exp( - bite / ( torn.y * 0.9 ) ) * 1.35;
+  float edge = exp( - bite / ( torn.y * 0.34 ) ) * 1.5;
   if ( torn.z > 0.0 ) {
     // 敞着的那头碎成一块一块，越靠外越稀
     float out_ = ( cell.x - west ) / torn.z, left = out_ * 1.25 - ( cosmicNoise( cell / ( torn.x * 7.0 ) + 9.0 ) * 0.6 + cosmicHash( cell + 5.0 ) * 0.4 );

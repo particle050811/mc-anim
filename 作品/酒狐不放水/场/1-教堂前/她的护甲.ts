@@ -6,7 +6,7 @@ import { planArmor } from '../../特效/护甲项.ts';
 import { apollyonAt, apollyonGone, blows, foxAt, herFaces, pillars, shots } from './全场.ts';
 import { starts } from './戏/交接.ts';
 import { footLink } from './戏/看穿.ts';
-import { slashAt } from './戏/世界斩.ts';
+import { armorCut } from './戏/世界斩.ts';
 import { spellSec } from './戏/蓄势.ts';
 import { axes, chest, mix } from './戏/小工具.ts';
 
@@ -18,7 +18,6 @@ const wearing = (face: HerFace) => {
 const lookingDown = wearing('down'), grinning = wearing('grin');
 /** 「看穿」的镜头找到她脚边、脚底那条线露头的时刻 */
 const foundAt = (() => { let t = starts.reveal; while (t < starts.order && footLink(t) <= 0) t += 1 / 60; return t; })();
-const slashed = slashAt + 0.03;
 
 export const armorAt = planArmor({
   pillars, blows, gone: apollyonGone, shotStarts: shots.map((s) => s.from), her: apollyonAt,
@@ -28,5 +27,5 @@ export const armorAt = planArmor({
   hush: (t) => 0.5 * grinning(t),
   clock: spellSec, steadyAt: foundAt,
   // 刀从酒狐那边竖着劈过来，断面就过她身子正中
-  slash: { sec: slashed, at: chest(apollyonAt(slashed)), normal: axes(foxAt(slashed), apollyonAt(slashed))[1] as V3 },
+  slash: { sec: armorCut, at: chest(apollyonAt(armorCut)), normal: axes(foxAt(armorCut), apollyonAt(armorCut))[1] as V3 },
 });
