@@ -1018,6 +1018,12 @@ const soundTable: SoundTable = {
       "loudness": -28.2,
       "sha": "ad2082e9f719"
     },
+    "音效/item.shield.block.2": {
+      "duration": 0.230208,
+      "peakDb": 1,
+      "loudness": -70,
+      "sha": "9e7809d4ec87"
+    },
     "音效/item.shield.block.3": {
       "duration": 0.291042,
       "peakDb": 0.9,
