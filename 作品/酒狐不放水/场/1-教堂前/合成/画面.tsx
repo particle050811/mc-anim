@@ -1,35 +1,32 @@
-// 4 合成（第 20～26 小节）：酒狐掏出终端下单，按下「开始」以后一镜到底变成 2D 的合成流程，最后 44 颗无尽催化剂并成 4 个无尽锭。给歌里的秒，画这一刻。
+// 4 合成（第 20～25 小节）：酒狐把亮着的终端举到镜头前，界面从屏幕上放大出来；点了无尽拔刀剑，身后的世界慢下来、虚掉，深底盖上来，往后一镜到底全是 2D，最后剩四个无尽之锭交给锻刀。给歌里的秒，画这一刻。
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
+import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { handoverColor } from '../交料.ts';
-import { ChurchFight, page } from '../场景.tsx';
+import { ChurchFight } from '../场景.tsx';
+import { span } from './缓动.ts';
 import { paintJourney } from './一镜.ts';
-import { flatBeat, slowed, terminal } from './时刻.ts';
+import { beatOf, covered, slowed } from './时刻.ts';
 import { flowAtlas } from './贴图.ts';
 import { FlowCanvas } from './画布.tsx';
-import { CraftingTerminal, heroSpot } from './终端.tsx';
-import { pressed } from './种田.ts';
+import { pinned, screenCorners, type Point } from './面板.ts';
+import { terminalSheet } from './终端.ts';
 
-/** 按下「开始」以后，画面一格一格变粗：几拍起、一颗粒几个页面像素 */
-const grains = [[-0.86, 3], [-0.7, 5], [-0.54, 7], [-0.38, 10], [-0.2, 14]] as const;
-/** 按下「开始」以后，三维的画面先变成一颗颗大像素，再被上下两块板夹住，压到只剩一条线 */
-const World: React.FC<{ t: number; u: number }> = ({ t, u }) => {
-  const { top, bottom } = u > -1 ? pressed(u) : { top: 0, bottom: page.height }, grain = grains.filter(([from]) => u >= from).at(-1)?.[1];
-  return (
-    <AbsoluteFill className={grain ? 'grainy' : undefined} style={{ transformOrigin: '0 0', transform: `translateY(${top}px) scaleY(${(bottom - top) / page.height})` }}>
-      <style>{'.grainy canvas { image-rendering: pixelated; }'}</style>
-      <ChurchFight t={slowed(t)} dpr={grain ? 1 / grain : undefined} />
-      <CraftingTerminal t={t} />
-    </AbsoluteFill>
-  );
+const { x, y, w, h, scale } = terminalSheet, [wide, high] = [w * scale, h * scale];
+const flatCorners: readonly [Point, Point, Point, Point] = [[x, y], [x + wide, y], [x + wide, y + high], [x, y + high]];
+/** 界面几拍以前还贴在手里那块屏幕上，走到铺满 */
+const openBy = 0.36;
+const panelTransform = (t: number, u: number) => {
+  const k = 1 - (1 - span(u, 0.02, openBy)) ** 3, from = screenCorners(slowed(t));
+  return pinned(x, y, wide, high, flatCorners.map((p, i): Point => [lerp(from[i]![0], p[0], k), lerp(from[i]![1], p[1], k)]) as unknown as typeof flatCorners);
 };
 
 export const Synthesis: React.FC<{ t: number }> = ({ t }) => {
-  const u = flatBeat(t);
+  const u = beatOf(t), far = smoothstep01(span(u, 0.04, openBy + 0.06));
   return (
     <AbsoluteFill style={{ background: handoverColor }}>
-      {u < 0 && <World t={t} u={u} />}
-      {u > -1 && <FlowCanvas atlas={flowAtlas()} paint={(g) => paintJourney(g, u, heroSpot(terminal.start))} />}
+      {u < covered && <AbsoluteFill style={{ filter: far > 0 ? `blur(${(9 * far).toFixed(2)}px) brightness(${(1 - 0.5 * far).toFixed(3)})` : undefined }}><ChurchFight t={slowed(t)} /></AbsoluteFill>}
+      <AbsoluteFill style={u < openBy ? { transformOrigin: '0 0', transform: panelTransform(t, u) } : undefined}><FlowCanvas atlas={flowAtlas()} paint={(g) => paintJourney(g, u)} /></AbsoluteFill>
     </AbsoluteFill>
   );
 };

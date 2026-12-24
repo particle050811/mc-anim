@@ -66,7 +66,6 @@ import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { BlinkFx, PhantomBlades, phantomLights } from './幻影剑.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
-import { Extra as OrderExtra } from './戏/下单-画面.tsx';
 import { Extra as CatchExtra } from './戏/接刀-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
 import { Underground } from './地下.tsx';
@@ -102,7 +101,7 @@ const Fox: React.FC<{ t: number }> = ({ t }) => {
         <Afterimage sec={t} position={(x) => foxAt(actionSec(x))} minSpeed={24} fullSpeed={46} opacity={0.34} tint={ghost.tint} tintMix={0.6}
           render={(x) => { const g = foxStateAt(actionSec(x)); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={gear.hold} sheaths={false} flow={flowAt(x)} />; }} />
       )}
-      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={flowAt(t)} attach={t >= b(20, 0.2) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
+      <FightingFox loc={s.loc} yaw={s.yaw} pose={s.pose} {...gear} face={foxFaceAt(t)} flow={flowAt(t)} attach={t >= b(20) && t < b(26) ? heldTerminal : undefined} tail={t * 1.4} runes={[t < slashAt ? 0.35 + 0.65 * charge : Math.max(0.25, 1 - (t - slashAt) * 0.3), (1 - easeOutCubic(charge)) * 5]} />
       {trails.map((tr, i) => (t < tr.from - 0.02 || t > tr.to + 0.3 ? null : (
         <ColorTrail key={i} sec={t} from={tr.from} to={tr.to} color={tr.color} visibleSec={0.12} bladeAt={(x) => { const g = foxStateAt(actionSec(x)); return foxBladeAt(g.loc, g.yaw, g.pose, tr.hand, tr.weapon ?? 'dual') as { root: V3; tip: V3 }; }} />
       )))}
@@ -203,7 +202,7 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
           <GlowQuads items={glowsAt(t)} />
-          <FightExtras t={t} /><RevealExtra t={t} /><OrderExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
+          <FightExtras t={t} /><RevealExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
         </group>}
       </ThreeCanvas>
