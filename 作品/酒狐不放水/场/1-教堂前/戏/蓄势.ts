@@ -25,7 +25,7 @@ export const gapAt = (t: number): number => 1.7 * easeOutCubic(progress(t, thumb
 /** 缝里漏出来的星光几成：迸开那一下最亮，落回来稳住，最后几帧又涨到顶 */
 export const starLeak = (t: number): number => (t < thumbAt ? 0 : 0.62 * easeOutCubic(progress(t, thumbAt, thumbAt + 0.05)) + 0.38 * Math.exp(-(t - thumbAt) / 0.08) * progress(t, thumbAt, thumbAt + 0.03) + 0.38 * easeInQuad(progress(t, b(32, 3.6), toCut.t)));
 /** 刀上那圈符文亮几成：她看过来那一下亮一亮，推开镡再亮起来 */
-export const runeLit = (t: number): number => (t < shotFrom.thumb ? 0.3 : 0.1) + 0.5 * Math.exp(-(((t - b(31, 0.28)) / 0.09) ** 2)) + 0.3 * easeOutCubic(progress(t, thumbAt, thumbAt + 0.12));
+export const runeLit = (t: number): number => (t < shotFrom.thumb ? 0.3 : 0.08) + 0.5 * Math.exp(-(((t - b(31, 0.28)) / 0.09) ** 2)) + 0.2 * easeOutCubic(progress(t, thumbAt, thumbAt + 0.12));
 
 // ── 酒狐 ──
 /** 右手虚握着柄、左手攥着鞘口后面一截：两条胳膊的角度照骨骼正解解的，手心离柄、离鞘都在一毫米里，身子怎么拧都不滑开 */
@@ -44,6 +44,8 @@ const lunge: FoxPose = foxStand(13.3, [7.7, 0.7], [-13.7, 1.7], { ...foxPoses.ia
 const sunk: FoxPose = foxStand(12.5, [8.6, 0.9], [-13.2, 2.2], { ...lunge, pitch: -28, bend: 31, head: [44, -42, 0], ears: 0.6 });
 /** 出刀前压到最低的那一下：拇指已经把镡顶开，右手跟着往前。世界斩从这个姿势甩出去 */
 export const coiled: FoxPose = { ...lunge, armR: [-34.6, 59.4, 1.1, 73.2] };
+/** 推镡那一下左手顺着鞘往前一顶（手心挪三厘米半），再慢慢松回来 */
+const shoved: FoxPose = { ...coiled, armL: [57.7, 5, 1.6, 56.5] }, eased: FoxPose = { ...coiled, armL: [54.7, 5, 1.3, 48] };
 /** 全场都停了，只有酒狐还在喘气：很慢的一起一伏 */
 const alive = (t: number): number => Math.sin((t - stopAt) * 4.6) * smoothstep01(progress(t, stopAt - 0.1, stopAt + 0.2));
 const breathing = (pose: FoxPose, t: number, amount = 1): FoxPose => { const k = amount * alive(t); return { ...pose, bend: pose.bend + 0.7 * k, head: [pose.head[0] - 0.4 * k, pose.head[1], pose.head[2]] }; };
@@ -104,9 +106,9 @@ const lights = (t: number): FxLight[] => {
   // 停住以后只剩一点冷光从正前方照着酒狐的脸，睁眼那一下亮一亮
   if (t >= stopAt && t < shotFrom.thumb) out.push(new Lamp(near(1.75, 0.75, 1.3), '#cfe0ff', (6 + 3 * Math.exp(-(((t - eyesOpenAt - 0.06) / 0.1) ** 2))) * smoothstep01(progress(t, stopAt + 0.1, stopAt + 0.45)), 3.2));
   const leak = starLeak(t);
-  // 推镡那一镜：左前方一盏淡淡的冷光托着手和下巴，缝里漏光时换成从下往上照
-  if (t >= shotFrom.thumb) out.push(new Lamp(near(0.1, 1.3, 1.35), '#cfdcff', 2.6, 3));
-  if (leak > 0.01) out.push(new Lamp(near(0.2, 0.46, 0.8), '#bcd0ff', 3.2 * leak, 2));
+  // 推镡那一镜：左前方一盏淡淡的冷光，认得出手和鞘口；镡一开，光从缝里往上打到手和下巴上
+  if (t >= shotFrom.thumb) out.push(new Lamp(near(0.35, 1.25, 1.05), '#d6e0ff', 3.4, 3));
+  if (leak > 0.01) out.push(new Lamp(near(-0.04, 0.4, 0.72), '#bcd0ff', 3.6 * leak, 2), new Lamp(near(0.42, 0.42, 0.74), '#a9c2ff', 3 * leak, 1.4));
   return out;
 };
 /** 她背后垫一团光：夹在漫天法术中间也一眼找得到她 */
@@ -152,7 +154,7 @@ export const brace: Act = {
   name: '蓄势', from: starts.brace, to: starts.worldCut,
   fox: {
     at: foxAt,
-    poses: [key(b(31), foxPose), key(thumbAt, foxPose), key(thumbAt + 0.07, coiled, 'out'), key(toCut.t, coiled)],
+    poses: [key(b(31), foxPose), key(thumbAt, foxPose), key(thumbAt + 0.06, shoved, 'out'), key(thumbAt + 0.24, eased), key(toCut.t, coiled)],
     faces: [
       { t: b(31), face: 'focus' }, { t: frame(80), face: { ...foxFaces.closed, shade: 0.5, steady: true }, sec: 0.12 },
       { t: eyesOpenAt, face: { ...foxFaces.cold, lidR: 0.22, lidL: 0.22, glow: 1 }, sec: 0.12 },
