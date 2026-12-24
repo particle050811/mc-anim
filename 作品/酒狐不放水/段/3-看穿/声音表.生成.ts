@@ -412,18 +412,6 @@ const soundTable: SoundTable = {
       "loudness": -21.4,
       "sha": "9492b5233938"
     },
-    "音效/entity.blaze.burn": {
-      "duration": 1.82059,
-      "peakDb": -3.8,
-      "loudness": -36.3,
-      "sha": "d7c0af67c932"
-    },
-    "音效/entity.blaze.shoot": {
-      "duration": 0.718753,
-      "peakDb": 0.4,
-      "loudness": -16.6,
-      "sha": "d88d1eea0f64"
-    },
     "音效/entity.dragon_fireball.explode.2": {
       "duration": 3.25,
       "peakDb": 0.6,
@@ -633,12 +621,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.1,
       "loudness": -11.9,
       "sha": "497795f7a0ac"
-    },
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": {
-      "duration": 3.871746,
-      "peakDb": 0.5,
-      "loudness": -10.1,
-      "sha": "29c8a8dd5c2c"
     },
     "音效/诡厄巫法/goety.apostle_teleport.1": {
       "duration": 0.915714,

@@ -14,16 +14,12 @@ import sound8 from "asset:音效/block.gravel.hit.4";
 import sound9 from "asset:音效/block.lava.ambient";
 import sound10 from "asset:音效/block.metal.hit.3";
 import sound11 from "asset:音效/block.portal.trigger";
-import sound12 from "asset:音效/entity.blaze.burn";
-import sound13 from "asset:音效/entity.blaze.shoot";
-import sound14 from "asset:音效/entity.experience_orb.pickup";
-import sound15 from "asset:音效/entity.ghast.shoot";
-import sound16 from "asset:音效/entity.warden.heartbeat.1";
-import sound17 from "asset:音效/entity.warden.heartbeat.2";
-import sound18 from "asset:音效/entity.warden.heartbeat.3";
-import sound19 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
-import sound20 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
-import sound21 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
+import sound12 from "asset:音效/entity.experience_orb.pickup";
+import sound13 from "asset:音效/entity.warden.heartbeat.1";
+import sound14 from "asset:音效/entity.warden.heartbeat.2";
+import sound15 from "asset:音效/entity.warden.heartbeat.3";
+import sound16 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound17 from "asset:音效/酒狐不放水/ambient.soul_sand_valley.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -39,16 +35,12 @@ const soundUrl: SoundUrl = {
     "音效/block.lava.ambient": sound9,
     "音效/block.metal.hit.3": sound10,
     "音效/block.portal.trigger": sound11,
-    "音效/entity.blaze.burn": sound12,
-    "音效/entity.blaze.shoot": sound13,
-    "音效/entity.experience_orb.pickup": sound14,
-    "音效/entity.ghast.shoot": sound15,
-    "音效/entity.warden.heartbeat.1": sound16,
-    "音效/entity.warden.heartbeat.2": sound17,
-    "音效/entity.warden.heartbeat.3": sound18,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound19,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound20,
-    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound21,
+    "音效/entity.experience_orb.pickup": sound12,
+    "音效/entity.warden.heartbeat.1": sound13,
+    "音效/entity.warden.heartbeat.2": sound14,
+    "音效/entity.warden.heartbeat.3": sound15,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound16,
+    "音效/酒狐不放水/ambient.soul_sand_valley.loop": sound17,
   },
   表: soundTable,
 };
