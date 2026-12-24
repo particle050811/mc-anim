@@ -65,14 +65,14 @@ export const ageAt = (t: number) => clamp01((t - shotFrom.ages - 0.4) / 1.9);
 /** 时间一快起来酒狐就不在了 */
 export const foxLeft = shotFrom.ages + 0.72;
 /** 外头的天和断面里的天共用一张银河，每一镜怎么摆：银心朝哪（正东往北几度、抬多高）、银河斜着几度 */
-const galaxies: readonly (readonly [from: number, core: readonly [number, number, number]])[] = [
+const galaxies: readonly (readonly [from: number, aim: GalaxyAim])[] = [
   [openAt, [-22, -26, -68]],
   [shotFrom.flight, [-11, -9, 68]],
   [shotFrom.ages, [128, -25, -84]],
 ];
 export const galaxyAt = (t: number): GalaxyAim => {
   const [az, up, roll] = (galaxies.findLast(([sec]) => t >= sec) ?? galaxies[0]!)[1];
-  return { depth: 100, at: [0, 0], near: 0, flow: [0, 0], core: [az, up, roll + 0.5 * (t - openAt) + 118 * smoothstep01(ageAt(t))], sky: [1, 0.2, 0.55, 0.6] };
+  return [az, up, roll + 0.5 * (t - openAt) + 118 * smoothstep01(ageAt(t))];
 };
 
 // ── 白线 ──
@@ -206,10 +206,11 @@ export const worldCut: Act = {
     { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: slashAt }, peakDb: -8, name: '出鞘', 速率: 1.9 }, ...swingWhoosh(slashAt + 0.06, { strength: 0.85, heavy: true, pitch: 'high', prefix: '出刀-', gainDb: -7 }),
     { asset: '音效/block.glass.break.2', 在: { sec: pillarCut }, peakDb: -8, name: '柱子裂', 速率: 0.55 }, { asset: '音效/block.amethyst_block.break.2', 在: { sec: pillarCut + 0.02 }, peakDb: -10, name: '柱子裂开' },
     { asset: '音效/诡厄巫法/goety.soul_explode.1', 在: { sec: pillarCut + 0.03 }, end: { sec: backAt }, fadeOutSec: 0.7, peakDb: -16, name: '紫线断' }, { asset: '音效/block.respawn_anchor.deplete.1', 在: { sec: pillarCut + 0.05 }, end: { sec: backAt + 0.3 }, fadeOutSec: 0.5, peakDb: -12, name: '紫线熄' },
+    // 柱子一断，悬着的法术全灭；接着结界两半倒下、护甲裂开掉光，一样一声
+    { asset: '音效/block.glass.break.1', 在: { sec: pillarCut + 0.1 }, peakDb: -14, name: '法术碎', 速率: 0.8 }, { asset: '音效/block.glass.break.3', 在: { sec: backAt - 0.3 }, peakDb: -13, name: '结界倒下', 速率: 0.6 }, { asset: '音效/entity.item.break', 在: { sec: armorCut }, peakDb: -9, name: '护甲裂开', 速率: 0.75 },
     { asset: '音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2', 在: { sec: openAt }, peakDb: -9, name: '收刀', 速率: 1.6 },
     { asset: '音效/诡厄巫法/goety.thunder_strike_fast.1', 在: { sec: openAt }, peakDb: -8, name: '劈' }, { asset: '音效/entity.lightning_bolt.thunder.3', 在: { sec: openAt }, peakDb: -11, name: '裂开的低频', 速率: 0.55 },
     { asset: '音效/诡厄巫法/goety.void_rift_open', 在: { sec: openAt }, peakDb: -11, name: '裂口张开', 速率: 0.8 }, { asset: '音效/block.deepslate.break.1', 在: { sec: openAt + 0.05 }, peakDb: -12, name: '石头裂1', 速率: 0.5 }, { asset: '音效/block.deepslate.break.3', 在: { sec: openAt + 0.22 }, peakDb: -12, name: '石头裂2', 速率: 0.45 },
-    { asset: '音效/block.glass.break.1', 在: { sec: openAt + 0.06 }, peakDb: -14, name: '法术碎', 速率: 0.8 },
     // 歌淡出去，底下的岩浆才听得见
     { asset: '音效/block.lava.ambient', 在: { sec: b(39, 3) }, end: { sec: b(41) }, fadeOutSec: 0.6, peakDb: -20, name: '断口底下的岩浆' },
   ],
