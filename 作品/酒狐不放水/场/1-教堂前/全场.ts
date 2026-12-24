@@ -85,16 +85,18 @@ export const healthAt = (t: number) => {
   for (const [s, to] of healthSteps) if (t >= s) v = to + (v - to) * Math.exp(-(t - s) * 14);
   return v;
 };
+/** 火花、震屏随机成什么样按时刻定：前面多打少打一下，后面的样子不跟着变 */
+const seedAt = (t: number) => Math.round(t * 1000);
 export const bursts = [
   ...all((a) => a.bursts),
-  ...blows.filter((x) => !x.plain).map((x, i) => {
+  ...blows.filter((x) => !x.plain).map((x) => {
     const her = apollyonAt(x.t), fox = foxAt(x.t), at = x.at ?? chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
     const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
-    return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: 500 + i, invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
+    return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: seedAt(x.t), invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
   }),
 ];
 export const shocks = [...bursts.flatMap((p) => p.shocks), ...all((a) => a.shocks)];
-export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars)];
+export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars)].map((x) => ({ ...x, seed: x.seed ?? seedAt(x.sec) + Math.round(x.strength * 1e6) }));
 export const arts = all((a) => a.arts);
 export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars)];
 export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars)];

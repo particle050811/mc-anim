@@ -113,14 +113,14 @@ void main() {
   if ( cutFace && ! lava ) {
     vec2 cell = floor( vec2( vAt.x, vAt.z ) + 0.001 ), in01 = fract( vec2( vAt.x, vAt.z ) );
     float h = cosmicHash( vec3( cell, 7.0 ) ), patchy = cosmicNoise( vec3( cell * 0.16, 3.0 ) ), late = vRim - 1.0 + h * 1.7 - patchy * 3.4;
-    // 褪到第几格：bare 是一开始就露着的，reveal 推着它往里走
-    float edge = bare + reveal * 40.0, k = late - edge;
+    // 褪到第几格：bare 是一开始就露着的，reveal 推着它往里走；边上那圈光 kindle 用十来帧慢慢亮起来
+    float edge = bare + reveal * 40.0, k = late - edge, kindle = smoothstep( 0.0, 0.02, reveal );
     if ( k > 0.0 && cover > 0.0 ) {
       float line = 1.0 - smoothstep( 0.0, 0.09, min( min( in01.x, 1.0 - in01.x ), min( in01.y, 1.0 - in01.y ) ) );
       vec3 star = cosmicSlice( view, vAt, vCam, cosmicSec, 3.0, length( fwidth( view ) ) * 0.7 ) + vec3( 0.10, 0.18, 0.40 ) * line * 0.5 * exp( - k * 0.16 ) + dot( tex.rgb, vec3( 0.33 ) ) * vec3( 0.05, 0.07, 0.16 );
-      star += vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * step( 0.002, reveal ) );
+      star += vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * kindle );
       col = mix( col, star, cover );
-    } else if ( reveal > 0.002 ) col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5;
+    } else col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5 * kindle;
     // 刚切开那一下，断面从边缘往里烧着
     col += vec3( 0.42, 0.66, 1.0 ) * sear * exp( - ( vRim - 1.0 ) * 0.35 );
   }
@@ -228,10 +228,10 @@ void main() {
     float grit = clamp( ( 6.0 - high ) / 5.0, 0.0, 1.0 ), rock = mix( 1.0 - grit, step( grit, h ), fine );
     col = mix( col, vec3( 0.27, 0.25, 0.27 ) * ( 0.55 + 0.7 * h ), rock );
     col += vec3( 0.30, 0.06, 0.02 ) * exp( - ( th - room ) * 30.0 );
-    float patchy = cosmicNoise( vec3( cell * 0.16, 3.0 ) ), k = rim - 1.0 + h * 1.7 - patchy * 3.4 - bare - reveal * 66.0;
+    float patchy = cosmicNoise( vec3( cell * 0.16, 3.0 ) ), k = rim - 1.0 + h * 1.7 - patchy * 3.4 - bare - reveal * 66.0, kindle = smoothstep( 0.0, 0.02, reveal );
     col *= shade;
-    if ( k > 0.0 ) col = cosmicSlice( view, vAt, vCam, cosmicSec, 3.0, length( fwidth( view ) ) * 0.7 ) + vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * step( 0.002, reveal ) ) * fine;
-    else if ( reveal > 0.002 ) col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5 * fine;
+    if ( k > 0.0 ) col = cosmicSlice( view, vAt, vCam, cosmicSec, 3.0, length( fwidth( view ) ) * 0.7 ) + vec3( 0.42, 0.70, 1.0 ) * exp( - k * 1.6 ) * ( 0.32 + 0.5 * kindle ) * fine;
+    else col += vec3( 0.30, 0.52, 1.0 ) * exp( k * 0.9 ) * 0.5 * kindle * fine;
   }
   gl_FragColor = vec4( mix( col, hazeColor, 1.0 - exp( - haze * length( vWorld - cameraPosition ) ) ), 1.0 );
 }`;
