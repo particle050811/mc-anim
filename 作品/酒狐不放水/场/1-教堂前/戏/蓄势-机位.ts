@@ -72,5 +72,5 @@ export const onCanvas = (u: number, v: number, deep: number): V3 => { const ray 
 export const onFloor = (u: number, deep: number): V3 => { const p = onCanvas(u, 0.5, deep), { up } = axesOf(still), k = (foot[2] - p[2]) / up[2]; return [p[0] + k * up[0], p[1] + k * up[1], p[2] + k * up[2]]; };
 
 // ── 3 推镡 ──
-/** 从酒狐左手边稍后看：鞘横着，镡和鞘口之间的缝正对镜头，上头是下巴 */
-export const thumbCam = (k: number): Cam => cam(near(-0.34 + 0.02 * k, 1.04 - 0.06 * k, 0.97), near(-0.05 - 0.03 * k, 0.19, 0.8 - 0.03 * k), 34);
+/** 从身前偏左、略低往上看左胯：正中是镡和鞘口，左手在它后上方，左上角是下巴 */
+export const thumbCam = (k: number): Cam => cam(near(0.25 - 0.03 * k, 1.12 - 0.07 * k, 0.5), near(0.07 - 0.03 * k, 0.17, 0.835 - 0.01 * k), 35);

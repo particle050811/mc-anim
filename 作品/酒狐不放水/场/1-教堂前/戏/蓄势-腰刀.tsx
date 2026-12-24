@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeOutCubic, lerp, mulberry32, rad } from '@engine/core/数学.ts';
 import { objGeometry, type ObjGroup, type ObjModel } from '@engine/model/OBJ网格.tsx';
+import type { BonePose } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { png } from '@engine/model/贴图.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
@@ -18,6 +19,8 @@ import { InfinityBlade } from '../../../物品/无尽拔刀剑.tsx';
 import { actionSec, foxStateAt } from '../全场.ts';
 import { starts, toCut } from './交接.ts';
 import { gapAt, runeLit, starLeak, thumbAt } from './蓄势.ts';
+import { shotFrom } from './蓄势-机位.ts';
+import { cutIn } from './世界斩.ts';
 
 /** 鞘挂在上身骨骼的左腰，同 酒狐.tsx 的 infinitySheath */
 const mount = new THREE.Matrix4().makeTranslation(...infinitySheathSeat.at).multiply(new THREE.Matrix4().makeRotationY(rad(infinitySheathSeat.turn))).multiply(new THREE.Matrix4().makeRotationX(rad(infinitySheathSeat.tilt))).multiply(new THREE.Matrix4().makeScale(foxBladeScale, foxBladeScale, foxBladeScale));
@@ -76,6 +79,11 @@ const starlight = (m: THREE.Matrix4, t: number, leak: number, gap: number): Glow
   }
   return out;
 };
+
+/** 推镡那一镜，长发和左边的侧发从肩上搭下来，正好盖着手和鞘口：这五十帧收起来不画。两头都踩在切镜上，前后两镜看不出来（主 Agent 12-24 定） */
+export const clearOfHilt = (flow: Record<string, BonePose>, t: number): Record<string, BonePose> => (
+  t < shotFrom.thumb || t >= cutIn ? flow : { ...flow, ...Object.fromEntries(['LongHair', 'LongLeftHair', 'LongRightHair', 'LeftSideHair'].map((bone) => [bone, { ...flow[bone], scale: 0.001 }])) }
+);
 
 export const WaistBlade: React.FC<{ t: number }> = ({ t }) => {
   if (t < starts.brace || t >= toCut.t) return null;
