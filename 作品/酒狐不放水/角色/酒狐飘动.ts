@@ -13,7 +13,7 @@ import { JIUHU } from '@库/角色/九胡.tsx';
 import foxModel from 'asset:模型/角色/九胡';
 import { earFold, foxBones, foxStance, sleevePivot } from './酒狐骨骼.ts';
 import type { FoxPose } from './酒狐姿势.ts';
-import { carryCloth, clothOnBody, copyCloth, freshCloth, mixCloth, stepCloth, type Cloth, type Limb, type SkirtBody } from './酒狐裙子.ts';
+import { carryCloth, clothOnBody, copyCloth, freshCloth, legShape, mixCloth, mixLegs, stepCloth, type Cloth, type LegShape, type Limb, type SkirtBody } from './酒狐裙子.ts';
 
 export type FoxMoment = { loc: V3; yaw: number; pose: FoxPose };
 /** 这一刻的身子：站在哪，模型原点（前后倾绕着转的那一点）比脚下那点挪开多少，朝哪、倾多少，全身骨骼；头发往哪垂（度），弯腰几度，耳朵塌多少，腾空了多少，脚下是不是地面 */
@@ -163,8 +163,10 @@ const sampleOf = (fig: Figure): Sample => {
     q[a].premultiply(place);
   }
   const joint = (bone: string, side: 1 | -1): V3 => new THREE.Vector3(-side * legInset, 0, 0).applyMatrix4(matrixOf(bone)).applyQuaternion(place).addScaledVector(root, 1 / px).toArray();
-  const limbs = ([['Right', 1], ['Left', -1]] as const).flatMap(([n, side]): Limb[] => { const [hip, knee, ankle] = [joint(`${n}Leg`, side), joint(`${n}LowerLeg`, side), joint(`${n}Foot`, side)]; return [{ from: hip, to: knee }, { from: knee, to: ankle }]; });
-  return { p, q, fig, skirt: { p: p.body.clone().divideScalar(px), q: q.body, bend: fig.bend, limbs, aloft: fig.aloft, floor: fig.onGround ? 0 : -1e4 } };
+  const rightOf = (bone: string): V3 => new THREE.Vector3(1, 0, 0).transformDirection(matrixOf(bone)).applyQuaternion(place).toArray();
+  const limbs = ([['Right', 1], ['Left', -1]] as const).flatMap(([n, side]): Limb[] => { const [hip, knee, ankle] = [joint(`${n}Leg`, side), joint(`${n}LowerLeg`, side), joint(`${n}Foot`, side)]; return [{ from: hip, to: knee, right: rightOf(`${n}Leg`) }, { from: knee, to: ankle, right: rightOf(`${n}LowerLeg`) }]; });
+  const floor = fig.onGround ? 0 : -1e4;
+  return { p, q, fig, skirt: { p: p.body.clone().divideScalar(px), q: q.body, bend: fig.bend, limbs, aloft: fig.aloft, floor, legs: legShape(limbs, floor) } };
 };
 /** 和 b 同一个朝向、离 a 最近的度数 */
 const nearest = (a: number, b: number) => a + mod(b - a + 180, 360) - 180;
@@ -292,19 +294,23 @@ const twitch = (t: number, side: number) => { const every = 3.4, slot = Math.flo
 
 /** 落地以后裙摆多快散开（1/秒）：腾空时收着，一落地就全张开的话那一两帧从下面看得进去 */
 const gatherRate = 8;
+/** 蹲下、弓步的收法多快换过来（1/秒）：跑起来膝盖一低就当成弓步、下一帧又不是，裙子会一帧一个样 */
+const legRate = 18;
 /** 走到某一刻的全部状态 */
-type Sim = { at: number; from: Sample; tips: Tip[][]; bases: THREE.Vector3[]; roots: THREE.Vector3[]; speed: number; airborne: number; /** 裙子当成腾空了多少：落地以后过一小会儿才散开 */ gathered: number; carried: THREE.Vector3; cloth: Cloth };
+type Sim = { at: number; from: Sample; tips: Tip[][]; bases: THREE.Vector3[]; roots: THREE.Vector3[]; speed: number; airborne: number; /** 裙子当成腾空了多少：落地以后过一小会儿才散开 */ gathered: number; /** 裙子当成两条腿摆成什么样：慢半拍跟上 */ legs: LegShape; carried: THREE.Vector3; cloth: Cloth };
 const rootOf = (s: Sample, rig: Rig) => vec().copy(rig.root).multiplyScalar(px).applyQuaternion(s.q[rig.anchor]).add(s.p[rig.anchor]);
-const start = (from: Sample, at: number): Sim => { const roots = rigs.map((r) => rootOf(from, r)); return { at, from, roots, bases: roots.map((r) => r.clone()), tips: rigs.map((r) => r.rods.map(fresh)), speed: 0, airborne: from.fig.onGround ? 0 : 1, gathered: from.fig.aloft, carried: vec(), cloth: freshCloth(from.skirt) }; };
+const start = (from: Sample, at: number): Sim => { const roots = rigs.map((r) => rootOf(from, r)); return { at, from, roots, bases: roots.map((r) => r.clone()), tips: rigs.map((r) => r.rods.map(fresh)), speed: 0, airborne: from.fig.onGround ? 0 : 1, gathered: from.fig.aloft, legs: from.skirt.legs, carried: vec(), cloth: freshCloth(from.skirt) }; };
 const copyTip = (t: Tip): Tip => ({ x: t.x.clone(), v: t.v.clone(), aim: t.aim.clone(), rest: t.rest.clone(), d: t.d.clone(), ready: t.ready });
 const q = quat(), real = vec(), body: Body = { p: vec(), q: quat() }, fore = vec(), left = vec();
 /** 走到 end 那一刻：身子到了 to，刮着 blow。原来那份不动，返回新的 */
 const advance = (prev: Sim, to: Sample, end: number, blow: V3): Sim => {
   const { from } = prev, span = end - prev.at, sim: Sim = { ...prev, at: end, from: to, roots: rigs.map((r) => rootOf(to, r)), bases: prev.bases.map((b) => b.clone()), tips: prev.tips.map((c) => c.map(copyTip)), cloth: copyCloth(prev.cloth) };
+  sim.gathered = Math.max(to.fig.aloft, prev.gathered * Math.exp(-span * gatherRate));
   travel.set(to.fig.loc[0] - from.fig.loc[0], to.fig.loc[1] - from.fig.loc[1], to.fig.loc[2] - from.fig.loc[2]).divideScalar(span);
   if (travel.length() > cutSpeed || Math.abs(from.q.body.dot(to.q.body)) < cutTurn) {
     rigs.forEach((rig, c) => carry(rig, sim.tips[c]!, from.q[rig.anchor], to.q[rig.anchor], sim.bases[c]!));
-    carryCloth(sim.cloth, from.skirt, to.skirt, end);
+    carryCloth(sim.cloth, from.skirt, { ...to.skirt, aloft: sim.gathered }, end);
+    sim.legs = to.skirt.legs;
     return sim;
   }
   // 迎面的气流 = 风减去她自己的速度：站着吹大风和自己跑起来是一回事
@@ -318,8 +324,8 @@ const advance = (prev: Sim, to: Sample, end: number, blow: V3): Sim => {
   if (behind > 0) wake.addScaledVector(fore, -wake.dot(fore) * 0.85 * behind).addScaledVector(zAxis, 0.75 * behind).normalize();
   const gust: Blow = { pull, spread: 0.1 * pull + 0.85 * behind * pull + 0.5 * above, left, floor: to.fig.onGround ? 0 : -1e3 };
   const drift = capped(v1.copy(travel)).clone();
-  sim.gathered = Math.max(to.fig.aloft, prev.gathered * Math.exp(-span * gatherRate));
-  stepCloth(sim.cloth, { ...from.skirt, aloft: prev.gathered }, { ...to.skirt, aloft: sim.gathered }, end, span, [flow.x / px, flow.y / px, flow.z / px], [(drift.x - prev.carried.x) / span / px, (drift.y - prev.carried.y) / span / px, (drift.z - prev.carried.z) / span / px]);
+  sim.legs = mixLegs(prev.legs, to.skirt.legs, 1 - Math.exp(-span * legRate));
+  stepCloth(sim.cloth, { ...from.skirt, aloft: prev.gathered, legs: prev.legs }, { ...to.skirt, aloft: sim.gathered, legs: sim.legs }, end, span, [flow.x / px, flow.y / px, flow.z / px], [(drift.x - prev.carried.x) / span / px, (drift.y - prev.carried.y) / span / px, (drift.z - prev.carried.z) / span / px]);
   sim.carried = drift;
   wind.copy(drift).add(flow);
   // 挂点怎么走：走位加上身子自己的摆动，一起压到上限以内；跑步一颠一颠的上下几乎不传过去，不然尾巴每一步都甩过头顶
