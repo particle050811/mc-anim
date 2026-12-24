@@ -23,7 +23,7 @@ const at = (f: number): readonly number[] => {
 };
 const pre = (t: number) => followed(foxAt, t, 0.24, starts.salvo, cue.gone - 1e-3), there = foxAt(cue.arrive);
 /** 镜头跟着的那一点：瞬步那一下镜头先走。只早几帧，人没的那一刻还得整个在画面里 */
-const led = (t: number): V3 => lerpV(pre(t), there, smoothstep01(progress(t, cue.gone - 5 / 60, cue.arrive + 11 / 60)));
+const led = (t: number): V3 => lerpV(pre(t), there, smoothstep01(progress(t, cue.gone - 5 / 60, cue.arrive + 7.4 / 60)));
 export const shots: readonly Shot[] = [
   { name: '对射', from: starts.salvo, cam: (t) => {
     const [, look, back, side, fov, up, aim] = at((t - starts.salvo) * 60) as unknown as Rig, p = led(t), half = Math.tan(rad(fov) / 2) * (16 / 9), toFox = rad(look) - Math.atan(side * half);
