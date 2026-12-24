@@ -61,15 +61,16 @@ export const foxAttach = (mounts: Partial<Record<FoxHand, THREE.Matrix4>>, props
 /** 她站在哪、朝哪（同 <Jiuhu> 的 pose：loc、yaw、pitch、squash） */
 export type FoxStance = { loc: readonly number[]; yaw?: number; pitch?: number; squash?: number };
 
-/** 出鞘坐标 → 场景坐标 */
-export const foxBladeMatrix = (stance: FoxStance, bones: Readonly<Record<string, BonePose>>, hand: FoxHand, mount: THREE.Matrix4): THREE.Matrix4 =>
+/** 她身上某根骨骼的坐标系（原点 = 关节，单位像素）→ 场景坐标 */
+export const foxBoneMatrix = (stance: FoxStance, bones: Readonly<Record<string, BonePose>>, bone: string): THREE.Matrix4 =>
   new THREE.Matrix4()
     .makeTranslation(stance.loc[0]!, stance.loc[1]!, stance.loc[2]!)
     .multiply(new THREE.Matrix4().makeRotationZ(rad(stance.yaw ?? 0)))
     .multiply(new THREE.Matrix4().makeRotationX(rad(stance.pitch ?? 0)))
     .multiply(new THREE.Matrix4().makeScale(1, 1, stance.squash ?? 1))
-    .multiply(skeletonMatrix(foxModel as unknown as { bones: BedrockBone[] }, foxHandBone[hand], bones, JIUHU.scale))
-    .multiply(mount);
+    .multiply(skeletonMatrix(foxModel as unknown as { bones: BedrockBone[] }, bone, bones, JIUHU.scale));
+/** 出鞘坐标 → 场景坐标 */
+export const foxBladeMatrix = (stance: FoxStance, bones: Readonly<Record<string, BonePose>>, hand: FoxHand, mount: THREE.Matrix4): THREE.Matrix4 => foxBoneMatrix(stance, bones, foxHandBone[hand]).multiply(mount);
 
 /** 这一刻刀上几个锚点在场景里的位置。root、tip 就是刀光拖尾要的刀根、刀尖；bladeRoot 是刀身出鎺的地方，grip 是手心 */
 export const foxBladePoints = (stance: FoxStance, bones: Readonly<Record<string, BonePose>>, hand: FoxHand, mount: THREE.Matrix4, which: DualBladeKey = foxHandBlade[hand]) => {
