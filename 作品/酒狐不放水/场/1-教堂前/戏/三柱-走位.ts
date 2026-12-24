@@ -29,7 +29,7 @@ export const cue = {
 /** 刀磕上去的那道亮顺着链子跑到她身上要几秒：离切镜还有六帧，两头要在同一个画面里 */
 export const ringSec = 0.07;
 
-/** 入鞘那一声以后的慢放：这一段里的人、骷髅、链子、剑都走这只钟。居合落在加速途中 */
+/** 入鞘那一声以后的慢放：这一段里的人、链子、剑都走这只钟；骷髅群不走，照真的时间一路加速。居合落在加速途中 */
 export const slowClock = slowMotion({ from: cue.click, slowest: b(8, 1.68), to: b(8, 2.1) });
 export const slow = slowClock.act;
 /** 三根柱子碎的钟：入鞘以后头十帧照真的时间，断口错开了再慢下来；和人用同一只的话，居合出手时柱子看着还是整的 */

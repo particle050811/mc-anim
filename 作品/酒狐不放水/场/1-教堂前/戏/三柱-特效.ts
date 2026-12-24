@@ -67,7 +67,8 @@ export const skullAt = (s: Skull, t: number, hand: V3, half: 0 | 1 | -1 = 0): V3
   const orbit = (x: number): V3 => { const a = s.seed + x * 7, r = 0.42 + 0.12 * Math.sin(s.seed * 3); return [hand[0] - 0.75 + Math.cos(a) * r, hand[1] + Math.sin(a) * r, hand[2] - 0.05 + 0.34 * Math.sin(a * 0.7 + s.seed)]; };
   if (t < s.go) return orbit(t);
   const start = orbit(s.go), goal: V3 = [meet.at[0] + meet.side[0] * s.side + meet.d[0] * s.lag, meet.at[1] + meet.side[1] * s.side + meet.d[1] * s.lag, meet.at[2] + s.up];
-  const clock = slow(t) - slow(s.go), long = slow(s.cut) - slow(s.go), u = Math.min(1, clock / long), swell = Math.sin(Math.PI * u) * 0.9, p = lerpV(start, goal, u ** 1.15);
+  // 走真的时间、一路加速：跟着人一起慢放的话，看着是在半空里刹车（用户 12-24）
+  const u = Math.min(1, (t - s.go) / (s.cut - s.go)), swell = Math.sin(Math.PI * u) * 0.9, p = lerpV(start, goal, 0.25 * u + 0.75 * u ** 2.2);
   const at: V3 = [p[0] + meet.side[0] * s.side * swell, p[1] + meet.side[1] * s.side * swell, p[2] + (0.4 * s.up - 0.3) * swell + 0.12 * Math.sin(t * 9 + s.seed) * (1 - u)];
   if (t <= s.cut || !half) return at;
   // 剖开的两半让刀气带着往两边翻，一半往上、一半往下，不往镜头前面冲
