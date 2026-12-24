@@ -1,21 +1,20 @@
 // 6 蓄势（第 31～33 小节）：她第一次怕了，往后窜，把会的全倒出来铺满半边天；酒狐不看，收刀入鞘，压低身子。第 32 小节第一拍歌抽空，法术全停在半空，只剩手、眼睛、鞘口漏出来的星光和越转越快的符文环，末了拇指顶开刀镡。第 33 小节第一拍出刀归 世界斩.ts。
 // 漫天的法术哪一发停在哪在 蓄势-法术阵项.ts，画在 蓄势-法术阵.tsx、蓄势-起手阵.tsx；腰上的刀、星光、符文环在 蓄势-腰刀.tsx；花瓣、压黑在 蓄势-画面.tsx。纯数据、纯函数。
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp, easeInQuad, easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp, easeInQuad, easeOutCubic, lerp, smootherstep01, smoothstep01 } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
+import { vMad } from '@库/特效/向量.ts';
 import { herPoses, stance } from '../../../角色/亚波伦招式.ts';
 import { foxFaces } from '../../../角色/酒狐表情.ts';
 import { foxPoses, foxStand, type Arm, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { cutArc, hues } from '../../../特效/斩光.ts';
 import { moveTrack } from '../轨.ts';
-import { b, perch, starts, toBrace, toCut } from './交接.ts';
+import { b, starts, toBrace, toCut } from './交接.ts';
 import { cam, key, lift, progress } from './小工具.ts';
 import type { Act, SceneSound } from './类型.ts';
 import { brake, near, stopAt, wallCam } from './蓄势-法术阵项.ts';
-
-const [, py] = perch;
 
 // ── 收刀、推镡 ──
 /** 刀镡磕上鞘口的那一声 */
@@ -62,15 +61,17 @@ export const starLeak = (t: number): number => (t < stopAt ? 0 : 0.34 * smoothst
 // ── 走位 ──
 /** 离了她的镜头，悄悄挪回交接的位置 */
 const herBack = b(32, 1.2);
-/** 头一回往后退：一把窜出去，一边倒法术一边还在退 */
-const herAt = moveTrack(lift([
-  { t: toBrace.t, p: toBrace.her },
-  { t: b(31, 0.3), p: toBrace.her },
-  { t: b(31, 0.85), p: [toBrace.her[0] + 3.8, py, 4.3], ease: 'fling' },
-  { t: stopAt, p: [toBrace.her[0] + 6, py, 5], ease: 'smooth' },
+/** 头一回往后退：先吓得一把窜出去（往东、往上几格），一边倒法术一边还在退 */
+const bolt: V3 = [3.8, 0, 0.9], [hx, hy, hz] = toBrace.her;
+/** 窜到几成：从不动起步，几帧里加到最快，再越飞越慢。演出系统照她的加速度算后仰，起步要是一帧就到全速，身子会一帧仰、一帧直 */
+const bolted = (t: number) => smootherstep01(1 - (1 - progress(t, b(31, 0.16), b(31, 0.98))) ** 2);
+const backing = moveTrack(lift([
+  { t: b(31, 0.85), p: [hx + bolt[0], hy + bolt[1], hz + bolt[2]] },
+  { t: stopAt, p: [hx + 6, hy, 5], ease: 'smooth' },
   { t: herBack, p: toCut.her, cut: true },
   { t: toCut.t, p: toCut.her },
 ]));
+const herAt = (t: number): V3 => vMad(backing(t), bolt, bolted(t) - 1);
 const foxAt = moveTrack(lift([{ t: toBrace.t, p: toBrace.fox }, { t: toCut.t, p: toCut.fox }]));
 /** 被掀得往后飞：两条胳膊往外甩开，不挡脸，蛛腿全炸开 */
 const flung = { ...stance({ torso: { bend: -16, turn: 8, side: 5 }, look: [0, 0], hand: [0.6, 0.16, 1.3], axis: [0.72, 0.3, 0.62], slide: 0.4, left: [-0.68, 0.02, 1.3], elbow: [0.4, -0.6, -0.8], elbowL: [-0.2, -0.8, -0.6], legs: [36, 30, 14, 44], tilt: [-8, 0] }), limbs: herPoses.startle.limbs };
@@ -187,7 +188,8 @@ export const brace: Act = {
   ],
   // 倾泻时一下比一下晃得厉害，到停拍那一刻正好晃完，之后一丝不动
   impacts: [{ sec: b(31, 1), strength: 0.012, durationSec: 0.35 }, { sec: b(31, 2), strength: 0.018, durationSec: 0.3 }, { sec: waveFrom, strength: 0.03, durationSec: stopAt - waveFrom, freq: 26 }],
-  shocks: [{ at: near(0, 0, 1.4), sec: stopAt, radius: 9, implode: true, strength: 0.6, ringSec: 0.9 }],
+  // maxScreen 99.5 等于不封顶。前后几段的冲击都带这一项，这里也给齐：一样的对象有的带小数、有的没有，渲染页的 V8 容易崩（见 冲击扭曲状态.ts 的 ShockLens）
+  shocks: [{ at: near(0, 0, 1.4), sec: stopAt, radius: 9, implode: true, strength: 0.6, ringSec: 0.9, maxScreen: 99.5 }],
   // 甩刀那一下，细细一道弧从左上甩到右下，不挡远处的她
   ribbons: (t) => cutArc({ sec: b(31, 1.3), center: near(0.35, 0, 1.05), from: [0.2, 0.34, 0.92], axis: [1, 0, 0], sweepDeg: 145, radius: 1.45, width: 0.07, hue: hues.white, swing: 0.1, linger: 0.16 }, t),
   glows,
