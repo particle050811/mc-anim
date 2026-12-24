@@ -1,5 +1,5 @@
-// 方案甲几时演到哪（纯数据），画面和音效都从这里取。时间是歌里的秒。
-import { barAt as b } from '../../配乐/雨爱.ts';
+// 狐火跑单几时演到哪（纯数据），画面和音效都从这里取。时间是歌里的秒。
+import { barAt as b } from '../../../配乐/雨爱.ts';
 
 export const beat = 0.42612;
 export const cue = {

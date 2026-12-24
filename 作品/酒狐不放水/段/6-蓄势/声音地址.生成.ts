@@ -11,44 +11,38 @@ import sound5 from "asset:音效/block.chain.hit.2";
 import sound6 from "asset:音效/block.chain.hit.3";
 import sound7 from "asset:音效/block.chain.hit.4";
 import sound8 from "asset:音效/block.lever.click";
-import sound9 from "asset:音效/block.metal.hit.2";
-import sound10 from "asset:音效/block.stone.step.2";
-import sound11 from "asset:音效/block.stone.step.5";
-import sound12 from "asset:音效/cataclysm.strongswingattack.2";
-import sound13 from "asset:音效/efn.parry.4";
-import sound14 from "asset:音效/efn.whoosh_heavy_4";
-import sound15 from "asset:音效/efn.whoosh_light_2";
-import sound16 from "asset:音效/entity.ender_dragon.flap.3";
-import sound17 from "asset:音效/entity.evoker_fangs.attack";
-import sound18 from "asset:音效/entity.firework_rocket.large_blast";
-import sound19 from "asset:音效/entity.ghast.shoot";
-import sound20 from "asset:音效/entity.illusioner.mirror_move.1";
-import sound21 from "asset:音效/entity.player.attack.knockback.1";
-import sound22 from "asset:音效/entity.warden.heartbeat.1";
-import sound23 from "asset:音效/entity.warden.heartbeat.2";
-import sound24 from "asset:音效/entity.warden.heartbeat.3";
-import sound25 from "asset:音效/entity.warden.sonic_charge.1";
-import sound26 from "asset:音效/entity.wither.shoot";
-import sound27 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound28 from "asset:音效/epicfight.entity.hit.clash";
-import sound29 from "asset:音效/epicfight.sfx.slam_light";
-import sound30 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
-import sound31 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
-import sound32 from "asset:音效/诡厄巫法/goety.fire_breath_start";
-import sound33 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
-import sound34 from "asset:音效/诡厄巫法/goety.rumble.1";
-import sound35 from "asset:音效/诡厄巫法/goety.rumble.2";
-import sound36 from "asset:音效/诡厄巫法/goety.rumble.3";
-import sound37 from "asset:音效/诡厄巫法/goety.shock_cast.2";
-import sound38 from "asset:音效/诡厄巫法/goety.soul_bolt_cast";
-import sound39 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
-import sound40 from "asset:音效/诡厄巫法/goety.thunderbolt.3";
-import sound41 from "asset:音效/诡厄巫法/goety.trident_storm_pre.1";
-import sound42 from "asset:音效/诡厄巫法/goety.void_prepare_spell.3";
-import sound43 from "asset:音效/诡厄巫法/goety.wall_spawn.1";
-import sound44 from "asset:音效/诡厄巫法/goety.water_jet";
-import sound45 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound46 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound9 from "asset:音效/block.stone.step.2";
+import sound10 from "asset:音效/block.stone.step.5";
+import sound11 from "asset:音效/cataclysm.strongswingattack.2";
+import sound12 from "asset:音效/efn.whoosh_heavy_4";
+import sound13 from "asset:音效/efn.whoosh_light_2";
+import sound14 from "asset:音效/entity.ender_dragon.flap.3";
+import sound15 from "asset:音效/entity.evoker_fangs.attack";
+import sound16 from "asset:音效/entity.ghast.shoot";
+import sound17 from "asset:音效/entity.illusioner.mirror_move.1";
+import sound18 from "asset:音效/entity.warden.heartbeat.1";
+import sound19 from "asset:音效/entity.warden.heartbeat.2";
+import sound20 from "asset:音效/entity.warden.heartbeat.3";
+import sound21 from "asset:音效/entity.warden.sonic_charge.1";
+import sound22 from "asset:音效/entity.wither.shoot";
+import sound23 from "asset:音效/epicfight.sfx.slam_light";
+import sound24 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound25 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
+import sound26 from "asset:音效/诡厄巫法/goety.fire_breath_start";
+import sound27 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
+import sound28 from "asset:音效/诡厄巫法/goety.rumble.1";
+import sound29 from "asset:音效/诡厄巫法/goety.rumble.2";
+import sound30 from "asset:音效/诡厄巫法/goety.rumble.3";
+import sound31 from "asset:音效/诡厄巫法/goety.shock_cast.2";
+import sound32 from "asset:音效/诡厄巫法/goety.soul_bolt_cast";
+import sound33 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
+import sound34 from "asset:音效/诡厄巫法/goety.thunderbolt.3";
+import sound35 from "asset:音效/诡厄巫法/goety.trident_storm_pre.1";
+import sound36 from "asset:音效/诡厄巫法/goety.void_prepare_spell.3";
+import sound37 from "asset:音效/诡厄巫法/goety.wall_spawn.1";
+import sound38 from "asset:音效/诡厄巫法/goety.water_jet";
+import sound39 from "asset:音效/诡厄巫法/goety.wind_blast.1";
+import sound40 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -61,44 +55,38 @@ const soundUrl: SoundUrl = {
     "音效/block.chain.hit.3": sound6,
     "音效/block.chain.hit.4": sound7,
     "音效/block.lever.click": sound8,
-    "音效/block.metal.hit.2": sound9,
-    "音效/block.stone.step.2": sound10,
-    "音效/block.stone.step.5": sound11,
-    "音效/cataclysm.strongswingattack.2": sound12,
-    "音效/efn.parry.4": sound13,
-    "音效/efn.whoosh_heavy_4": sound14,
-    "音效/efn.whoosh_light_2": sound15,
-    "音效/entity.ender_dragon.flap.3": sound16,
-    "音效/entity.evoker_fangs.attack": sound17,
-    "音效/entity.firework_rocket.large_blast": sound18,
-    "音效/entity.ghast.shoot": sound19,
-    "音效/entity.illusioner.mirror_move.1": sound20,
-    "音效/entity.player.attack.knockback.1": sound21,
-    "音效/entity.warden.heartbeat.1": sound22,
-    "音效/entity.warden.heartbeat.2": sound23,
-    "音效/entity.warden.heartbeat.3": sound24,
-    "音效/entity.warden.sonic_charge.1": sound25,
-    "音效/entity.wither.shoot": sound26,
-    "音效/epicfight.entity.hit.blunt.1": sound27,
-    "音效/epicfight.entity.hit.clash": sound28,
-    "音效/epicfight.sfx.slam_light": sound29,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound30,
-    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound31,
-    "音效/诡厄巫法/goety.fire_breath_start": sound32,
-    "音效/诡厄巫法/goety.ice_spike_cast": sound33,
-    "音效/诡厄巫法/goety.rumble.1": sound34,
-    "音效/诡厄巫法/goety.rumble.2": sound35,
-    "音效/诡厄巫法/goety.rumble.3": sound36,
-    "音效/诡厄巫法/goety.shock_cast.2": sound37,
-    "音效/诡厄巫法/goety.soul_bolt_cast": sound38,
-    "音效/诡厄巫法/goety.thunderbolt.1": sound39,
-    "音效/诡厄巫法/goety.thunderbolt.3": sound40,
-    "音效/诡厄巫法/goety.trident_storm_pre.1": sound41,
-    "音效/诡厄巫法/goety.void_prepare_spell.3": sound42,
-    "音效/诡厄巫法/goety.wall_spawn.1": sound43,
-    "音效/诡厄巫法/goety.water_jet": sound44,
-    "音效/诡厄巫法/goety.wind_blast.1": sound45,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound46,
+    "音效/block.stone.step.2": sound9,
+    "音效/block.stone.step.5": sound10,
+    "音效/cataclysm.strongswingattack.2": sound11,
+    "音效/efn.whoosh_heavy_4": sound12,
+    "音效/efn.whoosh_light_2": sound13,
+    "音效/entity.ender_dragon.flap.3": sound14,
+    "音效/entity.evoker_fangs.attack": sound15,
+    "音效/entity.ghast.shoot": sound16,
+    "音效/entity.illusioner.mirror_move.1": sound17,
+    "音效/entity.warden.heartbeat.1": sound18,
+    "音效/entity.warden.heartbeat.2": sound19,
+    "音效/entity.warden.heartbeat.3": sound20,
+    "音效/entity.warden.sonic_charge.1": sound21,
+    "音效/entity.wither.shoot": sound22,
+    "音效/epicfight.sfx.slam_light": sound23,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound24,
+    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound25,
+    "音效/诡厄巫法/goety.fire_breath_start": sound26,
+    "音效/诡厄巫法/goety.ice_spike_cast": sound27,
+    "音效/诡厄巫法/goety.rumble.1": sound28,
+    "音效/诡厄巫法/goety.rumble.2": sound29,
+    "音效/诡厄巫法/goety.rumble.3": sound30,
+    "音效/诡厄巫法/goety.shock_cast.2": sound31,
+    "音效/诡厄巫法/goety.soul_bolt_cast": sound32,
+    "音效/诡厄巫法/goety.thunderbolt.1": sound33,
+    "音效/诡厄巫法/goety.thunderbolt.3": sound34,
+    "音效/诡厄巫法/goety.trident_storm_pre.1": sound35,
+    "音效/诡厄巫法/goety.void_prepare_spell.3": sound36,
+    "音效/诡厄巫法/goety.wall_spawn.1": sound37,
+    "音效/诡厄巫法/goety.water_jet": sound38,
+    "音效/诡厄巫法/goety.wind_blast.1": sound39,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound40,
   },
   表: soundTable,
 };

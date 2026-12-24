@@ -1,9 +1,9 @@
-// 狐狸变成刀：先是轮廓从狐狸一路变成刀（两张剪影的「离边多远」插值），颜色后跟上。纯画法。
+// 狐狸变成刀：狐狸顺着刀轴收成一道直而尖的光，柄、镡、鞘再从光里长出来，刀的颜色最后跟上。纯画法。
 // 刀的剪影和颜色都从真模型投影来，和画面.tsx 里那把三维的刀分毫不差，亮开那一下直接换上去。
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, easeInQuad, easeOutCubic, lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { png } from '@engine/model/贴图.ts';
 import skin from 'asset:贴图/物品/无尽拔刀剑';
-import { infinityBlade, parts as bladeParts } from '../../物品/无尽拔刀剑.tsx';
+import { infinityBlade, parts as bladeParts } from '../../../物品/无尽拔刀剑.tsx';
 import { compass } from './共用.ts';
 import { H, rgb, sheetOf, W, type C2, type P } from './像素.ts';
 
@@ -33,9 +33,8 @@ const distance = (inside: Uint8Array): Float32Array => {
   for (let i = 0; i < W * H; i++) r[i] = Math.sqrt(out[i]!) - Math.sqrt(into[i]!);
   return r;
 };
-const maskOf = (px: Uint8ClampedArray) => { const m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = px[i * 4 + 3]! > 100 ? 1 : 0; return m; };
 
-let kept: { px: Uint8ClampedArray; dist: Float32Array; sheet: HTMLCanvasElement } | undefined;
+let kept: { px: Uint8ClampedArray; sheet: HTMLCanvasElement } | undefined;
 /** 真模型压成像素画：连鞘的整把，刀轴躺在上面那条斜线上 */
 export const pixelSword = () => {
   if (kept) return kept;
@@ -59,35 +58,47 @@ export const pixelSword = () => {
     }
   }
   g.putImageData(d, 0, 0);
-  return (kept = { px, dist: distance(maskOf(px)), sheet: g.canvas });
+  return (kept = { px, sheet: g.canvas });
 };
 
 const deepBlue = rgb('#2a2180'), mid = rgb('#5a48d0'), pale = rgb('#a99bff'), gold = rgb('#ffd98a'), white = rgb('#fffaf0'), rim = rgb('#9fc4ff'), bands = compass.map((m) => rgb(m.color));
-/** morph：轮廓变到几成；color：刀自己的颜色从柄头往鞘尾跟上来几成 */
-export const paintMelt = (g: C2, lit: C2, fox: HTMLCanvasElement, morph: number, color: number, t: number) => {
-  const sword = pixelSword(), from = fox.getContext('2d')!.getImageData(0, 0, W, H).data, dist = distance(maskOf(from)), out = sheetOf(), d = out.createImageData(W, H), px = d.data, sweep = smoothstep01(clamp01(morph * 1.2)) * 1.2 - 0.1;
-  // 两张剪影按「离边多远」掺，掺完再量一遍离边多远，亮边才一样粗
-  // 中途鼓一点，像一团化开的光，细的地方才不会断
-  const swell = 5 * Math.sin(Math.PI * morph), shape = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) shape[i] = lerp(dist[i]!, sword.dist[i]!, morph) <= swell ? 1 : 0;
-  const inner = distance(shape);
+/** 那道光半宽几粒：两头收成尖，当中直 */
+const beam = (s: number, from: number, to: number, wide: number) => { const q = Math.abs((2 * (s - from)) / (to - from) - 1); return q >= 1 ? 0 : wide * (1 - q ** 2.4) + 0.6; };
+/**
+ * 狐狸 → 一道直而尖的光 → 刀，中间哪一帧都有一条利落的轮廓。都在「沿刀几成、偏刀轴几粒」里算。
+ * thin：狐狸往刀轴上收到几成，收完就是光；grow：柄、镡、鞘从光里长出来，从柄头推到鞘尾几成；color：刀自己的颜色跟上来几成。
+ */
+export const paintMelt = (g: C2, lit: C2, fox: HTMLCanvasElement, thin: number, grow: number, color: number, t: number) => {
+  const sword = pixelSword(), from = fox.getContext('2d')!.getImageData(0, 0, W, H).data, out = sheetOf(), d = out.createImageData(W, H), px = d.data;
+  const flat = lerp(1, 0.06, smoothstep01(thin)), long = lerp(1, 1.5, easeInQuad(thin)), wide = 7.5 * smoothstep01(clamp01(thin * 1.5 - 0.3)), reach = lerp(0.34, 0.56, easeOutCubic(thin)), kind = new Uint8Array(W * H), front = 1.12 * grow - 0.06;
+  // 先只定哪一粒归谁：1 狐狸，2 光，3 长出来的刀
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, e = inner[i]!;
-    if (e > 0) continue;
-    const s = alongOf(x, y), noise = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, hash = noise - Math.floor(noise), done = 1 - s < color * 1.12 - 0.04, front = Math.abs(1 - s - (color * 1.12 - 0.04)) < 0.02 && color > 0 && color < 1, o = i * 4;
+    const i = y * W + x, s = alongOf(x, y), off = (x - center[0]) * across[0] + (y - center[1]) * across[1], out1 = clamp01((front - (1 - s)) / 0.05);
+    // 刀还没长开的地方是一条细的，长开的地方照真模型的轮廓，从刀轴往两边撑
+    if (out1 > 0) { const open = Math.min(1, 1.12 * Math.sin(out1 * Math.PI * 0.5)), [sx, sy] = onBlade(s, off / open), j = Math.floor(sy) * W + Math.floor(sx); if (sx >= 0 && sx < W && sy >= 0 && sy < H && sword.px[j * 4 + 3]) { kind[i] = 3; at[i] = j; continue; } }
+    if (Math.abs(off) < beam(s, 0.5 - reach, 0.5 + reach, wide) * (1 - 0.7 * out1) && (out1 < 1 || s < 0.02)) { kind[i] = 2; continue; }
+    if (thin < 0.9) { const [sx, sy] = onBlade(0.5 + (s - 0.5) / long, off / flat), j = Math.floor(sy) * W + Math.floor(sx); if (sx >= 0 && sx < W && sy >= 0 && sy < H && from[j * 4 + 3]) { kind[i] = 1; at[i] = j; } }
+  }
+  const inner = distance(kind.map((v) => (v ? 1 : 0)));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, k = kind[i]!; if (!k) continue;
+    const e = inner[i]!, o = i * 4, q = at[i]! * 4, s = alongOf(x, y), off = (x - center[0]) * across[0] + (y - center[1]) * across[1], noise = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453, hash = noise - Math.floor(noise), done = 1.12 * color - 0.06 - (1 - s);
     let c: readonly number[];
-    if (front) c = white;
-    else if (done && e > -1.2) c = rim;
-    else if (done && sword.px[o + 3]) c = [sword.px[o]!, sword.px[o + 1]!, sword.px[o + 2]!];
-    else if (e > -1.2) c = gold;
-    else if (from[o + 3] && s > sweep + (hash - 0.5) * 0.07) c = [from[o]!, from[o + 1]!, from[o + 2]!];
+    if (k === 1) c = hash < thin * 1.3 - 0.35 ? (Math.abs(off) < 5 ? white : gold) : [from[q]!, from[q + 1]!, from[q + 2]!];
+    // 光：芯子是白的，八样料的颜色一条条贴着边往柄那头跑
+    else if (k === 2) c = Math.abs(off) < Math.max(1.2, wide * 0.42) ? white : bands[(((Math.floor(s * 26 - t * 30) + (off > 0 ? 3 : 0)) % 8) + 8) % 8]!;
     else {
-      // 尾巴那半截：八样料的颜色一条条顺着鞘走，越往柄头越收进夜空色里
-      const off = (x - center[0]) * across[0] + (y - center[1]) * across[1], lane = Math.floor((off + 40 - s * 30) / 4.2 + Math.sin(s * 9 - t * 9) * 0.8), stripe = bands[((lane % 8) + 8) % 8]!, body = e < -7 ? deepBlue : e < -3.5 ? mid : pale, fur = 0.4 + 0.1 * morph + (((lane * 5) % 7) - 3) * 0.018;
-      c = s < fur ? stripe : hash > 0.985 ? white : body;
+      const [red, green, blue] = [sword.px[q]!, sword.px[q + 1]!, sword.px[q + 2]!], light = (red + green + blue) / 3;
+      if (Math.abs(done) < 0.018 && color > 0 && color < 1) c = white;
+      else if (done > 0) c = e > -1.2 ? rim : [red, green, blue];
+      // 颜色没到的地方是刀形的光：亮的部件亮、暗的部件暗，柄和鞘认得出来
+      else c = front - (1 - s) < 0.05 ? white : e > -1.2 ? gold : light > 150 ? white : light > 96 ? pale : light > 58 ? mid : deepBlue;
     }
     px[o] = c[0]!; px[o + 1] = c[1]!; px[o + 2] = c[2]!; px[o + 3] = 255;
   }
   out.putImageData(d, 0, 0);
   g.drawImage(out.canvas, 0, 0);
-  lit.save(); lit.globalAlpha = (0.35 + 0.35 * morph) * (1 - 0.75 * color); lit.drawImage(out.canvas, 0, 0); lit.restore();
+  lit.save(); lit.globalAlpha = lerp(0.35, 0.8, thin) * (1 - 0.7 * color); lit.drawImage(out.canvas, 0, 0); lit.restore();
 };
+/** 每一粒的颜色从哪一粒取 */
+const at = new Int32Array(W * H);

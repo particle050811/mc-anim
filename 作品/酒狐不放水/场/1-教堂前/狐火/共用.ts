@@ -1,7 +1,7 @@
 // 狐火那个 2D 世界各景共用的：几时演到哪、天色、花瓣、灯、八样料。时间是歌里的秒。
 import { mod, mulberry32 } from '@engine/core/数学.ts';
 import type { Png } from '@engine/model/贴图.ts';
-import { rays } from '../../场/1-教堂前/合成/版式.ts';
+import { rays } from '../合成/版式.ts';
 import { foxSheet, type FoxLook } from './狐.ts';
 import { beat, biteAt, cue } from './时刻.ts';
 import { css, disc, H, sheetOf, skyFrom, W, type C2 } from './像素.ts';

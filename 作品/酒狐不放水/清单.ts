@@ -24,7 +24,6 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-裂缝', 章: '核对' },
   { key: '核对-抽刀', 章: '核对' },
   { key: '核对-封面', 章: '核对' },
-  { key: '核对-方案甲', 章: '核对' },
 ];
 
 export const { segDir, segmentName, segmentCode } = manifestTools(manifest);

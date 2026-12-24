@@ -1,5 +1,5 @@
 // 头尾两截教堂前的三维镜头：人、姿势、表情、光照正片那两刻的，机位、终端屏幕和刀自己来。
-// 开头推进到终端屏幕铺满画面，正好对上像素景的第一帧；结尾刀从像素画里那个角度原地接过来，落进她左手，别上腰，末帧机位姿势和正片下一段的头一帧一样。
+// 开头推进到终端屏幕铺满画面，正好对上像素景的第一帧；结尾刀从像素画里那个角度往上一抛，从左上方打着转落进她左手，别上腰，末帧的机位姿势和 6-蓄势 接得上。
 import { useThree } from '@react-three/fiber';
 import React, { useMemo } from 'react';
 import { ThreeCanvas } from '@remotion/three';
@@ -7,7 +7,7 @@ import { AbsoluteFill } from 'remotion';
 import * as THREE from 'three';
 import { ZUp } from '@engine/段/核对画面.tsx';
 import { lerpRig, type Cam } from '@engine/core/机位.ts';
-import { clamp01, easeInOutCubic, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, easeInOutCubic, lerp, smoothstep, smoothstep01 } from '@engine/core/数学.ts';
 import { canvasDpr } from '@engine/core/渲染级别.ts';
 import { makeCamera, placeCamera, projectToPicture } from '@engine/core/three换算.ts';
 import { ItemSprite } from '@engine/model/物品贴图.tsx';
@@ -19,23 +19,23 @@ import { NightfallBloom } from '@库/特效/夜幕刀光/泛光.tsx';
 import { DustPuffs } from '@库/特效/烟尘团.tsx';
 import { shakeCam } from '@库/特效/震屏.ts';
 import handheldPng from 'asset:贴图/界面/AE终端/wireless_crafting_terminal';
-import { ActorLights, FieldSky, fieldExposure } from '../../地点/教堂外/天光.tsx';
-import { ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
-import { ChurchField } from '../../地点/教堂外/战场景.tsx';
-import { FightingFox, foxBones, foxStance } from '../../角色/酒狐.tsx';
-import { foxFlow } from '../../角色/酒狐飘动.ts';
-import { foxBladeMatrix } from '../../物品/双刀/握刀.tsx';
-import { InfinityBlade, infinityBlade } from '../../物品/无尽拔刀剑.tsx';
-import { terminalMount, terminalScreen } from '../../物品/手持终端.tsx';
-import { GroundMarks } from '../../特效/地痕.tsx';
-import { PetalField } from '../../特效/花瓣.tsx';
-import { barAt as b } from '../../配乐/雨爱.ts';
-import { moodAt } from '../../场/1-教堂前/光色.ts';
-import { foxAt, foxFaceAt, foxGear, foxStateAt, gusts, hairWindAt, impacts, lightsAt, marks, onStill, puffs, shotAt, stillSec, windAt } from '../../场/1-教堂前/全场.ts';
-import { beltAt, catchAt } from '../../场/1-教堂前/锻刀/时刻.ts';
-import { heldAt, inHand } from '../../场/1-教堂前/戏/接刀-画面.tsx';
-import { toBrace } from '../../场/1-教堂前/戏/交接.ts';
-import { aspect, cam } from '../../场/1-教堂前/戏/小工具.ts';
+import { ActorLights, FieldSky, fieldExposure } from '../../../地点/教堂外/天光.tsx';
+import { ChurchLamps } from '../../../地点/教堂外/教堂灯.tsx';
+import { ChurchField } from '../../../地点/教堂外/战场景.tsx';
+import { FightingFox, foxBones, foxStance } from '../../../角色/酒狐.tsx';
+import { foxFlow } from '../../../角色/酒狐飘动.ts';
+import { foxBladeMatrix } from '../../../物品/双刀/握刀.tsx';
+import { InfinityBlade, infinityBlade } from '../../../物品/无尽拔刀剑.tsx';
+import { terminalMount, terminalScreen } from '../../../物品/手持终端.tsx';
+import { GroundMarks } from '../../../特效/地痕.tsx';
+import { PetalField } from '../../../特效/花瓣.tsx';
+import { barAt as b } from '../../../配乐/雨爱.ts';
+import { moodAt } from '../光色.ts';
+import { foxAt, foxFaceAt, foxGear, foxStateAt, gusts, hairWindAt, impacts, lightsAt, marks, onStill, puffs, shotAt, stillSec, windAt } from '../全场.ts';
+import { beltAt, catchAt } from '../锻刀/时刻.ts';
+import { heldAt, inHand } from '../戏/接刀-画面.tsx';
+import { toBrace } from '../戏/交接.ts';
+import { aspect, cam } from '../戏/小工具.ts';
 import { center, slope, spread } from './化刀.ts';
 import { cue } from './共用.ts';
 import { paintUi, uiSize } from './合成景.ts';
@@ -74,38 +74,43 @@ const filmEnd = shotAt(b(31) - 0.004).cam(toBrace.t), hang = cam([38.62, -127.32
 const endingCam = (t: number): Cam => (t < cue.caught ? lerpRig(hang, meet, smoothstep01(clamp01((t - cue.crumble) / (cue.caught - cue.crumble)))) : lerpRig(meet, filmEnd, smoothstep01(clamp01((t - cue.caught) / (b(31) - cue.caught)))));
 export const rigAt = (t: number): Cam => (t < b(25) ? openingCam(t) : shakeCam(endingCam(t), t, impacts));
 const size = new THREE.Vector3(inHand, inHand, inHand);
-/** 屏幕上和像素画里那把一样长、一样斜，侧面朝镜头 */
-const hoverAt = (t: number) => {
-  const c = endingCam(Math.min(t, cue.gone)), camera = makeCamera(c, page.w, page.h, { near: 0.01, far: 100 }), toWorld = new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(camera.matrixWorld), tan = Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360);
-  const far = ((infinityBlade.tip - infinityBlade.pommel) * inHand) / ((spread / H) * 2 * tan), turn = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-Math.sin(slope), Math.cos(slope), 0), new THREE.Vector3(-Math.cos(slope), -Math.sin(slope), 0));
-  const at = new THREE.Vector3(((center[0] - W / 2) / H) * 2 * tan * far, -((center[1] - H / 2) / H) * 2 * tan * far, -far).applyMatrix4(toWorld), q = new THREE.Quaternion().setFromRotationMatrix(toWorld).multiply(new THREE.Quaternion().setFromRotationMatrix(turn));
-  return { at: at.sub(new THREE.Vector3(0, 0, (inHand * (infinityBlade.tip + infinityBlade.pommel)) / 2).applyQuaternion(q)), turn: q };
-};
-/** 刀在画面里打着转落下来：先绕着镜头的方向转半圈，剩下的零头一路补上。直接取最短的转法刀会冲着镜头翻过去，缩成一小团 */
-const swinging = (from: THREE.Quaternion, to: THREE.Quaternion, axis: THREE.Vector3, k: number) => {
-  const flat = (q: THREE.Quaternion) => { const z = new THREE.Vector3(0, 0, 1).applyQuaternion(q); return z.addScaledVector(axis, -z.dot(axis)).normalize(); }, a = flat(from), z = flat(to);
-  let angle = Math.atan2(axis.dot(a.clone().cross(z)), a.dot(z)); if (angle < 0) angle += Math.PI * 2;
-  const whole = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(from), rest = to.clone().multiply(whole.invert());
-  return new THREE.Quaternion().slerp(rest, k).multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle * k)).multiply(from);
-};
-/** 像素世界刚化开刀就开始往下落 */
-const dropFrom = cue.crumble + 0.1;
-/** 刀的正中，免得转的时候绕着柄头甩 */
+/** 镜头自己的坐标 → 世界（z 朝上），再加一粒像素在一格远处有多大 */
+const eyeOf = (c: Cam) => { const camera = makeCamera(c, page.w, page.h, { near: 0.01, far: 100 }); return { toWorld: new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(camera.matrixWorld), grain: (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360)) / H }; };
+type Eye = ReturnType<typeof eyeOf>;
+/** 画面上哪一粒、离镜头多远 → 世界里哪一点 */
+const pointAt = (eye: Eye, x: number, y: number, far: number) => new THREE.Vector3((x - W / 2) * eye.grain * far, -(y - H / 2) * eye.grain * far, -far).applyMatrix4(eye.toWorld);
+/** 刀的正中，转的时候绕着它 */
 const middle = new THREE.Vector3(0, 0, (inHand * (infinityBlade.tip + infinityBlade.pommel)) / 2);
+/** 悬着的时候：屏幕上和像素画里那把一样长、一样斜，侧面朝镜头 */
+const hoverAt = (eye: Eye) => ({ far: ((infinityBlade.tip - infinityBlade.pommel) * inHand) / (spread * eye.grain), turn: new THREE.Quaternion().setFromRotationMatrix(eye.toWorld).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-Math.sin(slope), Math.cos(slope), 0), new THREE.Vector3(-Math.cos(slope), -Math.sin(slope), 0)))) });
+/** 绕着镜头的方向逆时针转，再多转一整圈，剩下的零头一路补上。直接取最短的转法刀会冲着镜头翻过去，缩成一小团 */
+const swinging = (from: THREE.Quaternion, to: THREE.Quaternion, axis: THREE.Vector3, k: number, rest: number) => {
+  const flat = (q: THREE.Quaternion) => { const z = new THREE.Vector3(0, 0, 1).applyQuaternion(q); return z.addScaledVector(axis, -z.dot(axis)).normalize(); }, a = flat(from), z = flat(to);
+  let angle = Math.atan2(axis.dot(a.clone().cross(z)), a.dot(z)); if (angle < 0) angle += Math.PI * 2; angle += Math.PI * 2;
+  const whole = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(from), left = to.clone().multiply(whole.invert());
+  return new THREE.Quaternion().slerp(left, rest).multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle * k)).multiply(from);
+};
+/** 刀往上一抛飞出画面，从左上方打着转落回她手里：整条路都让开她的脸 */
+const tossFrom = cue.crumble - 0.07;
+/** 刀心在画面里的路（粒）：[走到几成, 横, 竖]，末了那一点是她手里 */
+const route = [[0, 238, 146], [0.12, 232, 128], [0.28, 170, -200], [0.44, 78, -150], [0.68, 70, 40], [0.86, 112, 140]] as const;
 const swordAt = (t: number): THREE.Matrix4 => {
   if (t >= catchAt) { const s = heldAt(t); return new THREE.Matrix4().compose(s.at, s.turn, size); }
-  const from = hoverAt(t), to = heldAt(catchAt), k = clamp01((t - dropFrom) / (catchAt - dropFrom)), rig = endingCam(t), axis = v3(rig.pos).sub(v3(rig.tgt)).normalize(), turn = swinging(from.turn, to.turn, axis, smoothstep01(k) ** 1.15), a = from.at.clone().add(middle.clone().applyQuaternion(from.turn)), z = to.at.clone().add(middle.clone().applyQuaternion(to.turn));
-  const at = a.lerp(z, k ** 2); at.z += 0.16 * Math.sin(Math.PI * Math.min(1, k * 1.25)) * (1 - k);
-  return new THREE.Matrix4().compose(at.sub(middle.clone().applyQuaternion(turn)), turn, size);
+  const rig = endingCam(t), eye = eyeOf(rig), from = hoverAt(eyeOf(endingCam(Math.min(t, tossFrom)))), to = heldAt(catchAt), k = clamp01((t - tossFrom) / (catchAt - tossFrom)), axis = v3(rig.pos).sub(v3(rig.tgt)).normalize();
+  const land = to.at.clone().add(middle.clone().applyQuaternion(to.turn)).applyMatrix4(eye.toWorld.clone().invert()), far = lerp(from.far, -land.z, smoothstep01(k)), last = [1, W / 2 + land.x / (eye.grain * -land.z), H / 2 - land.y / (eye.grain * -land.z)] as const;
+  const curve = new THREE.CatmullRomCurve3([...route, last].map(([, x, y]) => new THREE.Vector3(x, y, 0))), marks2 = [...route, last].map(([at]) => at);
+  let i = 0; while (i < marks2.length - 2 && k >= marks2[i + 1]!) i++;
+  const spot = curve.getPoint((i + clamp01((k - marks2[i]!) / (marks2[i + 1]! - marks2[i]!))) / (marks2.length - 1)), turn = swinging(from.turn, to.turn, axis, k ** 1.25, smoothstep01(k));
+  return new THREE.Matrix4().compose(pointAt(eye, spot.x, spot.y, far).sub(middle.clone().applyQuaternion(turn)), turn, size);
 };
 const Rig: React.FC<{ rig: Cam; near: number }> = ({ rig, near }) => { const { camera, gl } = useThree(); gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = fieldExposure; placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near, far: 4000 }); return null; };
 /** 单画一层刀：像素世界还在的时候它是画面里唯一高清的东西 */
 export const FloatingBlade: React.FC<{ t: number; power: number; opacity?: number }> = ({ t, power, opacity = 1 }) => (
   <AbsoluteFill style={{ opacity, transformOrigin: `${(center[0] / W) * 100}% ${(center[1] / H) * 100}%`, transform: `scale(${1 + 0.09 * power ** 1.6})`, filter: `brightness(${1 + 1.5 * power ** 2}) drop-shadow(0 0 ${6 + 26 * power}px rgba(205,225,255,0.95))` }}>
     <ThreeCanvas width={page.w} height={page.h} dpr={canvasDpr(1)} gl={{ antialias: true, alpha: true }}>
-      <Rig rig={endingCam(Math.max(t, cue.crumble))} near={0.05} />
+      <Rig rig={endingCam(t)} near={0.05} />
       <ambientLight intensity={2.2} />
-      <ZUp><directionalLight position={[60, -100, 60]} intensity={2.4} color="#e8e4ff" /><group matrix={swordAt(Math.max(t, cue.crumble))} matrixAutoUpdate={false}><InfinityBlade sheath runes={0} glow={0.6 + power} /></group></ZUp>
+      <ZUp><directionalLight position={[60, -100, 60]} intensity={2.4} color="#e8e4ff" /><group matrix={swordAt(t)} matrixAutoUpdate={false}><InfinityBlade sheath runes={0} glow={0.6 + power} /></group></ZUp>
     </ThreeCanvas>
   </AbsoluteFill>
 );

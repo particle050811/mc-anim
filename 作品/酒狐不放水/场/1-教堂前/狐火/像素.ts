@@ -1,7 +1,7 @@
 // 狐火那个 2D 世界的画笔：整个世界只有一种像素，480×270 画完再整倍放大（1080P 一粒 4 像素，4K 一粒 8 像素）。物品图标、狐狸、背景、字都落在同一张格子上。
 // 狐狸这类曲线画的东西先画在单独一张上，再把颜色吸到给定的几种、边缘切硬、描一圈深边，看着就是一格一格点出来的。
 import { mulberry32 } from '@engine/core/数学.ts';
-import type { Atlas } from '../../场/1-教堂前/合成/图集.ts';
+import type { Atlas } from '../合成/图集.ts';
 
 export const W = 480, H = 270;
 export type P = readonly [number, number];
