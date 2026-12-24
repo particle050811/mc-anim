@@ -86,8 +86,8 @@ const anchor: V3 = [30, cutY, groundY + 5];
 export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode }> = ({ t, eye, church }) => {
   const age = ageAt(t), since = t - openAt, south = southPose(t), heat = 0.16 + 1.1 * Math.exp(-since / 0.8), drain = drainAt(t);
   const pane: PaneLook = { drain, heat, slip: -8 * Math.min(1, gapAt(t) / 32), anchor };
-  // 星空一退，光从冷的星光换成底下岩浆映上来的红
-  const look: SlabLook | null = drain <= 0 ? null : { sec: t, cosmicSec: 0, reveal: 1, bare: 1.4, cover: 0, sear: 0, exterior: lerp(0.5, 0.16, drain), red: lerp(1.5, 2.6, drain), haze: 0.0011 };
+  // 星空一退，光从冷的星光换成底下岩浆映上来的红；墙越往远处越沉进红雾，和两墙中间那条缝接成一片
+  const look: SlabLook | null = drain <= 0 ? null : { sec: t, cosmicSec: 0, reveal: 1, bare: 1.4, cover: 0, sear: 0, exterior: lerp(0.5, 0.16, drain), red: lerp(1.5, 2.6, drain), haze: lerp(0.0011, 0.0038, drain), hazeColor: [lerp(0.03, 0.24, drain), lerp(0.035, 0.044, drain), lerp(0.10, 0.028, drain)] };
   const west = t >= shotFrom.ages;
   lightLamps();
   const half = (side: Side, pose: HalfPose, extra?: React.ReactNode) => (

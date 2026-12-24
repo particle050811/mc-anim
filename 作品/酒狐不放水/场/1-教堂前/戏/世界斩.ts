@@ -3,8 +3,8 @@
 // 3 酒狐收刀，镡磕上鞘口，世界从她脚边一直裂到天边。4 顺着裂口飞、扎进两面银河中间，怎么飞都没有头（用户 12-24：地狱是无限延伸的，不拍它的前面和后面）。
 // 5 机位钉死，过了很久：银河从上往下退掉，露出被劈开的方块。裂口不合上。纯数据、纯函数；画面在 世界斩-画面.tsx 和 ../劈开/。
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerpRig, type Cam } from '@engine/core/机位.ts';
-import { easeInOutSine, easeInQuad, easeOutCubic, clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import type { Cam } from '@engine/core/机位.ts';
+import { easeInOutSine, easeInQuad, easeOutCubic, clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar, PoseName } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import { swingWhoosh } from '@库/音效/打击音效.ts';
@@ -113,9 +113,9 @@ const edgeSpot: V3 = [sx + 0.35, py + 0.62, 0];
 const foxAt = moveTrack(lift([{ t: slashAt, p: toCut.fox }, { t: slashAt + 0.09, p: edgeSpot, ease: 'fling' }, { t: starts.end, p: edgeSpot }]));
 
 /** 护甲一掉：人往后一仰，两手往两边低低地摊开，不挡翅膀 */
-const unguarded = stance({ torso: { bend: -22, turn: 6, side: 4 }, look: [0, 4], hand: [0.56, 0.22, 0.9], axis: [0.86, 0.1, -0.42], slide: 0.4, left: [-0.56, 0.24, 0.96], elbow: [0.5, -0.6, -0.6], elbowL: [-0.5, -0.6, -0.6], legs: [34, 30, 16, 40], tilt: [-12, 0] });
+const unguarded = stance({ torso: { bend: -22, turn: 6, side: 4 }, look: [0, 4], hand: [0.56, 0.24, 0.82], axis: [0.76, 0.34, -0.55], slide: 0.62, left: [-0.56, 0.24, 0.86], elbow: [0.5, -0.6, -0.6], elbowL: [-0.5, -0.6, -0.6], legs: [34, 30, 16, 40], tilt: [-12, 0] });
 /** 那一下翅膀往上往两边炸开，翅骨全朝上散成扇面：正面看过去，朝下的几根会像腿 */
-const burst: WingShape = { ...wingShapes.flare, lift: 50, sweep: 6, wrist: -5, fan: 1.36, curl: 0.4, shiver: 4 }, spread: WingShape = { ...burst, wrist: 12, fan: 1.1, shiver: 0 };
+const burst: WingShape = { ...wingShapes.flare, lift: 54, sweep: 6, wrist: -8, fan: 1.05, curl: 0.35, shiver: 4 }, spread: WingShape = { ...burst, lift: 44, wrist: 6, fan: 0.95, curl: 0.5, shiver: 0 };
 
 const herAt = moveTrack(lift([{ t: slashAt, p: herSpot }, { t: starts.end, p: herSpot }]));
 const bar = (bars: number, beat: number, pose: PoseName, sec = 0.28): PerformanceBar => ({ start: b(bars, beat), dest: b(bars, beat) + sec, pose });
@@ -125,17 +125,21 @@ const bar = (bars: number, beat: number, pose: PoseName, sec = 0.28): Performanc
 const chainCam = (t: number): Cam => {
   const up = easeInOutSine(progress(t, riseFrom, backAt)), seen = easeInOutSine(progress(t - 0.085, riseFrom, backAt)), near = smoothstep01(progress(t, riseFrom + 0.42, backAt + 0.1)), push = progress(t, shotFrom.pillar, riseFrom), on = easeOutCubic(progress(t, backAt, engulf[0]));
   // 光盖住她的时候镜头往上抬，光一收，正对着的是裂成两半的光环
-  const raise = 0.72 * smoothstep01(progress(t, engulf[0] + 0.08, closed + 0.12)), x = lerp(px - 8 + 0.4 * push, herSpot[0] - 3.9 + 0.95 * on, near), y = lerp(py, herSpot[1], up), z = herFeet + 1.02;
+  const raise = 0.84 * smoothstep01(progress(t, engulf[0] + 0.08, closed + 0.12)), x = lerp(px - 8 + 0.4 * push, herSpot[0] - 3.9 + 0.95 * on, near), y = lerp(py, herSpot[1], up), z = herFeet + 1.02;
   return cam([x, y - 0.4 * (1 - near), lerp(-5.55, z, up) + raise], [lerp(px, herSpot[0], up), y, lerp(-6.05, z, seen) + raise], lerp(46, 43, near));
 };
-/** 3 酒狐身后：收刀时离得近，看得见刀一寸寸进鞘；世界一裂，镜头往后往上让开，裂口从她脚边一直通到天边 */
+/** 3 先在她左胯这一边贴近了看：右手把刀一寸寸推进鞘、左手扶着鞘。世界一裂，镜头绕到她身后、往后往上让开，裂口从她脚边一直通到天边 */
 const splitCam = (t: number): Cam => {
-  const k = easeInOutSine(progress(t, openAt - 0.05, openAt + 1.7)), push = progress(t, shotFrom.sheathe, openAt), on = progress(t, openAt + 1.7, shotFrom.flight);
-  const f = Math.round((t - 57.1248) * 60), near = f === 271 ? cam([sx - 0.7, py + 2.6, groundY + 1.35], [sx + 0.5, py + 0.45, groundY + 1.0], 42) : f === 272 ? cam([sx + 1.1, py + 2.5, groundY + 1.5], [sx + 0.35, py + 0.5, groundY + 1.1], 40) : cam([sx - 1.75 + 0.1 * push, py + 1.95, groundY + 1.5], [sx + 0.5, py + 0.35, groundY + 1.05], 42);
-  return lerpRig(near, cam([sx - 7 - 0.5 * on, py - 1.1 - 0.2 * on, groundY + 3.6 + 0.2 * on], [sx + 92, py - 15.6, groundY - 11], 55, -3.5), k);
+  const k = easeInOutSine(progress(t, openAt - 0.05, openAt + 1.9)), push = progress(t, shotFrom.sheathe, openAt), on = progress(t, openAt + 1.9, shotFrom.flight);
+  const near = cam([sx - 0.45 + 0.12 * push, py + 2.5 - 0.1 * push, groundY + 1.32], [sx + 0.48, py + 0.5, groundY + 1.06], 41), far = cam([sx - 7 - 0.4 * on, py - 1.1 - 0.16 * on, groundY + 3.6 + 0.16 * on], [sx + 92, py - 15.6, groundY - 11], 55, -3.5);
+  // 绕着她转：朝向照她在哪个方位算，她从画面正中慢慢让到左边，一路都在画面里
+  const at = lerpV(near.pos, far.pos, k), toFox = (p: V3) => Math.atan2(edgeSpot[1] - p[1], edgeSpot[0] - p[0]);
+  const [from, to] = [near, far].map(({ pos, tgt }) => { const [x, y, z] = [tgt[0] - pos[0], tgt[1] - pos[1], tgt[2] - pos[2]]; return { side: Math.atan2(y, x) - toFox(pos), up: z / Math.hypot(x, y) }; }) as [{ side: number; up: number }, { side: number; up: number }];
+  const yaw = toFox(at) + lerp(from.side, to.side, k);
+  return cam(at, [at[0] + 40 * Math.cos(yaw), at[1] + 40 * Math.sin(yaw), at[2] + 40 * lerp(from.up, to.up, k)], lerp(41, 55, k), -3.5 * k);
 };
 /** 4 从哪一列往东飞到哪一列 */
-export const flight = { from: 110, to: 280 } as const;
+export const flight = { from: 110, to: 264 } as const;
 /** 先在两边林子上头，再扎下去，在两面墙中间一直往前冲 */
 const flightCam = (t: number): Cam => {
   const k = progress(t, shotFrom.flight, shotFrom.ages), dip = smoothstep01(progress(k, 0.16, 0.56)), x = lerp(flight.from, flight.to, k), y = py - gapAt(t) * 0.5, z = lerp(groundY + 28, -13, dip);
@@ -155,7 +159,7 @@ const lights = (t: number): FxLight[] => {
     // 翅膀几乎是黑的，天也是黑的：左右各一盏贴着翅膀照，骨架才认得出来
     if (t < swallowed) for (const s of [-1, 1]) out.push({ at: [herSpot[0] - 0.9, herSpot[1] + s * 1.9, herFeet + 2.2], color: '#e2d6ff', intensity: 46 * line, distance: 4.5, decay: 1.75 });
   }
-  if (line > 0 && t >= shotFrom.sheathe && t < openAt) out.push({ at: [sx + 1.8, py - 0.7, groundY + 2], color: '#cfe0ff', intensity: 20 * line, distance: 8, decay: 1.75 }, { at: [sx - 1.4, py + 1.9, groundY + 1.9], color: '#a9b8ff', intensity: 9, distance: 7, decay: 1.75 });
+  if (line > 0 && t >= shotFrom.sheathe && t < openAt) out.push({ at: [sx + 1.8, py - 0.7, groundY + 2], color: '#cfe0ff', intensity: 20 * line, distance: 8, decay: 1.75 }, { at: [sx + 0.1, py + 2.7, groundY + 1.9], color: '#c3cfff', intensity: 15, distance: 7, decay: 1.75 });
   // 裂开以后：底下的星光从裂口里托上来
   if (t >= openAt && t < shotFrom.flight) out.push({ at: [sx + 1.4, py - 2.4, groundY + 0.4], color: '#9fc0ff', intensity: 26 * Math.min(1, (t - openAt) * 6), distance: 9, decay: 1.75 });
   if (t >= shotFrom.ages && t < foxLeft) out.push({ at: [sx + 1.6, py - 1.6, groundY + 1.4], color: '#bcd2ff', intensity: 40, distance: 8, decay: 1.75 });
@@ -167,8 +171,8 @@ export const worldCut: Act = {
   fox: {
     at: foxAt,
     poses: [
-      // 五帧从身后抽到头顶：再快就只看见结果，看不见刀走过来
-      key(slashAt, coiled), key(slashAt + 0.036, drawn, 'in'), key(slashAt + 0.066, rising, 'linear'), key(slashAt + 0.092, skyward, 'linear'), key(slashAt + 0.2, poised, 'inOut'), key(shotFrom.pillar + 0.1, poised), key(b(34, 2), after),
+      // 六帧从身后抽到头顶：再快就只看见结果，看不见刀走过来
+      key(slashAt, coiled), key(slashAt + 0.04, drawn, 'in'), key(slashAt + 0.076, rising, 'linear'), key(slashAt + 0.108, skyward, 'linear'), key(slashAt + 0.22, poised, 'inOut'), key(shotFrom.pillar + 0.1, poised), key(b(34, 2), after),
       // 收刀：前面一寸寸推，最后一截停一口气，正好在第 36 小节第一拍推到底
       key(b(35), after), key(shotFrom.sheathe - 0.02, sheathing), key(openAt + 0.9, sheathing, 'hold'), key(b(37, 1), after), key(b(41), breathe('stare', 1)),
     ],
@@ -194,7 +198,7 @@ export const worldCut: Act = {
   ],
   wind: (t) => (t < openAt ? [0, 0, 0] : t < shotFrom.ages ? [-8 - 1.5 * Math.sin(t * 9), 3.5 + Math.sin(t * 7), 1.6] : [-0.9, 1.6 + 0.5 * Math.sin(t * 1.3), 0.5]),
   // 刀光：一大道圆弧，从左腰底下撩过身前到头顶。弧头落在刀后头一点，不盖住刀，刀尖一直看得见
-  ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.0865, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 112, radius: 1.95, width: 0.2, hue: hues.blue, tail: hues.white, swing: 0.085, linger: 0.22, seed: 71 }, t)),
+  ribbons: (t) => (t < slashAt || t > slashAt + 0.5 ? [] : cutArc({ sec: slashAt + 0.1, center: [sx + 0.35, py + 0.45, groundY + 1.3], from: [0.65, 0.57, -0.5], axis: [0.66, -0.75, 0], sweepDeg: 112, radius: 1.95, width: 0.2, hue: hues.blue, tail: hues.white, swing: 0.085, linger: 0.22, seed: 71 }, t)),
   // 裂开那一镜看的是天边，震屏的平移跟着看点的远近放大，照默认的给会让跟前的酒狐一帧横跳两三格，所以只留一点点
   impacts: [{ sec: pillarCut, strength: 0.03, durationSec: 0.5 }, { sec: openAt, strength: 0.05, durationSec: 1.3, freq: 15, translate: 0.006 }],
   lights,

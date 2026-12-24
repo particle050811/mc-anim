@@ -156,8 +156,9 @@ export type SlabLook = {
   red: number;
   /** 洞里萤石、岩浆这些方块光几成，不给就是 1 */
   lamp?: number;
-  /** 隔得远的雾（每格） */
+  /** 隔得远的雾（每格）、雾是什么颜色（不给就是冷的深蓝） */
   haze: number;
+  hazeColor?: readonly [number, number, number];
   /** 另外几盏近处的灯：three 坐标、照多远、颜色 */
   spots?: readonly { at: readonly [number, number, number]; far: number; color: readonly [number, number, number] }[];
 };
@@ -178,6 +179,7 @@ export const applyLook = (m: THREE.ShaderMaterial, look: SlabLook) => {
   const u = m.uniforms;
   for (const k of ['sec', 'cosmicSec', 'reveal', 'bare', 'cover', 'sear', 'exterior', 'red', 'haze'] as const) u[k]!.value = look[k];
   u.lamp!.value = look.lamp ?? 1;
+  if (look.hazeColor) (u.hazeColor!.value as THREE.Vector3).set(...look.hazeColor);
   for (let i = 0; i < 4; i++) {
     const s = look.spots?.[i];
     (u.spots!.value as THREE.Vector4[])[i]!.set(...(s ? s.at : [0, 0, 0] as const), s ? s.far : 0);
