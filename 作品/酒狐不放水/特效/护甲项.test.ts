@@ -18,8 +18,9 @@ describe('护甲几时亮', () => {
   it('第一轮：柱子没连上时没有，碎一根暗一档，全碎半秒内灭掉', () => {
     expect(armorAt(1.1)).toBeNull();
     expect(gainAt(2.9)).toBeCloseTo(0.7);
-    expect(gainAt(3.9)).toBeCloseTo(0.55, 2);
-    expect(gainAt(4.9)).toBeCloseTo(0.4, 2);
+    expect(gainAt(3.9)).toBeCloseTo(0.48, 2);
+    expect(gainAt(4.9)).toBeCloseTo(0.26, 2);
+    expect(gainAt(5.05)).toBeGreaterThan(gainAt(4.9));
     expect(armorAt(5.25)!.front).toBeLessThan(0.6);
     expect(armorAt(5.5)).toBeNull();
   });
