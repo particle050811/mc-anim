@@ -54,7 +54,7 @@ export const foxPoses: readonly FoxKey[] = [{ t: at(8), pose: body }, { t: start
 export const foxFaces: readonly FaceKey[] = [{ t: at(0), face: 'fierce' }, { t: at(36), face: 'focus' }, { t: at(76), face: 'shout' }, { t: at(92), face: 'focus' }, { t: cue.waves - 0.03, face: 'shout' }, { t: at(124), face: 'focus' }, { t: cue.toss, face: 'smug' }, { t: at(164), face: 'fierce' }, { t: at(176), face: 'shout' }, { t: at(196), face: 'fierce' }];
 
 // ── 亚波伦：两脚钉在原地，只动上身、手、翅膀 ──
-const point: Stance = { torso: { bend: 14, turn: -40 }, hip: -14, look: [0, -10], hand: [0.1, 0.64, 1.28], axis: [-0.04, 0.95, -0.3], slide: 0.5, elbow: [1, 0, -0.2], left: [-0.5, -0.2, 1.1], legs: [20, 24, -18, 16], shift: [0, 0.12, -0.03], wings: 'raised' };
+const point: Stance = { torso: { bend: 14, turn: -40 }, hip: -14, look: [0, -10], hand: [0.1, 0.62, 1.42], axis: [-0.04, 0.98, -0.14], slide: 0.5, elbow: [1, 0, -0.2], left: [-0.5, -0.2, 1.1], legs: [20, 24, -18, 16], shift: [0, 0.12, -0.03], wings: 'raised' };
 /** 光束压着地扫；扫到自己柱子跟前，两手把杖往上一抬 */
 const sweepLow = stance(point), heave = stance({ ...point, torso: { bend: -14, turn: -16 }, hip: -6, look: [0, 12], hand: [0.16, 0.46, 1.62], axis: [-0.02, 0.62, 0.78], slide: 0.4, hold: -0.3, left: undefined, elbowL: [-0.8, 0.2, -0.6], shift: [0, -0.06, 0.04], wings: 'flare' });
 /** 一杖把陨石拨开：杖从指着他一下扬到头顶外侧 */
@@ -82,7 +82,7 @@ export const herMoves: readonly HerKey[] = [
   // 拨着陨石追着砸，第三颗眼看要砸着自己的柱子，一杖拨开
   { t: at(0), pose: 'castWind' }, { t: at(8), pose: 'castWind' }, { t: cue.rockA, pose: 'castEnd', ease: 'snap' }, { t: at(16), pose: 'castEnd' }, { t: at(23), pose: flick, ease: 'out' }, { t: at(30), pose: flick },
   // 杖尖攒黑光，压着地扫过来，到第三根跟前往上一抬
-  { t: at(41), pose: 'thrustWind' }, { t: at(43), pose: 'thrustWind' }, { t: at(51), pose: sweepLow }, { t: at(65), pose: sweepLow }, { t: at(75), pose: heave }, { t: at(80), pose: heave },
+  { t: at(41), pose: 'thrustWind' }, { t: at(43), pose: 'thrustWind' }, { t: at(51), pose: sweepLow }, { t: at(63), pose: sweepLow }, { t: at(72), pose: heave }, { t: at(80), pose: heave },
   // 合掌，龙卷立起来；剖开那一下手给震开
   { t: at(88), pose: palmsOpen }, { t: at(92), pose: palmsShut, ease: 'out' }, { t: at(116), pose: palmsShut }, { t: at(122), pose: burst, ease: 'out' }, { t: at(127), pose: burst },
   // 低头一看只剩两条链子，抬眼找人，看见第五根上那点蓝光

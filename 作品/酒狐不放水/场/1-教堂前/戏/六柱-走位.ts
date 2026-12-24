@@ -54,7 +54,7 @@ export const foxAt: PosAt = slow.play(passTrack([
   { t: at(65), p: [59.9, -139.8, 0], v: [8, 11, 0] },
   { t: at(71), p: [60.35, -138.9, 0], v: [0, 1, 0] },
   { t: at(77), p: [59.7, -138.95, 0], v: [-1, -0.2, 0] },
-  { t: at(84), p: [59.45, -139, 0], v: [-0.5, -0.2, 0] },
+  { t: at(84), p: [59.55, -139, 0], v: [-0.5, -0.2, 0] },
   // 龙卷在脚边立起来（95）才往左后闪开：早一步就正好挡住她合掌
   { t: at(94), p: [59.05, -139.15, 0], v: [-2, -1.2, 0] },
   { t: at(103), p: [56.05, -141.1, 0], v: [-6, -2.5, 0] },
@@ -79,7 +79,7 @@ export const foxAt: PosAt = slow.play(passTrack([
 export const breaks = [
   { breakAt: cue.first, breakDir: norm([16, -12.6, 0]), style: 'slice', stump: 0.8 },
   { breakAt: cue.first, breakDir: norm([16, -12.6, 0]), style: 'dice' },
-  { breakAt: cue.third, breakDir: norm([-1, 0.25, 0]), style: 'pierce', stump: 0.8 },
+  { breakAt: cue.third, breakDir: norm([0.05, 1, 0]), style: 'pierce', stump: 0.8 },
   { breakAt: cue.fourth, breakDir: norm([5.9, 7.6, 0]), style: 'split', strips: [0, 0.09, 0.17] },
   { breakAt: cue.last, breakDir: norm([0.4, 1, 0]), style: 'burst' },
   { breakAt: cue.last, breakDir: norm([1, 0.5, 0]), style: 'split' },
