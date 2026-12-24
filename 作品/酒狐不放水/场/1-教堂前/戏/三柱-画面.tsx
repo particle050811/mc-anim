@@ -70,10 +70,10 @@ const Head: React.FC<{ at: V3; model: EntityModelData; yaw: number; roll: number
 /** 脸朝着飞的方向（往西偏南） */
 const skullYaw = Math.atan2(-1, -0.42) + Math.PI;
 const SkullOne: React.FC<{ s: Skull; t: number; hand: V3 }> = ({ s, t, hand }) => {
-  if (t < s.born || t > s.cut + 0.36) return null;
+  if (t < s.born || t > s.cut + 0.24) return null;
   const size = 1.05 * smoothstep01((t - s.born) / 0.12);
   if (t <= s.cut) return <Head at={skullAt(s, t, hand)} model={wholeHead} yaw={skullYaw} roll={0.16 * Math.sin(t * 8 + s.seed)} size={size} />;
-  const age = t - s.cut, left = size * (1 - smoothstep01((age - 0.2) / 0.16));
+  const age = t - s.cut, left = size * (1 - smoothstep01((age - 0.07) / 0.17));
   return <>{([1, -1] as const).map((h) => <Head key={h} at={skullAt(s, t, hand, h)} model={h > 0 ? topHalf : lowHalf} yaw={skullYaw + h * age * 2.4} roll={h * age * 5} size={left} />)}</>;
 };
 const skullFx = (t: number, hand: V3): { ribbons: Ribbon[]; glows: GlowItem[] } => {

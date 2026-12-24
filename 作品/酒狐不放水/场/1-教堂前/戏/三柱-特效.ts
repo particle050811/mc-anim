@@ -52,24 +52,24 @@ export const phantoms: readonly Phantom[] = [{
 
 // ── 骷髅群 ──
 export type Skull = { /** 从手里冒出来、推出去、挨刀的时刻 */ born: number; go: number; cut: number; side: number; up: number; lag: number; seed: number };
-/** 迎面看是一群，一前一后拉开两格 */
+/** 迎面看是一群，一前一后拉开两格。贴着膝盖到腰这一截飞：高了会糊住第一根柱子和她的脸 */
 export const skulls: readonly Skull[] = row(9, (i) => {
   const rand = mulberry32(610 + i * 17), a = i * 2.4 + rand() * 0.5, r = 0.28 + 0.72 * Math.sqrt((i + 0.5) / 9), lag = (i % 3) * 0.75 + 0.3 * rand();
-  return { born: b(7, 2.72) + i * 2.2 * f, go: cue.skulls + (i % 3) * 1.4 * f, cut: cue.split + lag / 30, side: Math.cos(a) * r * 1.15, up: Math.sin(a) * r * 0.62, lag, seed: 610 + i * 17 };
+  return { born: b(7, 2.72) + i * 2.2 * f, go: cue.skulls + (i % 3) * 1.4 * f, cut: cue.split + lag / 30, side: Math.cos(a) * r * 1.2, up: Math.sin(a) * r * 0.4, lag, seed: 610 + i * 17 };
 });
 /** 挨刀的那一面：酒狐身前一格半 */
-const meet = (() => { const p = foxAt(cue.split), q = herAt(cue.split), d = norm([q[0] - p[0], q[1] - p[1], 0]); return { at: add(p, d[0] * 1.55, d[1] * 1.55, 1.22), d, side: [d[1], -d[0], 0] as V3 }; })();
+const meet = (() => { const p = foxAt(cue.split), q = herAt(cue.split), d = norm([q[0] - p[0], q[1] - p[1], 0]); return { at: add(p, d[0] * 1.55, d[1] * 1.55, 0.88), d, side: [d[1], -d[0], 0] as V3 }; })();
 /** 骷髅头这一刻在哪。hand 是她左手（推出去以前绕着手转）；挨刀以后分成上下两半，half 是哪一半 */
 export const skullAt = (s: Skull, t: number, hand: V3, half: 0 | 1 | -1 = 0): V3 => {
   const orbit = (x: number): V3 => { const a = s.seed + x * 7, r = 0.42 + 0.12 * Math.sin(s.seed * 3); return [hand[0] - 0.75 + Math.cos(a) * r, hand[1] + Math.sin(a) * r, hand[2] - 0.05 + 0.34 * Math.sin(a * 0.7 + s.seed)]; };
   if (t < s.go) return orbit(t);
   const start = orbit(s.go), goal: V3 = [meet.at[0] + meet.side[0] * s.side + meet.d[0] * s.lag, meet.at[1] + meet.side[1] * s.side + meet.d[1] * s.lag, meet.at[2] + s.up];
   const clock = slow(t) - slow(s.go), long = slow(s.cut) - slow(s.go), u = Math.min(1, clock / long), swell = Math.sin(Math.PI * u) * 0.9, p = lerpV(start, goal, u ** 1.15);
-  const at: V3 = [p[0] + meet.side[0] * s.side * swell, p[1] + meet.side[1] * s.side * swell, p[2] + s.up * swell + 0.12 * Math.sin(t * 9 + s.seed) * (1 - u)];
+  const at: V3 = [p[0] + meet.side[0] * s.side * swell, p[1] + meet.side[1] * s.side * swell, p[2] + (0.4 * s.up - 0.3) * swell + 0.12 * Math.sin(t * 9 + s.seed) * (1 - u)];
   if (t <= s.cut || !half) return at;
-  // 剖开的两半接着往前冲，一半往上翻、一半往下掉，从人两边过去
-  const age = t - s.cut, out = (s.side >= 0 ? 1 : -1) * (1.2 + Math.abs(s.side) * 1.6);
-  return [at[0] - meet.d[0] * 5 * age + meet.side[0] * out * age, at[1] - meet.d[1] * 5 * age + meet.side[1] * out * age, Math.max(g + 0.2, at[2] + half * (0.1 + 1.9 * age) - 4.4 * age * age)];
+  // 剖开的两半让刀气带着往两边翻，一半往上、一半往下，不往镜头前面冲
+  const age = t - s.cut, out = (s.side >= 0 ? 1 : -1) * (2.4 + Math.abs(s.side) * 2.2);
+  return [at[0] + meet.d[0] * 1.5 * age + meet.side[0] * out * age, at[1] + meet.d[1] * 1.5 * age + meet.side[1] * out * age, Math.max(g + 0.2, at[2] + half * (0.1 + 1.9 * age) - 4.4 * age * age)];
 };
 /** 快看里画方块用 */
 export const previewDots = (t: number): V3[] => skulls.filter((s) => t >= s.born && t < s.cut + 0.35).flatMap((s) => (t <= s.cut ? [skullAt(s, t, add(herAt(t), -0.5, 0.2, 1.4))] : [skullAt(s, t, herAt(t), 1), skullAt(s, t, herAt(t), -1)]));
@@ -79,7 +79,7 @@ const cutAt = (c: V3, seed: number): SwordArt => ({ kind: 'jc', jc: { sec: cue.c
 /** 两道飞出去的刀气：绕过柱子那一道斜着，打在护甲上；从鞘里抽出来那一道横着，把骷髅群拦腰剖开，到她跟前散完 */
 const waves: readonly FlyingArc[] = [
   { sec: cue.slash + f, hit: cue.clang, from: add(chest(foxAt(cue.slash), 1.2), 0.5, 0.4, 0), to: chest(herAt(cue.clang), 1.1), roll: -24, radius: 1.7, past: 0.5 },
-  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1.24), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.3), roll: -9, radius: 2.5, width: 0.3, hue: hues.blue, past: 1.4 },
+  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.3, hue: hues.blue, past: 1.4 },
 ];
 export const ribbons = (t: number): Ribbon[] => waves.flatMap((w) => flyingArc(w, t));
 export const arts: readonly SwordArt[] = [

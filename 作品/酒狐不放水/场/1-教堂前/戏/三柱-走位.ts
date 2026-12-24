@@ -99,12 +99,11 @@ const sweepOf = flow([[cue.beam, 60, -113], [b(7, 0.9), 59.3, -113.4], [b(7, 1.2
 const rise = flow([[cue.yank, 0], [cue.yank + 0.03, 0.5], [cue.yank + 0.1, 7], [cue.beamOff, 15]]);
 export const beamSpot = (t: number): V3 => { const [x, y] = sweepOf(t); return [x!, y!, groundY + Math.max(0, rise(Math.max(cue.yank, t))[0]!)]; };
 /** 链子抽完她往右转过身，去看是什么抽的她：正好背对着冲过来的酒狐，脸朝镜 4 乙的镜头 */
-const turnBack = flow([[cue.lash, 100], [b(8, 1.9), 86], [b(8, 2.24), -4], [cue.taken, -34], [cue.end, -40]]);
-/** 她看着哪：光束扫到哪看到哪，抬起来以后瞟一眼柱子还在不在；链子抽上来以后照 turnBack 转 */
+const turnBack = flow([[cue.lash, 105.5], [b(8, 1.86), 95], [cue.planted, 46], [b(8, 2.28), -18], [cue.close, -36], [cue.end, -44]]);
+export const herYaw = (t: number): number | undefined => (t < cue.lash ? undefined : turnBack(t)[0]!);
+/** 她看着哪：光束扫到哪看到哪，抬起来以后瞟一眼柱子还在不在。链子抽上来以后照 herYaw 转 */
 export const herLook = (t: number): V3 => {
   if (t > cue.beam - 0.05 && t < cue.yank) return beamSpot(t);
   if (t >= cue.yank && t < b(7, 2.7)) return pillarA;
-  if (t < b(8, 1.7)) return foxAt(t);
-  const p = herAt(t), h = (turnBack(t)[0]! * Math.PI) / 180;
-  return [p[0] - Math.sin(h) * 6, p[1] + Math.cos(h) * 6, groundY];
+  return foxAt(t);
 };
