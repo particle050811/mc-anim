@@ -59,6 +59,28 @@ export const coreCount = () => os.availableParallelism();
 /** 1 分钟平均负载；Windows 没有，返回 null */
 export const load1Min = (): number | null => (isWindows ? null : os.loadavg()[0]!);
 
+/** 离上次读不到这么久就不算：系统按 10 毫秒记一笔 CPU 时间，窗口太短全是零头 */
+const minIdleWindowMs = 200;
+/**
+ * 此刻空着几个核：从上次读到这次读之间的平均，头一次从调用本函数起算；离得太近给 null。
+ * 用来代替 1 分钟负载：那是滞后的平均数，前一批活跑完几分钟还挂在二三十，机器空着也看不出来（用户 12-24 要求短活有余力就立刻开始）。
+ */
+export const watchIdleCores = (): (() => number | null) => {
+  const read = () => {
+    let idle = 0, total = 0;
+    for (const { times: t } of os.cpus()) (idle += t.idle), (total += t.user + t.nice + t.sys + t.irq + t.idle);
+    return { idle, total };
+  };
+  let last = read();
+  return () => {
+    const now = read(), elapsed = now.total - last.total;
+    if (elapsed < minIdleWindowMs * coreCount()) return null;
+    const idle = ((now.idle - last.idle) / elapsed) * coreCount();
+    last = now;
+    return idle;
+  };
+};
+
 export const readingNote = (m: MemReading) =>
   `空闲内存 ${m.freePercent}%（${(m.free / 2 ** 30).toFixed(1)}/${(m.grandTotal / 2 ** 30).toFixed(0)} GB）` +
   (m.swapTotal && m.swapUsed !== null ? `，交换区 ${(m.swapUsed / 2 ** 30).toFixed(1)}/${(m.swapTotal / 2 ** 30).toFixed(1)} GB` : '');

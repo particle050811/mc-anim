@@ -17,6 +17,17 @@ beforeEach(()=>{dir=fs.mkdtempSync(path.join(os.tmpdir(),'anim-观察-'));});aft
 const baseState=():SchedulerState=>({timestamp:1_000_000,machine:{load:1,cores:10,gate:40,pressure:1,free:1e9,compressed:1e9,swap:0,swapOut:0,GPU:50,thermal:1,disk:4e11,orphans:0,processes:''},ticket:[],lockHolders:[],在跑:[],最近:[]});
 const addTickets=(s:SchedulerState,n:number)=>{for(let i=0;i<n;i++)s.ticket.push({name:'00100000'+i+'-host-'+i,file:'/temp/渲染.排队/'+i,pid:i,host:'host',time:0,content:{v:1,task:'task'+i,start:0,decl:{kind:'still',segment:'6-斩娜迦'},initiator:readCaller({},[],dir,false)}});};
 it('20 张票折叠在 10 行/1.2KB 内',()=>{const s=baseState();addTickets(s,20);const text=renderView(s);expect(text.split('\n').length).toBeLessThanOrEqual(10);expect(Buffer.byteLength(text)).toBeLessThanOrEqual(1200);expect(text).toContain('另17张');});
+it('短活位合成一行、副位标明，加上满队也不超 10 行；短活等满 5 分钟告警',()=>{
+  const s=baseState();addTickets(s,20);
+  const holder=(lock:string,slot:string,kind:string,pid:number)=>({pid,ticket:'t'+pid,task:'t'+pid,lockAcquiredAt:s.timestamp-30_000,heartbeat:s.timestamp,frameTime:s.timestamp,framesDone:0,lock,slot,decl:{kind},initiator:readCaller({},[],dir,false)});
+  s.lockHolders=[holder('渲染','渲染','render',11),holder('渲染','渲染副位','still',12),holder('短活','短活','verify flash',13),holder('短活','短活3','preview shots',14)];
+  const lines=renderView(s).split('\n');expect(lines.length).toBeLessThanOrEqual(10);expect(lines.at(-1)).toMatch(/^最近决定/);
+  expect(lines.filter(x=>x.startsWith('持锁')).map(x=>x.split(' ').slice(0,3).join(' '))).toEqual(['持锁 #11 render','持锁副位 #12 still']);
+  expect(lines.find(x=>x.startsWith('短活'))).toMatch(/^短活 #13 verify flash .*0\.5分；#14 preview shots .*0\.5分$/);
+  expect(lines.filter(x=>x.startsWith('排队'))).toHaveLength(2);expect(lines.find(x=>x.startsWith('另'))).toContain('另18张');
+  const waiting=baseState();waiting.timestamp=300_000;addTickets(waiting,1);Object.assign(waiting.ticket[0]!,{file:'/temp/短活.排队/0'});waiting.ticket[0]!.content!.decl={kind:'verify flash'};
+  expect(judgeAlerts(waiting,waiting.timestamp).map(x=>x.type)).toContain('小任务等待');
+});
 it.each([['10-22',146],['11-01 15:51',21],['11-01 夜',144]])('%s 旧事故回放：锁外等内存 3 分钟通知且跨重挂去重',(_,minutes)=>{
   const s=baseState();s.timestamp=minutes*60_000;addTickets(s,1);s.ticket[0]!.content!.等内存起=0;
   const e=resolveSchedulerEnv({lockDir:dir});let h=emptyHistory();const alarms=judgeAlerts(s,s.timestamp,undefined,h);expect(alarms.some(x=>x.type==='等内存')).toBe(true);recordAlerts(e,s,h,alarms);h=readMonitor(e);expect(judgeAlerts(s,s.timestamp,undefined,h)).toHaveLength(0);

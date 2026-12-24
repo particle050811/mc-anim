@@ -14,7 +14,7 @@ import { dataRoot } from '../环境/配置.ts';
 import { workName, workRoot } from '../环境/作品.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { fillBytesAndReport } from '../分发/随仓库.ts';
-import { lazyPassGate, registerTempFile } from '../闸/闸.ts';
+import { registerTempFile, withShortGate } from '../闸/闸.ts';
 import { recordTiming, timingEstimator, type RunRecord } from '../运行记录/记录.ts';
 import { recordPhase, measureStage } from '../运行记录/阶段.ts';
 import type { DetailCollector } from '../运行记录/渲染明细.ts';
@@ -55,9 +55,8 @@ const writeTo = async (file: string, segKey: string, fingerprint: string, render
 };
 
 /** 只改了声音的段：沿用画面一样的旧切片、重混声音，一两秒一段。返回做成的，没做成的留给后面照常渲 */
-const adoptSoundOnly = async (segments: readonly SegArtifact[], runRecord: RunRecord, backend: RenderBackend): Promise<Set<SegArtifact>> => {
+const adoptSoundOnly = (segments: readonly SegArtifact[], runRecord: RunRecord, backend: RenderBackend): Promise<Set<SegArtifact>> => withShortGate(async (waitGate) => {
   const done = new Set<SegArtifact>();
-  const waitGate = lazyPassGate(backend.passGate);
   await backend.perResourcePackGroup(workRoot(), segments, (r) => r.segment.key, async (group) => {
     const cache = new AudioDecodeCache();
     try {
@@ -77,7 +76,7 @@ const adoptSoundOnly = async (segments: readonly SegArtifact[], runRecord: RunRe
     }
   });
   return done;
-};
+}, { kind: 'film' }, backend.passShortGate);
 
 /** 低优先批量渲染默认按 2×核数（与 告警.ts 整机过载线一致）守段间准入；显式传 --load-limit 0 可关、>0 可覆盖 */
 const resolveFilmLoadLimit = (explicit?: number) => explicit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
