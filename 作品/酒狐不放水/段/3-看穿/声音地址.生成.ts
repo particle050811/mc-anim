@@ -10,7 +10,7 @@ import sound4 from "asset:音效/block.gravel.break.2";
 import sound5 from "asset:音效/block.lava.ambient";
 import sound6 from "asset:音效/block.pointed_dripstone.land.2";
 import sound7 from "asset:音效/block.portal.trigger";
-import sound8 from "asset:音效/block.stone.step.5";
+import sound8 from "asset:音效/block.stone.step.1";
 import sound9 from "asset:音效/block.tuff.break.3";
 import sound10 from "asset:音效/cataclysm.remnant_stomp";
 import sound11 from "asset:音效/entity.blaze.burn";
@@ -25,7 +25,7 @@ import sound19 from "asset:音效/entity.player.attack.nodamage.2";
 import sound20 from "asset:音效/entity.warden.heartbeat.1";
 import sound21 from "asset:音效/entity.warden.heartbeat.2";
 import sound22 from "asset:音效/entity.warden.heartbeat.3";
-import sound23 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.2";
+import sound23 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
 import sound24 from "asset:音效/诡厄巫法/goety.fire_breath_start";
 import sound25 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
 import sound26 from "asset:音效/诡厄巫法/goety.updraft_blast.1";
@@ -42,7 +42,7 @@ const soundUrl: SoundUrl = {
     "音效/block.lava.ambient": sound5,
     "音效/block.pointed_dripstone.land.2": sound6,
     "音效/block.portal.trigger": sound7,
-    "音效/block.stone.step.5": sound8,
+    "音效/block.stone.step.1": sound8,
     "音效/block.tuff.break.3": sound9,
     "音效/cataclysm.remnant_stomp": sound10,
     "音效/entity.blaze.burn": sound11,
@@ -57,7 +57,7 @@ const soundUrl: SoundUrl = {
     "音效/entity.warden.heartbeat.1": sound20,
     "音效/entity.warden.heartbeat.2": sound21,
     "音效/entity.warden.heartbeat.3": sound22,
-    "音效/诡厄巫法/goety.apostle_prepare_spell.2": sound23,
+    "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound23,
     "音效/诡厄巫法/goety.fire_breath_start": sound24,
     "音效/诡厄巫法/goety.thunderbolt.1": sound25,
     "音效/诡厄巫法/goety.updraft_blast.1": sound26,

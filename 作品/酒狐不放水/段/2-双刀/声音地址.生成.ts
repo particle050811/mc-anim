@@ -92,30 +92,31 @@ import sound86 from "asset:音效/诡厄巫法/goety.apostle_cast_spell.1";
 import sound87 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
 import sound88 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
 import sound89 from "asset:音效/诡厄巫法/goety.cast_spell.1";
-import sound90 from "asset:音效/诡厄巫法/goety.cast_spell.3";
-import sound91 from "asset:音效/诡厄巫法/goety.dirt_debris.1";
-import sound92 from "asset:音效/诡厄巫法/goety.fire_breath_start";
-import sound93 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
-import sound94 from "asset:音效/诡厄巫法/goety.hell_blast_impact.1";
-import sound95 from "asset:音效/诡厄巫法/goety.prepare_spell.1";
-import sound96 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
-import sound97 from "asset:音效/诡厄巫法/goety.rumble.1";
-import sound98 from "asset:音效/诡厄巫法/goety.rumble.2";
-import sound99 from "asset:音效/诡厄巫法/goety.rumble.3";
-import sound100 from "asset:音效/诡厄巫法/goety.soul_explode.1";
-import sound101 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
-import sound102 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
-import sound103 from "asset:音效/诡厄巫法/goety.updraft_blast.1";
-import sound104 from "asset:音效/诡厄巫法/goety.wall_erupt.1";
-import sound105 from "asset:音效/诡厄巫法/goety.wind.1";
-import sound106 from "asset:音效/诡厄巫法/goety.wind.2";
-import sound107 from "asset:音效/诡厄巫法/goety.wind.3";
-import sound108 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound109 from "asset:音效/诡厄巫法/goety.wraith_fire";
-import sound110 from "asset:音效/诡厄巫法/goety.zap.1";
-import sound111 from "asset:音效/诡厄巫法/goety.zap.2";
-import sound112 from "asset:音效/诡厄巫法/goety.zap.6";
-import sound113 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound90 from "asset:音效/诡厄巫法/goety.cast_spell.2";
+import sound91 from "asset:音效/诡厄巫法/goety.cast_spell.4";
+import sound92 from "asset:音效/诡厄巫法/goety.dirt_debris.1";
+import sound93 from "asset:音效/诡厄巫法/goety.fire_breath_start";
+import sound94 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
+import sound95 from "asset:音效/诡厄巫法/goety.hell_blast_impact.1";
+import sound96 from "asset:音效/诡厄巫法/goety.prepare_spell.1";
+import sound97 from "asset:音效/诡厄巫法/goety.prepare_spell.2";
+import sound98 from "asset:音效/诡厄巫法/goety.rumble.1";
+import sound99 from "asset:音效/诡厄巫法/goety.rumble.2";
+import sound100 from "asset:音效/诡厄巫法/goety.rumble.3";
+import sound101 from "asset:音效/诡厄巫法/goety.soul_explode.1";
+import sound102 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
+import sound103 from "asset:音效/诡厄巫法/goety.thunderbolt.1";
+import sound104 from "asset:音效/诡厄巫法/goety.updraft_blast.1";
+import sound105 from "asset:音效/诡厄巫法/goety.wall_erupt.1";
+import sound106 from "asset:音效/诡厄巫法/goety.wind.1";
+import sound107 from "asset:音效/诡厄巫法/goety.wind.2";
+import sound108 from "asset:音效/诡厄巫法/goety.wind.3";
+import sound109 from "asset:音效/诡厄巫法/goety.wind_blast.1";
+import sound110 from "asset:音效/诡厄巫法/goety.wraith_fire";
+import sound111 from "asset:音效/诡厄巫法/goety.zap.1";
+import sound112 from "asset:音效/诡厄巫法/goety.zap.2";
+import sound113 from "asset:音效/诡厄巫法/goety.zap.3";
+import sound114 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -209,30 +210,31 @@ const soundUrl: SoundUrl = {
     "音效/诡厄巫法/goety.apostle_teleport.1": sound87,
     "音效/诡厄巫法/goety.apostle_teleport.2": sound88,
     "音效/诡厄巫法/goety.cast_spell.1": sound89,
-    "音效/诡厄巫法/goety.cast_spell.3": sound90,
-    "音效/诡厄巫法/goety.dirt_debris.1": sound91,
-    "音效/诡厄巫法/goety.fire_breath_start": sound92,
-    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound93,
-    "音效/诡厄巫法/goety.hell_blast_impact.1": sound94,
-    "音效/诡厄巫法/goety.prepare_spell.1": sound95,
-    "音效/诡厄巫法/goety.prepare_spell.2": sound96,
-    "音效/诡厄巫法/goety.rumble.1": sound97,
-    "音效/诡厄巫法/goety.rumble.2": sound98,
-    "音效/诡厄巫法/goety.rumble.3": sound99,
-    "音效/诡厄巫法/goety.soul_explode.1": sound100,
-    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound101,
-    "音效/诡厄巫法/goety.thunderbolt.1": sound102,
-    "音效/诡厄巫法/goety.updraft_blast.1": sound103,
-    "音效/诡厄巫法/goety.wall_erupt.1": sound104,
-    "音效/诡厄巫法/goety.wind.1": sound105,
-    "音效/诡厄巫法/goety.wind.2": sound106,
-    "音效/诡厄巫法/goety.wind.3": sound107,
-    "音效/诡厄巫法/goety.wind_blast.1": sound108,
-    "音效/诡厄巫法/goety.wraith_fire": sound109,
-    "音效/诡厄巫法/goety.zap.1": sound110,
-    "音效/诡厄巫法/goety.zap.2": sound111,
-    "音效/诡厄巫法/goety.zap.6": sound112,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound113,
+    "音效/诡厄巫法/goety.cast_spell.2": sound90,
+    "音效/诡厄巫法/goety.cast_spell.4": sound91,
+    "音效/诡厄巫法/goety.dirt_debris.1": sound92,
+    "音效/诡厄巫法/goety.fire_breath_start": sound93,
+    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound94,
+    "音效/诡厄巫法/goety.hell_blast_impact.1": sound95,
+    "音效/诡厄巫法/goety.prepare_spell.1": sound96,
+    "音效/诡厄巫法/goety.prepare_spell.2": sound97,
+    "音效/诡厄巫法/goety.rumble.1": sound98,
+    "音效/诡厄巫法/goety.rumble.2": sound99,
+    "音效/诡厄巫法/goety.rumble.3": sound100,
+    "音效/诡厄巫法/goety.soul_explode.1": sound101,
+    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound102,
+    "音效/诡厄巫法/goety.thunderbolt.1": sound103,
+    "音效/诡厄巫法/goety.updraft_blast.1": sound104,
+    "音效/诡厄巫法/goety.wall_erupt.1": sound105,
+    "音效/诡厄巫法/goety.wind.1": sound106,
+    "音效/诡厄巫法/goety.wind.2": sound107,
+    "音效/诡厄巫法/goety.wind.3": sound108,
+    "音效/诡厄巫法/goety.wind_blast.1": sound109,
+    "音效/诡厄巫法/goety.wraith_fire": sound110,
+    "音效/诡厄巫法/goety.zap.1": sound111,
+    "音效/诡厄巫法/goety.zap.2": sound112,
+    "音效/诡厄巫法/goety.zap.3": sound113,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound114,
   },
   表: soundTable,
 };
