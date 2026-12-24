@@ -19,7 +19,7 @@ const allFaces = named(Object.keys(foxFaces) as FoxFaceName[]);
 /** 往四边看、眨到一半、喘气时嘴的大小 */
 const looks: readonly (readonly [string, FoxFace])[] = [
   ['看她的左边', { ...foxFaces.focus, look: [1, 0] }], ['看她的右边', { ...foxFaces.focus, look: [-1, 0] }], ['往上看', { ...foxFaces.focus, look: [0, 1] }], ['往下看', { ...foxFaces.focus, look: [0, -1] }],
-  ...[0.25, 0.5, 0.75, 1].map((k) => [`眨眼 ${k}`, { ...foxFaces.calm, lidR: k, lidL: k, arc: -0.3 * k }] as const),
+  ...[0.25, 0.5, 0.75, 1].map((k) => [`眨眼 ${k}`, { ...foxFaces.calm, lidR: k, lidL: k }] as const),
   ...[0.45, 0.9, 1.3].map((k) => [`喘 ${k}`, { ...foxFaces.tired, gape: k }] as const),
 ];
 const holdOf = (n: FoxPoseName): FoxHold => (/^(dual|cross|spin|pant|kneel|rift)/.test(n) ? 'both' : /^(iai|tablet|hopBack|noto)$/.test(n) ? 'none' : 'R');
