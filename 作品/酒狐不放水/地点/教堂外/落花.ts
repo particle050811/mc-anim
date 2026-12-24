@@ -19,6 +19,9 @@ export const petalDensity = (x: number, z: number): number => {
   return clamp01(Math.max(open, edge, wall));
 };
 
+/** 比平时多积了多厚（0～1），特效/花瓣.tsx 每一刻填，地面的着色器读它 */
+export const petalPile = { value: 0 };
+
 export type PetalBed = {
   /** 每片四个数：场景坐标 x、y，垫起来多高，朝向（弧度） */
   bed: Float32Array;
