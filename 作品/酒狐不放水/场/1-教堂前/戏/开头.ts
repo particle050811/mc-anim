@@ -6,13 +6,13 @@ import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { Puff } from '@库/特效/烟尘计划.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
-import { earFlicks, foxFaceKeys, foxPoseKeys, herBars, herFaces, herMoves } from './开头-动作.ts';
-import { airSpot, cue, foxAt, foxSpot, foxYaw, hallSpot, herAt, herLook, inHall, landSpot, shots } from './开头-走位.ts';
+import { earFlicks, foxFaceKeys, foxPoseKeys, herBars, herFaces, herMoves, pressed } from './开头-动作.ts';
+import { airSpot, cue, foxAt, foxSpot, foxYaw, hallNear, hallSpot, herAt, herLook, herYaw, inHall, landSpot, shots } from './开头-走位.ts';
 import { sounds } from './开头-声音.ts';
 import { add, groundY, progress, row } from './小工具.ts';
 import type { Act, FoxGear } from './类型.ts';
 
-export { cue, inHall };
+export { cue, hallNear, inHall };
 
 // ── 紫烟 ──
 const violet: Rgb = [0.46, 0.2, 0.62], dusk: Rgb = [0.2, 0.08, 0.3], wine: Rgb = [0.44, 0.07, 0.2];
@@ -52,27 +52,34 @@ const flash = (t: number): GlowItem[] => {
   if (swell <= 0 || k < 0.01 && s > 0) return [];
   // 炸开前烟心里先亮起来
   if (s < 0) return [new Glow(heart, undefined, 0.3 + 0.7 * swell, [0.62, 0.2, 0.9], 0.5 * swell ** 2, 0.2, 1.2)];
-  return [new Glow(heart, undefined, 1.3 + 9 * s, [0.8, 0.4, 1], 0.85 * k, 0.6, 1.2), new Glow(heart, undefined, 3.4 + 12 * s, [0.5, 0.12, 0.8], 0.32 * k, 0, 1.2), new Glow(heart, undefined, 1.2 + 26 * s, [0.8, 0.5, 1], 0.5 * k, 0, 1, 'ring')];
+  // 收得快：第三帧就要看得清横着的杖
+  return [new Glow(heart, undefined, 0.9 + 9 * s, [0.8, 0.4, 1], 0.6 * k * k, 0.6, 1.2), new Glow(heart, undefined, 3.2 + 12 * s, [0.5, 0.12, 0.8], 0.26 * k, 0, 1.2), new Glow(heart, undefined, 1.2 + 26 * s, [0.8, 0.5, 1], 0.45 * k, 0, 1, 'ring')];
 };
 /** 杖尖亮几成：指过来的时候开始，落地那一刻最亮，留给后面第一箭 */
 export const charge = (t: number) => smoothstep01(progress(t, cue.point, cue.land));
+/** 教堂里几乎不点灯，只有史蒂夫头顶那一盏：两个人在光里，椅子、墙、门口都沉在暗处，门外那两点眼光才压得住 */
+export const hallLamp = 0.07;
+const altar = new Lamp([46.6, -35, 13.4], '#ffb894', 42, 12);
+/** 头顶那只眼睛的火光落在她帽檐、头发、肩上，背影才分得出边 */
+const crownLamp = new Lamp(add(hallSpot, 0, 0, 2.3), '#ff7a3a', 3, 5);
 const lights = (t: number): Lamp[] => {
+  if (inHall(t) && t < cue.yard - 0.1) return [altar, crownLamp];
   if (t < cue.yard - 0.1 || t >= cue.end) return [];
   const s = t - cue.open, glow = s < 0 ? 14 * clamp01(1 + s / 0.42) : 14 + 190 * Math.exp(-s * 11), her = herAt(t);
   // 纯数据这边拿不到骨骼，杖尖按她平端着杖估：身前两格、齐肩
-  return [new Lamp(heart, '#b46cff', glow * clamp01(1.4 - Math.max(0, s) * 1.6), 16), new Lamp(add(her, 0.2, -2, 1.4), '#ff6a24', 30 * charge(t), 10)];
+  return [...(inHall(t) ? [altar] : []), new Lamp(heart, '#b46cff', glow * clamp01(1.4 - Math.max(0, s) * 1.6), 16), new Lamp(add(her, 0.2, -2, 1.4), '#ff6a24', 30 * charge(t), 10)];
 };
 
 /** 拇指一顶，刀出来两像素多 */
-const gear = (t: number): FoxGear => ({ hold: 'none', weapon: 'dual', sheaths: true, loneSheath: true, mask: true, slip: 2.6 * smoothstep01(progress(t, cue.thumb - 0.03, cue.thumb + 0.03)) });
+const gear = (t: number): FoxGear => ({ hold: 'none', weapon: 'dual', sheaths: true, loneSheath: true, mask: true, ...(t < cue.hall ? { sling: pressed } : {}), slip: 2.6 * smoothstep01(progress(t, cue.thumb - 0.03, cue.thumb + 0.03)) });
 /** 前两镜里酒狐站在树荫底下，镜头这边补的那盏灯收掉大半：脸才沉得下去，从教堂里望过去只有眼睛亮 */
 export const faceLamp = (t: number) => (t < cue.yard ? 0.22 : 1);
 
 export const opening: Act = {
   name: '开头', from: 0, to: cue.end,
   fox: { at: foxAt, yaw: foxYaw, poses: foxPoseKeys, faces: foxFaceKeys, earFlicks, gear },
-  her: { at: herAt, cuts: [cue.yard], lookAt: herLook, bars: herBars, moves: herMoves, faces: herFaces, gone: [[cue.gone, cue.open - 1e-6]] },
-  shots, healthBar: (t) => progress(t, cue.open, cue.open + 0.2), wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
+  her: { at: herAt, cuts: [cue.yard], lookAt: herLook, yaw: herYaw, bars: herBars, moves: herMoves, faces: herFaces, gone: [[cue.gone, cue.open - 1e-6]] },
+  shots, healthBar: (t) => progress(t, cue.open, cue.open + 0.2), dim: (t) => (inHall(t) ? 0.8 : 0), wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
   shocks: [{ at: heart, sec: cue.open, radius: 7, strength: 1, sphereSec: 0.02, blur: 0.03 }],
   impacts: [{ sec: cue.open, strength: 0.014, dir: [0, -1, 0.2], durationSec: 0.32 }, { sec: struck, strength: 0.006, dir: [0, -1, 0], durationSec: 0.3, freq: 14 }],
   sounds,

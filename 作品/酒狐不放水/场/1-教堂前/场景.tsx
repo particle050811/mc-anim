@@ -61,7 +61,7 @@ import { spellSec } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
-import { cue as opening, faceLamp, inHall } from './戏/开头.ts';
+import { cue as opening, faceLamp, hallLamp, hallNear, inHall } from './戏/开头.ts';
 import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
@@ -78,12 +78,12 @@ const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => win
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
-const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) => {
+const PlaceRig: React.FC<{ rig: Cam; exposure: number; near?: number }> = ({ rig, exposure, near = 0.05 }) => {
   const { camera, gl } = useThree();
   gl.toneMapping = THREE.NeutralToneMapping;
   gl.toneMappingExposure = exposure;
   gl.localClippingEnabled = true;
-  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near: 0.05, far: 4000 });
+  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near, far: 4000 });
   return null;
 };
 
@@ -164,21 +164,19 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
   const inChurch = inHall(t), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
-  /** 开场从教堂里飞出来：门洞在 y −75，到门口时屋里的灯收掉、门口的灯接上（镜头贴着树过，只开一半） */
-  const out = smoothstep01(clamp01((-rig.pos[1] - 60) / 17));
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
-        <PlaceRig rig={rig} exposure={fieldExposure} />
+        <PlaceRig rig={rig} exposure={fieldExposure} near={inChurch ? hallNear : undefined} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={allShocks} drawsScene={false} />
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
         {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
-          {inChurch && <ChurchIndoor power={1 - out} />}
+          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0 : 1} glass={!inChurch} /></>}
+          {inChurch && <ChurchIndoor power={hallLamp} />}
           {inChurch && <LyingSteve />}
           <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} adrift={t < opening.end ? 0.12 : 1} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}

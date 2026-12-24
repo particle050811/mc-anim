@@ -13,8 +13,8 @@ export const cue = {
   hall: b(0, 2.5), yard: b(1, 3), open: b(2), end: b(2, 2),
   // 第一镜：耳朵抽一下 → 抬眼 → 头跟过去 → 右手握住刀柄 → 身子往大门转
   ear: 0.42, eyes: b(0), neck: b(0, 0.35), grip: b(0, 1), turn: b(0, 1.6),
-  // 第二镜：拿杖尾戳史蒂夫的脸，戳到第三下门外两点眼光亮起来 → 定住 → 翅尖先立 → 眼珠先斜过去 → 头慢慢转过去 → 对上眼 → 杖一顿、化烟
-  pokes: [2.09, 2.37], lit: b(1), freeze: 2.63, perk: 2.74, glance: 2.82, look: 2.92, met: 3.42, tap: b(1, 2.5), gone: 3.8,
+  // 第二镜：拿杖尾戳史蒂夫的脸，戳到第三下门外两点眼光亮起来 → 她定住，头顶那只眼睛先眨一下、转过去 → 翅尖立起来 → 眼珠、头、上身、脚一个带一个转到正对大门 → 背对着我们和门外那个小小的酒狐对峙 → 杖一顿、化烟
+  pokes: [2.09, 2.37], lit: b(1), freeze: 2.62, crown: 2.66, perk: 2.68, glance: 2.715, look: 2.765, met: 3.02, raise: 3.44, tap: b(1, 2.5), gone: 3.8,
   // 第三镜：烟卷拢 → 重拍炸开、张翅、横杖 → 酒狐往下沉、拇指推镡 → 下一拍两人同时动：她蹬出去、亚波伦往下扑，落地
   thumb: b(2, 0.5), point: b(2, 0.62), dash: b(2, 1), land: 5.09,
 } as const;
@@ -23,7 +23,7 @@ export const cue = {
 /** 酒狐：院子南头，樱花树底下，正对大门，离门前台阶约 27 格 */
 export const foxSpot: V3 = onGround([47, -108, 0]);
 /** 亚波伦：教堂里史蒂夫的头跟前；门外现身的半空；落地的那一点 */
-export const hallSpot: V3 = onGround([43.25, -38.75, 2.06]), airSpot: V3 = onGround([43.5, -80.6, 3.1]), landSpot: V3 = onGround([43.2, -83.6, 0]);
+export const hallSpot: V3 = onGround([43.25, -38.45, 2.06]), airSpot: V3 = onGround([43.5, -80.6, 3.1]), landSpot: V3 = onGround([43.2, -83.6, 0]);
 /** 镜头在教堂里头的那一镜 */
 export const inHall = (t: number) => t >= cue.hall - 1e-6 && t < cue.yard - 1e-6;
 
@@ -45,12 +45,19 @@ export const herAt: PosAt = moveTrack([
 ]);
 /** 教堂里脸朝北对着史蒂夫；到了门外就盯着酒狐 */
 export const herLook: PosAt = (t) => (inHall(t) || t < cue.hall ? [hallSpot[0], hallSpot[1] + 9, hallSpot[2]] : foxAt(t));
+/** 第二镜转身：从面朝史蒂夫往她左边转到正对门外的酒狐，各处转了几度。头顶那只眼睛早走，头、上身、脚一个带一个 */
+const about = headingOf(foxSpot[0] - hallSpot[0], foxSpot[1] - hallSpot[1]) + 360;
+const swivel = (from: number, sec: number) => (t: number) => about * smoothstep01(progress(t, from, from + sec));
+export const turned = { crown: swivel(cue.crown, 0.2), head: swivel(cue.look, 0.17), chest: swivel(cue.look + 0.025, 0.19), feet: swivel(cue.look + 0.045, 0.21) } as const;
+export const herYaw = (t: number) => (inHall(t) ? turned.feet(t) : undefined);
 
 // ── 机位 ──
 const g = foxSpot[2];
 const under = spline([[0, cam([46.33, -110.9, g + 1.25], [46.65, -108, g + 1.2], 27)], [cue.hall, cam([46.45, -110, g + 1.42], [46.75, -108, g + 1.42], 26)]]);
-/** 从祭坛那头越过史蒂夫、亚波伦往门外看：慢慢往里推，推完门洞里的酒狐大一圈 */
-const nave = spline([[cue.hall, cam([36.8, -20, 12.2], [42.2, -39, 10.55], 17.5)], [cue.yard, cam([38.4, -21.5, 12.2], [43, -39, 10.7], 12.5)]]);
+/** 从祭坛那头越过史蒂夫、亚波伦往门外看：慢慢往里推，推完她的背影在左、门洞在右。
+ * 镜头退得远、焦距长，门洞里的酒狐比起她来才不会太小。退到了后墙外头，中间隔着的墙和祭坛台子靠近裁剪面切掉，hallNear 格以内不画 */
+const nave = spline([[cue.hall, cam([38.2, -15, 13], [43.92, -44.45, 10.2], 12.5)], [cue.yard, cam([39, -15.6, 12.7], [42.86, -45.35, 10.6], 8)]]);
+export const hallNear = 11;
 /** 酒狐左后方，越过她的肩膀看门前；她蹬出去以后镜头跟上去六成 */
 const standoff = (t: number): Cam => {
   const s = 0.6 * run(t), close = smoothstep01(progress(t, cue.yard, cue.dash)), down = smoothstep01(progress(t, cue.dash, cue.end + 0.1)), [back, side, up] = [lerp(6, 5.5, close), -1.9, 1];
