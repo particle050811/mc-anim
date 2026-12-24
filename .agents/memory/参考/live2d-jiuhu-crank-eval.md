@@ -1,6 +1,6 @@
 ---
 name: live2d-jiuhu-crank-eval
-description: 酒狐摇曲柄（BV1XVrvBREPB）与 Nano Banana 3 WebGL2 Live2D（BV1vgCez2Ekv / langcore-live2d-studio）调研与可行性评估；考虑做二次元酒狐 Live2D 皮套或复刻摇曲柄动画前读
+description: 二次元酒狐能不能做 Live2D 的评估：复刻「摇曲柄」不适合，做网页或桌宠皮套适合，工具、许可、官方人设图在哪；想做二次元酒狐、Live2D 皮套前读
 type: reference
 ---
 

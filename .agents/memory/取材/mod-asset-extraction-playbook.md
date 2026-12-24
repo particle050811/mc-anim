@@ -1,10 +1,10 @@
 ---
 name: mod-asset-extraction-playbook
-description: 从游戏和模组 jar 照抄模型、贴图、动作、特效、声音的坑，和用户纠正过的；加新角色、物品、特效、界面前读
+description: 从游戏和模组 jar 照抄模型、贴图、动作、特效、声音：jar 去哪下、各类资产怎么取、渲染上的坑、用户纠正过的；加新角色、物品、特效、界面前读
 type: project
 ---
 
-能从游戏或模组文件照抄的就照抄（尺寸、贴图、动作都有出处），不凭感觉手搭；导出结果不手改，重导用 `anim extract`。步骤和产物以 `sourcing/extract.toml`、`anim extract --help`、[新生物.md](新生物.md) 为准；做过的资产（九头蛇、九胡、弓、箱子、结构指南针、夜幕刀光、方块崩碎、像素字等）取法和坑在各自文件头（`库/`），基岩模型的轴和旋转换算在 `engine/model/基岩模型.tsx` 文件头；旧仓库路径查数据根 `迁移/搬家表.tsv`。取材 mod 见 [游戏取材管线](game-sourcing-pipeline.md)，李樱见 [李樱 3D 模型](../画面/li-ying-3d-model.md)。
+能从游戏或模组文件照抄的就照抄（尺寸、贴图、动作都有出处），不凭感觉手搭；导出结果不手改，重导用 `anim extract`。步骤和产物以 `sourcing/extract.toml`、`anim help extract`、[新生物.md](新生物.md) 为准；做过的资产（九头蛇、九胡、弓、箱子、结构指南针、夜幕刀光、方块崩碎、像素字等）取法和坑在各自文件头（`库/`），基岩模型的轴和旋转换算在 `engine/model/基岩模型.tsx` 文件头；旧仓库路径查数据根 `迁移/搬家表.tsv`。取材 mod 见 [游戏取材管线](game-sourcing-pipeline.md)，李樱见 [李樱 3D 模型](../画面/li-ying-3d-model.md)。
 
 ## 通用
 - 贴图存 PNG 文件，不把 base64 塞进 JSON（09-30，为长期好维护）；贴图同步加载，别改异步（Remotion 逐帧渲会漏帧）。
