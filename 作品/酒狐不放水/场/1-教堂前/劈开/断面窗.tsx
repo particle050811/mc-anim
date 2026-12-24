@@ -28,8 +28,10 @@ void main() {
 /** 银河往 g（银道坐标里的方向）看过去是什么样：冷色，先看见大块的明暗，再看见细节，亮星只有寥寥几颗 */
 const paneSkyGlsl = /* glsl */ `
 const vec3 lumOf = vec3( 0.3, 0.6, 0.1 );
+/* 看到底是什么颜色 */
+const vec3 abyss = vec3( 0.022, 0.055, 0.150 );
 vec3 frost( float k ) {
-  vec3 c = mix( vec3( 0.006, 0.011, 0.034 ), vec3( 0.028, 0.072, 0.225 ), smoothstep( 0.0, 0.28, k ) );
+  vec3 c = mix( vec3( 0.012, 0.027, 0.078 ), vec3( 0.030, 0.078, 0.235 ), smoothstep( 0.0, 0.28, k ) );
   c = mix( c, vec3( 0.120, 0.270, 0.600 ), smoothstep( 0.22, 0.52, k ) );
   c = mix( c, vec3( 0.50, 0.70, 0.96 ), smoothstep( 0.46, 0.78, k ) );
   return mix( c, vec3( 0.97, 0.98, 1.0 ), smoothstep( 0.76, 1.0, k ) );
@@ -61,7 +63,9 @@ vec3 paneSky( vec3 g, float px ) {
   float k = milkyTone( l.x ), broad = milkyTone( l.z );
   vec3 c = frost( min( 1.0, 0.98 * k + 0.12 * broad ) ) + vec3( 0.022, 0.068, 0.205 ) * broad * ( 1.0 - 0.6 * k );
   c *= 1.0 + l.y * smoothstep( 0.35, 0.9, k ) * vec3( 0.30, 0.02, -0.16 );
-  return c + cosmicDust( g, 150.0, 0.014 + 0.05 * k, px ) * 0.24 + loneStar( g, 9.0, 0.10, px );
+  // 银河以外也不是空的：从带子边上往外一路淡下去的蓝，里头有大团的深浅，稀稀落落几颗小星
+  c += ( 1.0 - k ) * vec3( 0.032, 0.084, 0.226 ) * ( 0.30 + 1.1 * smoothstep( 0.30, 0.80, cosmicFbm( g * 2.6 + 7.0 ) ) ) * ( 0.32 + exp( - g.z * g.z * 4.0 ) );
+  return c + cosmicDust( g, 150.0, 0.014 + 0.05 * k, px ) * 0.24 + cosmicDust( g, 40.0, 0.05, px ) * 0.8 + loneStar( g, 9.0, 0.10, px );
 }`;
 
 const fragmentShader = /* glsl */ `
@@ -97,9 +101,10 @@ void main() {
   star += step( 0.0001, drain ) * ( vec3( 0.50, 0.76, 1.0 ) * exp( - left * 120.0 ) + vec3( 0.03, 0.12, 0.34 ) * exp( - left * 22.0 ) );
   // 刚切开的上沿：窄窄一道往下漫的亮
   star += vec3( 0.42, 0.62, 1.0 ) * heat * 0.5 * exp( - down * 0.9 );
-  star *= exp( - max( down, 0.0 ) / 210.0 );
+  // 越往下越沉，沉到底也还是深蓝，不到死黑
+  star *= 0.66 + 0.34 * exp( - max( down, 0.0 ) / 240.0 );
   float fog = 1.0 - exp( - pow( dist / 900.0, 1.6 ) );
-  vec3 haze = hellHaze( normalize( vec3( ray.xy, 0.0 ) ) ) * vec3( 0.62, 0.50, 0.50 ) * exp( - max( down, 0.0 ) / 70.0 );
+  vec3 haze = mix( abyss, hellHaze( normalize( vec3( ray.xy, 0.0 ) ) ) * vec3( 0.62, 0.50, 0.50 ), exp( - max( down, 0.0 ) / 70.0 ) );
   gl_FragColor = vec4( mix( star, haze, fog ), 1.0 );
 }`;
 
@@ -147,15 +152,16 @@ varying vec3 vDir;
 void main() { vDir = mat3( modelMatrix ) * position; gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + vDir * 500.0, 1.0 ); }`;
 const domeFragment = /* glsl */ `
 varying vec3 vDir;
+uniform float ember;
 ${cosmicGlsl}
 ${hellSkyGlsl}
 ${paneSkyGlsl}
 void main() {
   vec3 dir = normalize( vDir );
   float px = length( fwidth( dir ) ) * 0.7;
-  // 天上那道口子越贴近地平线越淹在红雾里，断口就收成天边一个点；地平线底下只在两面墙合到一起的那条缝里露一线，是黑的
+  // 天上那道口子越贴近地平线越淹在红雾里，断口就收成天边一个点；地平线底下只在两面墙合到一起的那条缝里露一线，颜色同墙的最深处
   vec3 haze = hellHaze( normalize( vec3( dir.x, - dir.z, 0.0001 ) ) ) * vec3( 0.62, 0.50, 0.50 );
-  gl_FragColor = vec4( clamp( dir.y > 0.0 ? mix( paneSky( galaxyFrame * dir, px ), haze, exp( - dir.y * 26.0 ) ) : haze * exp( dir.y * 14.0 ), 0.0, 1.0 ), 1.0 );
+  gl_FragColor = vec4( clamp( dir.y > 0.0 ? mix( paneSky( galaxyFrame * dir, px ), haze, exp( - dir.y * 26.0 ) ) : mix( mix( abyss, vec3( 0.150, 0.026, 0.018 ), ember ), haze, exp( dir.y * mix( 14.0, 4.5, ember ) ) ), 0.0, 1.0 ), 1.0 );
 }`;
-/** 天上那道口子外头：同一片天。套在单位球上，跟着镜头走，永远在最后面（不测深度、最先画） */
-export const domeMaterial = () => new THREE.ShaderMaterial({ vertexShader: domeVertex, fragmentShader: domeFragment, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false, uniforms: { ...galaxyUniforms(), ...hellUniforms } });
+/** 天上那道口子外头：同一片天。套在单位球上，跟着镜头走，永远在最后面（不测深度、最先画）。ember 星空退掉几成：底下那条缝跟着从深蓝变成岩浆映红的雾 */
+export const domeMaterial = () => new THREE.ShaderMaterial({ vertexShader: domeVertex, fragmentShader: domeFragment, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false, uniforms: { ...galaxyUniforms(), ...hellUniforms, ember: { value: 0 } } });

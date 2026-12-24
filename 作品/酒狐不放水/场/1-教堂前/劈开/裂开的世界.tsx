@@ -29,7 +29,7 @@ import { Overgrowth } from './过很久.tsx';
 import { bigShell, SkyShell } from './天壳.tsx';
 
 /** 天外：罩住全场，最先画。银河那两张图由它等着读完，这一镜怎么摆也由它写给天外和断面 */
-export const VoidDome: React.FC<{ aim: GalaxyAim }> = ({ aim }) => {
+export const VoidDome: React.FC<{ aim: GalaxyAim; ember: number }> = ({ aim, ember }) => {
   const m = useMemo(() => domeMaterial(), []), advance = useThree((s) => s.advance);
   const [handle] = useState(() => delayRender('取银河贴图'));
   useEffect(() => {
@@ -38,6 +38,7 @@ export const VoidDome: React.FC<{ aim: GalaxyAim }> = ({ aim }) => {
     return () => { here = false; };
   }, [handle, advance]);
   aimGalaxy(aim);
+  m.uniforms.ember!.value = ember;
   return <mesh material={m} frustumCulled={false} renderOrder={-90}><sphereGeometry args={[1, 48, 32]} /></mesh>;
 };
 
@@ -97,14 +98,14 @@ export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode 
       {west ? <Endless side={side} way="west" to={6} /> : <Endless side={side} way="east" to={20} />}
       <StarPane side={side} look={pane} />
       <SkyShell side={side} shape={bigShell} eye={eye} heat={heat} />
-      {look && <LavaFalls side={side} since={t - shotFrom.ages - 2} sec={t} />}
+      {look && <LavaFalls side={side} since={t - shotFrom.ages - 1.8} sec={t} />}
       <Overgrowth side={side} age={age} />
       {look && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} half={side === 'north' ? 1 : -1} glow={0.25} /></group>}
     </WorldHalf>
   );
   return (
     <>
-      <VoidDome aim={galaxyAt(t)} />
+      <VoidDome aim={galaxyAt(t)} ember={drain} />
       {half('north', unmoved, church)}
       {half('south', south)}
       <GlowQuads items={[...rimGlows(unmoved, eye, heat), ...rimGlows(south, eye, heat)]} />
