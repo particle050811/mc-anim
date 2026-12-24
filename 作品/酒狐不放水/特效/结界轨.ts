@@ -26,7 +26,7 @@ type Step =
   | { act: 'gather'; sec?: number }
   /** 从杖尖甩出去，罩在 to 上。to 是落点的地面；sec 飞几秒（默认 0.34）；arc 半路往上拱几格（默认 1.6） */
   | { act: 'throw'; to: V3; sec?: number; size?: number; arc?: number }
-  /** 隔空攥碎：罩子从四面往里缩，越缩越亮，缩到 to 成大（默认 0.42）的那一刻炸没了。sec 从开始缩到炸开几秒（默认 0.22） */
+  /** 隔空攥碎：罩子从四面往里缩，越缩越亮，缩到 to 成大（默认 0.42）的那一刻炸没了（按「收紧」那一下算震、响）。sec 从开始缩到炸开几秒（默认 0.22） */
   | { act: 'crush'; sec?: number; to?: number }
   /** 慢慢灭，灭完就没有了（sec 默认 1.2） */
   | { act: 'fade'; sec?: number }
@@ -142,12 +142,12 @@ export const cageTurn = (spinSec: number) => {
 
 // ── 跟着动作自动来的 ──
 /** 每一步最响的那一下。dir 甩出去的方向 */
-export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'burst' | 'split'; sec: number; at: V3; size: number; dir?: V3 };
+export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'split'; sec: number; at: V3; size: number; dir?: V3 };
 export const cageBeats = (moves: readonly CageMove[], anchors: CageAnchors): CageBeat[] => {
   const track = cageTrack(moves, anchors);
   return moves.flatMap((m): CageBeat[] => {
     if (m.act === 'wear' && m.still) return [];
-    if (m.act === 'crush') { const sec = m.t + (m.sec ?? crushSec), s = track(sec - 1e-4); return s ? [{ kind: 'burst', sec, at: s.center, size: s.size }] : []; }
+    if (m.act === 'crush') { const sec = m.t + (m.sec ?? crushSec), s = track(sec - 1e-4); return s ? [{ kind: 'snap', sec, at: s.center, size: s.size }] : []; }
     if (m.act === 'wear') { const size = m.size ?? cageSize, sec = m.t + (m.from ? (m.sec ?? 0.16) : 0); return [{ kind: m.from ? 'snap' : 'open', sec, at: middle(anchors.her(sec)), size }]; }
     if (m.act === 'gather') return [{ kind: 'gather', sec: m.t, at: anchors.wand(m.t + (m.sec ?? 0.36)), size: m.sec ?? 0.36 }];
     if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
@@ -162,18 +162,17 @@ export const cageShocks = (beats: readonly CageBeat[]): Shock[] => beats.flatMap
     case 'throw': return [{ at, sec, radius: 3, strength: 1.1, rim: 0.3, rimColor: red, maxScreen: 0.45 }];
     case 'snap': return [{ at, sec, radius: size * 1.6, strength: 1, rim: 0.2, rimColor: red, maxScreen: 0.7 }];
     case 'split': return [];
-    case 'burst': return [{ at, sec, radius: size * 2.6, strength: 1.3, rim: 0.24, rimColor: red, maxScreen: 0.8 }];
     default: return [{ at: [at[0], at[1], at[2] + 0.6], sec, radius: size * 1.7, strength: 1.2, rim: 0.24, rimColor: red, maxScreen: 0.9 }];
   }
 });
-export const cageImpacts = (beats: readonly CageBeat[]): Impact[] => beats.flatMap(({ kind, sec, dir }): Impact[] => (kind === 'gather' ? [] : [{ sec, strength: { open: 0.013, throw: 0.006, land: 0.016, snap: 0.012, burst: 0.014, split: 0.02 }[kind], durationSec: kind === 'throw' ? 0.16 : 0.38, dir }]));
+export const cageImpacts = (beats: readonly CageBeat[]): Impact[] => beats.flatMap(({ kind, sec, dir }): Impact[] => (kind === 'gather' ? [] : [{ sec, strength: { open: 0.013, throw: 0.006, land: 0.016, snap: 0.012, split: 0.02 }[kind], durationSec: kind === 'throw' ? 0.16 : 0.38, dir }]));
 export const cagePuffs = (beats: readonly CageBeat[], ground: number): Puff[] => beats.flatMap(({ kind, sec, at, size }, i) => (kind === 'open' || kind === 'land' ? dustRing({ sec, at: [at[0], at[1], ground], radius: size * 1.15, height: 0.9, count: 30, color: [...grit], floor: ground, seed: 70 + i }) : []));
-export const cageGusts = (beats: readonly CageBeat[]): Gust[] => beats.flatMap(({ kind, sec, at, size }): Gust[] => (kind === 'open' || kind === 'land' || kind === 'snap' || kind === 'burst' ? [{ sec, at, radius: size * (kind === 'burst' ? 2.6 : 1.7), power: kind === 'snap' ? 0.6 : 1, kind: 'ring' }] : []));
+export const cageGusts = (beats: readonly CageBeat[]): Gust[] => beats.flatMap(({ kind, sec, at, size }): Gust[] => (kind === 'open' || kind === 'land' || kind === 'snap' ? [{ sec, at, radius: size * 1.7, power: kind === 'snap' ? 0.6 : 1, kind: 'ring' }] : []));
 /** 结界照出来的红光。套着、罩着的时候灯挂在线上，左右各一盏跟着转，红光在人身上扫过去：放在正中就在人身子里，脸会照得发白；放低了贴着地，照出一块亮斑。收在杖尖上越来越亮，甩、罩、收紧那几下闪一下 */
 export const cageLights = (state: CageState | null, beats: readonly CageBeat[], sec: number): FxLight[] => [
   ...(state ? (state.size < 1.2 ? [{ at: state.center, color: '#ff4a22', intensity: 16 * clamp01(1.4 - state.size), distance: 8 }]
     : [1, -1].map((side): FxLight => { const d = cageTurn(state.spinSec).turn([1, 0, 0]), flat = vNorm([d[0], d[1], 0], [1, 0, 0]), p = vMad(state.center, flat, side * state.size * 0.72); return { at: [p[0], p[1], p[2] + 0.9], color: '#ff4a22', intensity: 6 * Math.min(1.4, state.glow), distance: 3 + state.size }; })) : []),
-  ...beats.flatMap(({ kind, sec: at, at: p }): FxLight[] => (kind === 'gather' || sec < at || sec > at + 0.5 ? [] : [{ at: [p[0], p[1], p[2] + (kind === 'throw' || kind === 'burst' ? 0 : 3.2)], color: kind === 'split' ? '#ffd2c0' : '#ff6a34', intensity: { open: 26, throw: 26, land: 24, snap: 20, burst: 30, split: 34 }[kind] * Math.exp(-(sec - at) * 11), distance: 12 }])),
+  ...beats.flatMap(({ kind, sec: at, at: p }): FxLight[] => (kind === 'gather' || sec < at || sec > at + 0.5 ? [] : [{ at: [p[0], p[1], p[2] + (kind === 'throw' ? 0 : 3.2)], color: kind === 'split' ? '#ffd2c0' : '#ff6a34', intensity: { open: 26, throw: 26, land: 24, snap: 20, split: 34 }[kind] * Math.exp(-(sec - at) * 11), distance: 12 }])),
 ];
 /** who 从 since 起几时被罩进去（胸口进了面以内）：烧人的 CageBurn.sec 用它，到 until 还没罩到就是 undefined */
 export const caughtSec = (track: (sec: number) => CageState | null, who: (sec: number) => V3, since: number, until: number): number | undefined => {

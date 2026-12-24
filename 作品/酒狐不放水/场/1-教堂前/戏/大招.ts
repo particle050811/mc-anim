@@ -4,7 +4,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { herFaces, type HerFacePose } from '../../../角色/亚波伦表情.ts';
-import { stance } from '../../../角色/亚波伦招式.ts';
+import { stance, type Stance } from '../../../角色/亚波伦招式.ts';
 import { foxFaces } from '../../../角色/酒狐表情.ts';
 import { foxBehindNeck, foxPose, foxPoses, foxShiver, foxStand, type Aim, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { throwToLand } from '../../../特效/结界轨.ts';
@@ -95,7 +95,7 @@ const pant = (t: number): FoxPose => { const p = foxPoses.pant, k = Math.sin(t *
 const lookBack = (t: number): FoxPose => { const p = pant(t); return { ...p, bend: p.bend - 14, twist: -26, head: [4, -52, 0] }; };
 
 // ── 她的姿势 ──
-const grip = { hand: [0.46, 0.04, 1.02], axis: [0.34, 0.3, 0.89] } as const;
+const grip: Pick<Stance, 'hand' | 'axis'> = { hand: [0.46, 0.04, 1.02], axis: [0.34, 0.3, 0.89] };
 /** 往脚边一扫：那把剑没了，周围地上一把都不剩 */
 const scan = stance({ ...grip, torso: { bend: 6, turn: 14 }, look: [46, -26, 4], left: [-0.4, 0.06, 1.0], wings: 'folded' });
 /** 杖举起来，结界往杖尖上收；再往后一带，甩出去 */
