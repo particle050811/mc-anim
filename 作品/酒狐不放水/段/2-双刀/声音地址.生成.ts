@@ -53,8 +53,8 @@ import sound47 from "asset:音效/efn.whoosh_light_3";
 import sound48 from "asset:音效/efn.yamato_in";
 import sound49 from "asset:音效/entity.dragon_fireball.explode.2";
 import sound50 from "asset:音效/entity.generic.big_fall";
-import sound51 from "asset:音效/entity.player.attack.nodamage.2";
-import sound52 from "asset:音效/entity.player.attack.nodamage.3";
+import sound51 from "asset:音效/entity.player.attack.nodamage.3";
+import sound52 from "asset:音效/entity.player.attack.nodamage.4";
 import sound53 from "asset:音效/entity.player.attack.sweep.2";
 import sound54 from "asset:音效/entity.player.attack.sweep.3";
 import sound55 from "asset:音效/epicfight.entity.weapon.whoosh_sharp";
@@ -148,8 +148,8 @@ const soundUrl: SoundUrl = {
     "音效/efn.yamato_in": sound48,
     "音效/entity.dragon_fireball.explode.2": sound49,
     "音效/entity.generic.big_fall": sound50,
-    "音效/entity.player.attack.nodamage.2": sound51,
-    "音效/entity.player.attack.nodamage.3": sound52,
+    "音效/entity.player.attack.nodamage.3": sound51,
+    "音效/entity.player.attack.nodamage.4": sound52,
     "音效/entity.player.attack.sweep.2": sound53,
     "音效/entity.player.attack.sweep.3": sound54,
     "音效/epicfight.entity.weapon.whoosh_sharp": sound55,

@@ -58,6 +58,30 @@ const soundTable: SoundTable = {
       "loudness": -24.6,
       "sha": "022d077e9e15"
     },
+    "音效/block.chain.hit.1": {
+      "duration": 0.609396,
+      "peakDb": -7.3,
+      "loudness": -28.8,
+      "sha": "5bc4079a3d3d"
+    },
+    "音效/block.chain.hit.2": {
+      "duration": 0.484375,
+      "peakDb": -2.4,
+      "loudness": -24.8,
+      "sha": "307e0de8e074"
+    },
+    "音效/block.chain.hit.4": {
+      "duration": 0.546896,
+      "peakDb": -2.4,
+      "loudness": -24.6,
+      "sha": "2626277da373"
+    },
+    "音效/block.chain.hit.5": {
+      "duration": 0.562521,
+      "peakDb": -6.3,
+      "loudness": -26.4,
+      "sha": "474991543aa8"
+    },
     "音效/block.deepslate.break.2": {
       "duration": 0.866729,
       "peakDb": -6.6,
@@ -346,11 +370,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "efbcbfa5d395"
     },
-    "音效/entity.player.attack.strong.6": {
-      "duration": 0.181333,
-      "peakDb": 0.2,
+    "音效/entity.player.attack.nodamage.2": {
+      "duration": 0.081333,
+      "peakDb": -9.9,
       "loudness": -70,
-      "sha": "4f4febd8ecb5"
+      "sha": "0eff3fcf7c17"
+    },
+    "音效/entity.player.attack.strong.3": {
+      "duration": 0.204,
+      "peakDb": 0.4,
+      "loudness": -70,
+      "sha": "829d8d2db757"
     },
     "音效/entity.player.attack.sweep.1": {
       "duration": 0.234667,
@@ -388,17 +418,23 @@ const soundTable: SoundTable = {
       "loudness": -14.9,
       "sha": "b2f4851e2177"
     },
-    "音效/epicfight.entity.hit.blunt.1": {
-      "duration": 0.583855,
-      "peakDb": -2.9,
-      "loudness": -18.5,
-      "sha": "fc5deda1b3fe"
+    "音效/epicfight.entity.hit.blade.3": {
+      "duration": 0.490794,
+      "peakDb": 0,
+      "loudness": -14,
+      "sha": "e5de9f51bf19"
     },
     "音效/epicfight.entity.hit.blunt.2": {
       "duration": 0.430454,
       "peakDb": -1.8,
       "loudness": -16.8,
       "sha": "d57d23d186cb"
+    },
+    "音效/epicfight.entity.hit.blunt.3": {
+      "duration": 0.611814,
+      "peakDb": -2.9,
+      "loudness": -18.6,
+      "sha": "1c409d53ee9e"
     },
     "音效/epicfight.entity.hit.clash": {
       "duration": 0.7978,
@@ -424,11 +460,11 @@ const soundTable: SoundTable = {
       "loudness": -18.8,
       "sha": "37714094bed5"
     },
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": {
-      "duration": 0.881338,
-      "peakDb": 1.5,
-      "loudness": -15.8,
-      "sha": "cdbb464dadc1"
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": {
+      "duration": 0.771361,
+      "peakDb": 0.8,
+      "loudness": -16.7,
+      "sha": "6e59180d6555"
     },
     "音效/item.armor.equip_generic.2": {
       "duration": 0.215333,

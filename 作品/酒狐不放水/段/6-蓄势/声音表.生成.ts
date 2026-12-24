@@ -838,11 +838,17 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "3348fdc39a68"
     },
-    "音效/entity.player.attack.strong.6": {
-      "duration": 0.181333,
-      "peakDb": 0.2,
+    "音效/entity.player.attack.nodamage.4": {
+      "duration": 0.094,
+      "peakDb": -4.7,
       "loudness": -70,
-      "sha": "4f4febd8ecb5"
+      "sha": "7a14200bb702"
+    },
+    "音效/entity.player.attack.strong.3": {
+      "duration": 0.204,
+      "peakDb": 0.4,
+      "loudness": -70,
+      "sha": "829d8d2db757"
     },
     "音效/entity.player.attack.sweep.1": {
       "duration": 0.234667,
@@ -916,6 +922,12 @@ const soundTable: SoundTable = {
       "loudness": -14.9,
       "sha": "b2f4851e2177"
     },
+    "音效/epicfight.entity.hit.blade.3": {
+      "duration": 0.490794,
+      "peakDb": 0,
+      "loudness": -14,
+      "sha": "e5de9f51bf19"
+    },
     "音效/epicfight.entity.hit.blunt.1": {
       "duration": 0.583855,
       "peakDb": -2.9,
@@ -963,6 +975,12 @@ const soundTable: SoundTable = {
       "peakDb": 1.5,
       "loudness": -15.8,
       "sha": "cdbb464dadc1"
+    },
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": {
+      "duration": 0.771361,
+      "peakDb": 0.8,
+      "loudness": -16.7,
+      "sha": "6e59180d6555"
     },
     "音效/irons_spellbooks.spell.gust.cast.3": {
       "duration": 1.886032,
