@@ -27,7 +27,7 @@ export const paintButton = (g: Brush, x: number, y: number, w: number, scale: nu
   g.text(label, x + (w * scale) / 2, y + 6 * scale, scale, state === 0 ? hex('#a0a0a0') : state === 2 ? hex('#ffffa0') : white, 0.5, a);
 };
 const arrow = ['#..........', '##.........', '#o#........', '#oo#.......', '#ooo#......', '#oooo#.....', '#ooooo#....', '#oooooo#...', '#ooooooo#..', '#oooooooo#.', '#ooooo#####', '#oo#oo#....', '#o#.#oo#...', '##..#oo#...', '#....#oo#..', '.....#oo#..', '......##...'];
-export const paintCursor = (g: Brush, x: number, y: number, scale: number, a = 1) => arrow.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== '.') g.box(x + c * scale, y + r * scale, x + (c + 1) * scale, y + (r + 1) * scale, row[c] === '#' ? black : white, a); });
+const paintCursor = (g: Brush, x: number, y: number, scale: number, a = 1) => arrow.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== '.') g.box(x + c * scale, y + r * scale, x + (c + 1) * scale, y + (r + 1) * scale, row[c] === '#' ? black : white, a); });
 const paintRim = (g: Brush, x0: number, y0: number, x1: number, y1: number, t: number, color: Rgb, a: number, gain = 1) => { g.box(x0, y0, x1, y0 + t, color, a, gain); g.box(x0, y1 - t, x1, y1, color, a, gain); g.box(x0, y0 + t, x0 + t, y1 - t, color, a, gain); g.box(x1 - t, y0 + t, x1, y1 - t, color, a, gain); };
 
 const paintTerminal = (g: Brush, u: number) => {
@@ -42,14 +42,18 @@ const paintTerminal = (g: Brush, u: number) => {
   });
 };
 const barScale = 8 / 3;
-/** 合成树那一页的底栏：取消、合成 CPU、开始。y 栏顶在哪 */
-export const paintBar = (g: Brush, y: number, state: number, a = 1) => {
+/** 合成树那一页的底栏：取消、合成 CPU、开始。y 栏顶在哪，state、press 是「开始」的样子和按下去几成 */
+export const paintBar = (g: Brush, y: number, state: number, press = 0, a = 1) => {
   g.box(0, y, 1280, 730, hex('#c6c6c6'), a);
   g.box(0, y, 1280, y + barScale, white, a);
   g.box(0, y - barScale, 1280, y, black, a);
   paintButton(g, 6 * barScale, y + 4 * barScale, 50, barScale, '取消', 1, a);
   paintButton(g, 640 - 90 * barScale, y + 4 * barScale, 180, barScale, '合成CPU：自动分配', 1, a);
+  const [x, middle] = [1280 - 31 * barScale, y + 14 * barScale];
+  g.push(x, middle, 1 - 0.1 * press, x, middle);
+  g.veil(1, 1 - 0.3 * press);
   paintButton(g, 1280 - 56 * barScale, y + 4 * barScale, 50, barScale, '开始', state, a);
+  g.pop(); g.pop();
 };
 export const barTop = 720 - 28 * barScale;
 export const startButton = [1280 - 31 * barScale, barTop + 14 * barScale] as const;
