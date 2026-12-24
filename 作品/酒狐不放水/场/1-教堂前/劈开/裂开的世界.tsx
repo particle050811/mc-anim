@@ -20,7 +20,7 @@ import { Monolith } from '../../../物品/黑曜石柱.tsx';
 import { aimGalaxy, loadGalaxy, voidMaterial, type GalaxyAim } from '../../../特效/星空.ts';
 import type { PetalFieldProps } from '../../../特效/花瓣.tsx';
 import { buildUnderground } from '../地下洞.ts';
-import { ageAt, cosmicClock, coverAt, galaxyAt, lookSpan, openAt, openSec, pillarSpan, southPose } from '../戏/世界斩.ts';
+import { ageAt, cosmicClock, coverAt, galaxyAt, lookSpan, openAt, openSec, outsidePose, pillarSpan, southPose } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
 import { Overgrowth } from './过很久.tsx';
 import { Passersby } from './过客.tsx';
@@ -79,19 +79,22 @@ export const rimGlows = (pose: HalfPose, eye: V3, heat: number): GlowItem[] => {
   });
 };
 
-/** 躺在南半边的东西跟着走：给出那一点该乘的变换 */
-export const southMatrix = (t: number): THREE.Matrix4 => {
-  const o = carried([0, 0, 0], southPose(t)), [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((e) => { const p = carried([...e], southPose(t)); return new THREE.Vector3(p[0] - o[0], p[1] - o[1], p[2] - o[2]); });
+/** 半边世界的摆法写成矩阵：躺在那半边的东西乘上它就跟着走 */
+const poseMatrix = (pose: HalfPose): THREE.Matrix4 => {
+  const o = carried([0, 0, 0], pose), [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const).map((e) => { const p = carried([...e], pose); return new THREE.Vector3(p[0] - o[0], p[1] - o[1], p[2] - o[2]); });
   return new THREE.Matrix4().makeBasis(x!, y!, z!).setPosition(...o);
 };
+export const southMatrix = (t: number): THREE.Matrix4 => poseMatrix(southPose(t));
 
 /** 地上的花瓣（花瓣.tsx）：刀口南边的跟着那半块地走；过了很久，越积越厚 */
 export const petals = (t: number): Pick<PetalFieldProps, 'carry' | 'pile'> => ({ carry: { edge: cutY, by: southMatrix(t) }, pile: ageAt(t) });
 
-/** 地上断柱的碎块、砸坑的碎渣跟着哪半边走（柱群.tsx、地痕.tsx 的 carry）：南半边的跟着漂走；正好压在断口沿上的滑进裂口里掉下去 */
-export const rubbleCarry = (t: number): ((at: V3) => THREE.Matrix4 | null) => {
-  const south = southMatrix(t), age = Math.max(0, t - openAt), lost = new THREE.Matrix4().makeTranslation(0, -Math.min(1.6, 5 * age), -11 * age * age);
-  return (at) => (Math.abs(at[1] - cutY) < 1.1 ? (at[1] < cutY ? south.clone().multiply(lost.clone().setPosition(0, Math.min(1.6, 5 * age), -11 * age * age)) : lost) : at[1] < cutY ? south : null);
+/** 地上断柱的碎块、砸坑的碎渣跟着哪半边走（柱群.tsx、地痕.tsx 的 carry）：各跟各的半边；正好压在断口沿上的滑进裂口里掉下去。outside 是从维度外面看的那一镜 */
+export const rubbleCarry = (t: number, outside = false): ((at: V3) => THREE.Matrix4 | null) => {
+  const north = outside ? poseMatrix(outsidePose('north', t)) : null, south = outside ? poseMatrix(outsidePose('south', t)) : southMatrix(t), age = Math.max(0, t - openAt), slid = Math.min(1.6, 5 * age);
+  const lost = (half: THREE.Matrix4 | null, y: number) => new THREE.Matrix4().makeTranslation(0, y, -11 * age * age).premultiply(half ?? new THREE.Matrix4());
+  const [lostNorth, lostSouth] = [lost(north, -slid), lost(south, slid)];
+  return ([, y]) => (y < cutY ? (cutY - y < 1.1 ? lostSouth : south) : y - cutY < 1.1 ? lostNorth : north);
 };
 
 export const SplitWorld: React.FC<{ t: number; eye: V3; church: React.ReactNode }> = ({ t, eye, church }) => {

@@ -9,11 +9,9 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp } from '@engine/core/数学.ts';
 import { azimuthToVec } from '@engine/light/环境.ts';
 import { DirFogLayer, SelfLightLayer, ShadowMainLight } from '@engine/light/环境部件.tsx';
-import { hellSkyGlsl, hellUniforms } from './地狱天.ts';
+import { fireFrom, hellSkyGlsl, hellUniforms } from './地狱天.ts';
 import { Embers } from './余烬.tsx';
 
-/** 火光最旺的那一边：西南偏西，贴着地平线。往北看教堂时光从左手边扫过来，正立面的起伏、人的半边身子都吃得到；影子有身高的四倍多长 */
-const fireFrom = azimuthToVec(238, 13);
 /** 世界劈开以后星空的光：从裂口那边（正东）照过来 */
 const riftFrom = azimuthToVec(82, 28);
 export const fieldExposure = 1.05;
@@ -58,7 +56,6 @@ export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shado
     [],
   );
   hellUniforms.hellMood.value.set(dim, ember, star, air);
-  hellUniforms.hellFire.value.set(fireFrom[0], fireFrom[1]).normalize();
   const light = 1 - 0.92 * dim, hot = clamp01((ember - 0.3) / 0.7), starry = star > 0;
   const haze = `#${new THREE.Color('#2b0f1a').lerp(new THREE.Color('#3d1016'), hot).lerp(new THREE.Color('#131a36'), star * 0.7).multiplyScalar(1 - 0.9 * dim).getHexString()}`;
   const key = starry ? { dir: riftFrom, color: '#a9c6ff', strength: 3.6 * star } : { dir: fireFrom, color: mixColor(mixColor('#ffbd98', '#ff9468', hot), '#c4607c', clamp01((dim - 0.3) / 0.5)), strength: lerp(5, 4.5, hot) * light * flicker(sec) };

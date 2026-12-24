@@ -3,9 +3,12 @@
 // 火光前面立着极远处的岩柱和断崖，照方块走台阶，有几根挂着岩浆瀑布。没有云、太阳、月亮、星星（用户 12-23），也没有绯红菌林（用户 12-22）。
 // 出的是画面数值（sRGB），不过色调映射。方向是场景坐标，z 朝上。
 import * as THREE from 'three';
+import { azimuthToVec } from '@engine/light/环境.ts';
 
-/** 各处的材质共用这一份 uniform：x 压暗几成、y 火光多旺、z 星空照进来几成、w 场里的秒；fire 是火光最旺的那一边（水平单位向量） */
-export const hellUniforms = { hellMood: { value: new THREE.Vector4() }, hellFire: { value: new THREE.Vector2(0, -1) } };
+/** 火光最旺的那一边：西南偏西，贴着地平线。往北看教堂时光从左手边扫过来，正立面的起伏、人的半边身子都吃得到；影子有身高的四倍多长 */
+export const fireFrom = azimuthToVec(238, 13);
+/** 各处的材质共用这一份 uniform：x 压暗几成、y 火光多旺、z 星空照进来几成、w 场里的秒，画这片天的场景每一刻填；hellFire 是火光那一边（水平单位向量），不变 */
+export const hellUniforms = { hellMood: { value: new THREE.Vector4() }, hellFire: { value: new THREE.Vector2(fireFrom[0], fireFrom[1]).normalize() } };
 
 export const hellSkyGlsl = /* glsl */ `
 uniform vec4 hellMood;

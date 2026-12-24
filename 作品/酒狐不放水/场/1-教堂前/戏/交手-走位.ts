@@ -19,8 +19,8 @@ export const cue = {
   stabs: [b(3, 0), b(3, 0.33), b(3, 0.66), b(3, 1)] as const,
   /** 杖抡过来、从头顶翻过去、背后那一刀 */
   sweep: b(3, 1.5), over: b(3, 2), backCut: b(3, 3),
-  /** 一掌推飞、拄杖、柱子从脚底下顶起来、跳劈没用 */
-  blast: b(4, 0), stomp: b(4, 1), launch: b(4, 1.25), clang: b(4, 2.5),
+  /** 一掌推飞、拄杖、柱子从脚底下顶起来、切到她正面看链子一条条搭上、跳劈没用 */
+  blast: b(4, 0), stomp: b(4, 1), launch: b(4, 1.25), linked: b(4, 1.6), clang: b(4, 2.5),
   /** 看懂了；三根柱子，打第三根的两道刀气几时出手 */
   realize: b(4, 3), pillarA: b(5, 0), pillarB: b(5, 1), waves: [b(5, 1.42), b(5, 1.7)] as const, pillarC: b(5, 2.25),
   /** 她升空、雨下来；起跳、踩四颗流星（半路切开一颗小的）、到顶 */
@@ -109,11 +109,12 @@ const foxKeys: MoveKey[] = [
   { t: cue.launch - 0.03, p: [pillarSpots.b[0], pillarSpots.b[1], 0], ease: 'fling' },
   { t: cue.launch + 0.02, p: [1.6, -118, 0.3], ease: 'linear' },
   { t: cue.launch + 0.12, p: [1.9, -118, 3.6], ease: 'linear' },
-  { t: cue.launch + 0.29, p: [4, -118, 6.4], ease: 'fling' },
+  // 到顶时已经快到她头顶了，几乎是直直砸下来：镜头正对着她，平着飞过来会从镜头边上贴脸掠过去
+  { t: cue.launch + 0.36, p: [13.6, -119.3, 8.2], ease: 'fling' },
   // 绕到她南边落刀：正西那条紫线不会压在身上
   { t: cue.clang, p: beside(cue.clang, -0.4, -1.45, 0.75), ease: 'drop' },
-  { t: cue.clang + 0.15, p: beside(cue.clang, -1.1, -3.4, 0.9), ease: 'fling' },
-  { t: cue.realize + 0.03, p: beside(cue.clang, -1.3, -4.1), ease: 'drop' },
+  { t: cue.clang + 0.14, p: beside(cue.clang, -1.1, -3.4, 0.6), ease: 'fling' },
+  { t: cue.realize - 0.03, p: beside(cue.clang, -1.3, -4.1), ease: 'drop' },
   { t: cue.pillarA - 0.2, p: beside(cue.clang, -1.6, -4.4), ease: 'smooth' },
   { t: cue.pillarA, p: [7.6, -125.4, 0], ease: 'drop' },
   { t: cue.pillarA + 0.12, p: [3.4, -128.2, 0], ease: 'fling' },

@@ -62,7 +62,7 @@ const Skulls: React.FC<{ t: number }> = ({ t }) => {
     map.needsUpdate = true;
     return [new THREE.MeshStandardMaterial({ map, emissive: '#ff9a62', emissiveMap: map, emissiveIntensity: 0.62, roughness: 1, side: THREE.DoubleSide, alphaTest: 0.5 }), new THREE.MeshStandardMaterial({ color: '#b3a594', emissive: '#6b3a24', emissiveIntensity: 0.5, roughness: 1 }), new THREE.BoxGeometry(1, 1, 1)];
   }, []);
-  // 从镜头跟前擦过去的不画，一张脸就能糊满半屏
+  // 从镜头跟前擦过去的不画，整个的、砍碎的都一样：一张脸、一块碎骨就能糊满半屏
   const eye = shotCam(t).pos, live = skulls.filter((s) => t >= s.from && t < (s.cutAt ?? s.to) && Math.hypot(...vSub(s.at(t), eye)) > 1.2 + s.size), broken = skulls.filter((s) => s.cutAt !== undefined && t >= s.cutAt && t < s.cutAt + 0.55);
   if (!live.length && !broken.length) return null;
   const heading = (s: Skull) => { const v = velocity(s.at, t); return { v, yaw: Math.atan2(-v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
@@ -86,7 +86,7 @@ const Skulls: React.FC<{ t: number }> = ({ t }) => {
       {live.map((s) => { const { yaw, pitch } = heading(s), p = s.at(t), chatter = 0.16 * Math.sin(t * 40 + s.seed); return <group key={s.seed} position={p as V3} rotation={[0, 0, yaw]}><mesh geometry={skullGeometry()} material={bone} rotation={[pitch + chatter, 0, 0]} scale={s.size} /></group>; })}
       {broken.flatMap((s) => {
         const age = t - s.cutAt!, p = s.at(s.cutAt!), v = velocity(s.at, s.cutAt!), rand = mulberry32(s.seed * 7 + 1);
-        return row(11, (i) => { const d = unitOnSphere(rand), speed = 3 + 6 * rand(), q = vMad(vMad(p, d, speed * age + 0.1), v, age * 0.45), size = s.size * lerp(0.08, 0.26, rand() ** 1.8) * (1 - smoothstep(0.35, 0.55, age)); return <mesh key={`${s.seed}-${i}`} geometry={cube} material={chip} position={[q[0], q[1], Math.max(groundY + 0.05, q[2] - 7 * age * age)]} rotation={[d[0] * 9 * age, d[1] * 9 * age, d[2] * 9 * age]} scale={size} />; });
+        return row(11, (i) => { const d = unitOnSphere(rand), speed = 3 + 6 * rand(), q = vMad(vMad(p, d, speed * age + 0.1), v, age * 0.45), size = s.size * lerp(0.08, 0.26, rand() ** 1.8) * (1 - smoothstep(0.35, 0.55, age)), at: V3 = [q[0], q[1], Math.max(groundY + 0.05, q[2] - 7 * age * age)]; return Math.hypot(...vSub(at, eye)) < 1 + size ? null : <mesh key={`${s.seed}-${i}`} geometry={cube} material={chip} position={at} rotation={[d[0] * 9 * age, d[1] * 9 * age, d[2] * 9 * age]} scale={size} />; });
       })}
       <StreamRibbons items={fire} sec={t} renderOrder={24} />
       <GlowQuads items={halo} />

@@ -280,6 +280,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "144fa03ff963"
     },
+    "音效/block.tuff.break.4": {
+      "duration": 0.346042,
+      "peakDb": -3.8,
+      "loudness": -70,
+      "sha": "1e17cd3a6cfb"
+    },
     "音效/cataclysm.ignis_impact.2": {
       "duration": 0.996689,
       "peakDb": -0.8,

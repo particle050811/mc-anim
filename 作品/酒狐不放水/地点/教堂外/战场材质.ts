@@ -9,7 +9,7 @@ import type { MeshClass } from '../基地/网格.ts';
 import { marksGlsl, markUniforms } from '../../特效/地痕画法.ts';
 import { groundCracks, groundTone, type GroundMap } from './地面.ts';
 import { hellSkyGlsl, hellUniforms } from './地狱天.ts';
-import { petalArea } from './落花.ts';
+import { petalArea, petalPile } from './落花.ts';
 import { actorDecay } from './天光.tsx';
 import { groundY } from './战场.ts';
 
@@ -24,7 +24,7 @@ const mapTexture = ({ data, width, height }: GroundMap, format: THREE.PixelForma
 };
 const groundUniforms = () => {
   const { cols } = blockAtlas(), tile = faceTable[voxelFromState('minecraft:bedrock')]![2]!;
-  return { groundTone: { value: mapTexture(groundTone(), THREE.RGBAFormat) }, groundCrack: { value: mapTexture(groundCracks(), THREE.RedFormat) }, bedTile: { value: new THREE.Vector3(tile % cols, Math.floor(tile / cols), tile) }, ...hellUniforms, ...markUniforms };
+  return { groundTone: { value: mapTexture(groundTone(), THREE.RGBAFormat) }, groundCrack: { value: mapTexture(groundCracks(), THREE.RedFormat) }, bedTile: { value: new THREE.Vector3(tile % cols, Math.floor(tile / cols), tile) }, petalPile, ...hellUniforms, ...markUniforms };
 };
 
 const groundHead = /* glsl */ `
@@ -36,6 +36,7 @@ uniform vec4 atlasGrid;
 uniform vec3 bedTile;
 uniform sampler2D groundTone;
 uniform sampler2D groundCrack;
+uniform float petalPile;
 ${hellSkyGlsl}
 ${marksGlsl}
 vec2 groundUv( vec2 p ) { return vec2( p.x - ${petalArea.x0.toFixed(1)}, - p.y - ${petalArea.z0.toFixed(1)} ) / vec2( ${(petalArea.x1 - petalArea.x0).toFixed(1)}, ${(petalArea.z1 - petalArea.z0).toFixed(1)} ); }
@@ -84,6 +85,8 @@ vec3 paintBed( vec2 at ) {
   // 打过以后留下的：焦痕、霜、刀痕、坑（特效/地痕画法.ts）
   vec2 dent = vec2( 0.0 );
   vec3 markGlow = paintMarks( p, fine, col, cover, dent, bedShine );
+  // 过了很久又落下来的：扫开过、砸过的地方照样盖上，先积在低处
+  cover = max( cover, petalPile * 0.62 * smoothstep( 0.22, 0.85, 0.5 * tone.g + 0.5 * tone.r + 0.5 * ( 0.42 - c ) ) );
   float there = mix( cover, step( grain, cover ), fine ), hue = hellHash( floor( at * 16.0 ) + 71.5 );
   vec3 petal = mix( vec3( 0.80, 0.46, 0.58 ), vec3( 0.93, 0.66, 0.74 ), mix( 0.5, hue, fine ) ) * mix( 0.78, 1.0, c * 2.0 );
   col = mix( col, petal, there );

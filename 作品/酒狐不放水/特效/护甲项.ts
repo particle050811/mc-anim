@@ -47,12 +47,12 @@ export type ArmorSource = {
   slash: { sec: number; at: V3; normal: V3 };
 };
 
-/** 平时、碎到只剩一根、藏着一根而地上还没立起来时的亮度 */
-const calm = 0.7, last = 0.4, faint = 0.25;
+/** 平时、碎到只剩一根、藏着一根而地上还没立起来时的亮度。断柱那几镜她只有一百来像素高，档差小了看不出暗 */
+const calm = 0.7, last = 0.26, faint = 0.25;
 /** 线是柱子顶出来 0.2 秒以后开始连，再过 0.2 秒连实（同 柱群.tsx）；护甲跟着从脚亮到帽顶 */
 const linkDelay = 0.2, riseSec = 0.2;
-/** 全碎以后从帽顶往脚灭完：原版最多再撑 10 刻 */
-const dieSec = 0.5;
+/** 全碎那一下亮回来一点，再从帽顶往脚灭完：原版最多再撑 10 刻 */
+const dying = 0.45, dieSec = 0.5;
 const peelSec = 0.45, hitSec = 0.45;
 /** 同时最多几下在亮：着色器里按这个数留位子 */
 export const maxHits = 6;
@@ -104,7 +104,7 @@ export const planArmor = (source: ArmorSource): ((t: number) => ArmorLook | null
     if (!round || (backed && round.to <= hidden)) return backed ? { front: 1.1, gain: faint, above: faint, edge: 0 } : null;
     const age = t - round.from, down = t - round.to;
     if (!backed && down >= dieSec) return null;
-    if (!backed && down >= 0) return { front: 1.1 * (1 - smoothstep01(down / dieSec)), gain: last, above: 0, edge: 0.9 };
+    if (!backed && down >= 0) return { front: 1.1 * (1 - smoothstep01(down / dieSec)), gain: dying, above: 0, edge: 0.9 };
     const { breaks } = round, step = breaks.length > 1 ? (calm - last) / (breaks.length - 1) : 0;
     const fallen = backed ? 0 : breaks.reduce((n, at) => n + smoothstep01((t - at) / 0.12), 0), flash = breaks.reduce((v, at) => Math.max(v, decay(t - at, 0.12)), 0);
     const surge = age < riseSec ? 1 : 1 - smoothstep01((age - riseSec) / 0.3), shake = shivers.reduce((k, at) => k * shiverAt(t - at), 1);

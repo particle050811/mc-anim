@@ -49,14 +49,14 @@ import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
 import { Cage, CageFlames } from './结界.tsx';
 import { b } from './戏/交接.ts';
 import { spellSec } from './戏/蓄势.ts';
-import { foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
+import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
 import { Extra as ClashExtra, Overlay as ClashOverlay } from './戏/交手-画面.tsx';
@@ -89,8 +89,8 @@ const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) =
 const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 /** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
 const foxMoment = (x: number) => foxStateAt(actionSec(x));
-/** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住 */
-const flowAt = (t: number) => foxFlow(foxMoment, t < slashAt ? spellSec(t) : t, windAt);
+/** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住。换回真时间要踩在切镜上：等到重拍才换，切过去第二帧长发会跳 67 度 */
+const flowAt = (t: number) => foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (

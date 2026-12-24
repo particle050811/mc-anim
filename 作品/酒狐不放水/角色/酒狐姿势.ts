@@ -3,10 +3,10 @@
 // 刀往哪指直接写身体坐标里的方向（右手 +X、正面 +Y、上 +Z），手腕该转多少由 物品/双刀/握刀.tsx 反算，所以摆姿势不用管手腕。
 // 踩着地的姿势用 foxStand 摆：写髋多高、脚放哪，腿自己解；脚踝不用管（酒狐腿.ts）。起步、落地、急停那些身子的反应由 酒狐惯性.ts 自动加，不用排进来。
 // 裙子不用管：另算成一圈布搭在腿上（酒狐裙子.ts），裙底不会露。
-import { clamp01, easeOutQuad, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, easeOutQuad, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
 import type { Aim, Arm, FoxPose, Leg } from './酒狐关节.ts';
 import { foxGait } from './酒狐步态.ts';
-import { pixel, soleDepth, standingLegs } from './酒狐腿.ts';
+import { pixel, soleDepth, standingLegs, standOnToe } from './酒狐腿.ts';
 
 export type { Aim, Arm, FoxPose, Leg };
 
@@ -23,6 +23,8 @@ const pose = foxPose;
 /** 踩在地上的姿势：髋离地多高、两只脚各在髋前多远又往外多远（像素，站直时髋高 18.85），腿怎么弯自己解。换弓步、马步改这几个数就行 */
 export const foxStand = (hip: number, R: readonly [forward: number, out: number], L: readonly [forward: number, out: number], p: Partial<FoxPose>): FoxPose => { const q = foxPose(p); return { ...q, ...standingLegs(q, hip, R, L) }; };
 const stand = foxStand;
+/** 单膝跪地：左膝点地、脚尖踮着，右脚踩在前头 */
+const kneel = (p: Partial<FoxPose>): FoxPose => { const hip = 9.5, back = standOnToe(-12.1, hip, 90), q = stand(hip, [8.4, 1.2], [0, 0], p); return { ...q, legL: [back.thigh - q.pitch, back.knee, 5, back.foot, 1] }; };
 
 /** 关键姿态。预备（wind）和收势（end）成对写，出手那几帧从一个直接插到另一个 */
 export const foxPoses = {
@@ -68,6 +70,17 @@ export const foxPoses = {
   crossEnd: stand(13, [8, 2.6], [-11.2, 2.8], { pitch: -24, bend: 20, head: [22, 0, 0], armR: [-20, 0, 62, 6], armL: [-20, 0, -62, 6], aimR: [0.9, 0.1, -0.42, 0, -0.9, -0.4], aimL: [-0.9, 0.1, -0.42, 0, -0.9, -0.4] }),
   /** 双刀连转：两臂横开，身子转起来靠 yaw */
   spin: pose({ ground: 0, pitch: -18, bend: 10, head: [14, 0, 0], armR: [-70, 0, 76, 6], armL: [40, 0, -80, 6], legR: [24, 40, 10], legL: [-30, 52, 10], aimR: [0.96, 0.26, 0, 0.26, -0.96, 0], aimL: [-0.96, -0.26, 0, -0.26, 0.96, 0] }),
+  /** 单膝钉住硬扛：两把刀插在身前的地上撑着，头埋下去。发抖套 foxShiver。手臂是照手和刀尖要在的位置反解的 */
+  kneelBrace: kneel({ pitch: -12, bend: 30, head: [-4, 0, 0], armR: [-91, -16, -12, 88], armL: [-80, 17, 10, 96], aimR: [-0.06, 0.85, -0.52, 0, 0.52, 0.86], aimL: [0.04, 0.88, -0.47, 0, 0.47, 0.88], ears: 0.9 }),
+  /** 从上面那个姿势接：右手的刀还插在原处，左手刀拔到左后方贴着地，再贴地划到身前（刀尖一直挨着地） */
+  kneelWind: kneel({ pitch: -10, bend: 26, twist: 30, head: [2, -24, 0], armR: [-75, -61, -20, 85], armL: [4, -9, -31, 61], aimR: [-0.06, 0.84, -0.55, 0, 0.55, 0.84], aimL: [-0.72, -0.52, -0.47, -0.45, 0.86, -0.25], ears: 0.7 }),
+  kneelCut: kneel({ pitch: -16, bend: 34, twist: -22, head: [6, 14, 0], armR: [-113, 9, 5, 80], armL: [-23, 24, -38, 45], aimR: [-0.06, 0.89, -0.46, 0, 0.46, 0.89], aimL: [0.22, 0.97, -0.05, 0.85, -0.22, -0.48], ears: 0.5 }),
+  /** 从裂缝里半身探出来：趴着悬在半空，两把刀从前面那人脖子两边伸过去。站哪用 foxBehindNeck 算 */
+  riftReach: pose({ ground: 0, pitch: -64, bend: -14, twist: -14, head: [56, 14, 0], armR: [-107, 1, 11, 52], armL: [-115, 35, 35, 54], legR: [-10, 24, 5], legL: [-24, 46, 5], aimR: [-0.15, 0.45, 0.88, -0.99, -0.07, -0.13], aimL: [0.15, 0.43, 0.89, 0.99, -0.06, -0.13], ears: 0.2 }),
+  /** 两把刀在喉咙前面交叉架住，脸从那人右肩后面露出来 */
+  riftLock: pose({ ground: 0, pitch: -64, bend: -14, twist: -14, head: [56, 20, 6], armR: [-110, 0, 10, 41], armL: [-121, 39, 32, 42], legR: [-10, 24, 5], legL: [-24, 46, 5], aimR: [-0.8, 0.29, 0.53, -0.61, -0.35, -0.71], aimL: [0.77, 0.28, 0.57, 0.63, -0.34, -0.7], ears: 0.3 }),
+  /** 一绞：两手往外、往后一拽 */
+  riftCut: pose({ ground: 0, pitch: -58, bend: -26, twist: -14, head: [60, 16, 4], armR: [-68, -11, 20, 54], armL: [-83, 61, -1, 28], legR: [-10, 24, 5], legL: [-24, 46, 5], aimR: [-0.98, 0.15, 0.11, -0.17, -0.53, -0.83], aimL: [0.97, 0.17, 0.17, 0.23, -0.52, -0.82], ears: 0.6 }),
   /** 停下来喘 */
   pant: stand(16.4, [2.6, 3], [-3.6, 3], { pitch: -4, bend: 30, twist: -6, head: [-6, 4, 0], armR: [-26, 0, 14, 8], armL: [-30, 0, -14, 8], aimR: [0.3, 0.5, -0.82, 0, -0.85, -0.5], aimL: [-0.3, 0.5, -0.82, 0, -0.85, -0.5], ears: 1 }),
   /** 停下来抬头看 */
@@ -84,6 +97,15 @@ export const foxPoses = {
   noto: pose({ bend: 4, twist: 26, head: [-12, -22, 0], armR: [-29, 73, 1, 75], armL: [68, 17, 1, 93], legR: [8, 8, 6], legL: [-10, 8, 6], aimR: [-0.3, -0.92, -0.2, 0.2, 0.2, -0.95] }),
 } as const satisfies Record<string, FoxPose>;
 export type FoxPoseName = keyof typeof foxPoses;
+/** rift 那三个姿势：前面那人的脖子在她身前哪里（往右、往前、往上，格，从 loc 算起） */
+const neckAhead = [-0.2, 0.9, 1.02] as const;
+/** 前面那人的脖子在 neck（场景坐标），酒狐脸朝 yaw 从背后探出来：她的 loc 放哪 */
+export const foxBehindNeck = (neck: readonly [number, number, number], yaw: number): [number, number, number] => { const c = Math.cos(rad(yaw)), s = Math.sin(rad(yaw)), [x, y, z] = neckAhead; return [neck[0] - (x * c - y * s), neck[1] - (x * s + y * c), neck[2] - z]; };
+/** 咬牙硬扛着抖：肩膀、两条手臂、头各抖各的，一阵紧一阵松。size 多厉害，1 正好看得出来。给 foxTrack 当一个一直在动的姿势用 */
+export const foxShiver = (name: FoxPoseName | FoxPose, size = 1) => (sec: number): FoxPose => {
+  const p = typeof name === 'string' ? foxPoses[name] : name, w = (hz: number, phase: number) => Math.sin(sec * hz * 2 * Math.PI + phase), k = size * (0.75 + 0.25 * w(1.7, 0.4)), arm = (a: Arm, side: 1 | -1): Arm => [a[0] + k * 0.9 * w(11.3, side), a[1], a[2] + k * side * 1.6 * w(13.1, side * 2), a[3] + k * 1.8 * w(12.2, side * 0.7)];
+  return { ...p, bend: p.bend + k * 0.8 * w(11.7, 0), twist: p.twist + k * 0.7 * w(9.6, 1.9), lean: p.lean + k * 0.6 * w(12.7, 0.8), head: [p.head[0] + k * 0.9 * w(10.4, 2.6), p.head[1] + k * 0.6 * w(8.9, 0.3), p.head[2]], armR: arm(p.armR, 1), armL: arm(p.armL, -1) };
+};
 
 const mixAll = <T,>(a: T, b: T, k: number): T => {
   if (typeof a === 'number') return lerp(a, b as number, k) as T;

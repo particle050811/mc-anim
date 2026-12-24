@@ -5,11 +5,9 @@ import React from 'react';
 import { fovToLens, rigSpline, type Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, easeInOutCubic, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
-import { BedrockModelView } from '@engine/model/基岩模型.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
 import { Steve } from '@库/角色/史蒂夫.tsx';
-import { JIUHU } from '@库/角色/九胡.tsx';
 import { MaidBed } from '@库/物品/女仆床.tsx';
 import { maidBedSurfaceHeight } from '@库/物品/床尺寸.ts';
 import { ShriekRings } from '@库/特效/尖啸声波.tsx';
@@ -18,10 +16,8 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { limbBones, limbPose, torsoOf, type LimbGoal } from '../../角色/亚波伦骨架.ts';
 import { faceBones as herFaceBones, herFaceAt } from '../../角色/亚波伦表情.ts';
 import { faceAttach } from '../../角色/亚波伦贴脸.tsx';
-import { foxModelData } from '../../角色/酒狐.tsx';
-import { faceBones, faceTrack, foxFaces, type FoxFace } from '../../角色/酒狐表情.ts';
-import { FoxFaceMesh } from '../../角色/酒狐脸.tsx';
-import { foxDance } from '../../角色/酒狐舞.ts';
+import { DancingFox } from '../../角色/酒狐.tsx';
+import { faceTrack, foxFaces, type FoxFace } from '../../角色/酒狐表情.ts';
 import { level, obelisk } from '../../地点/基地/布局.ts';
 import { buriedSkull } from '../../地点/基地/神社.ts';
 import { BaseCanvas, page } from './画布.tsx';
@@ -120,7 +116,7 @@ export const Settlement: React.FC<{ t: number }> = ({ t }) => {
       <Buried t={t} />
       <GlowQuads items={glint(t)} />
       <group position={foxSpot} rotation={[0, 0, rad(180)]}>
-        <BedrockModelView model={foxModelData} scale={JIUHU.scale} pose={{ ...foxDance(t - danceAt), ...faceBones(face) }} attach={{ Head: <FoxFaceMesh face={face} /> }} />
+        <DancingFox sec={t - danceAt} face={face} />
       </group>
       <MaidBed 位={bedHead} facing="east" />
       <group position={[bedHead[0] - 1.36, bedHead[1], ground + maidBedSurfaceHeight + 0.13]} rotation={[0, 0, Math.PI / 2]}>
