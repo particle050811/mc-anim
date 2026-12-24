@@ -1,12 +1,12 @@
 // 裂缝 `Rifts`：画 裂缝项.ts 的每一道，放在场景坐标那层。
 // 洞底是一块写深度的近黑圆片，挡住后面的东西；亮环、旋臂、薄雾是盖在它上面的一整张面，在片元里照极坐标沿螺线铺笔触（笔触图.ts，和流光同一张纹）；星点、花瓣和灰另画。
-// 洞里不铺星空：那是后面锻刀、世界斩的主角。东西进出洞面要切齐，用 riftPlane 给的裁切面。
+// 洞里近黑，不铺星空：那是后面锻刀、世界斩的主角。镜头凑近的那道给 beyond，里头才有几点很远的星和一丝蓝雾。东西进出洞面要切齐，见 切齐.tsx。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { sceneToThree } from '@engine/core/three换算.ts';
 import { assetDir } from '@engine/core/资产目录.ts';
 import { pngDir } from '@engine/model/贴图.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
+import { Glow } from '@库/特效/光片项.ts';
 import { bloomLayer } from '@库/特效/夜幕刀光/共用.tsx';
 import { hexRgb, type GlowItem } from '@库/特效/命中火花状态.ts';
 import { vMad } from '@库/特效/向量.ts';
@@ -24,10 +24,9 @@ import cherry10 from 'asset:贴图/粒子/樱花/cherry_10';
 import cherry11 from 'asset:贴图/粒子/樱花/cherry_11';
 import { StreamRibbons, strokeTexture } from './流光.tsx';
 import type { Ribbon } from './流光项.ts';
+import type { Hue } from './斩光.ts';
+import { Band } from './逐帧件.ts';
 import { petalFrames, riftAxes, riftFlakes, riftHeart, riftShape, riftStars, type Flake, type Rift } from './裂缝项.ts';
-
-/** 切齐用的面（世界坐标）：留下洞面正面那一侧。画布要开 localClippingEnabled */
-export const riftPlane = (r: Pick<Rift, 'at' | 'normal'>) => new THREE.Plane().setFromNormalAndCoplanarPoint(sceneToThree(r.normal).normalize(), sceneToThree(r.at));
 
 // ── 亮环、旋臂、薄雾 ──
 /** 那张面铺到洞口的几倍远 */
@@ -40,8 +39,12 @@ const vertexShader = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec2 vAt;
+varying vec3 vRay;
 void main() {
   vAt = position.xy * ${spread.toFixed(2)};
+  // 视线朝哪，按洞面自己的三根轴
+  vec3 ray = (modelMatrix * vec4(vAt, 0.0, 1.0)).xyz - cameraPosition;
+  vRay = vec3(dot(ray, normalize(modelMatrix[0].xyz)), dot(ray, normalize(modelMatrix[1].xyz)), dot(ray, normalize(modelMatrix[2].xyz)));
   vec4 mv = modelViewMatrix * vec4(vAt, 0.0, 1.0);
   // 沿视线往镜头挪一点点：画面上的位置不变，不和洞底抢深度，从背面看也一样
   float far = length(mv.xyz);
@@ -59,7 +62,10 @@ uniform float uFlare;
 uniform float uFine;  // 笔触密几倍：洞大了一笔不跟着变粗
 uniform float uSeed;
 uniform float uBloom; // 0 = 主画面；大于 0 = 泛光那一遍，亮度乘几成
+uniform float uBeyond; // 洞那边的星和蓝雾露几成
+uniform float uAge;
 varying vec2 vAt;
+varying vec3 vRay;
 const float tau = 6.2831853;
 float bell(float x, float w) { x /= w; return exp(-x * x); }
 vec2 polar, alongX, alongY; // 转到几圈、半径的对数，和它们在画面上的变化
@@ -73,6 +79,42 @@ vec3 painted(float heat) {
   c = mix(c, ${vec3(tones.body)}, smoothstep(0.26, 0.6, heat));
   c = mix(c, ${vec3(tones.core)}, smoothstep(0.6, 1.0, heat));
   return mix(c, ${vec3(tones.hot)}, smoothstep(1.0, 1.55, heat));
+}
+vec3 dice(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+float smoke(vec3 p) {
+  vec3 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  float sum = 0.0;
+  for (int k = 0; k < 8; k++) {
+    vec3 corner = vec3(k & 1, (k >> 1) & 1, k >> 2), w = mix(1.0 - f, f, corner);
+    sum += w.x * w.y * w.z * dice(i + corner).x;
+  }
+  return sum;
+}
+// 四层叠起来，每层换个方向：只叠不转的话，格子的横竖会露成直角的折线
+const mat3 tumble = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
+float cloud(vec3 p) {
+  float sum = 0.0, w = 0.5;
+  for (int i = 0; i < 4; i++) { p = tumble * p * 2.03 + 11.7; sum += w * smoke(p); w *= 0.5; }
+  return sum;
+}
+// 洞那边：很远的星，再有一丝蓝雾。只看视线朝哪，算无穷远：镜头一挪，洞口动、它们不动，才像隔着一个口子看进去
+vec3 beyond() {
+  vec3 d = normalize(vRay), a = abs(d), sum = vec3(0.0);
+  float dot1 = 0.75 * length(fwidth(d));
+  // 方向摊到方盒子的一面上，再打格子撒星
+  vec2 flat2 = a.z > max(a.x, a.y) ? d.xy / a.z : a.x > a.y ? d.yz / a.x : d.zx / a.y;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), cell = 0.034 + 0.03 * k;
+    vec2 p = flat2 / cell + 17.0 * (uSeed + k), id = floor(p);
+    vec3 b = dice(vec3(id + 40.0, 3.0 + k)), c = dice(vec3(id + 90.0, 9.0 + k));
+    float bright = pow(c.y, 5.0), w = max(0.0007 + 0.0011 * bright, dot1), lit = step(b.z, 0.42) * (0.3 + 1.1 * bright) * (0.82 + 0.18 * sin(uAge * (3.0 + 5.0 * c.z) + 40.0 * c.x));
+    vec2 off = (p - id - 0.15 - 0.7 * b.xy) * cell / w;
+    sum += mix(vec3(0.42, 0.64, 1.0), vec3(0.88, 0.95, 1.0), c.z) * lit * exp(-dot(off, off));
+  }
+  vec3 q = d * 2.6 + vec3(7.0 * uSeed, 0.05 * uAge, 0.0), bent = q + 1.1 * (vec3(cloud(q + 3.0), cloud(q + 8.0), cloud(q + 14.0)) - 0.47);
+  float thick = cloud(bent), wisp = smoothstep(0.44, 0.72, thick) * (0.35 + 0.65 * smoothstep(0.3, 0.62, cloud(bent * 2.3 + 5.0)));
+  return sum * (1.0 - 0.5 * wisp) + mix(${vec3(tones.mist)}, ${vec3(tones.arm)}, 0.55 * wisp) * (0.1 + 1.0 * wisp);
 }
 void main() {
   #include <logdepthbuf_fragment>
@@ -110,14 +152,16 @@ void main() {
   float solid = max(dense, light);
   // 洞口：贴着环一圈深蓝，再往里就黑了
   float inside = smoothstep(1.0, 0.9, q);
-  c = mix(c, mix(${vec3(tones.hole)}, ${vec3(tones.rim)}, smoothstep(0.74, 0.97, q) * (0.55 + 0.6 * n + 0.4 * uFlare)), inside);
+  vec3 deep = ${vec3(tones.hole)};
+  if (uBeyond > 0.0 && inside > 0.0) deep += beyond() * uBeyond * smoothstep(0.98, 0.7, q);
+  c = mix(c, mix(deep, ${vec3(tones.rim)}, smoothstep(0.74, 0.97, q) * (0.55 + 0.6 * n + 0.4 * uFlare)), inside);
   solid = max(solid, inside);
   gl_FragColor = vec4(c, 1.0) * solid;
 }`;
 
 const paint = (bloom: number) =>
   new THREE.ShaderMaterial({
-    uniforms: { map: { value: strokeTexture() }, uTurn: { value: 0 }, uHaze: { value: 0 }, uFlare: { value: 0 }, uFine: { value: 1 }, uSeed: { value: 0 }, uBloom: { value: bloom } },
+    uniforms: { map: { value: strokeTexture() }, uTurn: { value: 0 }, uHaze: { value: 0 }, uFlare: { value: 0 }, uFine: { value: 1 }, uSeed: { value: 0 }, uBloom: { value: bloom }, uBeyond: { value: 0 }, uAge: { value: 0 } },
     vertexShader, fragmentShader,
     transparent: true, depthTest: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide,
     // 预乘透明度；画布自己的 alpha 不动
@@ -147,21 +191,24 @@ const Mouth: React.FC<{ rift: Rift; sec: number }> = ({ rift, sec }) => {
     u.uFlare!.value = s.flare;
     u.uFine!.value = rift.tall > 0.8 ? 2 : 1;
     u.uSeed!.value = (rift.seed * 0.6180339) % 1;
+    u.uBeyond!.value = (rift.beyond ?? 0) * Math.min(1, s.wide / full);
+    u.uAge!.value = sec - rift.line;
   }
   return <primitive object={group} />;
 };
 
 // ── 那道线 ──
+const lineHue: Hue = { core: [1, 1, 1], body: hexRgb(tones.core), edge: hexRgb(tones.arm) };
 const lineOf = (r: Rift, sec: number): Ribbon[] => {
   const { line } = riftShape(r, sec);
   if (line.light <= 0.01 || line.to - line.from < 0.02) return [];
   const { y } = riftAxes(r), path = [vMad(r.at, y, r.tall * line.from), vMad(r.at, y, r.tall * line.to)], w = 0.028 * (r.tall / 0.425) ** 0.6;
-  return [{ path, width: w * Math.min(1.2, line.light), look: 'beam', core: [1, 1, 1], body: hexRgb(tones.core), edge: hexRgb(tones.arm), alpha: Math.min(1, line.light), seed: r.seed, glow: 1.6 }];
+  return [new Band(path, w * Math.min(1.2, line.light), 'beam', lineHue, Math.min(1, line.light), r.seed, 1.6)];
 };
 /** 撑开、合上那一下，中间一团蓝白的光 */
 const flashOf = (r: Rift, sec: number): GlowItem[] => {
   const s = riftShape(r, sec), k = Math.max(s.line.light * 0.7, s.wide > 0 ? s.flare * 0.5 : 0), a = riftHeart(r, s), bias = 1.6 * r.tall;
-  return k <= 0.02 ? [] : [{ a, w: 1.5 * r.tall, color: hexRgb(tones.body), alpha: 0.32 * k, bias }, { a, w: 0.55 * r.tall, color: hexRgb(tones.core), alpha: 0.3 * k, hot: 0.6, bias }];
+  return k <= 0.02 ? [] : [new Glow(a, undefined, 1.5 * r.tall, hexRgb(tones.body), 0.32 * k, 0, bias), new Glow(a, undefined, 0.55 * r.tall, hexRgb(tones.core), 0.3 * k, 0.6, bias)];
 };
 
 // ── 花瓣和灰 ──
@@ -233,7 +280,7 @@ const Flakes: React.FC<{ items: readonly Flake[] }> = ({ items }) => {
 };
 
 /** 快进洞的、刚喷出来的花瓣，身上带一小团蓝白的光 */
-const shineOf = (list: readonly Flake[]): GlowItem[] => list.flatMap((f) => (f.cold < 0.1 || f.frame < 0 ? [] : [{ a: f.at, w: 1.2 * f.size, color: hexRgb(tones.body), alpha: 0.36 * f.cold, hot: 0.3, bias: 2 * f.size }]));
+const shineOf = (list: readonly Flake[]): GlowItem[] => list.flatMap((f) => (f.cold < 0.1 || f.frame < 0 ? [] : [new Glow(f.at, undefined, 1.2 * f.size, hexRgb(tones.body), 0.36 * f.cold, 0.3, 2 * f.size)]));
 
 export const Rifts: React.FC<{ items: readonly Rift[]; sec: number }> = ({ items, sec }) => {
   const loose = items.flatMap((r) => riftFlakes(r, sec));

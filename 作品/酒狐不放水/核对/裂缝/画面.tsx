@@ -28,7 +28,7 @@ const reach = foxPose({ twist: 22, bend: 4, head: [2, -22, 0], armL: [5, 26, -57
 const mood = { ember: 1, dim: 0.2 } as const;
 
 const picture: React.FC = () => {
-  const sec = useCurrentSec(), { v, τ: t } = sequence.at(sec), loc: V3 | undefined = v.fox && [v.fox.at[0], v.fox.at[1], 0];
+  const sec = useCurrentSec(), { v, τ: t } = sequence.at(sec), loc: V3 | undefined = v.fox && (v.fox.through?.(t) ?? [v.fox.at[0], v.fox.at[1], 0]);
   return (
     <AbsoluteFill>
       <CheckCanvas width={checkAspect.width} height={checkAspect.height} shadows="percentage" gl={{ logarithmicDepthBuffer: true }}>
@@ -39,7 +39,7 @@ const picture: React.FC = () => {
         <NightfallBloom drawsScene={false} />
         <ZUp>
           <CheckGround size={400} color="#3b3a3e" />
-          {loc && <FightingFox loc={loc} yaw={180} pose={v.fox!.reach ? reach : foxPoses.guard} hold="R" />}
+          {loc && <FightingFox loc={loc} yaw={180} pose={v.fox!.reach ? reach : foxPoses[v.fox!.pose ?? 'guard']} hold="R" cut={v.fox!.through && v.rift} />}
           {loc && <ActorLights {...mood} rig={cam([...v.eye], [...v.target], v.fov)} actors={[{ at: loc }]} />}
           <Rifts items={[v.rift]} sec={t} />
           <FxLightPool lights={riftLights(v.rift, t, v.fox?.reach ? { toward: [...v.eye] } : {})} />
