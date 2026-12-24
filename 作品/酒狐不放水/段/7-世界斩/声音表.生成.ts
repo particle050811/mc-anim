@@ -748,6 +748,12 @@ const soundTable: SoundTable = {
       "loudness": -25.5,
       "sha": "0c5191a18513"
     },
+    "音效/entity.item.break": {
+      "duration": 0.388209,
+      "peakDb": -0.9,
+      "loudness": -70,
+      "sha": "5f6a07395aff"
+    },
     "音效/entity.item.pickup": {
       "duration": 0.173923,
       "peakDb": -1.2,

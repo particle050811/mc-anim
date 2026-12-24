@@ -1,8 +1,8 @@
 // 合成那一段的 06、07 格（纯函数）：按下开始，最外圈那二十七样精华松开，跟着镜头一起往下落，身后拖出一根根线；镜头先停稳，它们才落进田里，苗一列列熟；镜头顺着田走，走到哪收到哪：八份精华围一圈，挤成那样料。
 // 田是真的透视：二十七种奇点各种一棵，前中后三排错开半格，再往后是别的田和水渠，近的亮、远的暗。规格照神秘农业：作物三十二格见方，长在湿耕地上。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, settle, span } from './缓动.ts';
-import { blend, hex, white, type Brush } from './笔.ts';
+import { hex, white, type Brush } from './笔.ts';
 import { cue } from './时刻.ts';
 import { near, rowAt, viewAt, type View } from './镜头.ts';
 import { paintBranch, paintHero, paintSparks, paintWave } from './部件.ts';
@@ -42,7 +42,7 @@ const paintField = (g: Brush, u: number, view: View, show: number) => {
       for (let k = 0; k < 14; k++) { const wide = here.size * (0.35 + 0.5 * ((k * 37) % 10) / 10), x = ((((k * 173 + depth * 61 + u * 26 * (k % 2 ? 1 : -0.6) - cx * here.size / block) % 1500) + 1500) % 1500) - 110; g.box(x, lerp(back.y, front.y, 0.2 + 0.6 * ((k * 53) % 10) / 10), x + wide, lerp(back.y, front.y, 0.2 + 0.6 * ((k * 53) % 10) / 10) + Math.max(1, here.size * 0.03), waterLight, 0.55 * light); }
       continue;
     }
-    g.box(0, back.y, 1280, front.y, blend(soilDark, soilNear, light), 1, 0.35 + 0.65 * light);
+    g.box(0, back.y, 1280, front.y, lerpV(soilDark, soilNear, light), 1, 0.35 + 0.65 * light);
     const from = Math.floor(cx / block - 660 / here.size) - 1, to = Math.ceil(cx / block + 660 / here.size) + 1, shift = depth % 2 ? 0.5 : 0;
     if (depth <= 9) for (let c = from; c <= to; c++) g.icon('farmland_moist', here.x(c + shift), (back.y + front.y) / 2, here.size, 1, 1.1 * light, 0, 0, white, 0, front.y - back.y);
     for (let c = from; c <= to; c++) {
@@ -69,7 +69,7 @@ const paintPlot = (g: Brush, u: number, i: number, x: number, y: number, size: n
   if (cutDown) g.icon(`mystical_resource_crop_${Math.min(7, 4 + Math.floor((u - reap) * 5))}`, x, y - size * 0.47 * bend, size, 1, 0.95 * light, 0, 0, white, 0, size * bend);
   else if (k >= 0.7) { g.icon(`crop_${ores[i]!.id}`, x, y - size * 0.47 * grow, size, 1, (1.05 + 0.7 * flash(u - ripe - 0.1, 5)) * light, 0, 0, white, 0, size * grow); }
   else g.icon(`mystical_resource_crop_${stage}`, x, y - size * 0.47, size, 1, (0.8 + 0.2 * k) * light);
-  paintSparks(g, x, y - size * 0.1, u - land, 0.34, 7, size * 0.5, size * 0.07, blend(color, white, 0.2), i);
+  paintSparks(g, x, y - size * 0.1, u - land, 0.34, 7, size * 0.5, size * 0.07, lerpV(color, white, 0.2), i);
   if (plots[i]!.front) paintSparks(g, x, y - size * 0.62, u - ripe - 0.1, 0.5, 10, size * 0.7, size * 0.07, color, i + 5);
 };
 
@@ -91,11 +91,11 @@ export const paintFarm = (g: Brush, u: number, view: View) => {
   for (let c = -4; c <= 4; c++) {
     const i = emerald + c, x0 = essenceCells[i]!.x, x1 = plots[i]!.column * block, end = Math.min(fallY(i, u, cy) - 14, ground - 105), mine = span(u, ripeAt(i), ripeAt(i) + 0.1);
     if (u < cue.detach || end <= 490) continue;
-    const color = blend(green, oreColor[i]!, mine), points: readonly (readonly [number, number])[] = end <= fanFrom ? [[x0, 460], [x0, end]] : [[x0, 460], [x0, fanFrom], [fanX(x0, x1, end), Math.min(end, fanFrom + Math.abs(x1 - x0))], ...(end > fanFrom + Math.abs(x1 - x0) ? [[x1, end] as const] : [])];
+    const color = lerpV(green, oreColor[i]!, mine), points: readonly (readonly [number, number])[] = end <= fanFrom ? [[x0, 460], [x0, end]] : [[x0, 460], [x0, fanFrom], [fanX(x0, x1, end), Math.min(end, fanFrom + Math.abs(x1 - x0))], ...(end > fanFrom + Math.abs(x1 - x0) ? [[x1, end] as const] : [])];
     paintBranch(g, points, 4.8, 1, color, 0.8, 1.05);
     // 订单一截截往下走；开始收了就换成光往上走
     const up = u >= reapAt(i) + 0.38;
-    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > 470 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, blend(color, white, 0.7), 0.85, 1.3); }
+    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > 470 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, lerpV(color, white, 0.7), 0.85, 1.3); }
   }
   g.pop();
   // 落下来的精华

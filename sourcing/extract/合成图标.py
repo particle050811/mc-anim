@@ -75,7 +75,7 @@ def small_sheet(jars: dict[str, zipfile.ZipFile]) -> None:
     images = [(name, Image.open(io.BytesIO(jars[jar].read(entry))).convert("RGBA")) for jar, name, entry in SMALL]
     if odd := [name for name, image in images if image.size not in ((16, 16), (32, 32))]:
         raise SystemExit(f"只收 16、32 见方的贴图：{odd}")
-    table, x, y = {}, 0, 0
+    table, x, y, row = {}, 0, 0, 0
     # 大的在前，一行行往下排，同一行一样高
     for name, image in sorted(images, key=lambda pair: -pair[1].width):
         if x + image.width > WIDE or (x and image.width != row):

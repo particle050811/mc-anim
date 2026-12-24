@@ -70,6 +70,7 @@ import { footLink } from './戏/看穿.ts';
 import { Extra as RevealExtra, Overlay as RevealOverlay } from './戏/看穿-画面.tsx';
 import { Extra as CatchExtra } from './戏/接刀-画面.tsx';
 import { Extra as BraceExtra, Overlay as BraceOverlay } from './戏/蓄势-画面.tsx';
+import { clearOfHilt } from './戏/蓄势-腰刀.tsx';
 import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
@@ -94,7 +95,7 @@ const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 /** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
 const foxMoment = (x: number) => foxStateAt(actionSec(x));
 /** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住。换回真时间要踩在切镜上：等到重拍才换，切过去第二帧长发会跳 67 度 */
-const flowAt = (t: number) => flickEars(foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt), earFlicks, t);
+const flowAt = (t: number) => clearOfHilt(flickEars(foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt), earFlicks, t), t);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (

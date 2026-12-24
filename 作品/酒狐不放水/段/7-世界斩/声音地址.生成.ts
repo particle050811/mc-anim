@@ -12,16 +12,18 @@ import sound6 from "asset:音效/block.deepslate.break.1";
 import sound7 from "asset:音效/block.deepslate.break.3";
 import sound8 from "asset:音效/block.glass.break.1";
 import sound9 from "asset:音效/block.glass.break.2";
-import sound10 from "asset:音效/block.lava.ambient";
-import sound11 from "asset:音效/block.respawn_anchor.deplete.1";
-import sound12 from "asset:音效/cataclysm.strongswingattack.2";
-import sound13 from "asset:音效/efn.whoosh_heavy_4";
-import sound14 from "asset:音效/entity.lightning_bolt.thunder.3";
-import sound15 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
-import sound16 from "asset:音效/诡厄巫法/goety.soul_explode.1";
-import sound17 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
-import sound18 from "asset:音效/诡厄巫法/goety.void_rift_open";
-import sound19 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound10 from "asset:音效/block.glass.break.3";
+import sound11 from "asset:音效/block.lava.ambient";
+import sound12 from "asset:音效/block.respawn_anchor.deplete.1";
+import sound13 from "asset:音效/cataclysm.strongswingattack.2";
+import sound14 from "asset:音效/efn.whoosh_heavy_4";
+import sound15 from "asset:音效/entity.item.break";
+import sound16 from "asset:音效/entity.lightning_bolt.thunder.3";
+import sound17 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound18 from "asset:音效/诡厄巫法/goety.soul_explode.1";
+import sound19 from "asset:音效/诡厄巫法/goety.thunder_strike_fast.1";
+import sound20 from "asset:音效/诡厄巫法/goety.void_rift_open";
+import sound21 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -35,16 +37,18 @@ const soundUrl: SoundUrl = {
     "音效/block.deepslate.break.3": sound7,
     "音效/block.glass.break.1": sound8,
     "音效/block.glass.break.2": sound9,
-    "音效/block.lava.ambient": sound10,
-    "音效/block.respawn_anchor.deplete.1": sound11,
-    "音效/cataclysm.strongswingattack.2": sound12,
-    "音效/efn.whoosh_heavy_4": sound13,
-    "音效/entity.lightning_bolt.thunder.3": sound14,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound15,
-    "音效/诡厄巫法/goety.soul_explode.1": sound16,
-    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound17,
-    "音效/诡厄巫法/goety.void_rift_open": sound18,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound19,
+    "音效/block.glass.break.3": sound10,
+    "音效/block.lava.ambient": sound11,
+    "音效/block.respawn_anchor.deplete.1": sound12,
+    "音效/cataclysm.strongswingattack.2": sound13,
+    "音效/efn.whoosh_heavy_4": sound14,
+    "音效/entity.item.break": sound15,
+    "音效/entity.lightning_bolt.thunder.3": sound16,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound17,
+    "音效/诡厄巫法/goety.soul_explode.1": sound18,
+    "音效/诡厄巫法/goety.thunder_strike_fast.1": sound19,
+    "音效/诡厄巫法/goety.void_rift_open": sound20,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound21,
   },
   表: soundTable,
 };

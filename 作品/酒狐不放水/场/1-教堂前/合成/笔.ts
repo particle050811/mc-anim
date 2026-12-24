@@ -7,7 +7,6 @@ import type { Atlas, Pixel } from './图集.ts';
 export type Rgb = readonly [number, number, number];
 export const hex = (s: string): Rgb => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255];
 export const white: Rgb = [1, 1, 1];
-export const blend = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** 四边形画成什么：贴图、纯色、圆光晕、像素圆、像素环、光束、四角压暗。各自怎么画在 画布.tsx 的着色器里 */
 export const shape = { sprite: 0, solid: 1, glow: 2, disc: 3, ring: 4, beam: 5, shade: 6 } as const;

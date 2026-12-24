@@ -1,7 +1,7 @@
 // 合成那一段的 08 格（纯函数）：料顺着原来那根线往上冲，一千份挤成一颗奇点；上两行从两边快进，最下一行由外往里，正中绿宝石最后落；二十七颗转着合成一颗永恒奇点，冲回合成树正下那个框。
-import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, span } from './缓动.ts';
-import { blend, hex, white, type Brush } from './笔.ts';
+import { hex, white, type Brush } from './笔.ts';
 import { cue, litAt } from './时刻.ts';
 import { viewAt, type View } from './镜头.ts';
 import { paintHero, paintSlot, paintSparks, paintWave } from './部件.ts';
@@ -14,8 +14,8 @@ const fullAt = [cue.full, 12.86, 12.7, 12.52, 12.32] as const;
 /** 上两行那十八颗几时到：由外往里，上一行先 */
 const sideAt = (i: number) => 11.98 + 0.045 * (4 - Math.abs((i % 9) - 4)) + 0.13 * Math.floor(i / 9) + 0.012 * (i % 2);
 export const doneAt = (i: number) => (i < 18 ? sideAt(i) : fullAt[Math.abs(i - emerald)]!);
-/** 一粒粒料进格子的间隔（拍）、每拍走多远 */
-const every = 0.017, speed = 1500, mouth = 455;
+/** 一粒粒料进格子的间隔（拍）、每拍走多远、走到哪算进去了：停在数字底下，不压着数 */
+const every = 0.017, speed = 1500, mouth = 482;
 /** 每粒左右、前后偏多少：料是一把一把的，不排成一条，九列也不对齐 */
 const rand = mulberry32(1000), loose = Array.from({ length: 128 }, () => rand() * 2 - 1);
 
@@ -47,7 +47,7 @@ export const paintSingularities = (g: Brush, u: number, view: View) => {
   g.push(640, 360, zoom, cx, cy);
   if (gone < 1) {
     // 头顶那根枝，等着接永恒奇点
-    singularityCells.forEach((c, i) => { const age = u - doneAt(i), hit = age > 0 ? flash(age, 6) : 0; paintSlot(g, c.x, c.y, age > 0 ? blend(green, white, 0.7 * hit) : red, 1 - gone, age > 0 ? 1 + 0.5 * hit : 0.75); });
+    singularityCells.forEach((c, i) => { const age = u - doneAt(i), hit = age > 0 ? flash(age, 6) : 0; paintSlot(g, c.x, c.y, age > 0 ? lerpV(green, white, 0.7 * hit) : red, 1 - gone, age > 0 ? 1 + 0.5 * hit : 0.75); });
   }
   if (u < cue.full + 0.05) paintStreams(g, u, cy);
   if (merge < 1) singularityCells.forEach((c, i) => {
@@ -60,7 +60,7 @@ export const paintSingularities = (g: Brush, u: number, view: View) => {
   // 每一列底下的数：一路跳到一千，满了就收
   if (u > cue.grid - 0.05) for (let c = -4; c <= 4; c++) {
     const full = fullAt[Math.abs(c)]!, k = span(u, cue.grid, full), cell = singularityCells[emerald + c]!, left = 1 - span(u, full + 0.12, full + 0.3);
-    if (left > 0 && k > 0) g.text(String(Math.floor(1000 * k)), cell.x + 0.8, cell.y + 9.6 * texel, 1.6, k >= 1 ? blend(white, green, 0.5) : white, 0.5, left);
+    if (left > 0 && k > 0) g.text(String(Math.floor(1000 * k)), cell.x + 0.8, cell.y + 9.6 * texel, 1.6, k >= 1 ? lerpV(white, green, 0.5) : white, 0.5, left);
   }
   if (merge >= 0.75) {
     const age = u - cue.eternal, fly = rush(span(u, cue.eternal + 0.1, litAt.S), 1.7), y = lerp(heart.y, 210, fly), size = lerp(16 * texel * 2.2, 16 * 3.6, fly) * pop(span(merge, 0.75, 1), 2) * (1 + 0.3 * flash(age, 8));
