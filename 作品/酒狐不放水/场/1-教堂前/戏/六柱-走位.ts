@@ -5,6 +5,7 @@ import { clamp01, hermite } from '@engine/core/数学.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { PosAt } from '../轨.ts';
 import { b, onGround, perch, ringSpots, starts } from './交接.ts';
+import { ringPillars } from './诱饵.ts';
 import { toRing } from './抽刀.ts';
 import { slowMotion } from './慢放.ts';
 import { norm } from './小工具.ts';
@@ -28,7 +29,7 @@ export const act = (f: number) => slow.act(at(f));
 /** 几时经过哪、那一刻往哪走多快（格/秒）；不写快慢就照前后两点匀出来 */
 type Pass = { t: number; p: V3; v?: V3 };
 /** 过点的路线：两点之间三次埃尔米特，过点不停、不拐硬弯 */
-const passTrack = (list: readonly Pass[]): PosAt => {
+export const passTrack = (list: readonly Pass[]): PosAt => {
   const passes = list.map((x, i) => { const a = list[Math.max(0, i - 1)]!, z = list[Math.min(list.length - 1, i + 1)]!; return { ...x, v: x.v ?? ([0, 1, 2].map((j) => (z.p[j]! - a.p[j]!) / (z.t - a.t)) as V3) }; });
   return (t) => {
     let i = 0;
@@ -61,14 +62,14 @@ export const foxAt: PosAt = slow.play(passTrack([
   { t: at(131), p: [59.9, -137.3, 0.2], v: [15, 14, 0] },
   { t: cue.toss, p: [61.2, -135.8, 0], v: [3, 4, 0] },
   { t: at(151), p: [61.8, -135, 0.2], v: [7, 6, 5] },
-  { t: cue.step, p: [62.75, -134, 0.95], v: [6, 9, 3] },
-  { t: act(160), p: [62.95, -133.4, 1.45] },
-  { t: act(172), p: [63.95, -129.5, 4.6] },
-  { t: act(177), p: [64.15, -128.6, 4.55] },
-  { t: cue.last - slow.late, p: [64.3, -128, 0.1], v: [0, 1, -30] },
-  { t: act(190), p: [64.3, -127.8, 0], v: [0, 2, 0] },
-  { t: act(202), p: [64.5, -127.2, 0], v: [6, 6, 0] },
-  { t: act(218), p: [68.6, -125.6, 0], v: [14, -3, 0] },
+  { t: cue.step, p: [62.75, -134, 0.95], v: [2, 12, 4] },
+  { t: act(161), p: [62.75, -132.9, 1.8] },
+  { t: act(172), p: [62.7, -129.1, 4.25] },
+  { t: act(177), p: [62.85, -128.1, 4.1] },
+  { t: cue.last - slow.late, p: [63.05, -127.35, 0.1], v: [3, 1, -26] },
+  { t: act(190), p: [63.25, -127.3, 0], v: [4, 0, 0] },
+  { t: act(202), p: [64.6, -127.3, 0], v: [10, 0.4, 0] },
+  { t: act(218), p: [68.6, -126.6, 0], v: [13, -1, 0] },
   { t: starts.finale - slow.late, p: [69.5, -127.4, 0], v: [-2, -2, 0] },
 ]));
 
@@ -79,8 +80,8 @@ export const breaks = [
   { breakAt: cue.third, breakDir: norm([-1, 0.25, 0]), style: 'pierce', stump: 0.8 },
   { breakAt: cue.fourth, breakDir: norm([5.9, 7.6, 0]), style: 'topple' },
   { breakAt: cue.last, breakDir: norm([0.4, 1, 0]), style: 'burst' },
-  { breakAt: cue.last, breakDir: norm([0.05, 1, 0]), style: 'split' },
+  { breakAt: cue.last, breakDir: norm([1, 0.5, 0]), style: 'split' },
 ] as const satisfies readonly Pick<Pillar, 'breakAt' | 'breakDir' | 'style' | 'stump'>[];
-/** 「诱饵」那一路写升起的那一份到了就换成它：现在先自己顶着，9:1 一根接一根升起来 */
-export const pillars: readonly Pillar[] = ringSpots.map((p, i): Pillar => ({ at: onGround(p), riseAt: b(9, 1) + 0.05 * i, riseSec: 0.24, seed: 40 + i, ...breaks[i]! }));
+/** 从地里顶出来那一下归「诱饵」（9:1），这里只给断的时刻和断法 */
+export const pillars: readonly Pillar[] = ringPillars(breaks);
 export const her = onGround(perch);
