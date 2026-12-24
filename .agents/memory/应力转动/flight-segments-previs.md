@@ -34,4 +34,3 @@ type: project
 - three r186 的 `vColor` 是 vec4，改着色器要写 `vColor.rgb`。
 - `航线.at()` 外推时会和 `dir()` 互相调用、无限递归，端点切线直接查表。
 - 同一标签页里换掉 ThreeCanvas（比如用 Freeze 在不同 Composition 间切）会报 byteLength of null：体素网格上传后 CPU 端数组已释放；一段一个 Composition 正常渲染不受影响。
-- 父会话和兄弟子 Agent 共用 scratchpad，临时脚本放子目录、起不重名的名字。
