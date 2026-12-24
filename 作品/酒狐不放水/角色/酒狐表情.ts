@@ -1,24 +1,36 @@
-// 酒狐的表情（纯数据、纯函数）：眼皮、眉毛、嘴、看哪边。画在 酒狐脸.tsx：模型自带的眼睛没有眼皮、闭眼靠压扁，嘴只有四种固定形状，凑不出这些表情，所以藏起来在原处另画一张同样配色的。
-// 模型里那条粗黑的「眉」其实是上睫毛，正脸刘海盖着额头，看得见的「眉毛」就是它，所以怒、愁都靠它的高低和斜度。
+// 酒狐的表情（纯数据、纯函数）：眼皮、眉毛、嘴、看哪边。画在 酒狐脸.tsx：模型自带的嘴只有四种、换的时候一下跳过去，所以藏起来在原处另画一张。
+// 画法照 YSM 酒狐自己的（原模型和同一个包里另外二十来款）：全是直边平涂的小方块，没有描边、没有弧线、没有渐变。上睫毛是一整块粗黑的方块，正脸刘海盖着额头，看得见的「眉毛」就是它，怒、愁都靠它的高低和斜度；闭眼就是它整块落下来。嘴是一小块鲑鱼粉。
 import { clamp01, lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
 import type { BonePose } from '@engine/model/基岩模型.tsx';
 
-export type FoxMouth = 'smile' | 'cat' | 'flat' | 'open' | 'shout' | 'grit' | 'smirk' | 'frown' | 'wavy' | 'oh';
-/** 一张嘴的形状，单位是模型像素（脸宽 7）。中线 = 高低 + 笑 + 歪 + 波浪 + ω；up、down 是从中线往上、往下张多少 */
-export type MouthShape = { w: number; y: number; up: number; down: number; smile: number; skew: number; wave: number; cat: number; teeth: number; fang: number; tongue: number; grit: number };
-const lineMouth: MouthShape = { w: 0.42, y: 0.5, up: 0, down: 0, smile: 0, skew: 0, wave: 0, cat: 0, teeth: 0, fang: 0, tongue: 0, grit: 0 };
-export const mouthShapes: Record<FoxMouth, MouthShape> = {
-  flat: { ...lineMouth, w: 0.4, smile: -0.03 },
-  frown: { ...lineMouth, w: 0.44, smile: -0.13 },
-  cat: { ...lineMouth, w: 0.42, cat: 0.12, y: 0.55 },
-  smirk: { ...lineMouth, w: 0.56, smile: 0.07, skew: 0.13, fang: 0.7 },
-  wavy: { ...lineMouth, w: 0.58, wave: 0.075 },
-  smile: { ...lineMouth, w: 0.72, y: 0.62, up: 0.02, down: 0.44, smile: 0.12, tongue: 0.8, fang: 0.8 },
-  open: { ...lineMouth, w: 0.42, y: 0.52, up: 0.2, down: 0.28, tongue: 0.9 },
-  oh: { ...lineMouth, w: 0.24, y: 0.5, up: 0.17, down: 0.2 },
-  shout: { ...lineMouth, w: 0.92, y: 0.66, up: 0.42, down: 0.54, smile: -0.05, teeth: 0.2, fang: 1, tongue: 0.9 },
-  grit: { ...lineMouth, w: 0.8, y: 0.5, up: 0.2, down: 0.2, smile: -0.08, grit: 1 },
+type V2 = readonly [number, number];
+/** 一张嘴：上沿、下沿各九个点，从画面左边排到右边，相邻两点之间是直的，中间平涂一种颜色。单位是模型像素（脸宽 7），横着从正中量，竖着从下巴往上量。换嘴时点对点挪过去。
+ * fang 上沿两颗小虎牙几成；teeth 里面露出上下两排咬紧的牙几成 */
+export type MouthShape = { top: readonly V2[]; low: readonly V2[]; fang: number; teeth: number };
+const at9 = <T,>(f: (i: number) => T): T[] => Array.from({ length: 9 }, (_, i) => f(i));
+/** 一道线：给出折点，按粗细往上下各让一半；折点不到九个就在两个折点之间补齐，折角还在原处 */
+const stroke = (points: readonly V2[], thick = 0.14): MouthShape => {
+  const knot = (j: number) => Math.round((j * 8) / (points.length - 1));
+  const line = at9((i): V2 => { let j = 0; while (j < points.length - 2 && knot(j + 1) < i) j++; const [p, q] = [points[j]!, points[j + 1]!], u = (i - knot(j)) / (knot(j + 1) - knot(j)); return [lerp(p[0], q[0], u), lerp(p[1], q[1], u)]; });
+  return { top: line.map(([x, y]) => [x, y + thick / 2]), low: line.map(([x, y]) => [x, y - thick / 2]), fang: 0, teeth: 0 };
 };
+/** 左右一样的嘴：只写右半边（正中起往右五个点），左半边镜像 */
+const even = (top: readonly V2[], low: readonly V2[], more: Partial<MouthShape> = {}): MouthShape => { const whole = (half: readonly V2[]) => at9((i): V2 => { const [x, y] = half[Math.abs(i - 4)]!; return [i < 4 ? -x : x, y]; }); return { top: whole(top), low: whole(low), fang: 0, teeth: 0, ...more }; };
+// 形状照酒狐原模型量：cat 是她平时那道小 v（Mouth_smile2），smile 是跑、跳时的梯形（Mouth_smile），shout 是挨打时上沿带锯齿的（Mouth_surprise），chill 是饿了、输了那道锯齿线（Mouth_chill）
+export const mouthShapes = {
+  cat: stroke([[-0.36, 0.64], [-0.12, 0.49], [0.12, 0.49], [0.36, 0.64]]),
+  flat: stroke([[-0.34, 0.52], [0.34, 0.52]]),
+  frown: stroke([[-0.38, 0.42], [-0.12, 0.58], [0.12, 0.58], [0.38, 0.42]]),
+  smirk: stroke([[-0.72, 0.6], [-0.42, 0.46], [0, 0.42], [0.42, 0.52], [0.82, 0.9]], 0.16),
+  wavy: stroke([[-0.62, 0.46], [-0.31, 0.64], [0, 0.46], [0.31, 0.64], [0.62, 0.46]]),
+  chill: stroke([[-0.9, 0.48], [-0.62, 0.76], [-0.42, 0.46], [-0.2, 0.74], [0, 0.44], [0.2, 0.74], [0.42, 0.46], [0.62, 0.76], [0.9, 0.48]], 0.18),
+  smile: even([[0, 1.06], [0.24, 1.03], [0.47, 1], [0.7, 0.96], [0.92, 0.93]], [[0, 0.18], [0.2, 0.18], [0.4, 0.18], [0.6, 0.18], [0.9, 0.82]]),
+  open: even([[0, 0.86], [0.15, 0.84], [0.3, 0.82], [0.42, 0.8], [0.54, 0.78]], [[0, 0.24], [0.12, 0.24], [0.24, 0.24], [0.36, 0.24], [0.52, 0.66]]),
+  oh: even([[0, 0.92], [0.1, 0.92], [0.2, 0.92], [0.3, 0.92], [0.37, 0.76]], [[0, 0.14], [0.11, 0.14], [0.22, 0.14], [0.34, 0.14], [0.4, 0.32]]),
+  shout: even([[0, 1.02], [0.2, 1.28], [0.4, 1.02], [0.64, 1.28], [0.98, 0.94]], [[0, 0.06], [0.28, 0.06], [0.56, 0.06], [0.84, 0.06], [1.12, 0.06]], { fang: 1 }),
+  grit: even([[0, 0.86], [0.22, 0.86], [0.44, 0.86], [0.66, 0.86], [0.82, 0.7]], [[0, 0.24], [0.22, 0.24], [0.44, 0.24], [0.66, 0.24], [0.82, 0.4]], { teeth: 1 }),
+} as const satisfies Record<string, MouthShape>;
+export type FoxMouth = keyof typeof mouthShapes;
 
 export type FoxFace = {
   /** 眼皮合上几成（0 睁着、1 闭上），左右可以不一样 */
@@ -35,7 +47,7 @@ export type FoxFace = {
   squint?: number;
   /** 两边眉眼一高一低：正 = 她的右边挑起来、左边压下去 */
   tilt?: number;
-  /** 眼睛闭上以后睫毛弯哪边：1 = 笑眯眯的 ∩，−1 = 合着的 ∪，0 平 */
+  /** 眼睛闭上以后睫毛折成哪样：1 = 笑眯眯的 ∩，−1 = 合着的 ∪，0 平 */
   arc?: number;
   /** 瞳孔大小，1 平常；吓着、发狠缩小 */
   pupil?: number;
@@ -46,6 +58,8 @@ export type FoxFace = {
   sweat?: number;
   shade?: number;
   glow?: number;
+  /** 黑脸 0～1：上半张脸整块沉在影子里，额头垂下几道竖线，眼睛没有高光（包里 08 那款的 hei_lian、hei_xian） */
+  gloom?: number;
   /** 眼神绷着、自己不眨眼 */
   steady?: boolean;
   /** 一口一口喘：嘴跟着 小工具.ts 的 breathe 一张一合 */
@@ -70,7 +84,12 @@ export const foxFaces = {
   puzzled: face({ brow: 0.35, frown: -0.15, tilt: 0.75, mouth: 'wavy', look: [0.55, 0.25], pupil: 0.9, sweat: 0.7 }),
   /** 想到办法了 */
   smug: face({ lidR: 0.34, lidL: 0.24, brow: 0.1, frown: 0.35, tilt: 0.35, mouth: 'smirk', squint: 0.35, look: [0.3, 0] }),
-  happy: face({ lidR: 1, lidL: 1, brow: 0.4, mouth: 'smile', arc: 1, blush: 0.9 }),
+  /** 开心：睁着眼大笑（原模型跑、跳那张脸），跳舞时和 happy、wink 轮着来 */
+  laugh: face({ mouth: 'smile', blush: 0.8 }),
+  /** 笑得眯起眼 */
+  happy: face({ lidR: 1, lidL: 1, mouth: 'smile', arc: 1, blush: 0.9 }),
+  /** 挤一只眼（她的左眼） */
+  wink: face({ lidL: 1, mouth: 'smile', arc: 1, blush: 0.8 }),
   closed: face({ lidR: 1, lidL: 1, arc: -0.6 }),
   /** 咬牙使劲：架刀、被压住 */
   strain: face({ lidR: 0.12, lidL: 0.3, brow: -0.45, frown: 0.9, mouth: 'grit', squint: 0.6, pupil: 0.85, sweat: 0.8, steady: true }),
@@ -78,6 +97,8 @@ export const foxFaces = {
   shock: face({ brow: 0.75, frown: -0.35, mouth: 'oh', pupil: 0.6, steady: true }),
   /** 出刀前：眼睛半垂、没有表情，只剩眼里那点亮 */
   cold: face({ lidR: 0.4, lidL: 0.4, brow: -0.2, frown: 0.3, squint: 0.2, shade: 0.9, glow: 0.85, steady: true }),
+  /** 阴沉：黑着脸，一言不发地盯着 */
+  gloomy: face({ lidR: 0.36, lidL: 0.36, brow: -0.1, frown: 0.12, mouth: 'frown', pupil: 0.8, gloom: 1, steady: true }),
 } as const satisfies Record<string, FoxFace>;
 export type FoxFaceName = keyof typeof foxFaces;
 /** 到 t 这一刻开始换成这个表情，用 sec 秒换过去（默认 0.12） */
@@ -89,12 +110,12 @@ const mixFace = (a: FoxFace, b: FoxFace, k: number): FoxFace => {
   if (k <= 0) return a;
   if (k >= 1) return b;
   const num = (x: number | undefined, y: number | undefined, rest = 0) => lerp(x ?? rest, y ?? rest, k);
-  const [p, q] = [mouthOf(a.mouth), mouthOf(b.mouth)];
-  const mouth = Object.fromEntries((Object.keys(p) as (keyof MouthShape)[]).map((n) => [n, lerp(p[n], q[n], k)])) as MouthShape;
+  const [p, q] = [mouthOf(a.mouth), mouthOf(b.mouth)], slide = (from: readonly V2[], to: readonly V2[]) => from.map(([x, y], i): V2 => [lerp(x, to[i]![0], k), lerp(y, to[i]![1], k)]);
+  const mouth: MouthShape = { top: slide(p.top, q.top), low: slide(p.low, q.low), fang: lerp(p.fang, q.fang, k), teeth: lerp(p.teeth, q.teeth, k) };
   return {
     lidR: num(a.lidR, b.lidR), lidL: num(a.lidL, b.lidL), brow: num(a.brow, b.brow), frown: num(a.frown, b.frown), mouth, look: [num(a.look[0], b.look[0]), num(a.look[1], b.look[1])],
     squint: num(a.squint, b.squint), tilt: num(a.tilt, b.tilt), arc: num(a.arc, b.arc), pupil: num(a.pupil, b.pupil, 1), gape: num(a.gape, b.gape, 1),
-    blush: num(a.blush, b.blush), sweat: num(a.sweat, b.sweat), shade: num(a.shade, b.shade), glow: num(a.glow, b.glow), steady: b.steady ?? a.steady, panting: b.panting,
+    blush: num(a.blush, b.blush), sweat: num(a.sweat, b.sweat), shade: num(a.shade, b.shade), glow: num(a.glow, b.glow), gloom: num(a.gloom, b.gloom), steady: b.steady ?? a.steady, panting: b.panting,
   };
 };
 
@@ -119,7 +140,7 @@ export const faceTrack = (keys: readonly FaceKey[]) => (t: number): FoxFace => {
   const live = breath === undefined ? f : { ...f, gape: (f.gape ?? 1) * (0.45 + 0.85 * breath) };
   if (live.steady || (now && i >= 0 && t - now.t < blinkGuard) || (next && next.t - t < blinkGuard)) return live;
   const blink = blinkAt(t);
-  return blink > 0 ? { ...live, lidR: Math.max(live.lidR, blink), lidL: Math.max(live.lidL, blink), arc: lerp(live.arc ?? 0, -0.3, blink) } : live;
+  return blink > 0 ? { ...live, lidR: Math.max(live.lidR, blink), lidL: Math.max(live.lidL, blink), arc: lerp(live.arc ?? 0, 0, blink) } : live;
 };
 
 /** 模型自带的眼睛、嘴藏起来（酒狐脸.tsx 在原处另画） */

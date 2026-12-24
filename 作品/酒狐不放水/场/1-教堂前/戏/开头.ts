@@ -72,7 +72,7 @@ export const opening: Act = {
   name: '开头', from: 0, to: cue.end,
   fox: { at: foxAt, yaw: foxYaw, poses: foxPoseKeys, faces: foxFaceKeys, earFlicks, gear },
   her: { at: herAt, cuts: [cue.yard], lookAt: herLook, bars: herBars, moves: herMoves, faces: herFaces, gone: [[cue.gone, cue.open - 1e-6]] },
-  shots, cage: () => 0, wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
+  shots, healthBar: (t) => progress(t, cue.open, cue.open + 0.2), wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
   shocks: [{ at: heart, sec: cue.open, radius: 7, strength: 1, sphereSec: 0.02, blur: 0.03 }],
   impacts: [{ sec: cue.open, strength: 0.014, dir: [0, -1, 0.2], durationSec: 0.32 }, { sec: struck, strength: 0.006, dir: [0, -1, 0], durationSec: 0.3, freq: 14 }],
   sounds,

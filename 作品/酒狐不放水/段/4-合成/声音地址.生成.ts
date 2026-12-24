@@ -49,7 +49,7 @@ import sound43 from "asset:音效/block.stone.place.3";
 import sound44 from "asset:音效/block.stone.place.4";
 import sound45 from "asset:音效/block.stone.step.2";
 import sound46 from "asset:音效/block.stone.step.4";
-import sound47 from "asset:音效/block.stone.step.5";
+import sound47 from "asset:音效/block.stone.step.6";
 import sound48 from "asset:音效/block.water.ambient";
 import sound49 from "asset:音效/cataclysm.heavy_smash";
 import sound50 from "asset:音效/cataclysm.monstrosityland";
@@ -123,7 +123,7 @@ import sound117 from "asset:音效/item.trident.hit.1";
 import sound118 from "asset:音效/ui.button.click";
 import sound119 from "asset:音效/诡厄巫法/goety.apostle_prepare_spell.1";
 import sound120 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
-import sound121 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.2";
+import sound121 from "asset:音效/诡厄巫法/goety.frost_prepare_spell.1";
 import sound122 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
 import sound123 from "asset:音效/诡厄巫法/goety.ice_spike_cast";
 import sound124 from "asset:音效/诡厄巫法/goety.ice_spike_hit.1";
@@ -183,7 +183,7 @@ const soundUrl: SoundUrl = {
     "音效/block.stone.place.4": sound44,
     "音效/block.stone.step.2": sound45,
     "音效/block.stone.step.4": sound46,
-    "音效/block.stone.step.5": sound47,
+    "音效/block.stone.step.6": sound47,
     "音效/block.water.ambient": sound48,
     "音效/cataclysm.heavy_smash": sound49,
     "音效/cataclysm.monstrosityland": sound50,
@@ -257,7 +257,7 @@ const soundUrl: SoundUrl = {
     "音效/ui.button.click": sound118,
     "音效/诡厄巫法/goety.apostle_prepare_spell.1": sound119,
     "音效/诡厄巫法/goety.fire_projectile_fly.1": sound120,
-    "音效/诡厄巫法/goety.frost_prepare_spell.2": sound121,
+    "音效/诡厄巫法/goety.frost_prepare_spell.1": sound121,
     "音效/诡厄巫法/goety.heavy_woosh.1": sound122,
     "音效/诡厄巫法/goety.ice_spike_cast": sound123,
     "音效/诡厄巫法/goety.ice_spike_hit.1": sound124,

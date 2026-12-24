@@ -1,6 +1,7 @@
 // 开头三镜自己的画面：两棵只在这里有的樱花树、花瓣雨，和从骨骼上长出来的几点光（门外那双眼睛、推开镡口那一闪、她的杖尖）。骨骼在纯数据那边拿不到，所以放在这儿。
 import React from 'react';
 import * as THREE from 'three';
+import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, lerpV, mulberry32, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
@@ -88,3 +89,4 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
+export const Overlay: React.FC<{ t: number; rig: Cam }> = () => null;
