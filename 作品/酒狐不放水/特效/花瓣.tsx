@@ -23,6 +23,7 @@ import cherry10 from 'asset:贴图/粒子/樱花/cherry_10';
 import cherry11 from 'asset:贴图/粒子/樱花/cherry_11';
 import { hellUniforms } from '../地点/教堂外/地狱天.ts';
 import { scatterPetals } from '../地点/教堂外/落花.ts';
+import { outdoorOnly } from '../地点/教堂外/战场材质.ts';
 import { groundY, trench } from '../地点/教堂外/战场.ts';
 import type { GroundMark } from './地痕项.ts';
 import type { Gust } from './花瓣项.ts';
@@ -142,7 +143,7 @@ uniform vec3 drift;
 uniform vec3 gale;
 void petalPlace( out vec3 at, out mat3 turn, out float size, out vec3 streak ) {
   // 大的那十来片另走一个贴身的小盒子：偶尔有一两片从镜头边上掠过去
-  bool big = trait.y > ${bigPetal.toFixed(2)};
+  bool big = trait.y > ${bigPetal.toFixed(3)};
   vec3 box = big ? vec3( 11.0, 11.0, 5.0 ) : vec3( 58.0, 58.0, 22.0 );
   vec3 r = vec3( trait.zw, seed.w ), eye = vec3( cameraPosition.x, - cameraPosition.z, cameraPosition.y ), mid = eye + vec3( 0.0, 0.0, big ? 0.0 : 2.0 );
   float keen = 0.75 + 0.5 * r.y, fall = 0.4 + 0.55 * r.x;
@@ -192,6 +193,7 @@ const petalMaterial = (name: string, place: string, map: THREE.Texture, uniforms
   m.customProgramCacheKey = () => `花瓣-${name}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
+    s.fragmentShader = outdoorOnly(s.fragmentShader);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${windGlsl}\n${place}`)
       // 离得远了四个缺角只会闪，整片取中间那个颜色
@@ -318,7 +320,7 @@ export type PetalFieldProps = {
   gusts: readonly Gust[];
   /** 飘着的花瓣跟着这股风走（格/秒，场景坐标），不给就是平常的微风 */
   wind?: (sec: number) => V3;
-  /** 几秒以前人在哪：一个人一个位置，最多两个。跑得快又贴着地，身后就拖起一溜 */
+  /** 几秒以前人在哪，一个人一个位置。跑得快又贴着地，身后就拖起一溜 */
   runs?: (ago: number) => readonly V3[];
   /** 地上的痕迹：被扫开、烧焦、砸坑的地方花瓣清到边上 */
   marks?: readonly GroundMark[];

@@ -143,6 +143,7 @@ class Gear implements FoxGear {
   readonly hold: FoxGear['hold'];
   readonly weapon = 'dual';
   readonly sheaths = true;
+  readonly loneSheath = true;
   readonly mask: boolean;
   readonly cutL: CutPlane | undefined;
   readonly glow: number;

@@ -6,7 +6,8 @@ import { clamp01, lerp, mulberry32 } from '@engine/core/数学.ts';
 import { unitOnSphere } from '@库/特效/拔刀剑剑技/共用.ts';
 import { vMad, vNorm } from '@库/特效/向量.ts';
 import type { Starburst } from './星芒项.ts';
-import { gold, Streaks, type Streak } from './火星条.tsx';
+import { Streaks, type Streak } from './火星条.tsx';
+import { gold } from './颜色.ts';
 
 /** 炸完全部灭掉要多久（秒） */
 export const starburstSec = 1.1;

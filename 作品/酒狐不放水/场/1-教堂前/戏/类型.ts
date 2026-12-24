@@ -21,6 +21,7 @@ import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
 import type { CutPlane } from '../../../特效/切齐.tsx';
+import type { CageMove } from '../../../特效/结界轨.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
@@ -32,14 +33,14 @@ import type { PosAt } from '../轨.ts';
 export type Shot = { name: string; from: number; cam: (t: number) => Cam };
 /** 一发法术。sec 出手的时刻；track 目标跟着酒狐走；end 画到这一刻为止；loud 出不出声（一片连着放的隔几发响一声） */
 export type Cast = { id: string; sec: number; target: V3; seed: number; options?: SpellOptions; end?: number; track?: boolean; loud?: boolean };
-/** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤 */
-export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number; /** 火星、烟、震屏这一段自己另画，这里只要声音 */ plain?: boolean };
+/** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤。at 是打在场景里哪一点，不给就按两个人站的地方估 */
+export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number; at?: V3; /** 火星、烟、震屏这一段自己另画，这里只要声音 */ plain?: boolean };
 /** 打击停顿：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来 */
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
 export type Trail = { hand: 'R' | 'L'; from: number; to: number; color: string; weapon?: FoxWeapon };
-/** 手里、腰上、头上带着什么。mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1 */
-export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
+/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1 */
+export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
 export type Span = readonly [from: number, to: number];
 export type SceneSound = SceneSoundDef<never, never>;
 
@@ -75,6 +76,8 @@ export type HerPart = {
   moves?: readonly HerKey[];
   faces?: readonly HerFaceKey[];
   cuts?: readonly number[];
+  /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
+  lookAt?: PosAt;
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
   /** 懒得看她时脸朝哪（度，0 朝北、正 = 往左转）；不给就朝西南慢慢晃 */
@@ -118,5 +121,8 @@ export type Act = {
   lights?: (t: number) => readonly FxLight[];
   /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
   burns?: readonly CageBurn[];
+  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算，线和火共用。
+   * 画面还没有读它：接的时候 结界.tsx 里写死跟着她的那两套数、只管亮度的 cage 一起换掉，近景压暗写成 { act: 'dim' } */
+  cageMoves?: readonly CageMove[];
   sounds?: readonly SceneSound[];
 };

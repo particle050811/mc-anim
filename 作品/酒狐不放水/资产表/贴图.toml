@@ -26,6 +26,14 @@ id = "贴图/物品/无尽拔刀剑"
 "note" = "anim extract --register 自动登记（无尽拔刀剑.模型.png）"
 
 [["asset"]]
+id = "贴图/法术/黑曜石巨柱/apostle_aura"
+"category" = "贴图"
+"source" = "提取:黑曜石巨柱@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（黑曜石巨柱.贴图/apostle_aura.png）"
+
+[["asset"]]
 id = "贴图/法术/黑曜石巨柱/obsidian_monolith"
 "category" = "贴图"
 "source" = "提取:黑曜石巨柱@154ae1f767f8"
@@ -224,6 +232,118 @@ id = "贴图/特效/无尽星空/cosmic_9"
 "license" = "MIT"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（星空.贴图/cosmic_9.png）"
+
+[["asset"]]
+id = "贴图/生物/下界过客/僵尸猪灵"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.僵尸猪灵.png）"
+
+[["asset"]]
+id = "贴图/生物/下界过客/岩浆怪"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.岩浆怪.png）"
+
+[["asset"]]
+id = "贴图/生物/下界过客/炽足兽"
+"category" = "贴图"
+"source" = "提取:下界过客@56b71336d2b4+e2e940fe7ca0"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（下界过客.模型.炽足兽.png）"
+
+[["asset"]]
+id = "贴图/物品/天启长弓/full"
+"category" = "贴图"
+"source" = "提取:天启长弓@d7e53575be83"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（天启长弓.贴图/full.png）"
+
+[["asset"]]
+id = "贴图/物品/天启长弓/pulling_1"
+"category" = "贴图"
+"source" = "提取:天启长弓@d7e53575be83"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（天启长弓.贴图/pulling_1.png）"
+
+[["asset"]]
+id = "贴图/物品/天启长弓/pulling_2"
+"category" = "贴图"
+"source" = "提取:天启长弓@d7e53575be83"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（天启长弓.贴图/pulling_2.png）"
+
+[["asset"]]
+id = "贴图/法术/死亡之箭"
+"category" = "贴图"
+"source" = "提取:死亡之箭@154ae1f767f8"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（死亡之箭.png）"
+
+[["asset"]]
+id = "贴图/锻刀/台腿"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（台腿.png）"
+
+[["asset"]]
+id = "贴图/锻刀/台面"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（台面.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/icons"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/icons.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/panel"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/panel.png）"
+
+[["asset"]]
+id = "贴图/锻刀/界面/toolstation"
+"category" = "贴图"
+"source" = "提取:锻刀台界面@707107f746ff+442c49caa4d9+cef03b769f9b"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（界面.贴图/toolstation.png）"
+
+[["asset"]]
+id = "贴图/锻刀/刀图标"
+"category" = "贴图"
+"source" = "提取:锻刀部件和刀图标@2a6eb8d2ead2+29ae9c1dc670"
+"license" = "LicenseRef-All-Rights-Reserved AND MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/刀图标.png）"
+
+[["asset"]]
+id = "贴图/锻刀/部件"
+"category" = "贴图"
+"source" = "提取:锻刀部件和刀图标@442c49caa4d9+707107f746ff+474bb3e14646+01de52325abf+82386667da05+61122ade819d"
+"license" = "MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/部件.png）"
 
 [["asset"]]
 id = "贴图/法术/闹鬼骷髅头/skull"
@@ -1256,3 +1376,11 @@ id = "贴图/粒子/樱花/cherry_9"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（樱花瓣.贴图/cherry_9.png）"
+
+[["asset"]]
+id = "贴图/粒子/落叶/leaf_0"
+"category" = "贴图"
+"source" = "提取:落叶-酒狐不放水@1473c9489ac5"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（落叶.贴图/leaf_0.png）"
