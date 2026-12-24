@@ -10,6 +10,7 @@ import { writeDirective, deleteDirective, orderFile } from './指令.ts';
 import { clearOrphans } from './孤儿.ts';
 import type { SchedulerEnv } from './任务.ts';
 import { isWindows } from '../环境/配置.ts';
+import { allSlots } from './位子.ts';
 export const modifyCommands = new Set(['first', 'last', 'resume', 'release', 'yield', 'cancel', 'clean-orphans', 'note']);
 export const changeScheduler = (cmd: string, target: string | undefined, p: ParsedArgs, e: SchedulerEnv, o: {
     state?: () => SchedulerState;
@@ -50,7 +51,7 @@ export const changeScheduler = (cmd: string, target: string | undefined, p: Pars
         throw new UsageError('不能从本机改另一主机的票');
     if (h && h.initiator.pid !== pid)
         throw new UsageError('锁信息与 pid 不符，请重看调度');
-    if(h){for(const n of ['渲染','放行']){const file=path.join(e.lockDir,n+'.lock');if(holderPid(file)===pid){const host=holderHost(file);if(host&&host!==e.localHost)throw new UsageError('不能从本机操作另一主机的持锁者');}}}
+    if(h){for(const {slot} of allSlots){const file=path.join(e.lockDir,slot+'.lock');if(holderPid(file)===pid){const host=holderHost(file);if(host&&host!==e.localHost)throw new UsageError('不能从本机操作另一主机的持锁者');}}}
     if (cmd !== 'cancel' && (t?.死 || h?.死))
         throw new UsageError(`#${pid} 的进程已不在，${cmd} 没有意义；留下的票或锁由下一个等待者回收`);
     const minutes = Number(p.value['--minutes'] ?? 30);

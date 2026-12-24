@@ -33,6 +33,15 @@ describe('等谁', () => {
     expect(r.waitingOn).toEqual({});
     expect(r.未归因.分解).toEqual({ '放行卡在间隔、负载': 99 });
   });
+  it('一队几个位子各算各的：2 号位拿锁不算 1 号位的人没了，等主位的只算主位上的人', () => {
+    const { rows, add } = sequence();
+    const short = (sec: number, eventName: string, slot: string | undefined, task: string, x: Record<string, unknown> = {}) => add(sec, eventName, { lock: '短活', slot, ticket: task, task, ...x });
+    short(0, '拿锁', '短活', 'A', { lockWaitSec: 0 }); short(5, '拿锁', '短活2', 'B', { lockWaitSec: 0 }); short(6, '领票', undefined, 'C'); short(10, '放锁', '短活2', 'B', { lockHoldSec: 5 }); short(20, '放锁', '短活', 'A', { lockHoldSec: 20 }); short(20, '拿锁', '短活', 'C');
+    const r = review(rows);
+    expect(r.waitingOn).toEqual({ 'C→A': 14 });
+    expect(r.占锁秒).toEqual({ '未声明': 25 });
+    expect(r.当前持锁.map(x => x.task)).toEqual(['C']);
+  });
   it('持锁者崩溃：关闭持锁区间，等它的算它，不算当前持锁，占锁算到最后心跳', () => {
     const { rows, add } = sequence();
     add(0, '拿锁', { ticket: 'a', task: 'A', decl: { purpose: '产出' } }); add(1, '领票', { ticket: 'b', task: 'B' });

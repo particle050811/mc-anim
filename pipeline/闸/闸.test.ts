@@ -1,13 +1,16 @@
-// 资源闸的两条规则（假时钟、假内存、假负载，不真等）：
+// 资源闸的几条规则（假时钟、假内存、假负载，不真等）：
 //   渲染闸：拿着「渲染」锁跑 fn，只等内存够、不看负载；
-//   放行闸：等离上次放行满 60 秒、1 分钟负载低于核数 × 0.8、空闲内存不低于下限，记下放行时间就放锁，fn 不占锁。
+//   放行闸：等离上次放行满 60 秒、1 分钟负载低于核数 × 0.8、空闲内存不低于下限，记下放行时间就放锁，fn 不占锁；
+//   短活位：占着位子跑 fn。第一个不看负载，第二、三个要此刻真有空闲核，内存只在真紧时挡。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MemReading } from '../环境/资源.ts';
-import { lazyPassGate, ancestorLockEnv, passGate, passRenderGate, type GateEnv } from './闸.ts';
-import { holderPid } from './锁.ts';
+import { ancestorLockEnv, passGate, passRenderGate, passShortGate, withShortGate, type GateEnv } from './闸.ts';
+import { formatLock, holderPid } from './锁.ts';
+import { readSchedulerEvents } from './调度日志.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -18,7 +21,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 const memoryReading = (freePercent: number): MemReading => ({ grandTotal: 100, free: freePercent, freePercent: freePercent, swapTotal: 0, swapUsed: 0 });
 
 /** 假环境：睡就是把时钟往前拨；读数按序列给，给完了停在最后一个 */
-const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; start?: number } = {}) => {
+const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; idle?: (number | null)[]; pressure?: number[]; start?: number } = {}) => {
   let now = o.start ?? 1_000_000_000_000;
   const sleepLog: number[] = [];
   const sequence = <T>(xs: T[], fallback: T) => {
@@ -29,7 +32,8 @@ const fakeEnv = (o: { memory?: (MemReading | null)[]; load?: (number | null)[]; 
     lockDir: dir,
     localHost: os.hostname(),
     memFloor: 20,
-    readPressure: () => 1,
+    readPressure: sequence(o.pressure ?? [], 1),
+    watchIdleCores: () => sequence(o.idle ?? [], 0 as number | null),
     readMemory: sequence(o.memory ?? [], memoryReading(80) as MemReading | null),
     load1Min: sequence(o.load ?? [], 0 as number | null),
     coreCount: () => 10,
@@ -78,20 +82,6 @@ describe('放行闸', () => {
       expect(fs.existsSync(path.join(dir, '放行.lock'))).toBe(false);
     }, noPrompt, e.env);
   });
-
-  it('懒放行闸：不调用就不过闸，调用几次都只过一次', async () => {
-    let passed = 0;
-    const passGateFn = async (fn: () => Promise<void>) => {
-      passed++;
-      await fn();
-    };
-    lazyPassGate(passGateFn);
-    expect(passed).toBe(0);
-    const lazyGate = lazyPassGate(passGateFn);
-    await Promise.all([lazyGate(), lazyGate()]);
-    await lazyGate();
-    expect(passed).toBe(1);
-  });
 });
 
 describe('渲染闸', () => {
@@ -130,5 +120,147 @@ describe('渲染闸', () => {
     releaseFirst();
     await Promise.all([firstGate, secondGate]);
     expect(callOrder).toEqual(['甲开始', '甲结束', '乙开始']);
+  });
+});
+
+const lockFile = (slot: string) => path.join(dir, `${slot}.lock`);
+const shortSlots = ['短活', '短活2', '短活3'];
+const heldShortSlots = () => shortSlots.filter((s) => fs.existsSync(lockFile(s)));
+/** 别的活进程（测试的父进程）占着这个位子 */
+const occupy = (slot: string, info?: Record<string, unknown>) => {
+  fs.writeFileSync(lockFile(slot), formatLock(process.ppid, os.hostname()));
+  if (info) fs.writeFileSync(`${lockFile(slot)}.信息.json`, JSON.stringify({ pid: process.ppid, task: '别人', ticket: '别人的票', initiator: { pid: process.ppid }, lockAcquiredAt: 0, heartbeat: 0, frameTime: 0, framesDone: 0, ...info }));
+};
+const eventsOf = (name: string) => readSchedulerEvents(path.join(dir, 'logs')).filter((x) => x.event === name);
+
+describe('短活位', () => {
+  it('没有别的短活就立刻开始：不看负载、空闲核和上次放行；跑的时候占位，跑完就还，不动上次放行', async () => {
+    const e = fakeEnv({ load: [100], idle: [0] });
+    const stamp = `${Math.floor(e.now() / 1000)}\n`;
+    fs.writeFileSync(path.join(dir, '上次放行'), stamp);
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, e.env)).toEqual(['短活']);
+    expect(e.sleepLog).toEqual([]);
+    expect(heldShortSlots()).toEqual([]);
+    expect(fs.readFileSync(path.join(dir, '上次放行'), 'utf8')).toBe(stamp);
+    await expect(passShortGate(async () => { throw new Error('解坏了'); }, noPrompt, e.env)).rejects.toThrow('解坏了');
+    expect(heldShortSlots()).toEqual([]);
+  });
+
+  it('前面有短活在跑：此刻空着两个核才并着跑，读不到空闲核就再等一轮', async () => {
+    occupy('短活');
+    const e = fakeEnv({ idle: [null, 1.9, 2] });
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, e.env)).toEqual(['短活', '短活2']);
+    expect(e.sleepLog).toHaveLength(2);
+    // 第一个先跑完：空出来的位子照样要看空闲核，因为 2 号还在跑
+    fs.rmSync(lockFile('短活'));
+    occupy('短活2');
+    const f = fakeEnv({ idle: [0, 3] });
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, f.env)).toEqual(['短活', '短活2']);
+    expect(f.sleepLog).toHaveLength(1);
+  });
+
+  it('最多三个：都占着就等有人还，再空也不加', async () => {
+    for (const s of shortSlots) occupy(s);
+    const e = fakeEnv({ idle: [10] });
+    let rounds = 0;
+    const sleep = e.env.sleep!;
+    e.env.sleep = async (ms) => { if (++rounds === 3) fs.rmSync(lockFile('短活3')); await sleep(ms); };
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, e.env)).toEqual(shortSlots);
+    expect(rounds).toBe(3);
+  });
+
+  it('内存只在真紧时挡：低于渲染下限照放，低于它的一半或压力 4 才等', async () => {
+    const e = fakeEnv({ memory: [memoryReading(11)] });
+    await passShortGate(async () => {}, noPrompt, e.env);
+    expect(e.sleepLog).toHaveLength(0);
+    const f = fakeEnv({ memory: [memoryReading(9), memoryReading(10)] });
+    const hints: string[] = [];
+    await passShortGate(async () => {}, (s) => hints.push(s), f.env);
+    expect(f.sleepLog).toHaveLength(1);
+    expect(hints.join()).toContain('内存');
+    const g = fakeEnv({ pressure: [4, 4, 2] });
+    await passShortGate(async () => {}, noPrompt, g.env);
+    expect(g.sleepLog).toHaveLength(2);
+  });
+
+  it('有整段渲染占着主位：短活一次只放一个，空着再多核也不并', async () => {
+    occupy('渲染', { decl: { kind: 'render' } });
+    const e = fakeEnv();
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, e.env)).toEqual(['短活']);
+    occupy('短活');
+    const f = fakeEnv({ idle: [10] });
+    let rounds = 0;
+    const sleep = f.env.sleep!;
+    f.env.sleep = async (ms) => { if (++rounds === 4) fs.rmSync(lockFile('短活')); await sleep(ms); };
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, f.env)).toEqual(['短活']);
+    expect(rounds).toBe(4);
+    // 占主位的是静帧就照常看空闲核
+    occupy('渲染', { decl: { kind: 'still' } });
+    occupy('短活');
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, fakeEnv({ idle: [10] }).env)).toEqual(['短活', '短活2']);
+  });
+
+  it('先来先放：前面的还在等，后来的不插队', async () => {
+    fs.mkdirSync(path.join(dir, '短活.排队'));
+    const front = path.join(dir, '短活.排队', `000000000000001-${os.hostname().replace(/[^A-Za-z0-9._-]/g, '_')}-${process.ppid}`);
+    fs.writeFileSync(front, JSON.stringify({ v: 1, task: '前面', start: Date.now(), heartbeat: Date.now(), initiator: { pid: process.ppid }, decl: {} }));
+    const e = fakeEnv({ idle: [10] });
+    const sleep = e.env.sleep!;
+    e.env.sleep = async (ms) => { fs.rmSync(front, { force: true }); await sleep(ms); };
+    await passShortGate(async () => {}, noPrompt, e.env);
+    expect(e.sleepLog).toHaveLength(1);
+  });
+
+  it('占着位子的进程中途没了，下一个来的把位子收回', async () => {
+    const deadPid = spawnSync(process.execPath, ['-e', '0']).pid!;
+    for (const s of shortSlots) fs.writeFileSync(lockFile(s), formatLock(deadPid, os.hostname()));
+    const e = fakeEnv();
+    expect(await passShortGate(async () => heldShortSlots(), noPrompt, e.env)).toEqual(['短活']);
+    expect(e.sleepLog).toHaveLength(0);
+    expect(eventsOf('回收死锁')).toHaveLength(3);
+  });
+
+  it('日志沿用放行闸的字段：lock 是短活，slot 记是哪个位子，等了多久、卡在什么都有', async () => {
+    occupy('短活');
+    const e = fakeEnv({ idle: [0, 5] });
+    await passShortGate(async () => {}, noPrompt, e.env, { kind: 'preview frames' });
+    expect(eventsOf('放行')).toMatchObject([{ lock: '短活', slot: '短活2', waitSec: 0.005, stuckOn: ['空闲核'], decl: { kind: 'preview frames' } }]);
+    expect(eventsOf('拿锁')).toMatchObject([{ lock: '短活', slot: '短活2' }]);
+    expect(eventsOf('放锁')).toMatchObject([{ lock: '短活', slot: '短活2', result: '成' }]);
+  });
+
+  it('懒的短活位：真要干活才占，占到 fn 跑完；没干活不占，干两次只占一次', async () => {
+    const e = fakeEnv();
+    const gateFn: typeof passShortGate = (fn, _hint, _env, decl) => passShortGate(fn, noPrompt, e.env, decl);
+    expect(await withShortGate(async () => '没干活', { kind: 'verify' }, gateFn)).toBe('没干活');
+    expect(eventsOf('拿锁')).toEqual([]);
+    const held = await withShortGate(async (waitGate) => {
+      await Promise.all([waitGate(), waitGate()]);
+      await waitGate();
+      return heldShortSlots();
+    }, { kind: 'verify' }, gateFn);
+    expect(held).toEqual(['短活']);
+    expect(heldShortSlots()).toEqual([]);
+    expect(eventsOf('拿锁')).toMatchObject([{ decl: { kind: 'verify' } }]);
+  });
+
+  it('懒的短活位：中途 done 先还，再要就重新排；排不上、fn 抛错都照样抛，位子也还了', async () => {
+    const e = fakeEnv();
+    const gateFn: typeof passShortGate = (fn, _hint, _env, decl) => passShortGate(fn, noPrompt, e.env, decl);
+    await withShortGate(async (waitGate) => {
+      await waitGate();
+      await waitGate.done();
+      expect(heldShortSlots()).toEqual([]);
+      await passRenderGate(async () => {}, noPrompt, e.env);
+      await waitGate();
+      expect(heldShortSlots()).toEqual(['短活']);
+    }, {}, gateFn);
+    expect(eventsOf('拿锁').map((x) => x.lock)).toEqual(['短活', '渲染', '短活']);
+    await expect(withShortGate(async (waitGate) => {
+      await waitGate();
+      throw new Error('解坏了');
+    }, {}, gateFn)).rejects.toThrow('解坏了');
+    expect(heldShortSlots()).toEqual([]);
+    await expect(withShortGate((waitGate) => waitGate(), {}, async () => { throw new Error('让路'); })).rejects.toThrow('让路');
   });
 });
