@@ -66,8 +66,8 @@ export const moves = {
   dashEnd: foxPose({ pitch: -30, bend: 14, twist: -56, head: [36, 48, 0], armR: [-36, -24, 88, 0], armL: [-60, 0, -30, 40], legR: [82, 72, 14], legL: [-62, 6, 14], aimR: [0.86, -0.5, 0.06, 0.5, 0.86, 0], ears: 0.6 }),
   /** 蹬着半截柱子折回来 */
   kick: foxPose({ ground: 0, pitch: -8, bend: 24, twist: 24, head: [20, -20, 0], armR: [20, 0, 40, 40], armL: [-60, 0, -40, 40], legR: [104, 112, 6], legL: [86, 118, 6], aimR: [0.4, -0.86, 0.1, 0, 0, -1] }),
-  /** 突刺：人横成一条线，刀在最前头 */
-  thrust: foxPose({ ground: 0, pitch: -78, bend: -4, twist: -16, head: [58, 10, 0], armR: [-176, 6, 0, 0], armL: [22, 0, -34, 8], legR: [-14, 10, 5], legL: [4, 40, 5], aimR: [-0.04, 0.02, 1, 0, 0.98, 0], ears: 1 }),
+  /** 突刺：人横成一条线，刀在最前头。身子和脸往左翻（镜头在她左下方），右臂贴着头的那一侧伸直，袖子才不会垂到脸前 */
+  thrust: foxPose({ ground: 0, pitch: -78, bend: -4, twist: 22, head: [26, 48, 0], armR: [-176, 0, -20, 0], armL: [30, 0, -16, 8], legR: [-14, 10, 5], legL: [4, 40, 5], aimR: [-0.04, 0.02, 1, 0, 0.98, 0], ears: 1 }),
   /** 十字刀气：刹住、一挑、一劈 */
   waveWind: foxPose({ pitch: -24, bend: 30, twist: -46, head: [32, 40, 0], armR: [36, 0, 40, 10], armL: [-60, 0, -36, 20], legR: [-30, 40, 16], legL: [70, 100, 16], aimR: [0.5, -0.8, -0.34, 0.1, -0.5, -0.9], ears: 0.5 }),
   waveUp: foxPose({ pitch: -6, bend: -12, twist: -20, head: [8, 16, 0], armR: [-159, -4, -50, 14], armL: [40, 0, -54, 12], legR: [50, 56, 14], legL: [-42, 24, 14], aimR: [0.55, -0.25, 0.8, 0.1, 0.9, 0.2] }),
