@@ -64,11 +64,12 @@ const useShared = (which: DualBladeKey, glow: number) => {
   return shared;
 };
 
-const Pieces: React.FC<{ part: Part; which: DualBladeKey; shared: BladeUniforms }> = ({ part, which, shared }) => {
+const Pieces: React.FC<{ part: Part; which: DualBladeKey; shared: BladeUniforms; clip?: THREE.Plane }> = ({ part, which, shared, clip }) => {
   const ghost = useContext(Ghost);
   useKatanaBloom();
   const pieces = piecesOf(part, which);
   const materials = useMemo(() => new Map(pieces.map(({ cloth }) => [cloth, buildCloth(cloth, shared, clothOptions(cloth, which))])), [pieces, shared, which]);
+  for (const m of materials.values()) { m.clippingPlanes = clip ? [clip] : null; m.clipShadows = true; }
   return (
     <>
       {pieces.map(({ cloth, geometry }) =>
@@ -79,7 +80,8 @@ const Pieces: React.FC<{ part: Part; which: DualBladeKey; shared: BladeUniforms 
         ) : (
           <mesh
             key={cloth}
-            ref={(m: THREE.Mesh | null) => m?.layers[blooming.has(cloth) ? 'enable' : 'disable'](KATANA_BLOOM_LAYER)}
+            // 泛光那一遍不认裁切，会照着切掉的那截再描一把刀：切着的时候不泛光
+            ref={(m: THREE.Mesh | null) => m?.layers[blooming.has(cloth) && !clip ? 'enable' : 'disable'](KATANA_BLOOM_LAYER)}
             geometry={geometry}
             material={materials.get(cloth)}
             onBeforeRender={syncStudio}
@@ -133,17 +135,19 @@ export type DualBladeProps = {
   charm?: boolean;
   /** 挂饰受的额外加速度（场景坐标，重力 = 1） */
   sway?: V3;
+  /** 只画这个平面（世界坐标）正面那一侧：从裂缝里往外抽，没出来的那截切掉。画布要开 localClippingEnabled */
+  clip?: THREE.Plane;
 };
 
 /** 出鞘的一把 */
-export const DualBlade: React.FC<DualBladeProps> = ({ which, glow = 1, charm = true, sway = still }) => {
+export const DualBlade: React.FC<DualBladeProps> = ({ which, glow = 1, charm = true, sway = still, clip }) => {
   const shared = useShared(which, glow);
   return (
     <>
-      <Pieces part="blade" which={which} shared={shared} />
+      <Pieces part="blade" which={which} shared={shared} clip={clip} />
       {charm && (
         <Hang at={charmAt(which)} front={[-1, 0, 0]} sway={sway} keep={keepOffHilt}>
-          <Pieces part="hiltCharm" which={which} shared={shared} />
+          <Pieces part="hiltCharm" which={which} shared={shared} clip={clip} />
         </Hang>
       )}
     </>
