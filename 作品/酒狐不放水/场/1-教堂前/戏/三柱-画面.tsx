@@ -7,6 +7,8 @@ import { png } from '@engine/model/贴图.ts';
 import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { MinecraftSpace, ModelPart, type EntityModelData } from '@库/法术/演出/零件/实体.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
+import { ParticleNearFade } from '@库/特效/粒子面片.tsx';
+import { DustPuffs } from '@库/特效/烟尘团.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import witherPng from 'asset:贴图/法术/minecraft/entity/wither/wither';
@@ -18,7 +20,7 @@ import type { Ribbon } from '../../../特效/流光项.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import { girlAt, wandTipAt } from '../她的演出.ts';
 import { b, starts } from './交接.ts';
-import { skullAt, skulls, tapAt, type Skull } from './三柱-特效.ts';
+import { skullAt, skulls, tapAt, vanish, type Skull } from './三柱-特效.ts';
 import { beamSpot, cue, herAt, ownChains, pillarA, pillarB, pillarC, ringSec, slow } from './三柱-走位.ts';
 import { groundY, row } from './小工具.ts';
 
@@ -26,13 +28,13 @@ const f = 1 / 60;
 const handAt = (t: number): V3 => { const { bonePose, pose } = girlAt(t), bones = bonePose ?? {}; return toScene(wandLine(bones).left, bones, pose); };
 
 // ── 黑光束 ──
-/** 光束的头是平的：收在离地这么高，让地上那团光盖住 */
-const blunt = 0.3;
+/** 光束的头是平的：收在离地这么高，让地上那团光盖住。杖尖离地才一格出头，再高这个法术就朝天上走了 */
+const bluntAt = (tip: number) => Math.min(0.25, Math.max(0, tip - groundY - 0.98));
 /** 这个法术的光束朝目标上方 0.9 格走、到目标那个高度为止：把目标沿着光束拉近，就正好停在 beamSpot 那一点 */
 const beamTarget = (t: number): V3 => {
   const from = wandTipAt(t), at = beamSpot(t), drop = from[2] - at[2];
   if (drop <= 0.02) return [at[0], at[1], at[2] - 0.9];
-  const k = (from[2] - groundY - blunt - 0.9) / drop;
+  const blunt = bluntAt(from[2]), k = (from[2] - groundY - blunt - 0.9) / drop;
   return k <= 0.02 ? [at[0], at[1], at[2] - 0.9] : [lerp(from[0], at[0], k), lerp(from[1], at[1], k), groundY + blunt];
 };
 const Beam: React.FC<{ t: number }> = ({ t }) => (t < cue.beam || t >= cue.beamOff ? null : <SpellPerformance id="corruption" sec={t - cue.beam} from={wandTipAt(t)} target={beamTarget(t)} seed={171} />);
@@ -58,7 +60,7 @@ const plowGlow = (t: number): GlowItem[] => {
     const o = beamSpot(born), a = rand() * 6.3, v = 2 + 5 * rand(), p = (s: number): V3 => [o[0] + Math.cos(a) * v * s, o[1] + Math.sin(a) * v * s, groundY + 0.1 + (4 + 4 * rand()) * 0 + 5.5 * s - 15 * s * s];
     return new Glow(p(Math.max(0, age - 0.03)), p(age), 0.022, [1, 0.42, 0.16], 1 - age / life, 0.4);
   }).filter((x): x is GlowItem => x !== null);
-  return [new Glow([at[0], at[1], at[2] + 0.2], undefined, 1.05 * beat, [1, 0.2, 0.1], 0.85, 0.1), new Glow([at[0], at[1], at[2] + 0.18], undefined, 0.52 * beat, [1, 0.62, 0.42], 1, 0.7), ...sparks];
+  return [new Glow([at[0], at[1], at[2] + 0.55], undefined, 1.05 * beat, [1, 0.2, 0.1], 0.85, 0.1), new Glow([at[0], at[1], at[2] + 0.34], undefined, 0.5 * beat, [1, 0.62, 0.42], 1, 0.7), ...sparks];
 };
 
 // ── 骷髅群：原版凋灵之首，8×8×8 一个方盒，贴图在 (0,0)；挨刀以后上下各半个 ──
@@ -105,8 +107,8 @@ const shaking = (t: number, to: V3) => (s: number): V3 => {
 };
 /** 柱子断了：那一头松开，整条甩起来往她背上抽；抽上去以后碎成几截落下 */
 const whipping = (t: number, to: V3, i: number) => (s: number): V3 => {
-  const u = clamp01((slow(t) - slow(cue.click)) / (slow(cue.lash) - slow(cue.click))), top = tops[i]!, reach = 1 - u ** 1.7, side = [0.5, 1, -0.8][i]!, swing = Math.sin(Math.PI * s * (1 + 0.9 * u) + 2.4 * u);
-  const p = lerpV(to, top, s * Math.max(0.12, reach)), lift = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (0.5 + 1.1 * s);
+  const u = clamp01((slow(t) - slow(cue.click)) / (slow(cue.lash) - slow(cue.click))), top = tops[i]!, reach = 1 - 0.68 * u ** 1.7, side = [0.5, 1, -0.8][i]!, swing = Math.sin(Math.PI * s * (1 + 0.9 * u) + 2.4 * u);
+  const p = lerpV(to, top, s * reach), lift = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (0.5 + 1.1 * s);
   return [p[0] + 0.5 * side * swing * u, p[1] + 0.4 * swing * u, p[2] + lift * 1.1 + 0.3 * swing * u * (1 - u)];
 };
 const Chains: React.FC<{ t: number }> = ({ t }) => {
@@ -137,6 +139,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Beam t={t} />
       {skulls.map((s, i) => <SkullOne key={i} s={s} t={t} hand={hand} />)}
       <Chains t={t} />
+      {t > cue.smoke - 0.1 && <ParticleNearFade.Provider value={[0.7, 1.5]}><DustPuffs puffs={vanish} sec={t} /></ParticleNearFade.Provider>}
       {ribbons.length > 0 && <StreamRibbons items={ribbons} sec={t} />}
       <GlowQuads items={[...first.glows, ...second.glows, ...plowGlow(t), ...heads.glows, ...tapGlow(t)]} />
     </>

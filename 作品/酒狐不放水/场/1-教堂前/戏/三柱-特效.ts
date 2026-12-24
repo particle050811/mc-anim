@@ -55,7 +55,7 @@ export type Skull = { /** 从手里冒出来、推出去、挨刀的时刻 */ bo
 /** 迎面看是一群，一前一后拉开两格。贴着膝盖到腰这一截飞：高了会糊住第一根柱子和她的脸 */
 export const skulls: readonly Skull[] = row(9, (i) => {
   const rand = mulberry32(610 + i * 17), a = i * 2.4 + rand() * 0.5, r = 0.28 + 0.72 * Math.sqrt((i + 0.5) / 9), lag = (i % 3) * 0.75 + 0.3 * rand();
-  return { born: b(7, 2.72) + i * 2.2 * f, go: cue.skulls + (i % 3) * 1.4 * f, cut: cue.split + lag / 30, side: Math.cos(a) * r * 1.2, up: Math.sin(a) * r * 0.4, lag, seed: 610 + i * 17 };
+  return { born: cue.far - 2 * f + i * 1.4 * f, go: cue.skulls + (i % 3) * 1.4 * f, cut: cue.split + lag / 30, side: Math.cos(a) * r * 1.2, up: Math.sin(a) * r * 0.4, lag, seed: 610 + i * 17 };
 });
 /** 挨刀的那一面：酒狐身前一格半 */
 const meet = (() => { const p = foxAt(cue.split), q = herAt(cue.split), d = norm([q[0] - p[0], q[1] - p[1], 0]); return { at: add(p, d[0] * 1.55, d[1] * 1.55, 0.88), d, side: [d[1], -d[0], 0] as V3 }; })();
@@ -79,9 +79,10 @@ const cutAt = (c: V3, seed: number): SwordArt => ({ kind: 'jc', jc: { sec: cue.c
 /** 两道飞出去的刀气：绕过柱子那一道斜着，打在护甲上；从鞘里抽出来那一道横着，把骷髅群拦腰剖开，到她跟前散完 */
 const waves: readonly FlyingArc[] = [
   { sec: cue.slash + f, hit: cue.clang, from: add(chest(foxAt(cue.slash), 1.2), 0.5, 0.4, 0), to: chest(herAt(cue.clang), 1.1), roll: -24, radius: 1.7, past: 0.5 },
-  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.24, past: 1.4 },
+  { sec: cue.split, hit: cue.split + 0.14, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.24, past: 1.4 },
 ];
-export const ribbons = (t: number): Ribbon[] => waves.flatMap((w) => flyingArc(w, t));
+/** 切到她脸上以后前一道的尾巴不画，免得横在她身上 */
+export const ribbons = (t: number): Ribbon[] => (t >= cue.close ? [] : waves.flatMap((w) => flyingArc(w, t)));
 export const arts: readonly SwordArt[] = [
   crescent(foxAt, herAt)(cue.slash, 0.12, 1.9, blue, 0.7), ...waves.map(arcDrive),
   crescent(foxAt, herAt)(cue.sweep, 0.06, 2, blue, 0.7), cutAt(pillarA, 41), cutAt(pillarB, 47), cutAt(pillarC, 53),
@@ -93,8 +94,8 @@ export const arts: readonly SwordArt[] = [
 const grit = [0.34, 0.27, 0.27] as const, soot = [0.1, 0.06, 0.08] as const, ember = [0.3, 0.07, 0.07] as const;
 const back = (t: number, k: number): V3 => { const h = (foxYaw(t) * Math.PI) / 180; return [Math.sin(h) * k, -Math.cos(h) * k, 0.25]; };
 const scuff = (from: number, to: number, seed: number, speed = 3.4) => row(Math.max(1, Math.round((to - from) / (4 * f))), (i) => { const t = from + i * 4 * f; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.08), dir: back(t, 1), speed, count: 3, cone: 0.5, size: 0.26, life: 0.5, color: grit, floor: g, seed: seed + i, alpha: 0.42 }); }).flat();
-/** 她散成的那团黑烟：原地鼓一下，被一刀扫开；一股贴着地往南钻走 */
-const vanish: readonly Puff[] = (() => {
+/** 离镜头两格半，场景那一层会当成糊镜头的烟淡掉，所以在 三柱-画面.tsx 里自己画。她散成的那团黑烟：原地鼓一下，被一刀扫开；一股贴着地往南钻走 */
+export const vanish: readonly Puff[] = (() => {
   // 颜色同红圈那一趟：黑里带一点烧红
   const rand = mulberry32(88), look = (i: number) => ({ color: i % 3 ? soot : ember, colorEnd: [0.26, 0.16, 0.21] as const, heat: i % 3 ? 0 : 0.35, cool: 0.16, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
   const body = row(64, (i) => { const up = (i + rand()) / 64, a = rand() * 6.3, sec = cue.smoke - 5 * f + 4 * f * rand(); return new Puff({ sec, p: add(herStop, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.1 + 1.8 * up), v: [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.4 + 0.8 * rand()], drag: 3, rise: 0.8, r0: 0.2 + rand() * 0.12, r1: 0.44 + rand() * 0.3, grow: 0.12, life: cue.hollow + (3 + 5 * rand()) * f - sec, alpha: 0.92, fadeIn: 0.03, fadeOut: 0.72, ...look(i) }); });
@@ -109,7 +110,7 @@ export const puffs: readonly Puff[] = [
   ...scuff(b(6, 2.1), b(6, 3.6), 600), ...dustRing({ sec: cue.stomp, at: add(herAt(cue.stomp), 0, 0, 0.05), radius: 2.2, height: 0.5, count: 16, color: grit, floor: g, seed: 620 }),
   ...scuff(b(7, 0.05), b(7, 0.5), 630, 4.4), ...plowed, ...scuff(b(7, 0.8), cue.out, 660),
   ...dustRing({ sec: b(7, 3.45), at: add(foxAt(b(7, 3.45)), 0, 0, 0.05), radius: 1.5, height: 0.4, count: 12, color: grit, floor: g, seed: 680 }), ...scuff(b(7, 3.45), b(8, 0.3), 690, 4),
-  ...dustRing({ sec: cue.split, at: add(foxAt(cue.split), 0, 0, 0.05), radius: 2, height: 0.45, count: 14, color: grit, floor: g, seed: 700 }), ...scuff(cue.dash, cue.hollow, 710), ...vanish, ...scuff(cue.hollow + 2 * f, b(8, 3.9), 730, 4.2),
+  ...dustRing({ sec: cue.split, at: add(foxAt(cue.split), 0, 0, 0.05), radius: 2, height: 0.45, count: 14, color: grit, floor: g, seed: 700 }), ...scuff(cue.dash, cue.hollow, 710), ...scuff(cue.hollow + 2 * f, b(8, 3.9), 730, 4.2),
 ];
 export const impacts: readonly Impact[] = [
   { sec: cue.stomp, strength: 0.01, durationSec: 0.25 }, { sec: cue.caught, strength: 0.006, durationSec: 0.18 }, { sec: cue.beam, strength: 0.008, durationSec: 0.3 }, { sec: cue.click, strength: 0.01, durationSec: 0.4 }, { sec: cue.split, strength: 0.01, durationSec: 0.25 },

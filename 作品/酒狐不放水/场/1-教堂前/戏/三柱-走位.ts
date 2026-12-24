@@ -33,7 +33,7 @@ export const ringSec = 0.07;
 export const slowClock = slowMotion({ from: cue.click, slowest: b(8, 1.68), to: b(8, 2.1) });
 export const slow = slowClock.act;
 /** 三根柱子碎的钟：入鞘以后头十帧照真的时间，断口错开了再慢下来；和人用同一只的话，居合出手时柱子看着还是整的 */
-export const pillarClock = slowMotion({ from: cue.click + 10 / 60, slowest: cue.click + 18 / 60, to: cue.planted, low: 0.5 });
+export const pillarClock = slowMotion({ from: cue.click + 11 / 60, slowest: cue.click + 19 / 60, to: cue.planted, low: 0.6 });
 
 /** 一串 [几时, 数…] 连成速度连续的一条：切线取前后两段速度的调和平均，来回折的那一点正好停住，不会冲过头。两头照相邻那段的速度进出。时刻写场里的秒，中间照慢放的钟走 */
 export const flow = (list: readonly (readonly number[])[]) => {
@@ -65,7 +65,9 @@ const away = path([
   [b(7, 2.7), 53.24, -109.5], [b(7, 2.95), 53.18, -109.5],
   // 蹬着地往西南跳开，落地接着滑：8:0 以前滑到画面左边，不挡最远那根柱子
   [cue.hop + 0.03, 52.98, -109.75, 0.05], [cue.far, 52.5, -110.3, 0.42], [b(7, 3.5), 50.6, -111.9], [cue.skulls, 49.7, -112.6], [b(7, 3.9), 49.15, -113], [b(8, 0.2), 48.92, -113.15], [b(8, 1), 48.8, -113.2], [b(8, 1.75), 48.85, -113.2],
-  [cue.split, 49.2, -113.15], [cue.close, 50.55, -113], [b(8, 3), 53.05, -112.5], [cue.hollow, 55.4, -111.9], [b(8, 3.78), 56.3, -111.45], [cue.end, toBait.fox[0], toBait.fox[1]],
+  [cue.split, 49.2, -113.15], [cue.close, 50.85, -112.75],
+  // 从她左肩后面绕过来：正背后冲的话，跟着他走的那盏托脸灯会把她的帽子照白
+  [b(8, 3), 52.95, -111.5], [cue.hollow, 55.1, -111.05], [b(8, 3.78), 56.15, -111.05], [cue.end, toBait.fox[0], toBait.fox[1]],
 ]);
 export const foxAt = (t: number): V3 => (t < cue.in ? chase(t) : away(t));
 /** 酒狐脸朝哪（度，0 朝北、正 = 往左转）。跑动里一会儿看路一会儿看她，自己定 */
