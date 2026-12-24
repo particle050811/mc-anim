@@ -20,6 +20,7 @@ import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
+import type { CutPlane } from '../../../特效/切齐.tsx';
 import type { CageMove } from '../../../特效/结界轨.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
@@ -38,7 +39,8 @@ export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hu
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
 export type Trail = { hand: 'R' | 'L'; from: number; to: number; color: string; weapon?: FoxWeapon };
-export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean };
+/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1 */
+export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
 export type Span = readonly [from: number, to: number];
 export type SceneSound = SceneSoundDef<never, never>;
 
