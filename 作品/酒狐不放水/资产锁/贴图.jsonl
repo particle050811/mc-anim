@@ -40,8 +40,8 @@
 {"id":"贴图/星空/银心云16K","lib":"store","sha256":"ba8b71f18d2fe03f3910867457e15747ddc0ebb20e82e8ff3785eb76d1967df5","size":8912576,"suffix":".webp"}
 {"id":"贴图/星空/银河银道8K","lib":"store","sha256":"38af49539a0c766021f00e25bf404b174bafad753dfb5326fb802fde7e6a6bad","size":24700480,"suffix":".webp"}
 {"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
-{"id":"贴图/法术/黑曜石巨柱/apostle_aura","lib":"store","sha256":"7bbb14ef9762291242bd1c1a938e04db7c90ce8bc0532478377b66f13afa4c0d","size":1958,"suffix":".png"}
 {"id":"贴图/法术/闹鬼骷髅头/skull","lib":"store","sha256":"9238c87cd72426f7d7fb27dfe49fcaf8b396a5d66c74aad43f4ae301392429c3","size":586,"suffix":".png"}
+{"id":"贴图/法术/黑曜石巨柱/apostle_aura","lib":"store","sha256":"7bbb14ef9762291242bd1c1a938e04db7c90ce8bc0532478377b66f13afa4c0d","size":1958,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith","lib":"store","sha256":"d7d738e435678b8aadf9f351a01349744cc1d72c7c9514c61195be9514838836","size":2287,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_chain","lib":"store","sha256":"d483ae4bdef5f95be782d6b0a5431a3cb04cae96f75f64c48930a36fcdc7720e","size":123,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_1","lib":"store","sha256":"b8ab881502f1039f9514305aeebc385c7d73371415f20ef045809139214521fe","size":433,"suffix":".png"}
@@ -49,9 +49,6 @@
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3","lib":"store","sha256":"9abf3fb5b60f653e9caa22d6c898e27ff3d3d69e0d3a2a0b33bc4c0af962aba7","size":3042,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_glow","lib":"store","sha256":"18b1b8a5f73881dce6fb4c65131e3dbd771d02f220cd47c074dcff6926a01271","size":612,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_shield","lib":"store","sha256":"904bd88596881a9c458d9191dc024a23eb314c4ad7b6e786da29f9b4047add61","size":3712,"suffix":".png"}
-{"id":"贴图/物品/天启长弓/full","lib":"store","sha256":"f97329ad309f82e81c494e24c613b59d529433e53520640f90da6c4cf6aa0a5f","size":840,"suffix":".png"}
-{"id":"贴图/物品/天启长弓/pulling_1","lib":"store","sha256":"ee3675fd88566724fde88253aa92c55bfd810ed872abce87bca1d07ea9142164","size":741,"suffix":".png"}
-{"id":"贴图/物品/天启长弓/pulling_2","lib":"store","sha256":"384928674889115f235dfbf9b7f69093061308bfa19a162dc7a8e757b81db16c","size":890,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_essence","lib":"store","sha256":"cb9bd3573cf49d207cf976131f5ee23cbf9b4cdbefa98378a93ab26125082579","size":327,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_seeds","lib":"store","sha256":"8be8df6c189ccf18816a9c32786fea0f55b7b143fa8f9b1119972a5a4db2dbeb","size":230,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_shard","lib":"store","sha256":"7ad3ce535fa6b55e30a81a9607664f3ceb17b13c0d01e8efc34df3be4794316e","size":293,"suffix":".png"}
@@ -130,6 +127,12 @@
 {"id":"贴图/物品/催化剂配料/ultimate_stew","lib":"store","sha256":"92fc07f258c7f152cf015eae52ec6d0666ee28083ffa883b4d7f69d8e0e4cf00","size":3102,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/warped_fungus","lib":"store","sha256":"58779efc0fa5ff70b837f6c84e33498b038f708452681317ff3e77203f25e811","size":227,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/wheat","lib":"store","sha256":"73b94e4125079d0b1f0871a39a14ed43073ddf16757d1392f1a233d0ff13804f","size":380,"suffix":".png"}
+{"id":"贴图/物品/合成树/小图","lib":"store","sha256":"b5c19bef9e793a6fdfd25ff1491792688ee469c10bdfd146f90efd02ea6d656f","size":13824,"suffix":".png"}
+{"id":"贴图/物品/合成树/耀魂结晶","lib":"store","sha256":"b52d20a470d29584d4f5e23a97a846fdefc277eeb5c6f1b48020a0998e1dd515","size":2694,"suffix":".png"}
+{"id":"贴图/物品/合成树/龙蛋","lib":"store","sha256":"32215934c581a4cb3b338e64dd23c7c1be2d39797238ae5a213f08f0702d6ee0","size":3839,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/full","lib":"store","sha256":"f97329ad309f82e81c494e24c613b59d529433e53520640f90da6c4cf6aa0a5f","size":840,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_1","lib":"store","sha256":"ee3675fd88566724fde88253aa92c55bfd810ed872abce87bca1d07ea9142164","size":741,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_2","lib":"store","sha256":"384928674889115f235dfbf9b7f69093061308bfa19a162dc7a8e757b81db16c","size":890,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_catalyst","lib":"store","sha256":"defe19eb5387e430fb5716ca5efac84ff6c3aba46e7a0a3d4da1d4bb4750f906","size":7012,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_ingot","lib":"store","sha256":"62704f1ddeded55900406d15044d5261a4becce2fc9cfca27cdd267e859525da","size":3981,"suffix":".png"}
 {"id":"贴图/物品/无尽拔刀剑","lib":"store","sha256":"0602d601b9e380bcc1dc74bba465540b1b267a6400f77190165b69ba9a6d34ba","size":284174,"suffix":".png"}
@@ -145,6 +148,7 @@
 {"id":"贴图/界面/AE终端/wireless_crafting_terminal","lib":"store","sha256":"4b02015a9cb83a7b288cc63b6d206bef857266ec2aefec1d187cb02f8efa68d9","size":297,"suffix":".png"}
 {"id":"贴图/锻刀/刀图标","lib":"store","sha256":"17c8feb93635b89fe11acc0745b9c2a6ecb8ba1f61bbeadaef6f3143beb2085c","size":13215,"suffix":".png"}
 {"id":"贴图/锻刀/部件","lib":"store","sha256":"32f57cdd3ca392da23f7034cfd6552f9fad56f5f0a5dda4252df43e97458db40","size":16617,"suffix":".png"}
+{"id":"贴图/界面/合成树/按钮","lib":"store","sha256":"34d0514ae2e06e91f9ace2c7824edd4555feebd1db0b8414dc5527d13ba1ccf1","size":5852,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_0","lib":"store","sha256":"393dd3827c67eab44089a327bc1b060dd0aa6b04de166fc5068ac80439669f87","size":91,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_1","lib":"store","sha256":"3485b3d06d0dce3f2f0dbfe2a3d1edd8689005a33b83e9f9fd7ad3102233faaf","size":89,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_10","lib":"store","sha256":"26d6cfba1620b32df5b5e1282ef98f1ee0ad0bddc945cb6e6158a7aebbaca691","size":90,"suffix":".png"}

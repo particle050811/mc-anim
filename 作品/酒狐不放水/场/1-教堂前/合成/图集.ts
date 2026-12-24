@@ -1,15 +1,16 @@
 // 2D 那一镜的贴图：把零散的物品、方块贴图拼成一张图集，再把图标拆成一粒粒像素（变形时一粒粒飞）。方块类物品照物品栏的样子画成斜着看的小方块。
 // 纯模块：贴图从外面传进来（画面里是 贴图.ts 引进来的资产），Node 也能跑。
 import type { Png } from '@engine/model/贴图.ts';
+import type { GlyphTable } from '@库/界面/像素字表.ts';
 
 /** 一张图在图集里的位置：左上角、一帧的边长、几帧（竖着排） */
 type Sprite = { x: number; y: number; size: number; frames: number };
-export type Atlas = { w: number; h: number; px: Uint8Array; sprites: Record<string, Sprite>; sources: Record<string, Png> };
+export type Atlas = { w: number; h: number; px: Uint8Array; sprites: Record<string, Sprite>; sources: Record<string, Png>; glyphs: GlyphTable };
 /** 图标上的一粒像素：位置以图标中心为原点、边长为 1；s 一粒占边长几成 */
-export type Pixel = { x: number; y: number; s: number; r: number; g: number; b: number };
+export type Pixel = { x: number; y: number; s: number; rgb: readonly [number, number, number] };
 
 const sizeOf = (p: Png) => p.w;
-const packAtlas = (sources: Record<string, Png>, width = 512): Atlas => {
+const packAtlas = (sources: Record<string, Png>, glyphs: GlyphTable, width = 512): Atlas => {
   const names = Object.keys(sources).sort((a, b) => sources[b]!.h - sources[a]!.h || (a < b ? -1 : 1));
   const sprites: Record<string, Sprite> = {};
   let x = 0, y = 0, rowHeight = 0;
@@ -25,7 +26,7 @@ const packAtlas = (sources: Record<string, Png>, width = 512): Atlas => {
     const p = sources[n]!, s = sprites[n]!;
     for (let r = 0; r < p.h; r++) px.set(p.px.subarray(r * p.w * 4, (r + 1) * p.w * 4), ((s.y + r) * width + s.x) * 4);
   }
-  return { w: width, h, px, sprites, sources };
+  return { w: width, h, px, sprites, sources, glyphs };
 };
 
 /** 图标拆成像素。结果按「图、帧」存着，每帧问都是同一份 */
@@ -42,7 +43,7 @@ export const pixelsOf = (atlas: Atlas, name: string, frame = 0): readonly Pixel[
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
         const i = ((f * n + y) * p.w + x) * 4;
-        if (p.px[i + 3]! > 100) out.push({ x: (x + 0.5) / n - 0.5, y: (y + 0.5) / n - 0.5, s: 1 / n, r: p.px[i]! / 255, g: p.px[i + 1]! / 255, b: p.px[i + 2]! / 255 });
+        if (p.px[i + 3]! > 100) out.push({ x: (x + 0.5) / n - 0.5, y: (y + 0.5) / n - 0.5, s: 1 / n, rgb: [p.px[i]! / 255, p.px[i + 1]! / 255, p.px[i + 2]! / 255] });
       }
     byKey.set(key, (list = out));
   }
@@ -91,17 +92,29 @@ const cubeIcon = (top: Png, side: Png, n = 32): Png => {
   return { w: n, h: n, px };
 };
 
-/** 从 jar 里取的贴图再拼出几样现成没有的：方块物品的小方块、各色奇点、两层叠好的永恒奇点和超级煲、开了花的作物 */
-export const buildAtlas = (files: Record<string, Png>, ores: readonly { id: string; under: string; over: string }[], rgb: (s: string) => readonly [number, number, number]): Atlas => {
-  const f = (n: string) => files[n]!, out: Record<string, Png> = { ...files };
-  for (const n of ['bedrock', 'end_stone']) out[`${n}_cube`] = cubeIcon(f(n), f(n));
+/** 大图里切一块出来 */
+const cut = (p: Png, x: number, y: number, w: number, h = w): Png => {
+  const px = new Uint8Array(w * h * 4);
+  for (let r = 0; r < h; r++) px.set(p.px.subarray(((y + r) * p.w + x) * 4, ((y + r) * p.w + x + w) * 4), r * w * 4);
+  return { w, h, px };
+};
+/** 刀图标有两种版面：一整张 128 见方只画无尽拔刀剑，或者好几把刀拼的一大张（无尽拔刀剑在第 256 列、第 640 行） */
+const bladeIcon = (sheet: Png) => (sheet.w === 128 ? sheet : cut(sheet, 256, 640, 128));
+
+/** 从 jar 里取的贴图再拼出几样现成没有的：方块物品的小方块、各色奇点、两层叠好的永恒奇点和超级煲、开了花的作物。small 是一张拼好的小图和它的位置表 */
+export const buildAtlas = (files: Record<string, Png>, small: Png, table: Record<string, readonly number[]>, blades: Png, glyphs: GlyphTable, ores: readonly { id: string; crop: string; under: string; over: string }[], rgb: (s: string) => readonly [number, number, number]): Atlas => {
+  const all: Record<string, Png> = { ...files, blade: bladeIcon(blades) };
+  for (const [name, [x, y, size]] of Object.entries(table)) all[name] = cut(small, x!, y!, size!);
+  const f = (n: string) => { const p = all[n]; if (!p) throw new Error(`没有贴图「${n}」`); return p; }, out: Record<string, Png> = { ...all };
+  for (const n of ['bedrock', 'end_stone', 'obsidian']) out[`${n}_cube`] = cubeIcon(f(n), f(n));
   out.cactus_cube = cubeIcon(f('cactus_top'), f('cactus_side'));
   out.pumpkin_cube = cubeIcon(f('pumpkin_top'), f('pumpkin_side'));
+  out.deepslate_cube = cubeIcon(f('deepslate_top'), f('deepslate'));
   out.eternal = stackTinted([{ png: f('eternal_singularity') }, { png: f('eternal_singularity2') }]);
   out.stew = stackTinted([{ png: f('ultimate_stew') }, { png: f('stew_overlay') }]);
   for (const o of ores) {
     out[`singularity_${o.id}`] = stackTinted([{ png: f('singularity'), tint: rgb(o.under) }, { png: f('singularity_overlay'), tint: rgb(o.over) }]);
-    out[`crop_${o.id}`] = stackTinted([{ png: f('mystical_resource_crop_7') }, { png: f(`${o.id}_flower`) }]);
+    out[`crop_${o.id}`] = stackTinted([{ png: f('mystical_resource_crop_7') }, { png: f(`${o.crop}_flower`) }]);
   }
-  return packAtlas(out);
+  return packAtlas(out, glyphs);
 };
