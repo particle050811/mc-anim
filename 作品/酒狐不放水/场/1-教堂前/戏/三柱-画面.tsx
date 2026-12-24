@@ -67,13 +67,13 @@ const wholeHead = boxOf(0, 8), topHalf = boxOf(0, 4), lowHalf = boxOf(4, 4);
 const Head: React.FC<{ at: V3; model: EntityModelData; yaw: number; roll: number; size: number }> = ({ at, model, yaw, roll, size }) => (
   <MinecraftSpace 位={at}><group rotation={[0, yaw, roll]}><group position={[0, -0.25 * size, 0]} scale={[-size, -size, size]}><ModelPart model={model} image={png(witherPng)} 画法="镂空" brightness={1} 色={[2.3, 1.7, 1.7]} partPoses={{ head: { rot: [0, 0, 0] } }} /></group></group></MinecraftSpace>
 );
-/** 脸朝着飞的方向（往西偏南） */
-const skullYaw = Math.atan2(-1, -0.42) + Math.PI;
+/** 脸朝着飞的方向（往西偏南），再往镜头这边转一点，看得见眼窝和牙 */
+const skullYaw = Math.atan2(0.85, -0.53);
 const SkullOne: React.FC<{ s: Skull; t: number; hand: V3 }> = ({ s, t, hand }) => {
-  if (t < s.born || t > s.cut + 0.24) return null;
+  if (t < s.born || t > s.cut + 0.2) return null;
   const size = 1.05 * smoothstep01((t - s.born) / 0.12);
   if (t <= s.cut) return <Head at={skullAt(s, t, hand)} model={wholeHead} yaw={skullYaw} roll={0.16 * Math.sin(t * 8 + s.seed)} size={size} />;
-  const age = t - s.cut, left = size * (1 - smoothstep01((age - 0.07) / 0.17));
+  const age = t - s.cut, left = size * (1 - smoothstep01((age - 0.05) / 0.15));
   return <>{([1, -1] as const).map((h) => <Head key={h} at={skullAt(s, t, hand, h)} model={h > 0 ? topHalf : lowHalf} yaw={skullYaw + h * age * 2.4} roll={h * age * 5} size={left} />)}</>;
 };
 const skullFx = (t: number, hand: V3): { ribbons: Ribbon[]; glows: GlowItem[] } => {

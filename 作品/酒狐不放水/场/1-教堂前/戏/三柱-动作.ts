@@ -1,6 +1,7 @@
 // 三柱这一段两个人的动作（纯数据）：酒狐的关键姿态、亚波伦的招式和翅膀、两个人的表情。时刻和位置取自 三柱-走位.ts。
 // 酒狐从头到尾是一条连招轨：甩剑、横斩、磕柱子、横扫、收刀、居合，每一招都从上一招甩到头的地方起，中间不回架子；跑着出手的时候上身照招式、两条腿照跑步。
 import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
+import { lerp } from '@engine/core/数学.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import { herPoses, stance, touchAt, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
 import { wingBeat, type WingKey } from '../../../角色/亚波伦翅膀.ts';
@@ -57,6 +58,10 @@ const moves = {
   search: foxStand(12, [-8.6, 3.4], [9.6, 3], { pitch: 4, bend: 14, twist: 30, head: [-2, 30, 0], armR: [-50, 58, -20, 40], armL: [20, 0, -52, 18], aimR: [-0.86, 0.2, -0.36, 0.2, 0.95, 0], ears: 0.1 }),
 } as const satisfies Record<string, FoxPose>;
 
+/** 上身照旧，脚踩成一前一后的弓步：换到跑步、从跑步换回来的那几帧，两条腿才有地方落 */
+const lunging = (p: FoxPose, R: readonly [number, number], L: readonly [number, number]): FoxPose => foxStand(12, R, L, p);
+const pushOff = (p: FoxPose) => lunging(p, [9.6, 2.4], [-11.6, 2.6]), skidding = (p: FoxPose) => lunging(p, [-8.6, 3.4], [9.6, 3]);
+
 /** 时刻写场里的秒，换成动作的秒 */
 const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t: slow(t), pose, kind });
 const before = flowTrack([
@@ -66,17 +71,18 @@ const before = flowTrack([
   at(cue.in - 0.02, moves.hide), at(b(7, 2.02), moves.hide), at(b(7, 2.38), moves.gaze), at(cue.tap - 5 * f, moves.tapWind, 'wind'), at(cue.tap, moves.tapHit, 'hit'), at(cue.tap + 3 * f, moves.tapEnd, 'end'), at(cue.hop, moves.spring), at(cue.far + 1 * f, moves.aloft),
   at(cue.sweep - 6 * f, moves.landWind, 'wind'), at(cue.sweep, moves.sweepHit, 'hit'), at(cue.sweep + 5 * f, moves.sweepEnd, 'end'),
   at(b(8, 0.52), sheathing(32)), at(b(8, 0.76), sheathing(16)), at(b(8, 0.9), sheathing(8)), at(cue.click, sheathing(0)), at(b(8, 1.68), moves.sink, 'wind'), at(cue.split, moves.drawHit, 'hit'), at(cue.split + 5 * f, moves.drawEnd, 'end'),
-  at(b(8, 2.75), moves.carried), at(cue.hollow - 7 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 7 * f, moves.waveEnd, 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
+  at(b(8, 2.75), pushOff(moves.carried)), at(cue.hollow - 7 * f, skidding(moves.waveWind), 'wind'), at(cue.hollow, skidding(moves.waveHit), 'hit'), at(cue.hollow + 7 * f, skidding(moves.waveEnd), 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
 ]);
-/** 腿照跑步的几成、整个人照跑步的几成 */
-const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.split + 5 * f, 0], [cue.split + 15 * f, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
+/** 腿照跑步的几成、整个人照跑步的几成。居合以后先保持弓步贴地滑出去，切到她脸上那一帧才换成跑：半路换腿会抽一下 */
+const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.close - 0.5 * f, 0], [cue.close, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
 const allRun = flow([[b(6, 2), 0], [cue.beam + 4 * f, 0], [cue.beam + 18 * f, 1], [cue.out, 1], [cue.in, 0], [cue.end, 0]]);
 const foxMoves = (t: number): FoxPose => {
   const p = t < cue.in ? before(slow(t)) : after(slow(t)), k = legsRun(t)[0]!;
   if (k <= 0) return p;
   // 上身和跑步的前倾不一样，大腿补回来，脚还踩在原处
-  const r = run(t), leg = (l: Leg): Leg => [l[0] + r.pitch - p.pitch, l[1], l[2], l[3], l[4]];
-  return mixPose(mixPose(p, { ...p, ground: r.ground, lift: r.lift, legR: leg(r.legR), legL: leg(r.legL) }, k), r, allRun(t)[0]!);
+  // 脚踝早早交给跑步定：自动踩地的那一套只掺一半，膝盖会猛地弹一下
+  const r = run(t), own = Math.min(1, k * 5), leg = (l: Leg, stood: Leg): Leg => [lerp(stood[0], l[0] + r.pitch - p.pitch, k), lerp(stood[1], l[1], k), lerp(stood[2], l[2], k), (l[3] ?? 0) * own, (l[4] ?? 0) * own];
+  return mixPose({ ...p, ground: lerp(p.ground, r.ground, k), lift: lerp(p.lift, r.lift, k), legR: leg(r.legR, p.legR), legL: leg(r.legL, p.legL) }, r, allRun(t)[0]!);
 };
 /** 头 8 帧留给上一段的最后一个姿势补过来 */
 export const foxPoseKeys: readonly FoxKey[] = [key(b(6, 2) + 8 * f, foxMoves), key(cue.end, foxMoves)];

@@ -32,6 +32,8 @@ export const ringSec = 0.07;
 /** 入鞘那一声以后的慢放：这一段里的人、骷髅、链子、剑都走这只钟。居合落在加速途中 */
 export const slowClock = slowMotion({ from: cue.click, slowest: b(8, 1.68), to: b(8, 2.1) });
 export const slow = slowClock.act;
+/** 三根柱子碎的钟：入鞘以后头十帧照真的时间，断口错开了再慢下来；和人用同一只的话，居合出手时柱子看着还是整的 */
+export const pillarClock = slowMotion({ from: cue.click + 10 / 60, slowest: cue.click + 18 / 60, to: cue.planted, low: 0.5 });
 
 /** 一串 [几时, 数…] 连成速度连续的一条：切线取前后两段速度的调和平均，来回折的那一点正好停住，不会冲过头。两头照相邻那段的速度进出。时刻写场里的秒，中间照慢放的钟走 */
 export const flow = (list: readonly (readonly number[])[]) => {
@@ -55,7 +57,7 @@ const chase = path([
   // 柱子在脸前顶起来，往右一拐，从它南边绕过去。一路不过每秒 11 格半，再快腿就倒不过来
   [b(6, 3.2), 54.23, -111.5], [b(6, 3.5), 55.25, -112.32], [cue.slash, 56.06, -112.78], [b(7), 57.2, -113.1], [b(7, 0.35), 58.3, -113.14], [cue.beam, 58.8, -113.1],
   // 光束追过来，掉头往西跑
-  [b(7, 0.9), 58, -113.5], [b(7, 1.25), 56.5, -113.9], [cue.out, 55, -113.95],
+  [b(7, 0.9), 58, -113.5], [b(7, 1.25), 56.5, -113.9], [cue.out, 55, -113.95], [cue.in + 0.05, 53.6, -114],
 ]);
 const away = path([
   [cue.in, 54.3, -109.7], [b(7, 2.3), 54.15, -109.75],

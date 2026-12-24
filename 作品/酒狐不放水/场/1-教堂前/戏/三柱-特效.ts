@@ -10,19 +10,19 @@ import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
-import { hues, lamps } from '../../../特效/颜色.ts';
+import { lamps } from '../../../特效/颜色.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { b, blades, starts } from './交接.ts';
-import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, ringSec, slow, slowClock, stuckAt } from './三柱-走位.ts';
+import { beamSpot, cue, foxAt, foxYaw, herAt, herStop, pillarA, pillarB, pillarC, pillarClock, ringSec, slow, stuckAt } from './三柱-走位.ts';
 import { add, blue, chest, crescent, groundY, norm, row } from './小工具.ts';
 import type { Blow, Phantom, Stop } from './类型.ts';
 
 const f = 1 / 60, g = groundY;
 /** 扎剑、刀磕那两下各抖一下；三根都在入鞘那一声碎，一根斜着断、一根竖着劈开、一根切成几片 */
 export const pillars: readonly Pillar[] = [
-  { at: pillarA, riseAt: cue.stomp, chips: [cue.caught, cue.tap], breakAt: cue.click, breakDir: [0.62, 0.78, 0], style: 'slice', clock: slowClock, seed: 21 },
-  { at: pillarB, riseAt: cue.riseB, breakAt: cue.click, breakDir: [-0.6, 0.8, 0], style: 'split', clock: slowClock, seed: 22 },
-  { at: pillarC, riseAt: cue.riseC, breakAt: cue.click, breakDir: [0.9, -0.3, 0], style: 'dice', clock: slowClock, seed: 23 },
+  { at: pillarA, riseAt: cue.stomp, chips: [cue.caught, cue.tap], breakAt: cue.click, breakDir: [0.62, 0.78, 0], style: 'slice', clock: pillarClock, seed: 21 },
+  { at: pillarB, riseAt: cue.riseB, breakAt: cue.click, breakDir: [-0.6, 0.8, 0], style: 'split', clock: pillarClock, seed: 22 },
+  { at: pillarC, riseAt: cue.riseC, breakAt: cue.click, breakDir: [0.9, -0.3, 0], style: 'dice', clock: pillarClock, seed: 23 },
 ];
 /** 刀尖磕在柱子西南角上 */
 export const tapAt: V3 = [pillarA[0] - 0.45, pillarA[1] - 0.44, g + 0.95];
@@ -72,14 +72,14 @@ export const skullAt = (s: Skull, t: number, hand: V3, half: 0 | 1 | -1 = 0): V3
   return [at[0] + meet.d[0] * 1.5 * age + meet.side[0] * out * age, at[1] + meet.d[1] * 1.5 * age + meet.side[1] * out * age, Math.max(g + 0.2, at[2] + half * (0.1 + 1.9 * age) - 4.4 * age * age)];
 };
 /** 快看里画方块用 */
-export const previewDots = (t: number): V3[] => skulls.filter((s) => t >= s.born && t < s.cut + 0.35).flatMap((s) => (t <= s.cut ? [skullAt(s, t, add(herAt(t), -0.5, 0.2, 1.4))] : [skullAt(s, t, herAt(t), 1), skullAt(s, t, herAt(t), -1)]));
+export const previewDots = (t: number): V3[] => skulls.filter((s) => t >= s.born && t < s.cut + 0.16).flatMap((s) => (t <= s.cut ? [skullAt(s, t, add(herAt(t), -0.5, 0.2, 1.4))] : [skullAt(s, t, herAt(t), 1), skullAt(s, t, herAt(t), -1)]));
 
 // ── 剑技 ──
 const cutAt = (c: V3, seed: number): SwordArt => ({ kind: 'jc', jc: { sec: cue.click, center: [c[0], c[1], c[2] + 1.56], radius: 1.95, buildSec: cue.click - cue.lit, lines: 26, variant: 'A', seed }, groundZ: undefined });
 /** 两道飞出去的刀气：绕过柱子那一道斜着，打在护甲上；从鞘里抽出来那一道横着，把骷髅群拦腰剖开，到她跟前散完 */
 const waves: readonly FlyingArc[] = [
   { sec: cue.slash + f, hit: cue.clang, from: add(chest(foxAt(cue.slash), 1.2), 0.5, 0.4, 0), to: chest(herAt(cue.clang), 1.1), roll: -24, radius: 1.7, past: 0.5 },
-  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.3, hue: hues.blue, past: 1.4 },
+  { sec: cue.split, hit: cue.split + 0.17, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.24, past: 1.4 },
 ];
 export const ribbons = (t: number): Ribbon[] => waves.flatMap((w) => flyingArc(w, t));
 export const arts: readonly SwordArt[] = [
@@ -90,15 +90,16 @@ export const arts: readonly SwordArt[] = [
 ];
 
 // ── 烟尘 ──
-const grit = [0.34, 0.27, 0.27] as const, soot = [0.13, 0.08, 0.12] as const, violet = [0.34, 0.12, 0.24] as const;
+const grit = [0.34, 0.27, 0.27] as const, soot = [0.1, 0.06, 0.08] as const, ember = [0.3, 0.07, 0.07] as const;
 const back = (t: number, k: number): V3 => { const h = (foxYaw(t) * Math.PI) / 180; return [Math.sin(h) * k, -Math.cos(h) * k, 0.25]; };
 const scuff = (from: number, to: number, seed: number, speed = 3.4) => row(Math.max(1, Math.round((to - from) / (4 * f))), (i) => { const t = from + i * 4 * f; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.08), dir: back(t, 1), speed, count: 3, cone: 0.5, size: 0.26, life: 0.5, color: grit, floor: g, seed: seed + i, alpha: 0.42 }); }).flat();
 /** 她散成的那团黑烟：原地鼓一下，被一刀扫开；一股贴着地往南钻走 */
 const vanish: readonly Puff[] = (() => {
-  const rand = mulberry32(88), look = (i: number) => ({ color: i % 3 ? soot : violet, colorEnd: [0.24, 0.1, 0.18] as const, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
-  const body = row(54, (i) => { const up = (i + rand()) / 54, a = rand() * 6.3, sec = cue.smoke - 2 * f + 3 * f * rand(); return new Puff({ sec, p: add(herStop, Math.cos(a) * 0.32, Math.sin(a) * 0.32, 0.15 + 1.75 * up), v: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.5 + rand()], drag: 3, rise: 1, r0: 0.16 + rand() * 0.12, r1: 0.4 + rand() * 0.3, grow: 0.14, life: cue.hollow + 2 * f + 0.1 * rand() - sec, alpha: 0.9, fadeIn: 0.04, fadeOut: 0.4, ...look(i) }); });
+  // 颜色同红圈那一趟：黑里带一点烧红
+  const rand = mulberry32(88), look = (i: number) => ({ color: i % 3 ? soot : ember, colorEnd: [0.26, 0.16, 0.21] as const, heat: i % 3 ? 0 : 0.35, cool: 0.16, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
+  const body = row(64, (i) => { const up = (i + rand()) / 64, a = rand() * 6.3, sec = cue.smoke - 5 * f + 4 * f * rand(); return new Puff({ sec, p: add(herStop, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.1 + 1.8 * up), v: [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.4 + 0.8 * rand()], drag: 3, rise: 0.8, r0: 0.2 + rand() * 0.12, r1: 0.44 + rand() * 0.3, grow: 0.12, life: cue.hollow + (3 + 5 * rand()) * f - sec, alpha: 0.92, fadeIn: 0.03, fadeOut: 0.72, ...look(i) }); });
   // 一刀从右往左扫过去（他朝东，往北卷）
-  const swept = row(34, (i) => new Puff({ sec: cue.hollow - f + 3 * f * rand(), p: add(herStop, (rand() - 0.5) * 0.8, (rand() - 0.5) * 0.8, 0.4 + rand() * 1.3), v: [2 + 5 * rand(), 5 + 7 * rand(), 0.3 + 1.6 * rand()], drag: 3.4, rise: 0.7, r0: 0.2 + rand() * 0.14, r1: 0.45 + rand() * 0.4, grow: 0.2, life: 0.26 + rand() * 0.26, alpha: 0.62, fadeIn: 0.03, ...look(i) }));
+  const swept = row(46, (i) => new Puff({ sec: cue.hollow - 2 * f + 4 * f * rand(), p: add(herStop, (rand() - 0.5) * 0.8, (rand() - 0.5) * 0.8, 0.3 + rand() * 1.5), v: [2 + 5 * rand(), 4 + 8 * rand(), 0.3 + 1.6 * rand()], drag: 3.2, rise: 0.7, r0: 0.24 + rand() * 0.16, r1: 0.55 + rand() * 0.45, grow: 0.2, life: 0.34 + rand() * 0.32, alpha: 0.78, fadeIn: 0.02, ...look(i) }));
   const sink = row(30, (i) => { const u = (i + rand()) / 30, sec = cue.smoke + 2 * f + 0.26 * u; return new Puff({ sec, p: add(herStop, -0.5 * u + (rand() - 0.5) * 0.5, -3.6 * u, 0.12 + 0.25 * rand()), v: [(rand() - 0.5) * 0.8, -3 - 2 * rand(), 0.2], drag: 2.6, r0: 0.18 + rand() * 0.12, r1: 0.4 + rand() * 0.25, grow: 0.2, life: 0.3 + 0.25 * rand(), alpha: 0.7, fadeIn: 0.05, ...look(i) }); });
   return [...body, ...swept, ...sink];
 })();
