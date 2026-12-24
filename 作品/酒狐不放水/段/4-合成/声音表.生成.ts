@@ -496,6 +496,42 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "304ee739eaf8"
     },
+    "音效/create.crafter_click.1": {
+      "duration": 0.609708,
+      "peakDb": -2.8,
+      "loudness": -27,
+      "sha": "9f9ca939e188"
+    },
+    "音效/create.crafter_click.2": {
+      "duration": 0.484375,
+      "peakDb": -1.9,
+      "loudness": -23.5,
+      "sha": "1b6b0036acd0"
+    },
+    "音效/create.crafter_click.3": {
+      "duration": 0.505208,
+      "peakDb": -2.9,
+      "loudness": -27.8,
+      "sha": "d08c0390a790"
+    },
+    "音效/create.crafter_click.4": {
+      "duration": 0.6965,
+      "peakDb": -0.3,
+      "loudness": -22.5,
+      "sha": "9146f5cd2cdc"
+    },
+    "音效/create.crafter_click.5": {
+      "duration": 0.564208,
+      "peakDb": -5.4,
+      "loudness": -27.6,
+      "sha": "a42314944b5d"
+    },
+    "音效/create.crafter_click.6": {
+      "duration": 0.343708,
+      "peakDb": -0.2,
+      "loudness": -70,
+      "sha": "ac8d90d8e0a1"
+    },
     "音效/create.crafter_craft": {
       "duration": 0.388209,
       "peakDb": -0.9,

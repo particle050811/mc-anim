@@ -1,4 +1,4 @@
-// 2D 那一镜从头到尾（纯函数）：给拍数（从第 20 小节第一拍算起，0～24），把这一刻该画的都交给画笔。01～02 的界面后面还是三维世界；深底盖上来以后一镜到底，直到剩下四个锭交给锻刀。
+// 2D 那一镜从头到尾（纯函数）：给拍数（从第 20 小节第一拍算起，0～24），把这一刻该画的都交给画笔。01～02 的界面后面还是三维世界；深底盖上来以后一镜到底，直到四个锭掉出画框，切到锻冶场。
 import { smoothstep01 } from '@engine/core/数学.ts';
 import { hex, type Brush } from './笔.ts';
 import { flash, span } from './缓动.ts';
@@ -33,9 +33,9 @@ const paintPage = (g: Brush, u: number) => {
 export const paintJourney = (g: Brush, u: number) => {
   const view = viewAt(u), dark = smoothstep01(span(u, cue.tree, cue.blade - 0.03));
   // 底的明暗：停拍那一下最亮，锭成了以后慢慢沉回交接的纯色
-  if (dark > 0) paintNight(g, u, view, u < cue.row ? 1 + 0.5 * flash(u - cue.one, 1.2) : 1 - smoothstep01(span(u, 22.6, cue.clear)), dark, violet);
+  if (dark > 0) paintNight(g, u, view, 1 + 0.5 * flash(u - cue.one, 1.2), dark, violet);
   if (u < 2.1) { if (u >= cue.blade - 0.1) paintTree(g, u, view); paintOrdering(g, u); if (dark > 0) paintPage(g, u); return; }
-  if (u < cue.stack) {
+  if (u < cue.away) {
     if (u >= cue.detach - 0.1 && u < 12.1) paintFarm(g, u, view);
     // 塞格子那几拍只看格子，树等二十七颗开始转了再慢慢亮回来
     if (u < 9.6) paintTree(g, u, view);

@@ -19,15 +19,17 @@ export const cue = {
   grid: 12, full: 13, eternal: 13.5,
   // 10 整棵树收成催化剂
   fold: 15.6, one: 16,
-  // 11 四十四颗摆进四张配方，压成四个锭
-  stack: 17, sheets: 17.5, press: 19.5, ingots: 20,
-  // 12 四个锭排好，枝一根根变绿，刀亮；最后只剩四个锭
-  row: 20.3, owned: 22, leave: 22.75, clear: 23.8,
+  // 11 那颗往后退成一格，料一圈圈拍满整屏配方；配方往四边翻开，连压三下
+  away: 16.6, open: 18.7, burst: 20,
+  // 12 四个锭排开、挨个亮，一起往下掉；切到锻冶场，后面归 锻刀/时刻.ts
+  drop: 21.5, smithy: 22,
 } as const;
 /** 09 八样料一样样做好：正下起顺时针到正上，再从右上到右下。第 23 小节第 3 拍后半多一脚底鼓，正好是第八样 */
 export const litAt = { S: 14, SW: 14.28, W: 14.54, NW: 14.78, N: 15, NE: 15.2, E: 15.36, SE: 15.5 } as const;
-/** 四根枝变绿 */
-export const linkAt = [21, 21.25, 21.5, 21.75] as const;
+/** 整屏配方从正中往外第几圈几时拍满 */
+export const ringAt = [cue.away, 17, 17.5, 18, 18.25] as const;
+/** 屋子往里压的三下，最后一下砸成锭；四个锭挨个亮 */
+export const pressAt = [19.5, 19.75, cue.burst] as const, hopAt = [20.6, 20.8, 21, 21.2] as const;
 
 /** 点了刀以后，身后的三维世界慢下来，被界面和深底盖过去 */
 export const slowed = (t: number) => { const from = secOf(cue.pick); return t < from ? t : from + 0.25 * (t - from); };

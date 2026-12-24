@@ -1,12 +1,13 @@
-// 4 合成（第 20～25 小节）：酒狐把亮着的终端举到镜头前，界面从屏幕上放大出来；点了无尽拔刀剑，身后的世界慢下来、虚掉，深底盖上来，往后一镜到底全是 2D，最后剩四个无尽之锭交给锻刀。给歌里的秒，画这一刻。
+// 4 合成（第 20～25 小节）：酒狐把亮着的终端举到镜头前，界面从屏幕上放大出来；点了无尽拔刀剑，身后的世界慢下来、虚掉，深底盖上来，往后一镜到底全是 2D，直到四个无尽之锭掉出画框；最后一小节半切到锻冶场，和锻刀段是同一镜。给歌里的秒，画这一刻。
 import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { handoverColor } from '../交料.ts';
 import { ChurchFight } from '../场景.tsx';
+import { SmithyShot } from '../锻刀/锻冶场.tsx';
 import { span } from './缓动.ts';
 import { paintJourney } from './一镜.ts';
-import { beatOf, covered, slowed } from './时刻.ts';
+import { beatOf, covered, cue, slowed } from './时刻.ts';
 import { flowAtlas } from './贴图.ts';
 import { FlowCanvas } from './画布.tsx';
 import { pinned, screenCorners, type Point } from './面板.ts';
@@ -23,6 +24,7 @@ const panelTransform = (t: number, u: number) => {
 
 export const Synthesis: React.FC<{ t: number }> = ({ t }) => {
   const u = beatOf(t), far = smoothstep01(span(u, openFrom + 0.08, openBy + 0.1));
+  if (u >= cue.smithy) return <AbsoluteFill style={{ background: handoverColor }}><SmithyShot t={t} /></AbsoluteFill>;
   return (
     <AbsoluteFill style={{ background: handoverColor }}>
       {u < covered && <AbsoluteFill style={{ filter: far > 0 ? `blur(${(9 * far).toFixed(2)}px) brightness(${(1 - 0.5 * far).toFixed(3)})` : undefined }}><ChurchFight t={slowed(t)} /></AbsoluteFill>}

@@ -11,8 +11,8 @@ import { makePixelFont } from '@库/界面/像素字表.ts';
 import glyphs from 'asset:字体/锻刀/像素字';
 import panelPng from 'asset:贴图/天陨/材料栏';
 import stationPng from 'asset:贴图/天陨/装配台';
-import { ingotRow } from '../交料.ts';
 import { bladeDone, detachAt, fadeAt, ingotFlight, openAt, pickAt, placeAt, resultAt } from './时刻.ts';
+import { liftedSpots } from './落锭.ts';
 import { bladeIcon, ingotSprite, partSprite } from './部件图.ts';
 import { alongOf, parts, partTurn, type Part } from './部件表.ts';
 import { arrowAt, cellCorner, gui, partSize, partSpot, resultAtCell, toScreen } from './版面.ts';
@@ -221,11 +221,14 @@ const drop = 0.085;
 
 /** 四个锭各打成哪一件：在 部件表.ts 里的下标 */
 const forged = [0, 1, 2, 3].map((n) => parts.findIndex((p) => p.ingot === n));
+/** 界面底下那一排：锭从砧面上提起来，在这里排队 */
+const queue = { x: 584, pitch: 88, y: 666, size: 74 } as const;
 const ingotAt = (n: number, t: number) => {
   const part = forged[n]!, to = placeAt[part]!, cell = partSpot(parts[part]!), k = easeInOutCubic((t - to + ingotFlight) / ingotFlight);
-  const start = { x: ingotRow.x[n]!, y: ingotRow.y + 5 * Math.sin((t - openAt) * 5 + n) * smoothstep(0, 0.35, t - openAt + 0.1) };
+  const from = liftedSpots[n]!, e = easeOutCubic((t - openAt - 0.012 * n) / 0.2), size = lerp(from.size, queue.size, e);
+  const start = { x: lerp(from.x, queue.x + (n - 1.5) * queue.pitch, e), y: lerp(from.y, queue.y, e) + 4 * Math.sin((t - openAt) * 5 + n) * e };
   // 先往上一提再往格子里砸
-  return { x: lerp(start.x, cell.x, k), y: lerp(start.y, cell.y, k) - 120 * Math.sin(Math.PI * clamp01(k)) * (1 - k * 0.5), size: lerp(ingotRow.size, 16 * gui.scale, k) };
+  return { x: lerp(start.x, cell.x, k), y: lerp(start.y, cell.y, k) - 120 * Math.sin(Math.PI * clamp01(k)) * (1 - k * 0.5), size: lerp(size, 16 * gui.scale, k) * (1 + 0.6 * Math.sin(Math.PI * clamp01(k))) };
 };
 
 const drawParts = (ctx: Ctx, t: number) => {
@@ -250,9 +253,9 @@ const drawParts = (ctx: Ctx, t: number) => {
     drawSprite(ctx, tex, c.x, c.y, size * spring * (1 + 0.14 * sweep), { flip, angle: partTurn, white: Math.max(1.3 * Math.exp(-age * 21), 0.9 * sweep) });
   });
   forged.forEach((part, n) => {
-    if (t >= placeAt[part]!) return;
+    if (t < openAt || t >= placeAt[part]!) return;
     const q = ingotAt(n, t);
-    drawSprite(ctx, ingotSprite(t), q.x, q.y, q.size);
+    drawSprite(ctx, ingotSprite(), q.x, q.y, q.size);
   });
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = left;
