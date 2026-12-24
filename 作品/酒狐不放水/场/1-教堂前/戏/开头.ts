@@ -59,11 +59,11 @@ const flash = (t: number): GlowItem[] => {
 export const charge = (t: number) => smoothstep01(progress(t, cue.point, cue.land));
 /** 教堂里几乎不点灯，只有史蒂夫头顶那一盏：两个人在光里，椅子、墙、门口都沉在暗处，门外那两点眼光才压得住 */
 export const hallLamp = 0.07;
-const altar = new Lamp([46.6, -35, 13.4], '#ffb894', 42, 12);
+const altar = new Lamp([46.6, -35, 13.4], '#ffb894', 40, 11);
 /** 头顶那只眼睛的火光落在她帽檐、头发、肩上，背影才分得出边 */
-const crownLamp = new Lamp(add(hallSpot, 0, 0, 2.3), '#ff7a3a', 3, 5);
+const crownLamp = (t: number) => new Lamp(add(hallSpot, 0, 0, 2.3), '#ff7a3a', 0.2 + 3 * smoothstep01(progress(t, cue.look, cue.met)), 5);
 const lights = (t: number): Lamp[] => {
-  if (inHall(t) && t < cue.yard - 0.1) return [altar, crownLamp];
+  if (inHall(t) && t < cue.yard - 0.1) return [altar, crownLamp(t)];
   if (t < cue.yard - 0.1 || t >= cue.end) return [];
   const s = t - cue.open, glow = s < 0 ? 14 * clamp01(1 + s / 0.42) : 14 + 190 * Math.exp(-s * 11), her = herAt(t);
   // 纯数据这边拿不到骨骼，杖尖按她平端着杖估：身前两格、齐肩
