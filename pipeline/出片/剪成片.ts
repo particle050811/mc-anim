@@ -83,7 +83,7 @@ const pieceCacheLine = (s: PieceCacheStats, total: number) =>
     : `截缓存：命中 ${s.hits}/${total} 截（${s.hitFrames} 帧，省约 ${s.savedSec.toFixed(1)} 秒），重压 ${s.misses} 截（${s.missFrames} 帧，${s.encodeSec.toFixed(1)} 秒）`;
 
 /** checkSegments：渲之前查用到的段（命令里查段框架的声音表和 cue 对没对齐）；backend 默认真的（渲/后端.ts），测试传假的；pieceCache: false 不读也不写截缓存 */
-export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLevel; name: string; rerender?: boolean; shareVersion?: boolean; target?: FilmOutputTarget; loadLimit?: number; pieceCache?: boolean; runRecord: RunRecord; backend?: RenderBackend; checkSegments?: (segments: SegInfo[]) => void }) => {
+export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLevel; name: string; rerender?: boolean; shareVersion?: boolean; target?: FilmOutputTarget; loadLimit?: number; pages?: number | null; pieceCache?: boolean; runRecord: RunRecord; backend?: RenderBackend; checkSegments?: (segments: SegInfo[]) => void }) => {
   const startMs = Date.now();
   if (!fs.existsSync(cutFile)) throw new Error(`剪辑表 ${cutFile} 不存在（表放在作品目录 发布/<名>.toml，--cut 给表名或路径）`);
   const cutText = fs.readFileSync(cutFile, 'utf8');
@@ -105,7 +105,7 @@ export const assembleCutFilm = async (cutFile: string, opts: { level: RenderLeve
   // 用到的段按清单顺序渲（缺的渲，有的复用）
   const used = mainCut.filter((s) => pieces.some((p) => p.segment === s.key));
   opts.checkSegments?.(used);
-  const outputs = await renderSegments(allSegments, used, opts.level, { rerender: opts.rerender, loadLimit: opts.loadLimit, runRecord: opts.runRecord, backend: opts.backend });
+  const outputs = await renderSegments(allSegments, used, opts.level, { rerender: opts.rerender, loadLimit: opts.loadLimit, pages: opts.pages, runRecord: opts.runRecord, backend: opts.backend });
   const skipped = used.filter((s) => !outputs.some((r) => r.segment === s));
   if (skipped.length) throw new Error(`${skipped.map((s) => s.key).join('、')} 没渲（本机没有区段包），剪不成；别的段已渲好`);
   const artifact = new Map(outputs.map((r) => [r.segment.key, r]));
