@@ -154,5 +154,3 @@ export const lightsAt = (t: number): readonly FxLight[] => {
 };
 /** 全场再压暗几成：陨石的光压下来，四周沉下去 */
 export const dim = (t: number) => (t < cue.wide ? 0 : t < cue.hit ? 0.3 * smoothstep01(pressure(t)) : 0.3 * (1 - clamp01((t - cue.hit) / 0.12)));
-/** 掉血以后血条才亮：打中那几帧顶上是炸开的陨石，不能挡 */
-export const healthBar = (t: number) => clamp01((t - cue.hit - 9 * f) / (5 * f));
