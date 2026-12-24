@@ -118,7 +118,7 @@ const sparks = (p: Pillar, sec: number): GlowItem[] => {
   return out;
 };
 
-export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number }> = ({ items, sec, to, link = 1 }) => {
+export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number; /** 世界劈成两半以后，躺在那一点的碎块跟着哪半边走；不给就都不动 */ carry?: (at: V3) => THREE.Matrix4 | null }> = ({ items, sec, to, link = 1, carry }) => {
   const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
   // 挨过刀的排前面：裂纹那一遍只画到它们为止
   const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
@@ -145,7 +145,8 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
   const a = new THREE.Vector3(), normal = new THREE.Matrix3();
   for (const p of live) {
     chunks.forEach((c, i) => {
-      const m = pose(p, c, i, sec);
+      const m = pose(p, c, i, sec), away = carry?.(a.set((c.lo[0] + c.hi[0]) / 2, (c.lo[1] + c.hi[1]) / 2, (c.lo[2] + c.hi[2]) / 2).multiplyScalar(px).applyMatrix4(m).toArray() as V3);
+      if (away) m.premultiply(away);
       normal.setFromMatrix4(m);
       for (const f of shape[i]!)
         for (const k of [0, 1, 2, 0, 2, 3]) {
@@ -172,7 +173,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
       {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {
         // 断了以后线头往她那边抽回去
-        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * risenAt(p, sec)];
+        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
         return gone >= 1 ? null : <MonolithLink key={i} from={lerpV(top, to, gone)} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 + gone)} />;
       })}
       <GlowQuads items={live.flatMap((p) => sparks(p, sec))} />

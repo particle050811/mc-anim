@@ -37,6 +37,8 @@
 {"id":"贴图/方块/催化剂产线/transporter_vertical","lib":"store","sha256":"203e8dfdda7a3f5f8173df2ff05bc1edeb774405db27c147be497b527706127c","size":231,"suffix":".png"}
 {"id":"贴图/方块/催化剂产线/wheat_stage7","lib":"store","sha256":"f447d2e0c6d4719d53da5c8176276a0aa5e084ebd770aa6d68b122f46ed3fe18","size":432,"suffix":".png"}
 {"id":"贴图/方块附加/方块表","lib":"store","sha256":"b655ce3a727a8c1f7804c91861c2548eaacf9b7677a4da114242c35945bede6e","size":982093,"suffix":".png"}
+{"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
+{"id":"贴图/法术/黑曜石巨柱/apostle_aura","lib":"store","sha256":"7bbb14ef9762291242bd1c1a938e04db7c90ce8bc0532478377b66f13afa4c0d","size":1958,"suffix":".png"}
 {"id":"贴图/法术/闹鬼骷髅头/skull","lib":"store","sha256":"9238c87cd72426f7d7fb27dfe49fcaf8b396a5d66c74aad43f4ae301392429c3","size":586,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith","lib":"store","sha256":"d7d738e435678b8aadf9f351a01349744cc1d72c7c9514c61195be9514838836","size":2287,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_chain","lib":"store","sha256":"d483ae4bdef5f95be782d6b0a5431a3cb04cae96f75f64c48930a36fcdc7720e","size":123,"suffix":".png"}
@@ -45,6 +47,9 @@
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3","lib":"store","sha256":"9abf3fb5b60f653e9caa22d6c898e27ff3d3d69e0d3a2a0b33bc4c0af962aba7","size":3042,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_glow","lib":"store","sha256":"18b1b8a5f73881dce6fb4c65131e3dbd771d02f220cd47c074dcff6926a01271","size":612,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/obsidian_monolith_shield","lib":"store","sha256":"904bd88596881a9c458d9191dc024a23eb314c4ad7b6e786da29f9b4047add61","size":3712,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/full","lib":"store","sha256":"f97329ad309f82e81c494e24c613b59d529433e53520640f90da6c4cf6aa0a5f","size":840,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_1","lib":"store","sha256":"ee3675fd88566724fde88253aa92c55bfd810ed872abce87bca1d07ea9142164","size":741,"suffix":".png"}
+{"id":"贴图/物品/天启长弓/pulling_2","lib":"store","sha256":"384928674889115f235dfbf9b7f69093061308bfa19a162dc7a8e757b81db16c","size":890,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_essence","lib":"store","sha256":"cb9bd3573cf49d207cf976131f5ee23cbf9b4cdbefa98378a93ab26125082579","size":327,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_seeds","lib":"store","sha256":"8be8df6c189ccf18816a9c32786fea0f55b7b143fa8f9b1119972a5a4db2dbeb","size":230,"suffix":".png"}
 {"id":"贴图/物品/催化剂配料/amethyst_shard","lib":"store","sha256":"7ad3ce535fa6b55e30a81a9607664f3ceb17b13c0d01e8efc34df3be4794316e","size":293,"suffix":".png"}
@@ -137,6 +142,9 @@
 {"id":"贴图/特效/无尽星空/cosmic_8","lib":"store","sha256":"856dc24cefc6e5846a623df93cb834aaeb044d2dba5dd79e62f85003a3d6b0a3","size":3003,"suffix":".png"}
 {"id":"贴图/特效/无尽星空/cosmic_9","lib":"store","sha256":"edd5af826d848f30bbbeb1dbf012842b3c6887b4301ac86cc04a7065ed3f302a","size":3357,"suffix":".png"}
 {"id":"贴图/特效/聚变堆芯","lib":"store","sha256":"4454d05fccd4cf6aa765efe4bcda48c22dfb8de94cdc977029f70b089514d7d4","size":366,"suffix":".png"}
+{"id":"贴图/生物/下界过客/僵尸猪灵","lib":"store","sha256":"04e811b83e80f2f7b3b420aaea6b5a8f32f10e88ea8f578806cd3c4f58470532","size":2935,"suffix":".png"}
+{"id":"贴图/生物/下界过客/岩浆怪","lib":"store","sha256":"08cda24dcf8b906d3435d5c7df2844233774be5182d9621aa0622a2f01928ae0","size":1571,"suffix":".png"}
+{"id":"贴图/生物/下界过客/炽足兽","lib":"store","sha256":"2d5deb79e63f97b6bc18df566013422e736d4251d5916868e429ba37b9a829a7","size":2361,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craft_amt","lib":"store","sha256":"ff43031e2b247d49f248cfe3256a2cad98c28da21b3f1ffdf97508344a679a40","size":1408,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craftingcpu","lib":"store","sha256":"f710610e4000161c4305b737e9b93d66a2b6f6a31c0a4e63c590b152ad7c2924","size":1036,"suffix":".png"}
 {"id":"贴图/界面/AE终端/craftingreport","lib":"store","sha256":"b1607c5382841a32d77416b51f35ade4a3dd906ef572c4cf8babb482a6bbe758","size":1117,"suffix":".png"}
@@ -162,3 +170,4 @@
 {"id":"贴图/粒子/樱花/cherry_7","lib":"store","sha256":"3e856c9e0ebd1ed8ac3ec5327ba279a21c1d5bd7fb9358afaaadac40c2d0ae27","size":92,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_8","lib":"store","sha256":"8bf26996be739ce17d3655743d465151e6b09fda4717dbc770e3ef2862a1ce8b","size":93,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_9","lib":"store","sha256":"f700046aa39316d6e099d9421aa993541118d44b7b53ff4cdcce5be8d12c3f41","size":90,"suffix":".png"}
+{"id":"贴图/粒子/落叶/leaf_0","lib":"store","sha256":"37f3f8e76cd0ffee43e2b8a9dd173d319ce063dfb7818da5049edc236d73083b","size":113,"suffix":".png"}

@@ -12,9 +12,10 @@ import sound6 from "asset:音效/efn.whoosh_heavy_4";
 import sound7 from "asset:音效/entity.firework_rocket.large_blast";
 import sound8 from "asset:音效/entity.illusioner.mirror_move.1";
 import sound9 from "asset:音效/entity.warden.heartbeat.1";
-import sound10 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
-import sound11 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound12 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound10 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2";
+import sound11 from "asset:音效/irons_spellbooks.spell.sonic_boom.cast";
+import sound12 from "asset:音效/诡厄巫法/goety.wind_blast.1";
+import sound13 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -28,9 +29,10 @@ const soundUrl: SoundUrl = {
     "音效/entity.firework_rocket.large_blast": sound7,
     "音效/entity.illusioner.mirror_move.1": sound8,
     "音效/entity.warden.heartbeat.1": sound9,
-    "音效/irons_spellbooks.spell.sonic_boom.cast": sound10,
-    "音效/诡厄巫法/goety.wind_blast.1": sound11,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound12,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.2": sound10,
+    "音效/irons_spellbooks.spell.sonic_boom.cast": sound11,
+    "音效/诡厄巫法/goety.wind_blast.1": sound12,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound13,
   },
   表: soundTable,
 };
