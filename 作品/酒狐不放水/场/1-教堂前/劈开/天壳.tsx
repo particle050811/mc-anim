@@ -6,14 +6,14 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { groundY, pillar } from '../../../地点/教堂外/战场.ts';
 import { hellSkyGlsl, hellUniforms } from '../../../地点/教堂外/地狱天.ts';
 import type { Side } from '../../../地点/下界剖面/姿态.ts';
-import { cosmicGlsl, cosmicIcons } from '../../../特效/星空.ts';
+import { noiseGlsl } from '../../../特效/星空.ts';
 
 /** 壳的样子：正中、东西半长、北边多深、南边多深、多高；boxy 0 = 椭球，越大越像方盒子 */
 export type ShellShape = { center: V3; half: number; north: number; south: number; top: number; boxy: number; /** 断口、敞口参差的格子多大，咬进去多深，边上掉多少零碎的单格（0～1） */ cell: number; bite: number; crumbs: number; /** 西头敞着：从最西边起多少格慢慢碎光 */ open?: number };
 /** 罩在剖面那一块上头的：大全景用 */
 export const smallShell: ShellShape = { center: [64, -pillar.z, groundY], half: 160, north: 173, south: 147, top: 118, boxy: 0.62, cell: 2, bite: 5, crumbs: 0.35, open: 120 };
 /** 站在场地里抬头看的：远得看不出是个壳 */
-export const bigShell: ShellShape = { center: [36, -pillar.z, groundY], half: 900, north: 900, south: 900, top: 900, boxy: 0, cell: 13, bite: 22, crumbs: 0.06 };
+export const bigShell: ShellShape = { center: [36, -pillar.z, groundY], half: 2400, north: 2400, south: 2400, top: 2400, boxy: 0, cell: 24, bite: 44, crumbs: 0.06 };
 
 const geometryOf = ({ center, half, north, south, top, boxy }: ShellShape, side: Side) => {
   const nu = 128, nv = 48, s = side === 'north' ? 1 : -1, deep = side === 'north' ? north : south, e = 1 - boxy, position: number[] = [], index: number[] = [];
@@ -47,14 +47,14 @@ uniform float cutAt;
 uniform float heat;
 uniform float west;
 ${hellSkyGlsl}
-${cosmicGlsl}
+${noiseGlsl}
 void main() {
   #include <logdepthbuf_fragment>
   float from = abs( vAt.y - cutAt );
   vec3 cell = floor( vAt / torn.x ) * torn.x;
   float rough = mix( cosmicNoise( cell / ( torn.x * 5.0 ) ), cosmicHash( cell ), torn.w ), bite = ( abs( cell.y + 0.5 * torn.x - cutAt ) - rough * torn.y );
   if ( bite < 0.0 ) discard;
-  float edge = exp( - bite / ( torn.y * 0.9 ) ) * 1.35;
+  float edge = exp( - bite / ( torn.y * 0.34 ) ) * 1.5;
   if ( torn.z > 0.0 ) {
     // 敞着的那头碎成一块一块，越靠外越稀
     float out_ = ( cell.x - west ) / torn.z, left = out_ * 1.25 - ( cosmicNoise( cell / ( torn.x * 7.0 ) + 9.0 ) * 0.6 + cosmicHash( cell + 5.0 ) * 0.4 );
@@ -68,7 +68,7 @@ void main() {
 /** eye 从哪儿看出去的天；heat 断口的亮边多亮 */
 export const SkyShell: React.FC<{ side: Side; shape: ShellShape; eye: V3; heat: number }> = ({ side, shape, eye, heat }) => {
   const mesh = useMemo(() => {
-    const m = new THREE.Mesh(geometryOf(shape, side), new THREE.ShaderMaterial({ vertexShader, fragmentShader, fog: false, toneMapped: false, uniforms: { ...hellUniforms, icons: cosmicIcons(), eye: { value: new THREE.Vector3() }, torn: { value: new THREE.Vector4(shape.cell, shape.bite, shape.open ?? 0, shape.crumbs) }, cutAt: { value: -pillar.z }, heat: { value: 0 }, west: { value: shape.center[0] - shape.half } } }));
+    const m = new THREE.Mesh(geometryOf(shape, side), new THREE.ShaderMaterial({ vertexShader, fragmentShader, fog: false, toneMapped: false, uniforms: { ...hellUniforms, eye: { value: new THREE.Vector3() }, torn: { value: new THREE.Vector4(shape.cell, shape.bite, shape.open ?? 0, shape.crumbs) }, cutAt: { value: -pillar.z }, heat: { value: 0 }, west: { value: shape.center[0] - shape.half } } }));
     m.frustumCulled = false;
     return m;
   }, [side, shape]);
