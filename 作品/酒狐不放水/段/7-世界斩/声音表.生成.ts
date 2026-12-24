@@ -718,12 +718,6 @@ const soundTable: SoundTable = {
       "loudness": -26.2,
       "sha": "fa7acce9893c"
     },
-    "音效/entity.arrow.hit.4": {
-      "duration": 1,
-      "peakDb": 0.9,
-      "loudness": -22.9,
-      "sha": "1f5dfd0b9a20"
-    },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
       "peakDb": -0.1,

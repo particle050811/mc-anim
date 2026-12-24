@@ -466,12 +466,6 @@ const soundTable: SoundTable = {
       "loudness": -26.2,
       "sha": "fa7acce9893c"
     },
-    "音效/entity.arrow.hit.4": {
-      "duration": 1,
-      "peakDb": 0.9,
-      "loudness": -22.9,
-      "sha": "1f5dfd0b9a20"
-    },
     "音效/entity.arrow.shoot": {
       "duration": 0.455102,
       "peakDb": -0.1,
@@ -519,6 +513,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.6,
       "loudness": -19.6,
       "sha": "c0c4d1aab90e"
+    },
+    "音效/entity.player.attack.knockback.4": {
+      "duration": 0.608,
+      "peakDb": 0.1,
+      "loudness": -19.5,
+      "sha": "8b4e500dd9a5"
     },
     "音效/entity.player.attack.nodamage.1": {
       "duration": 0.096,

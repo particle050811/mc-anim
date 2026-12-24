@@ -68,7 +68,7 @@ import sound62 from "asset:音效/item.elytra.flying";
 import sound63 from "asset:音效/item.shield.block.2";
 import sound64 from "asset:音效/item.trident.hit_ground.1";
 import sound65 from "asset:音效/item.trident.hit_ground.3";
-import sound66 from "asset:音效/item.trident.throw.2";
+import sound66 from "asset:音效/item.trident.throw.1";
 import sound67 from "asset:音效/诡厄巫法/goety.apostle_cast_spell.1";
 import sound68 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
 import sound69 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
@@ -163,7 +163,7 @@ const soundUrl: SoundUrl = {
     "音效/item.shield.block.2": sound63,
     "音效/item.trident.hit_ground.1": sound64,
     "音效/item.trident.hit_ground.3": sound65,
-    "音效/item.trident.throw.2": sound66,
+    "音效/item.trident.throw.1": sound66,
     "音效/诡厄巫法/goety.apostle_cast_spell.1": sound67,
     "音效/诡厄巫法/goety.apostle_teleport.1": sound68,
     "音效/诡厄巫法/goety.corrupt_beam_start.1": sound69,

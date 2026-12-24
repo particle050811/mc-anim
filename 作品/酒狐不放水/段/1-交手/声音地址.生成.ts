@@ -40,20 +40,20 @@ import sound34 from "asset:音效/block.wool.place.2";
 import sound35 from "asset:音效/block.wool.step.2";
 import sound36 from "asset:音效/cataclysm.monstrosityland";
 import sound37 from "asset:音效/cataclysm.strongswingattack.1";
-import sound38 from "asset:音效/create.funnel_flap.2";
-import sound39 from "asset:音效/efn.dmc5_jc0";
-import sound40 from "asset:音效/efn.dmc5_jc1";
-import sound41 from "asset:音效/efn.parry.2";
-import sound42 from "asset:音效/efn.parry.3";
-import sound43 from "asset:音效/efn.parry.4";
-import sound44 from "asset:音效/efn.whoosh_heavy_1";
-import sound45 from "asset:音效/efn.whoosh_heavy_4";
-import sound46 from "asset:音效/efn.whoosh_light_1";
-import sound47 from "asset:音效/efn.whoosh_light_2";
-import sound48 from "asset:音效/efn.yamato_in";
-import sound49 from "asset:音效/entity.arrow.hit.1";
-import sound50 from "asset:音效/entity.arrow.hit.2";
-import sound51 from "asset:音效/entity.arrow.hit.4";
+import sound38 from "asset:音效/cataclysm.strongswingattack.2";
+import sound39 from "asset:音效/create.funnel_flap.2";
+import sound40 from "asset:音效/efn.dmc5_jc0";
+import sound41 from "asset:音效/efn.dmc5_jc1";
+import sound42 from "asset:音效/efn.parry.2";
+import sound43 from "asset:音效/efn.parry.3";
+import sound44 from "asset:音效/efn.parry.4";
+import sound45 from "asset:音效/efn.whoosh_heavy_1";
+import sound46 from "asset:音效/efn.whoosh_heavy_4";
+import sound47 from "asset:音效/efn.whoosh_light_1";
+import sound48 from "asset:音效/efn.whoosh_light_2";
+import sound49 from "asset:音效/efn.yamato_in";
+import sound50 from "asset:音效/entity.arrow.hit.1";
+import sound51 from "asset:音效/entity.arrow.hit.2";
 import sound52 from "asset:音效/entity.arrow.shoot";
 import sound53 from "asset:音效/entity.dragon_fireball.explode.2";
 import sound54 from "asset:音效/entity.ender_dragon.flap.3";
@@ -62,47 +62,48 @@ import sound56 from "asset:音效/entity.evoker.prepare_attack.1";
 import sound57 from "asset:音效/entity.generic.big_fall";
 import sound58 from "asset:音效/entity.ghast.shoot";
 import sound59 from "asset:音效/entity.player.attack.knockback.3";
-import sound60 from "asset:音效/entity.player.attack.nodamage.1";
-import sound61 from "asset:音效/entity.player.attack.nodamage.2";
-import sound62 from "asset:音效/entity.player.attack.strong.3";
-import sound63 from "asset:音效/entity.player.attack.sweep.1";
-import sound64 from "asset:音效/entity.player.attack.sweep.2";
-import sound65 from "asset:音效/entity.player.attack.sweep.4";
-import sound66 from "asset:音效/entity.player.attack.sweep.5";
-import sound67 from "asset:音效/entity.wither.shoot";
-import sound68 from "asset:音效/epicfight.entity.hit.blade.1";
-import sound69 from "asset:音效/epicfight.entity.hit.blade.3";
-import sound70 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound71 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound72 from "asset:音效/epicfight.entity.hit.clash";
-import sound73 from "asset:音效/epicfight.sfx.entity_move";
-import sound74 from "asset:音效/epicfight.sfx.slam_light";
-import sound75 from "asset:音效/epicfight.skill.rocket_jump";
-import sound76 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
-import sound77 from "asset:音效/item.armor.equip_generic.2";
-import sound78 from "asset:音效/item.armor.equip_generic.5";
-import sound79 from "asset:音效/item.armor.equip_iron.3";
-import sound80 from "asset:音效/item.elytra.flying";
-import sound81 from "asset:音效/item.shield.block.3";
-import sound82 from "asset:音效/item.trident.hit_ground.1";
-import sound83 from "asset:音效/item.trident.hit_ground.2";
-import sound84 from "asset:音效/item.trident.throw.1";
-import sound85 from "asset:音效/item.trident.throw.2";
-import sound86 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
-import sound87 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
-import sound88 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
-import sound89 from "asset:音效/诡厄巫法/goety.dirt_debris.1";
-import sound90 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
-import sound91 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
-import sound92 from "asset:音效/诡厄巫法/goety.rumble.1";
-import sound93 from "asset:音效/诡厄巫法/goety.rumble.2";
-import sound94 from "asset:音效/诡厄巫法/goety.rumble.3";
-import sound95 from "asset:音效/诡厄巫法/goety.soul_explode.1";
-import sound96 from "asset:音效/诡厄巫法/goety.wall_erupt.1";
-import sound97 from "asset:音效/诡厄巫法/goety.whip_swing.1";
-import sound98 from "asset:音效/诡厄巫法/goety.wind_blast.1";
-import sound99 from "asset:音效/诡厄巫法/goety.wraith_fire";
-import sound100 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
+import sound60 from "asset:音效/entity.player.attack.knockback.4";
+import sound61 from "asset:音效/entity.player.attack.nodamage.1";
+import sound62 from "asset:音效/entity.player.attack.nodamage.2";
+import sound63 from "asset:音效/entity.player.attack.strong.3";
+import sound64 from "asset:音效/entity.player.attack.sweep.1";
+import sound65 from "asset:音效/entity.player.attack.sweep.2";
+import sound66 from "asset:音效/entity.player.attack.sweep.4";
+import sound67 from "asset:音效/entity.player.attack.sweep.5";
+import sound68 from "asset:音效/entity.wither.shoot";
+import sound69 from "asset:音效/epicfight.entity.hit.blade.1";
+import sound70 from "asset:音效/epicfight.entity.hit.blade.3";
+import sound71 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound72 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound73 from "asset:音效/epicfight.entity.hit.clash";
+import sound74 from "asset:音效/epicfight.sfx.entity_move";
+import sound75 from "asset:音效/epicfight.sfx.slam_light";
+import sound76 from "asset:音效/epicfight.skill.rocket_jump";
+import sound77 from "asset:音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3";
+import sound78 from "asset:音效/item.armor.equip_generic.2";
+import sound79 from "asset:音效/item.armor.equip_generic.5";
+import sound80 from "asset:音效/item.armor.equip_iron.3";
+import sound81 from "asset:音效/item.elytra.flying";
+import sound82 from "asset:音效/item.shield.block.3";
+import sound83 from "asset:音效/item.trident.hit_ground.1";
+import sound84 from "asset:音效/item.trident.hit_ground.2";
+import sound85 from "asset:音效/item.trident.throw.1";
+import sound86 from "asset:音效/item.trident.throw.2";
+import sound87 from "asset:音效/诡厄巫法/goety.apostle_teleport.1";
+import sound88 from "asset:音效/诡厄巫法/goety.apostle_teleport.2";
+import sound89 from "asset:音效/诡厄巫法/goety.corrupt_beam_start.1";
+import sound90 from "asset:音效/诡厄巫法/goety.dirt_debris.1";
+import sound91 from "asset:音效/诡厄巫法/goety.fire_projectile_fly.1";
+import sound92 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
+import sound93 from "asset:音效/诡厄巫法/goety.rumble.1";
+import sound94 from "asset:音效/诡厄巫法/goety.rumble.2";
+import sound95 from "asset:音效/诡厄巫法/goety.rumble.3";
+import sound96 from "asset:音效/诡厄巫法/goety.soul_explode.1";
+import sound97 from "asset:音效/诡厄巫法/goety.wall_erupt.1";
+import sound98 from "asset:音效/诡厄巫法/goety.whip_swing.1";
+import sound99 from "asset:音效/诡厄巫法/goety.wind_blast.1";
+import sound100 from "asset:音效/诡厄巫法/goety.wraith_fire";
+import sound101 from "asset:音效/酒狐不放水/ambient.nether_wastes.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -144,20 +145,20 @@ const soundUrl: SoundUrl = {
     "音效/block.wool.step.2": sound35,
     "音效/cataclysm.monstrosityland": sound36,
     "音效/cataclysm.strongswingattack.1": sound37,
-    "音效/create.funnel_flap.2": sound38,
-    "音效/efn.dmc5_jc0": sound39,
-    "音效/efn.dmc5_jc1": sound40,
-    "音效/efn.parry.2": sound41,
-    "音效/efn.parry.3": sound42,
-    "音效/efn.parry.4": sound43,
-    "音效/efn.whoosh_heavy_1": sound44,
-    "音效/efn.whoosh_heavy_4": sound45,
-    "音效/efn.whoosh_light_1": sound46,
-    "音效/efn.whoosh_light_2": sound47,
-    "音效/efn.yamato_in": sound48,
-    "音效/entity.arrow.hit.1": sound49,
-    "音效/entity.arrow.hit.2": sound50,
-    "音效/entity.arrow.hit.4": sound51,
+    "音效/cataclysm.strongswingattack.2": sound38,
+    "音效/create.funnel_flap.2": sound39,
+    "音效/efn.dmc5_jc0": sound40,
+    "音效/efn.dmc5_jc1": sound41,
+    "音效/efn.parry.2": sound42,
+    "音效/efn.parry.3": sound43,
+    "音效/efn.parry.4": sound44,
+    "音效/efn.whoosh_heavy_1": sound45,
+    "音效/efn.whoosh_heavy_4": sound46,
+    "音效/efn.whoosh_light_1": sound47,
+    "音效/efn.whoosh_light_2": sound48,
+    "音效/efn.yamato_in": sound49,
+    "音效/entity.arrow.hit.1": sound50,
+    "音效/entity.arrow.hit.2": sound51,
     "音效/entity.arrow.shoot": sound52,
     "音效/entity.dragon_fireball.explode.2": sound53,
     "音效/entity.ender_dragon.flap.3": sound54,
@@ -166,47 +167,48 @@ const soundUrl: SoundUrl = {
     "音效/entity.generic.big_fall": sound57,
     "音效/entity.ghast.shoot": sound58,
     "音效/entity.player.attack.knockback.3": sound59,
-    "音效/entity.player.attack.nodamage.1": sound60,
-    "音效/entity.player.attack.nodamage.2": sound61,
-    "音效/entity.player.attack.strong.3": sound62,
-    "音效/entity.player.attack.sweep.1": sound63,
-    "音效/entity.player.attack.sweep.2": sound64,
-    "音效/entity.player.attack.sweep.4": sound65,
-    "音效/entity.player.attack.sweep.5": sound66,
-    "音效/entity.wither.shoot": sound67,
-    "音效/epicfight.entity.hit.blade.1": sound68,
-    "音效/epicfight.entity.hit.blade.3": sound69,
-    "音效/epicfight.entity.hit.blunt.2": sound70,
-    "音效/epicfight.entity.hit.blunt.3": sound71,
-    "音效/epicfight.entity.hit.clash": sound72,
-    "音效/epicfight.sfx.entity_move": sound73,
-    "音效/epicfight.sfx.slam_light": sound74,
-    "音效/epicfight.skill.rocket_jump": sound75,
-    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound76,
-    "音效/item.armor.equip_generic.2": sound77,
-    "音效/item.armor.equip_generic.5": sound78,
-    "音效/item.armor.equip_iron.3": sound79,
-    "音效/item.elytra.flying": sound80,
-    "音效/item.shield.block.3": sound81,
-    "音效/item.trident.hit_ground.1": sound82,
-    "音效/item.trident.hit_ground.2": sound83,
-    "音效/item.trident.throw.1": sound84,
-    "音效/item.trident.throw.2": sound85,
-    "音效/诡厄巫法/goety.apostle_teleport.1": sound86,
-    "音效/诡厄巫法/goety.apostle_teleport.2": sound87,
-    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound88,
-    "音效/诡厄巫法/goety.dirt_debris.1": sound89,
-    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound90,
-    "音效/诡厄巫法/goety.heavy_woosh.1": sound91,
-    "音效/诡厄巫法/goety.rumble.1": sound92,
-    "音效/诡厄巫法/goety.rumble.2": sound93,
-    "音效/诡厄巫法/goety.rumble.3": sound94,
-    "音效/诡厄巫法/goety.soul_explode.1": sound95,
-    "音效/诡厄巫法/goety.wall_erupt.1": sound96,
-    "音效/诡厄巫法/goety.whip_swing.1": sound97,
-    "音效/诡厄巫法/goety.wind_blast.1": sound98,
-    "音效/诡厄巫法/goety.wraith_fire": sound99,
-    "音效/酒狐不放水/ambient.nether_wastes.loop": sound100,
+    "音效/entity.player.attack.knockback.4": sound60,
+    "音效/entity.player.attack.nodamage.1": sound61,
+    "音效/entity.player.attack.nodamage.2": sound62,
+    "音效/entity.player.attack.strong.3": sound63,
+    "音效/entity.player.attack.sweep.1": sound64,
+    "音效/entity.player.attack.sweep.2": sound65,
+    "音效/entity.player.attack.sweep.4": sound66,
+    "音效/entity.player.attack.sweep.5": sound67,
+    "音效/entity.wither.shoot": sound68,
+    "音效/epicfight.entity.hit.blade.1": sound69,
+    "音效/epicfight.entity.hit.blade.3": sound70,
+    "音效/epicfight.entity.hit.blunt.2": sound71,
+    "音效/epicfight.entity.hit.blunt.3": sound72,
+    "音效/epicfight.entity.hit.clash": sound73,
+    "音效/epicfight.sfx.entity_move": sound74,
+    "音效/epicfight.sfx.slam_light": sound75,
+    "音效/epicfight.skill.rocket_jump": sound76,
+    "音效/irons_spellbooks.entity.citadel_keeper.sword_impact.3": sound77,
+    "音效/item.armor.equip_generic.2": sound78,
+    "音效/item.armor.equip_generic.5": sound79,
+    "音效/item.armor.equip_iron.3": sound80,
+    "音效/item.elytra.flying": sound81,
+    "音效/item.shield.block.3": sound82,
+    "音效/item.trident.hit_ground.1": sound83,
+    "音效/item.trident.hit_ground.2": sound84,
+    "音效/item.trident.throw.1": sound85,
+    "音效/item.trident.throw.2": sound86,
+    "音效/诡厄巫法/goety.apostle_teleport.1": sound87,
+    "音效/诡厄巫法/goety.apostle_teleport.2": sound88,
+    "音效/诡厄巫法/goety.corrupt_beam_start.1": sound89,
+    "音效/诡厄巫法/goety.dirt_debris.1": sound90,
+    "音效/诡厄巫法/goety.fire_projectile_fly.1": sound91,
+    "音效/诡厄巫法/goety.heavy_woosh.1": sound92,
+    "音效/诡厄巫法/goety.rumble.1": sound93,
+    "音效/诡厄巫法/goety.rumble.2": sound94,
+    "音效/诡厄巫法/goety.rumble.3": sound95,
+    "音效/诡厄巫法/goety.soul_explode.1": sound96,
+    "音效/诡厄巫法/goety.wall_erupt.1": sound97,
+    "音效/诡厄巫法/goety.whip_swing.1": sound98,
+    "音效/诡厄巫法/goety.wind_blast.1": sound99,
+    "音效/诡厄巫法/goety.wraith_fire": sound100,
+    "音效/酒狐不放水/ambient.nether_wastes.loop": sound101,
   },
   表: soundTable,
 };
