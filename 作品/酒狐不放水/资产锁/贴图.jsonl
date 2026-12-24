@@ -37,6 +37,8 @@
 {"id":"贴图/方块/催化剂产线/transporter_vertical","lib":"store","sha256":"203e8dfdda7a3f5f8173df2ff05bc1edeb774405db27c147be497b527706127c","size":231,"suffix":".png"}
 {"id":"贴图/方块/催化剂产线/wheat_stage7","lib":"store","sha256":"f447d2e0c6d4719d53da5c8176276a0aa5e084ebd770aa6d68b122f46ed3fe18","size":432,"suffix":".png"}
 {"id":"贴图/方块附加/方块表","lib":"store","sha256":"b655ce3a727a8c1f7804c91861c2548eaacf9b7677a4da114242c35945bede6e","size":982093,"suffix":".png"}
+{"id":"贴图/星空/银心云16K","lib":"store","sha256":"ba8b71f18d2fe03f3910867457e15747ddc0ebb20e82e8ff3785eb76d1967df5","size":8912576,"suffix":".webp"}
+{"id":"贴图/星空/银河银道8K","lib":"store","sha256":"38af49539a0c766021f00e25bf404b174bafad753dfb5326fb802fde7e6a6bad","size":24700480,"suffix":".webp"}
 {"id":"贴图/法术/死亡之箭","lib":"store","sha256":"bf7b4e3d89189e348430fe9552e73f011ffc3008a79f630429b290269840ae5f","size":232,"suffix":".png"}
 {"id":"贴图/法术/黑曜石巨柱/apostle_aura","lib":"store","sha256":"7bbb14ef9762291242bd1c1a938e04db7c90ce8bc0532478377b66f13afa4c0d","size":1958,"suffix":".png"}
 {"id":"贴图/法术/闹鬼骷髅头/skull","lib":"store","sha256":"9238c87cd72426f7d7fb27dfe49fcaf8b396a5d66c74aad43f4ae301392429c3","size":586,"suffix":".png"}
@@ -131,16 +133,6 @@
 {"id":"贴图/物品/无尽/infinity_catalyst","lib":"store","sha256":"defe19eb5387e430fb5716ca5efac84ff6c3aba46e7a0a3d4da1d4bb4750f906","size":7012,"suffix":".png"}
 {"id":"贴图/物品/无尽/infinity_ingot","lib":"store","sha256":"62704f1ddeded55900406d15044d5261a4becce2fc9cfca27cdd267e859525da","size":3981,"suffix":".png"}
 {"id":"贴图/物品/无尽拔刀剑","lib":"store","sha256":"0602d601b9e380bcc1dc74bba465540b1b267a6400f77190165b69ba9a6d34ba","size":284174,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_0","lib":"store","sha256":"928e656df066af3e83153cdc68e60bd8dc836f26e34075ebb9e15cf1359f1a2c","size":2872,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_1","lib":"store","sha256":"d37a025b90f8fa8e32a128d78d30ef310a94d6912d896104e9421d301a179b26","size":2822,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_2","lib":"store","sha256":"d6f596b400ead9ff784f0b37524aae1a0bddaa008c817718e48c3d0a0e6c9bd5","size":3434,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_3","lib":"store","sha256":"3b514b7b71228b8fe2c197b1a65df9e511536060977e03c401fc204a8b29bc97","size":2863,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_4","lib":"store","sha256":"822fcac999d5c00205a0fdf51cc22cb4603cdd1f039ce50a2f50631f0b774447","size":2861,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_5","lib":"store","sha256":"56aa1276e338478af2b41a7759a8f03b49e0d4fe5d78e5fd67b1fa396b159fa2","size":2850,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_6","lib":"store","sha256":"bb649469cc6a8b2672dca752a18f74da474d150511eb36eebd2382c79b259d5e","size":4255,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_7","lib":"store","sha256":"5bf5a2555bb449acc02da8b59c06a4685f32b94e1c50d6845e08bc6771ae3473","size":3019,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_8","lib":"store","sha256":"856dc24cefc6e5846a623df93cb834aaeb044d2dba5dd79e62f85003a3d6b0a3","size":3003,"suffix":".png"}
-{"id":"贴图/特效/无尽星空/cosmic_9","lib":"store","sha256":"edd5af826d848f30bbbeb1dbf012842b3c6887b4301ac86cc04a7065ed3f302a","size":3357,"suffix":".png"}
 {"id":"贴图/特效/聚变堆芯","lib":"store","sha256":"4454d05fccd4cf6aa765efe4bcda48c22dfb8de94cdc977029f70b089514d7d4","size":366,"suffix":".png"}
 {"id":"贴图/生物/下界过客/僵尸猪灵","lib":"store","sha256":"04e811b83e80f2f7b3b420aaea6b5a8f32f10e88ea8f578806cd3c4f58470532","size":2935,"suffix":".png"}
 {"id":"贴图/生物/下界过客/岩浆怪","lib":"store","sha256":"08cda24dcf8b906d3435d5c7df2844233774be5182d9621aa0622a2f01928ae0","size":1571,"suffix":".png"}
@@ -166,3 +158,10 @@
 {"id":"贴图/粒子/樱花/cherry_8","lib":"store","sha256":"8bf26996be739ce17d3655743d465151e6b09fda4717dbc770e3ef2862a1ce8b","size":93,"suffix":".png"}
 {"id":"贴图/粒子/樱花/cherry_9","lib":"store","sha256":"f700046aa39316d6e099d9421aa993541118d44b7b53ff4cdcce5be8d12c3f41","size":90,"suffix":".png"}
 {"id":"贴图/粒子/落叶/leaf_0","lib":"store","sha256":"37f3f8e76cd0ffee43e2b8a9dd173d319ce063dfb7818da5049edc236d73083b","size":113,"suffix":".png"}
+{"id":"贴图/锻刀/刀图标","lib":"store","sha256":"1a7e1988a043d330f7e458cd362c1e8f7dcb4ee29730319a638f102e291fe139","size":385572,"suffix":".png"}
+{"id":"贴图/锻刀/台腿","lib":"store","sha256":"e2e6893d8db7c5cef104aa60e59b1178965bb9c8419a8f9438c2d8575028f9a6","size":3495,"suffix":".png"}
+{"id":"贴图/锻刀/台面","lib":"store","sha256":"c0d0b7aff1dd60b0efdc6ee30f84b5158177398aa5e1d36df77caf4ced1157bc","size":531,"suffix":".png"}
+{"id":"贴图/锻刀/界面/icons","lib":"store","sha256":"ba97efd7a79305ef125aecca36c57a585dbc8e23c8c5701c4740597e55646ca3","size":5374,"suffix":".png"}
+{"id":"贴图/锻刀/界面/panel","lib":"store","sha256":"4218374632ce0cbd51fed37844933e99358cb55c98445f47f7f7816ae3854308","size":5762,"suffix":".png"}
+{"id":"贴图/锻刀/界面/toolstation","lib":"store","sha256":"4a0720e069e2539614c02fd10ab7bfe2e3032f5eb16c858cdeeafdd862c69cbc","size":3467,"suffix":".png"}
+{"id":"贴图/锻刀/部件","lib":"store","sha256":"0e1cd85b22d7645c3d7aec71f61b4f1a7271ad179222cdfb461704b1efef37bf","size":15416,"suffix":".png"}
