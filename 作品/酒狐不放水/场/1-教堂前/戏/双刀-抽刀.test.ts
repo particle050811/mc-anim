@@ -64,8 +64,8 @@ describe.each([['慢版', slowBeats], ['快版', quickBeats]] as const)('抽刀 
     for (const t of s.between(when.start, when.dash).filter((_, i) => i % 3 === 0)) {
       const m = s.stateAt(t), flow = foxFlow(s.stateAt, t, act.wind), d = vSub(s.eyeAt(t).pos as V3, [m.loc[0], m.loc[1], m.loc[2] + 0.8]);
       const [seen, ...others] = exposure(foxStance(m.loc, m.yaw, m.pose), { ...foxBones(m.pose), ...flow }, flow[skirtKey]!.pos!, [[deg(Math.atan2(d[1], d[0])), deg(Math.atan2(d[2], Math.hypot(d[0], d[1])))], ...around]);
-      expect(seen, `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toBe(0);
-      expect(Math.max(...others), `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toBeLessThanOrEqual(0.05);
+      expect(seen, `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toEqual({ under: 0, root: 0 });
+      expect(Math.max(...others.map((x) => x.under)), `第 ${((t - when.start) / frame).toFixed(0)} 帧`).toBeLessThanOrEqual(0.05);
     }
   });
 
