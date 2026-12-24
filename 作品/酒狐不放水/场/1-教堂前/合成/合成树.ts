@@ -7,7 +7,7 @@ import { cue, litAt } from './时刻.ts';
 import { toPage, type View } from './镜头.ts';
 import { breathing, paintBranch, paintCount, paintFrame, paintRecipe, paintSlot, paintSparks, paintWave } from './部件.ts';
 import { pixelsOf, type Pixel } from './图集.ts';
-import { cellsOf, deepGreen, emerald, green, ores, pitch, rays, reach, red, seatOf, texel, trunk, type Cell, type Ray } from './版式.ts';
+import { cellsOf, deepGreen, green, pitch, rays, red, seatOf, texel, trunk, type Cell, type Ray } from './版式.ts';
 
 /** 枝上一粒多大；八样料的图标、正中那颗图标一格多大 */
 const grain = 4.8, itemCell = 3.6, coreCell = 5.4;
@@ -57,7 +57,7 @@ const paintCore = (g: Brush, u: number, x: number, y: number, size: number) => {
 
 // ── 04、05、09 八道枝和一圈圈的配方 ──
 const starAt = cue.star - 0.02;
-const paintStar = (g: Brush, u: number, view: View) => {
+const paintStar = (g: Brush, u: number) => {
   const age = u - cue.star, fold = rush(span(u, cue.fold, cue.one), 2.2), working = u >= 13.6, ordering = span(u, cue.start, cue.start + 0.05) * (1 - span(u, 9, 9.3));
   // 第一圈、第二圈和连过去的线：在田里的时候不画；往回做的时候只剩第一圈，做好一样收走一样
   if (u >= cue.inner - 0.2 && u < 9.4) for (const r of rays) paintRings(g, r, u, ordering);
@@ -91,7 +91,6 @@ const paintStar = (g: Brush, u: number, view: View) => {
     paintCount(g, String(Math.max(1, Math.round(44 * settle(span(u, cue.catalyst, cue.catalyst + 0.36), 2)))), 8 * cell, 8 * cell, 3.6);
     paintWave(g, 0, 0, u - cue.catalyst, 0.5, 60, 200, 6, red, 0.7);
   }
-  void view;
 };
 const paintRings = (g: Brush, r: Ray, u: number, ordering: number) => {
   const inner = innerCells.get(r)!, [x, y] = seatOf(r), last = r.wires[0]!.at(-1)!, ripe = u - cue.ready, busy = ordering * 1.4, phase = (u - cue.start) * 5;
@@ -165,9 +164,8 @@ export const paintTree = (g: Brush, u: number, view: View) => {
   paintRush(g, u);
   g.push(640, 360, view[2], view[0], view[1]);
   paintTrunk(g, u);
-  paintStar(g, u, view);
+  paintStar(g, u);
   g.pop();
 };
 export const singularityCells = innerCells.get(rays[4]!)!;
 export const essenceCells = outerCells.get(rays[4]!)![0]!;
-export { emerald, ores, reach };
