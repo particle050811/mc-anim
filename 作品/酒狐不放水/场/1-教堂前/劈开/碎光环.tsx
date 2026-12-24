@@ -1,12 +1,10 @@
-// 裂口里慢慢漂着的：她头后那只眼形光环碎成的十几片、帽上那撮红羽毛。人在哪不交代（用户 12-23：直接表现她生死未知），只留这几样。
+// 亚波伦没了，只剩头后那只眼形光环，碎成的十几片还漂在原处。人在哪不交代（用户 12-23：直接表现她生死未知）。
 // 光环是贴图上 47×19 像素的一块，一像素一个小方块拼成片：先从正中（刀口）断成左右两半，再各自按最近的散点分成几片，边是像素边。
 // 两半慢慢掰开、往两边漂，碎片只离开原位一点点，一眼还认得出是她头后那只眼睛。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { mulberry32 } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
-import { boneGeometry } from '@engine/model/基岩模型.tsx';
-import { entityTexture } from '@engine/model/贴图方盒.tsx';
 import { GirlYaBoLunCreature } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 
 /** 光环在贴图上的位置（像素）、每像素多大（格）：模型里一像素宽 4/3 */
@@ -43,22 +41,6 @@ const pieces = (): Piece[] => {
   });
 };
 let made: Piece[] | undefined;
-/** 帽上那撮羽毛：都在 bone100 这根骨骼上，连着五个方盒是一根，共三根，再往后是根上的结。nth 只取一根，不给就是整撮 */
-const plumeOf = (nth?: number) => {
-  const m = GirlYaBoLunCreature.getModel(), bone = m.bones.find((b) => b.name === 'bone100');
-  const g = bone?.cubes?.length && boneGeometry({ ...bone, cubes: nth === undefined ? bone.cubes : bone.cubes.slice(nth * 5, nth * 5 + 5) }, m.texW, m.texH);
-  if (!g) throw new Error('亚波伦的模型里没有帽上的羽毛 bone100');
-  g.center();
-  return g;
-};
-export type Plume = { at: V3; /** 弧度，先在自己那一面里转（z），再 y、x */ turn: V3; nth?: number };
-/** 飘落的羽毛，和她帽上一样大：一根才十分之一格，要离镜头两三格才认得出 */
-export const Plumes: React.FC<{ items: readonly Plume[] }> = ({ items }) => {
-  const shapes = useMemo(() => new Map<number | undefined, THREE.BufferGeometry>(), []);
-  const vane = useMemo(() => { const map = entityTexture(GirlYaBoLunCreature.getModel().texture); return new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.55 }); }, []);
-  return <>{items.map((p, i) => { const shape = shapes.get(p.nth) ?? plumeOf(p.nth); shapes.set(p.nth, shape); return <mesh key={i} geometry={shape} material={vane} position={p.at} rotation={p.turn} scale={0.7 / 16} />; })}</>;
-};
-
 /** at 这一堆的正中；size 放大几倍；yaw、tilt 光环朝哪（度，0 正面朝南，tilt 正 = 正面往下翻）；age 碎了几秒；bright 还剩多亮（断了线，慢慢熄） */
 export const BrokenHalo: React.FC<{ at: V3; size?: number; yaw: number; tilt?: number; age: number; bright?: number }> = ({ at, size = 1, yaw, tilt = 0, age, bright = 1 }) => {
   const list = (made ??= pieces());
