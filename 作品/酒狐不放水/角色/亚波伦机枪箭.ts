@@ -55,7 +55,7 @@ export const swapSmoke = ({ at, feet, toward, floor, seed = 40 }: { at: number; 
 };
 
 export type HerVolley = HerGesture & { /** 两头换家伙的烟 */ puffs: Puff[]; /** 每次松弦的时刻：箭这一刻从弓口出去，射箭声也对着它 */ releases: number[] };
-/** 一整套：换弓、连射、换回杖。from 前 0.24 秒开始动，to 后 0.32 秒交还给演出系统。要接别的收尾（蛛腿挡、弓碎掉）就只拿 bowFire 和 swapSmoke 自己拼 */
+/** 一整套：换弓、连射、换回杖。from 前 0.24 秒开始动，to 后 0.32 秒交还给演出系统。要接别的收尾（翅膀裹住自己、弓碎掉）就只拿 bowFire 和 swapSmoke 自己拼 */
 export const herVolley = ({ feet, floor, seed = 40, ...burst }: Burst & { feet: Spot; floor?: number; seed?: number }): HerVolley => {
   const { from, to, every = pullSec } = burst, fire = bowFire(burst);
   // 过渡到一半的那一刻两手空着，烟就对着它

@@ -1,4 +1,4 @@
-// 亚波伦手上、蛛腿上另外挂的东西：杖交给蛛腿拿着时把它从右手挪到蛛腿捏着的地方；换成天启长弓时收掉右手的杖，弓握在左手；手贴着脸时染成脸的肤色。平时杖照 <GirlYaBoLun holdWand /> 拿在右手里，手是贴图上的灰白，这里什么都不给。
+// 亚波伦手上、身边另外挂的东西：杖脱手浮着时把它从右手挪到浮着的地方；换成天启长弓时收掉右手的杖，弓握在左手；手贴着脸时染成脸的肤色。平时杖照 <GirlYaBoLun holdWand /> 拿在右手里，手是贴图上的灰白，这里什么都不给。
 import React from 'react';
 import * as THREE from 'three';
 import type { BedrockBone, BonePose } from '@engine/model/基岩模型.tsx';
@@ -21,7 +21,7 @@ const bareHands = (share: number) => { const hand = <mesh geometry={handBlock} c
 
 /** 上身的骨骼坐标里摆东西：at 是照身体坐标算的。两边的矩阵都不算整个身子的倾斜，画的时候挂在 UpBody 底下，自然跟着斜 */
 const onTorso = (upright: Readonly<Record<string, BonePose>>, at: THREE.Matrix4) => skeletonMatrix(model, 'UpBody', upright, scale).invert().multiply(at);
-/** 杖在蛛腿捏着的地方。绕自己那根轴转多少照它在手里的样子，只把方向从手里那条线转到现在这条线：交接时不会突然翻个面 */
+/** 杖自己浮着。绕自己那根轴转多少照它在手里的样子，只把方向从手里那条线转到现在这条线：脱手时不会突然翻个面 */
 const carriedWand = (bones: Bones, upright: Readonly<Record<string, BonePose>>) => {
   const line = wandLine(bones), inHand = wandLine({ ...bones, carry: {} }), held = new THREE.Quaternion();
   skeletonMatrix(model, 'RightHandLocator', upright, scale).multiply(heldStaffMatrix()).decompose(new THREE.Vector3(), held, new THREE.Vector3());
