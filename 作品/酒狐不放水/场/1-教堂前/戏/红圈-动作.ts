@@ -4,7 +4,7 @@ import { clamp01, rad, smoothstep01 } from '@engine/core/数学.ts';
 import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import { stance, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
-import { wingShapes, type WingKey, type WingShape } from '../../../角色/亚波伦翅膀.ts';
+import { wingShapes, type WingKey, type WingPose, type WingShape } from '../../../角色/亚波伦翅膀.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import { foxPose, foxPoses, foxStand, type Aim, type Arm, type FoxKey, type FoxPose } from '../../../角色/酒狐姿势.ts';
 import { flowTrack, type FlowKey, type FlowKind } from '../../../角色/酒狐连招轨.ts';
@@ -99,7 +99,7 @@ const yanked = stance({ torso: { bend: -20, turn: 6 }, look: [0, 8], hand: [0.5,
 const tug = stance({ torso: { bend: 34, turn: -8, side: 3 }, look: [0, 2, 3], hand: [0.42, 0.42, 1.06], axis: [0.46, 0.2, 0.86], left: [-0.4, 0.44, 1.04], elbow: [0.9, -0.3, -0.4], elbowL: [-0.9, -0.3, -0.4], legs: [34, 40, -26, 30], tilt: [8, 0], shift: [0, 0.14, -0.08], wings: { ...nailed, shiver: 4 } });
 const slack = stance({ torso: { bend: 16, turn: 2 }, look: [0, 4], hand: [0.44, 0.36, 1.12], axis: [0.4, 0.2, 0.9], left: [-0.42, 0.36, 1.1], elbowL: [-0.9, -0.3, -0.5], legs: [22, 34, -12, 34], tilt: [2, 0], shift: [0, 0.02, -0.08], wings: { ...nailed, shiver: 2 } });
 /** 没得选：两只手把杖举过头顶顶着天，胸前空了 */
-const offer = (bend: number, up: number, shiver: number): HerPose => stance({ torso: { bend }, look: [3, up], hand: [0.17, 0.2, 1.86], axis: [0.02, 0.12, 0.99], slide: 0.42, hold: -0.24, elbow: [1, 0.1, -0.3], elbowL: [-1, 0.1, -0.3], legs: [16, 34, -8, 30], shift: [0, 0, 0.02], wings: { ...nailed, shiver } });
+const offer = (bend: number, up: number, shiver: number): HerPose => stance({ torso: { bend }, look: [3, up], hand: [0.14, -0.08, 2.04], axis: [0.02, 0.2, 0.98], slide: 0.36, hold: -0.14, elbow: [1, -0.3, 0.2], elbowL: [-1, -0.5, 0.2], legs: [16, 34, -8, 30], shift: [0, 0, 0.02], wings: { ...nailed, shiver } });
 const raised = offer(-10, 34, 2), straining = offer(-16, 40, 5);
 const holdUp = (t: number): HerPose => { const k = 0.5 + 0.5 * Math.sin(t * 34); return offer(-13 - 3 * k, 38 + 2 * k, 5); };
 /** 挨刀：腰折着往后飞，杖脱开一只手 */
@@ -111,7 +111,8 @@ export const herMoveKeys: readonly HerKey[] = [
   { t: cue.wide - 3 * f, pose: gaze }, { t: cue.slip + 3 * f, pose: slip, ease: 'out' }, { t: cue.pinned - 1 * f, pose: slip }, { t: cue.pinned + 3 * f, pose: yanked, ease: 'snap' }, { t: cue.tug[0] - 4 * f, pose: yanked }, { t: cue.tug[0] + 2 * f, pose: tug, ease: 'out' }, { t: cue.tug[1] - 6 * f, pose: slack }, { t: cue.tug[1] + 1 * f, pose: tug, ease: 'out' },
   { t: cue.raise - 2 * f, pose: slack }, { t: cue.beam + 3 * f, pose: raised }, ...slow.keys([{ t: slow.act(cue.beam + 8 * f), pose: holdUp }, { t: hit, pose: holdUp }, { t: hit + 3 * f, pose: struck, ease: 'snap' as const }, { t: hit + 9 * f, pose: struck }, { t: slow.act(cue.end) - f, pose: 'reel' as const }]),
 ];
-const held = (lift: number, shiver = 0): WingShape => ({ ...nailed, lift, shiver });
+/** 里头那扇（右）往后多转一截：不然整扇藏在她身子后头，钉它的剑看着像从她身上穿过去 */
+const held = (lift: number, shiver = 0): WingPose => ({ L: { ...nailed, lift, shiver, sweep: 38 }, R: { ...nailed, lift, shiver, sweep: 84 } });
 export const herWingKeys: readonly WingKey[] = [
   { t: cue.pinned - 5 * f, pose: 'body' }, { t: cue.pinned - f, pose: held(-9), ease: 'out' }, { t: cue.tug[0] - 4 * f, pose: held(-9) }, { t: cue.tug[0] + 2 * f, pose: held(-27, 4), ease: 'out' }, { t: cue.tug[1] - 6 * f, pose: held(-21) }, { t: cue.tug[1] + f, pose: held(-33, 4), ease: 'out' }, { t: cue.raise, pose: held(-21, 2) }, { t: cue.beam, pose: held(-6, 3), ease: 'out' }, { t: cue.hit, pose: held(2, 5) }, { t: cue.hit + 7 * f, pose: 'swept', ease: 'out' }, { t: cue.end - 5 * f, pose: 'swept' }, { t: cue.end, pose: 'body', ease: 'snap' },
 ];

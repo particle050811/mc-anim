@@ -39,24 +39,24 @@ const count = 12;
 /** 第几格（从正右往上数，一格 30 度）：四把老的先占住四角，添的顺着一圈补 */
 const slots = { kept: [1, 4, 7, 10], more: [5, 6, 8, 9, 11, 0, 2, 3] } as const;
 export const bornAt = (k: number) => cue.eyes + (2 + 2.9 * k) * f;
-/** 围着视线一圈，剑尖朝里、冲着她；最后三帧整圈往她脸上落 */
-const ringed = (slot: number) => (t: number): BladePose => {
-  const d = gazeAt(t), up: V3 = [0, -d[2], d[1]], a = rad(slot * (360 / count) + 15 + 9 * (t - cue.eyes)), [c, s] = [Math.cos(a), Math.sin(a)], fall = clamp01((t - cue.press + 2 * f) / (4 * f)) ** 2, deep = 2.05 - 0.95 * fall;
-  const tip = add(herEye, d[0] * deep + c * 0.86 + up[0] * s * 0.47, d[1] * deep + up[1] * s * 0.47, d[2] * deep + up[2] * s * 0.47), n = norm([-c * 0.74, -0.74 * s * up[1] - 0.67 * d[1], -0.74 * s * up[2] - 0.67 * d[2]]);
+/** 围着视线一圈，剑尖朝里、冲着她；添的从远处亮出来、七帧里扎到跟前（在眼前亮，那颗星会糊掉半边画面）；最后三帧整圈往她脸上落 */
+const ringed = (slot: number, born = -1) => (t: number): BladePose => {
+  const d = gazeAt(t), up: V3 = [0, -d[2], d[1]], a = rad(slot * (360 / count) + 15 + 9 * (t - cue.eyes)), [c, s] = [Math.cos(a), Math.sin(a)], fall = clamp01((t - cue.press + 2 * f) / (4 * f)) ** 2, deep = (2.05 - 0.95 * fall) * (1 + 2.6 * (1 - ease(t, born, born + 7 * f))), wide = 1 + 2.6 * (1 - ease(t, born, born + 7 * f));
+  const tip = add(herEye, d[0] * deep + (c * 0.86 + up[0] * s * 0.47) * wide, d[1] * deep + up[1] * s * 0.47 * wide, d[2] * deep + up[2] * s * 0.47 * wide), n = norm([-c * 0.74, -0.74 * s * up[1] - 0.67 * d[1], -0.74 * s * up[2] - 0.67 * d[2]]);
   return { at: add(tip, -n[0] * reach, -n[1] * reach, -n[2] * reach), dir: n, roll: slot * 30 };
 };
 
 // ── 落下来 ──
 type Landing = { at: V3; dir: V3; hit: number; end: number };
-/** 钉翅膀的四把穿过翅骨的哪一点：靠镜头那扇（南）两把、里头那扇（北）两把，照骨骼量的。柄往外倒，剑身不挡着人 */
-export const pierced: readonly V3[] = ([[48.98, -111.68, 0.42], [48.6, -111.4, 0.48], [48.53, -109.95, 0.42], [48.3, -110.4, 0.48]] as const).map(([x, y, z]) => onGround([x, y, z]));
-export const pins: readonly Landing[] = pierced.map((p, i) => { const dir = norm(([[-0.2, 0.2, -1], [-0.1, 0.1, -1], [-0.2, -0.16, -1], [-0.1, -0.08, -1]] as const)[i]! as unknown as V3), down = (p[2] - spot[2]) / -dir[2]; return { at: add(p, dir[0] * down, dir[1] * down, dir[2] * down), dir, hit: cue.pinned + (i % 2 ? -f : 0), end: cue.hit + (2 + i * 2.5) * f }; });
-/** 其余八把沿着红圈插一溜：北、东、东南，西边留给居合，正南留给镜头。圈里只剩她和钉着的翅膀 */
-const others: readonly Landing[] = [112, 84, 57, 30, 3, -22, -45, -66].map((deg, i) => { const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)); return { at: add(spot, 2.6 * c, 2.6 * s, 0), dir: norm([-0.1 * c, -0.1 * s, -1]), hit: cue.wide + (7 + i * 0.8) * f, end: cue.hit + (3 + i * 1.7) * f }; });
+/** 钉翅膀的四把穿过翅骨的哪一点：靠镜头那扇（南）两把、里头那扇（北）两把，照骨骼量的。柄往外倒，从镜头看全在她身子右边（剑发的光隔着人也透得出来，藏在她身后的会像扎在她身上） */
+export const pierced: readonly V3[] = ([[48.92, -111.76, 0.42], [48.6, -111.47, 0.48], [49.02, -110.42, 0.42], [48.8, -110.53, 0.45]] as const).map(([x, y, z]) => onGround([x, y, z]));
+export const pins: readonly Landing[] = pierced.map((p, i) => { const dir = norm(([[-0.2, 0.2, -1], [-0.1, 0.1, -1], [-0.26, -0.14, -1], [-0.2, -0.08, -1]] as const)[i]! as unknown as V3), down = (p[2] - spot[2]) / -dir[2]; return { at: add(p, dir[0] * down, dir[1] * down, dir[2] * down), dir, hit: cue.pinned + (i % 2 ? -f : 0), end: cue.hit + (2 + i * 2.5) * f }; });
+/** 其余八把沿着红圈插一溜：北、东、东南，西边留给居合，正南留给镜头。圈里只剩她和钉着的翅膀。碎的时候离镜头近的先碎，趁打中那几帧的亮光 */
+const others: readonly Landing[] = [118, 94, 46, 26, 4, -20, -43, -66].map((deg, i) => { const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)); return { at: add(spot, 2.6 * c, 2.6 * s, 0), dir: norm([-0.1 * c, -0.1 * s, -1]), hit: cue.wide + (7 + i * 0.8) * f, end: cue.hit + (3 + (7 - i) * 1.6) * f }; });
 const falling = (l: Landing, high: number): BladePose => ({ at: add(l.at, -l.dir[0] * high, -l.dir[1] * high, -l.dir[2] * high), dir: l.dir });
 const landed = (l: Landing, high: number): Phantom['stages'] => [{ from: cue.wide - 1e-4, how: 'free', pose: () => falling(l, high) }, { from: cue.wide + 3 * f, how: 'fly' }, { from: l.hit, how: 'stuck', at: l.at, dir: l.dir }];
 
 export const phantoms: readonly Phantom[] = [
   ...pins.map((l, i): Phantom => ({ id: `肩后${i}`, born: starts.circle, end: l.end, quiet: i % 2 === 1, stages: [{ from: starts.circle, how: 'free', pose: rising(i) }, { from: cue.eyes - 1e-4, how: 'free', pose: ringed(slots.kept[i]!) }, ...landed(l, 4.4 + 0.15 * i)] })),
-  ...others.map((l, i): Phantom => ({ id: `圈${i}`, born: bornAt(i), end: l.end, quiet: i % 3 !== 0, stages: [{ from: bornAt(i), how: 'free', pose: ringed(slots.more[i]!) }, ...landed(l, 3.7 + 0.12 * i)] })),
+  ...others.map((l, i): Phantom => ({ id: `圈${i}`, born: bornAt(i), end: l.end, quiet: i % 3 !== 0, stages: [{ from: bornAt(i), how: 'free', pose: ringed(slots.more[i]!, bornAt(i)) }, ...landed(l, 3.7 + 0.12 * i)] })),
 ];

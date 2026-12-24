@@ -42,7 +42,7 @@ export const ringCenter: V3 = [45.72, -111.6, g];
 const ring: MoonRing = { sec: cue.sweep - 10 * f, hit: cue.sweep, at: chest(ringCenter, 1), from: -58 };
 
 // ── 她化的烟 ──
-const smokeLook = (rand: () => number, i: number) => ({ color: (i % 3 ? [0.12, 0.07, 0.09] : [0.34, 0.09, 0.1]) as V3, colorEnd: [0.24, 0.16, 0.19] as V3, heat: i % 5 ? 0 : 0.14, cool: 0.12, angle: 6 * rand(), spin: 2 * (rand() - 0.5), tex: i % 4, floor: g });
+const smokeLook = (rand: () => number, i: number) => ({ color: (i % 3 ? [0.2, 0.12, 0.15] : [0.5, 0.13, 0.14]) as V3, colorEnd: [0.34, 0.24, 0.27] as V3, heat: i % 5 ? 0 : 0.14, cool: 0.12, angle: 6 * rand(), spin: 2 * (rand() - 0.5), tex: i % 4, floor: g });
 /** 烟这一刻往哪边跑 */
 const heading = (t: number): V3 => { const p = herAt(t - f), q = herAt(Math.min(t, cue.back - 2e-3)); return norm([q[0] - p[0], q[1] - p[1], 0]); };
 const fleeing: readonly Puff[] = (() => {
@@ -50,10 +50,10 @@ const fleeing: readonly Puff[] = (() => {
   // 原地散开、被刀扫过去的一团
   const body = row(52, (i) => { const a = rand() * 6.283, r = 0.1 + 0.3 * rand(); return new Puff({ sec: cue.smoke - 2 * f + 5 * f * rand(), p: add(left, r * Math.cos(a), r * Math.sin(a), 0.1 + 1.7 * rand()), v: [way[0] * 3 * rand() + (rand() - 0.5) * 1.6, way[1] * 3 * rand() + (rand() - 0.5) * 1.6, 0.4 + rand()], drag: 2.6, rise: 0.7, r0: 0.18 + 0.1 * rand(), r1: 0.46 + 0.3 * rand(), grow: 0.16, life: 0.42 + 0.4 * rand(), alpha: 0.82, fadeIn: 0.03, ...smokeLook(rand, i) }); });
   // 贴着地往红圈跑的那一道
-  const run = row(130, (i) => { const sec = cue.smoke + f + ((i + rand()) / 130) * (cue.back - cue.smoke - f), p = herAt(sec), d = heading(sec), k = 2 + 5 * rand(); return new Puff({ sec, p: add(p, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.6, 0.15 + 0.75 * rand() ** 1.4), v: [d[0] * k, d[1] * k, 0.3 + 0.5 * rand()], drag: 3.2, rise: 0.4, r0: 0.36 + 0.18 * rand(), r1: 0.62 + 0.36 * rand(), grow: 0.2, life: 0.3 + 0.32 * rand(), alpha: 0.88, fadeIn: 0.015, ...smokeLook(rand, i) }); });
+  const run = row(170, (i) => { const sec = cue.smoke + f + ((i + rand()) / 170) * (cue.back - cue.smoke - f), p = herAt(sec), d = heading(sec), k = 2 + 5 * rand(); return new Puff({ sec, p: add(p, (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.6, 0.15 + 0.75 * rand() ** 1.4), v: [d[0] * k, d[1] * k, 0.3 + 0.5 * rand()], drag: 3.2, rise: 0.4, r0: 0.38 + 0.2 * rand(), r1: 0.66 + 0.4 * rand(), grow: 0.22, life: (0.42 + 0.4 * rand()) * (1 - 0.7 * ((sec - cue.smoke) / (cue.back - cue.smoke)) ** 3), alpha: 0.92, fadeIn: 0.015, ...smokeLook(rand, i) }); });
   // 到了红圈正中往身上收，收完人就站在那儿
   const gather = row(44, (i) => { const a = rand() * 6.283, r = 0.8 + 0.9 * rand(), sec = cue.back - 9 * f + 6 * f * rand(); return new Puff({ sec, p: add(spot, r * Math.cos(a), r * Math.sin(a), 0.1 + 0.5 * rand()), to: add(spot, 0, 0, 0.5 + 1.3 * rand()), arrive: cue.back + 2 * f * rand() - sec, swirl: 0.35, r0: 0.2, r1: 0.42 + 0.2 * rand(), grow: 0.12, life: 0.4, alpha: 0.8, fadeIn: 0.03, ...smokeLook(rand, i) }); });
-  const shed = row(26, (i) => { const a = rand() * 6.283; return new Puff({ sec: cue.back + 3 * f * rand(), p: add(spot, 0.3 * Math.cos(a), 0.3 * Math.sin(a), 0.2 + 1.6 * rand()), v: [1.8 * Math.cos(a), 1.8 * Math.sin(a), 0.5], drag: 3, rise: 0.6, r0: 0.16, r1: 0.4, grow: 0.16, life: 0.16 + 0.14 * rand(), alpha: 0.5, fadeIn: 0.02, ...smokeLook(rand, i) }); });
+  const shed = row(26, (i) => { const a = rand() * 6.283; return new Puff({ sec: cue.back + 3 * f * rand(), p: add(spot, 0.3 * Math.cos(a), 0.3 * Math.sin(a), 0.2 + 1.6 * rand()), v: [1.8 * Math.cos(a), 1.8 * Math.sin(a), 0.5], drag: 3, rise: 0.6, r0: 0.16, r1: 0.4, grow: 0.16, life: 0.1 + 0.08 * rand(), alpha: 0.4, fadeIn: 0.02, ...smokeLook(rand, i) }); });
   return [...body, ...run, ...gather, ...shed];
 })();
 /** 刚要化烟走，被钉住，烟又被拽回她身上 */
@@ -72,12 +72,12 @@ export const puffs: readonly Puff[] = [
   // 瞬步刹住、转圈蹬地、一压
   ...dustRing({ sec: cue.in, at: add(foxAt(cue.in), 0, 0, 0.05), radius: 1.5, height: 0.35, count: 12, color: grit, floor: g, seed: 5010 }), ...dustRing({ sec: cue.spin + 5 * f, at: ringCenter, radius: 3.2, height: 0.5, count: 24, color: grit, floor: g, seed: 5011 }),
   ...dustRing({ sec: cue.pinned, at: spot, radius: 2.2, height: 0.5, count: 18, color: grit, floor: g, seed: 5012 }),
-  ...waves.flatMap(({ sec, k }, i) => dustRing({ sec, at: add(spot, 0, 0.6, 0.05), radius: 2.8 + 2.6 * k, height: 0.25 + 0.45 * k, count: Math.round(12 + 12 * k), color: [0.5, 0.33, 0.3], floor: g, seed: 5020 + i, speed: 1 + 0.6 * k })),
+  ...waves.flatMap(({ sec, k }, i) => dustRing({ sec, at: add(spot, 0, 0.6, 0.05), radius: 2.8 + 2.6 * k, height: 0.25 + 0.45 * k, count: Math.round(10 + 7 * k), color: [0.5, 0.33, 0.3], floor: g, seed: 5020 + i, speed: 1 + 0.6 * k })),
   // 炸开
-  ...fireBurst({ sec: cue.hit, at: burstAt, radius: 3.3, count: 78, floor: g, seed: 5031 }), ...smokePlume({ sec: cue.hit + 2 * f, at: add(burstAt, 0, 0.5, 0.4), radius: 3.2, count: 34, floor: g, seed: 5032 }), ...dustRing({ sec: cue.hit + f, at: add(spot, 0, 1.5, 0.05), radius: 7.5, height: 0.6, count: 20, color: [0.4, 0.32, 0.33], floor: g, seed: 5033, speed: 1.6 }),
+  ...fireBurst({ sec: cue.hit, at: burstAt, radius: 3.3, count: 78, floor: g, seed: 5031 }), ...smokePlume({ sec: cue.hit + 2 * f, at: add(burstAt, 0, 0.5, 0.4), radius: 3.2, count: 34, floor: g, seed: 5032 }), ...dustRing({ sec: cue.hit + f, at: add(spot, 0, 1.5, 0.05), radius: 7.5, height: 0.6, count: 11, color: [0.4, 0.32, 0.33], floor: g, seed: 5033, speed: 1.6 }),
   // 居合蹬地、往前追
   ...dustJet({ sec: cue.hit - 7 * f, at: add(foxAt(cue.hit - 7 * f), 0, 0, 0.06), dir: [-1, -0.2, 0.45], speed: 6, count: 12, cone: 0.6, size: 0.34, life: 0.6, color: grit, floor: g, seed: 5040, alpha: 0.6 }),
-  ...row(6, (i) => { const t = cue.hit + (4 + i * 3.4) * f; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.06), dir: [-1, -0.15, 0.5], speed: 4, count: 4, cone: 0.5, size: 0.28, life: 0.5, color: grit, floor: g, seed: 5050 + i, alpha: 0.45 }); }).flat(),
+  ...row(6, (i) => { const t = cue.hit + (4 + i * 3.4) * f; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.06), dir: [-1, -0.15, 0.5], speed: 4, count: 4, cone: 0.5, size: 0.28, life: 0.5, color: grit, floor: g, seed: 5050 + i, alpha: 0.28 }); }).flat(),
 ];
 export const gusts: readonly Gust[] = [
   ...row(9, (i): Gust => { const t = cue.smoke + (i + 1) * 2 * f; return { sec: t, at: herAt(t), radius: 2.2, power: 0.45, kind: 'wake', dir: heading(Math.min(t, cue.back - 2 * f)) }; }),
@@ -141,12 +141,12 @@ const flash = (t: number, at: number, peak: number, decay: number) => (t < at ? 
 export const lightsAt = (t: number): readonly FxLight[] => {
   const out: FxLight[] = [], put = (at: V3, color: string, intensity: number, distance: number) => { if (intensity > 0.4) out.push(new Lamp(at, color, intensity, distance)); };
   if (t > cue.smoke && t < cue.back + 0.1) put(add(herAt(Math.min(t, cue.back - 2e-3)), 0, 0, 0.6), '#ff4a34', 9, 5);
-  if (t > cue.back && t < cue.eyes) put(add(spot, -1.1, -1.4, 1.7), '#ff7a58', 13, 5);
+  if (t > cue.back && t < cue.eyes) put(add(spot, -1.1, -1.4, 1.7), '#ff9a7c', 22, 5);
   if (t >= cue.wide && t < cue.hit) put(add(spot, -0.9, -2, 1.7), '#ffc0a4', 9, 4.5);
   put(add(trapAt, -0.4, -0.6, 1.6), lamps.fire, flash(t, cue.trap, 110, 0.17), 15);
   if (t < cue.eyes) out.push(...moonLamps(ring, t));
   // 陨石的光：从她头顶照下来，一刻比一刻亮
-  if (t >= cue.wide && t < cue.hit) { const k = pressure(t); put(add(spot, -0.5, -0.9, 3.1), '#ff5a28', 4 + 34 * k ** 1.7 * (1 + 0.08 * Math.sin(t * 31)), 8); }
+  if (t >= cue.wide && t < cue.hit) { const k = pressure(t); put(add(spot, -0.5, -0.9, 3.1), '#ff4c20', 6 + 66 * k ** 1.7 * (1 + 0.08 * Math.sin(t * 31)), 10); }
   // 从镜头这边补一点冷光在翅膀上：黑翅骨在黑地上看不见
   if (t >= cue.pinned && t < cue.hit) put(add(spot, 1.1, -1.9, 1.3), '#a8c8ff', 17, 3.6);
   put(burstAt, '#ffb060', flash(t, cue.hit, 110, 0.15), 24);
