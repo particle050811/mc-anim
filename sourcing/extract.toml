@@ -3918,7 +3918,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨匠魂台"
-"work" = "天堂陨落长弓"
 "requires" = ["tconstruct_legacy"]
 "publicVersion" = "提取"
 "source" = "匠魂 2.13.0.183 金属工具装配台、弓臂、焦黑砖及冶炼炉"
@@ -4061,7 +4060,6 @@
 # 匠魂 2 的修复按钮和三态底图在 icons，工具依对应 tcon.json 的静止图层叠放。
 [["sourcing"]]
 "displayName" = "天陨工具选样"
-"work" = "天堂陨落长弓"
 "requires" = ["tconstruct_legacy"]
 "publicVersion" = "提取"
 "source" = "匠魂 1.12.2-2.13.0.183 工具装配台与锻造台共用按钮、工具静止图层"
@@ -4429,7 +4427,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨四界工具栏"
-"work" = "天堂陨落长弓四界篇"
 "requires" = ["avaritia_legacy", "projecte_legacy", "lolipickaxe_legacy", "manaita_plus_legacy", "last_sword_legacy"]
 "publicVersion" = "提取"
 "visibility" = "提取"
@@ -4484,7 +4481,6 @@
 
 [["sourcing"]]
 "displayName" = "天陨工坊构件"
-"work" = "天堂陨落长弓四界篇"
 "requires" = ["tconstruct_legacy", "client-1.20.1", "资源索引-1.20.1"]
 "publicVersion" = "提取"
 "source" = "匠魂 2.13.0.183 机器模型、方块状态、熔融金属纹理和帧序。原版立方体父模型取客户端 1.20.1，橡木、铁块纹理取资源索引 5 的官方经典材质包。"

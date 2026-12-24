@@ -1,5 +1,5 @@
-// 神匠锻铸之砧的十件追加工具。名字、图层顺序、逐刻帧序均由天陨四界工具栏配方读取。
-// 直接从原图条取帧，保留 128 像素的氪金萝莉与 32 像素的最终之剑、砧板剑，绘制时才落进同一格。
+// 神匠锻铸之砧工具栏里另接的十件模组工具：无尽贪婪五件、最终之剑、等价交换两件、氪金萝莉、砧板剑。名字、图层次序、逐刻帧序由取材配方「天陨四界工具栏」读原包得来。
+// 直接从原图条取帧：氪金萝莉是 128 像素，最终之剑、砧板剑是 32 像素，画的时候才落进同一格。
 import { mod } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
 import metadata from 'asset:数据/天陨/追加工具帧序';
@@ -29,24 +29,19 @@ const textures = {
 } as const;
 type ModKey = keyof typeof textures;
 type Animation = { size: number; ticks: readonly number[] };
-type Tool = { name: string; layers: readonly Animation[] };
-const tools = metadata as unknown as Record<ModKey, Tool>;
+const tools = metadata as unknown as Record<ModKey, { name: string; layers: readonly Animation[] }>;
 
-export const modTools = (Object.keys(textures) as ModKey[]).map(key => {
+export const modTools = (Object.keys(textures) as ModKey[]).map((key) => {
   const { name, layers } = tools[key];
-  if (layers.length !== textures[key].length) throw new Error(name + '的图层和原件不符');
-  return { key, name, layers: textures[key], animation: layers };
+  if (layers.length !== textures[key].length) throw new Error(`${name}的图层和原件不符`);
+  return { key, name, layers: textures[key] as readonly string[], animation: layers };
 });
 
-// 砧板剑的帧序带重复帧。寰宇支配之剑的两层各自循环 30、56 刻，不能共用序号。
-export function drawModLayers(
-  ctx: CanvasRenderingContext2D, surface: (image: Png) => CanvasImageSource,
-  layers: readonly string[], animation: readonly Animation[], sec: number,
-) {
+/** 砧板剑的帧序带重复帧；寰宇支配之剑的两层各自循环 30、56 刻，不能共用序号 */
+export const drawModLayers = (ctx: CanvasRenderingContext2D, surface: (image: Png) => CanvasImageSource, layers: readonly string[], animation: readonly Animation[], sec: number) => {
   const tick = Math.floor(sec * 20 + 1e-8);
   for (const [i, url] of layers.entries()) {
-    const { size, ticks } = animation[i];
-    const frame = ticks[mod(tick, ticks.length)];
-    ctx.drawImage(surface(png(url)), 0, frame * size, size, size, 1, 1, 16, 16);
+    const { size, ticks } = animation[i]!;
+    ctx.drawImage(surface(png(url)), 0, ticks[mod(tick, ticks.length)]! * size, size, size, 1, 1, 16, 16);
   }
-}
+};
