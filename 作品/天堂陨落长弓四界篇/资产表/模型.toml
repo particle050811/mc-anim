@@ -104,11 +104,3 @@ id = "模型/天陨/雏型蜂巢思维"
 "license" = "LicenseRef-用户保留"
 "visibility" = "提取"
 "note" = "Fungal Infection: Spore 2.2.0j，https://modrinth.com/mod/fungal-infectionspore/version/PbOZOahW ，SHA1 d52e5d362e42e30bbfe05106ca8bf93b46729f37，ARR。取材记录（src/雏型蜂巢思维.json）"
-
-[["asset"]]
-id = "模型/天陨/工坊构件"
-"category" = "模型"
-"source" = "提取:天陨工坊构件@707107f746ff+56b71336d2b4+1374dd7c55cd"
-"license" = "MIT AND LicenseRef-Minecraft-EULA"
-"visibility" = "提取"
-"note" = "匠魂 2 Tinkers' Construct 1.12.2-2.13.0.183，https://www.curseforge.com/minecraft/mc-mods/tinkers-construct/files/2902483 ，SHA1 e37e1f05ad0eaf567497ce655bc877dc1778bd0f，MIT。"
