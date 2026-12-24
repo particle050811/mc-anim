@@ -1,11 +1,12 @@
-// 亚波伦这一场的骨骼动作：全场.ts 里的站位和动作安排交给共用的演出系统，得出每一刻的姿势，再盖上近身的招式和表情，算出杖尖、蛛腿尖在哪。要用角色组件，所以和纯数据分开放。
+// 亚波伦这一场的骨骼动作：全场.ts 里的站位和动作安排交给共用的演出系统，得出每一刻的姿势，再盖上近身的招式和表情，算出杖尖、弓口、蛛腿尖在哪。要用角色组件，所以和纯数据分开放。
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerpV } from '@engine/core/数学.ts';
 import { definePerformance } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
 import { holdWandPose, type WandPose } from '@库/角色/亚波伦/娘化亚波伦.tsx';
-import { vNorm, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
+import { vAdd, vNorm, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
 import { herTrack, type HerPose } from '../../角色/亚波伦招式.ts';
 import { herFaceAt } from '../../角色/亚波伦表情.ts';
+import { bowLine, type BowLine } from '../../角色/亚波伦拉弓.ts';
 import { limbTips, slideOf, toScene, wandLine, type Finger, type Side } from '../../角色/亚波伦骨架.ts';
 import { wearMoves } from '../../角色/亚波伦着装.ts';
 import { actionSec, apollyonAt, apollyonCuts, apollyonYaw, casts, foxAt, herBars, herFaces, herMoves } from './全场.ts';
@@ -36,6 +37,12 @@ export const wandAt = remember((t: number): WandPose => {
   return { tip, tail, core: lerpV(tail, tip, 27.5 / 31), axis: vNorm(vSub(tip, tail)) };
 });
 export const wandTipAt = (t: number): V3 => wandAt(t).tip;
+/** 天启长弓这一刻在场景里：握把、弓口（箭从这里出去）、箭往哪飞、上弓臂朝哪。弓在手里的那一段才作数（亚波伦机枪箭.ts 的 from 到 to） */
+export const bowAt = remember((t: number): BowLine => {
+  const { bonePose, pose } = posedAt(actionSec(t)), bones: HerPose = bonePose, line = bowLine(bones), put = (p: V3) => toScene(p, bones, pose), grip = put(line.grip), way = (d: V3) => vNorm(vSub(put(vAdd(line.grip, d)), grip));
+  return { grip, mouth: put(line.mouth), dir: way(line.dir), up: way(line.up) };
+});
+export const bowMouthAt = (t: number): V3 => bowAt(t).mouth;
 /** 六根爪的尖这一刻在场景里哪儿：limbTipsAt(t).R.outer。L、R 是她的左右手边 */
 export const limbTipsAt = (t: number): Record<Side, Record<Finger, V3>> => {
   const { bonePose, pose } = posedAt(actionSec(t)), bones: HerPose = bonePose, tips = limbTips(bones), put = (p: V3) => toScene(p, bones, pose);

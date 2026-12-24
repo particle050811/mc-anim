@@ -32,8 +32,8 @@ import type { PosAt } from '../轨.ts';
 export type Shot = { name: string; from: number; cam: (t: number) => Cam };
 /** 一发法术。sec 出手的时刻；track 目标跟着酒狐走；end 画到这一刻为止；loud 出不出声（一片连着放的隔几发响一声） */
 export type Cast = { id: string; sec: number; target: V3; seed: number; options?: SpellOptions; end?: number; track?: boolean; loud?: boolean };
-/** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤 */
-export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number; /** 火星、烟、震屏这一段自己另画，这里只要声音 */ plain?: boolean };
+/** 一下打中：谁挨打；clash 兵器相碰、hurt 真砍中（闪红、掉血）、smoke 有烟无伤。at 是打在场景里哪一点，不给就按两个人站的地方估 */
+export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hurt' | 'smoke'; strength: number; at?: V3; /** 火星、烟、震屏这一段自己另画，这里只要声音 */ plain?: boolean };
 /** 打击停顿：到 sec 那一刻动作定住 hold 秒，再用 1.5 倍的时间追回来 */
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
@@ -74,6 +74,8 @@ export type HerPart = {
   moves?: readonly HerKey[];
   faces?: readonly HerFaceKey[];
   cuts?: readonly number[];
+  /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
+  lookAt?: PosAt;
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
   /** 懒得看她时脸朝哪（度，0 朝北、正 = 往左转）；不给就朝西南慢慢晃 */

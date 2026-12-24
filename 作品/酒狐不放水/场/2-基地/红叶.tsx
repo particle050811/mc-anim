@@ -127,7 +127,7 @@ const fallAt = ({ x, y, rest, speed, phase, r, size }: Fall, t: number): Leaf =>
 /** 挡在镜头和脸之间的、贴着镜头的收小到没有 */
 const clearOf = (p: V3, eye: V3, faces: readonly V3[]) => {
   const d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]] as const, near = Math.hypot(...d) || 1e-6;
-  let k = smoothstep(0.9, 1.5, near);
+  let k = smoothstep(1.7, 2.3, near);
   for (const f of faces) {
     const e = [f[0] - eye[0], f[1] - eye[1], f[2] - eye[2]] as const, far = Math.hypot(...e);
     if (near > far + 0.35) continue;

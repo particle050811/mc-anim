@@ -80,34 +80,41 @@ export const Monolith: React.FC<{ sec: number; split?: number; glow?: number; ha
   );
 };
 
-/** 紫线：从柱子顶上拉到她身上 */
+/**
+ * 柱子连着她的那条紫锁链，照诡厄巫法 2.5.60.6 的 ObsidianMonolithRenderer.render：8×8 的链子贴图横着顺线铺，一格两节，每秒往 to 那头流 1.2 节；
+ * 一片，永远正对镜头，总宽 0.5 格、看得见的 0.25 格；镂空、不透明、满亮，不发光。颜色比原版提亮一点，隔着岩浆和暗红天也认得出。
+ * strength 小于 1 是淡入淡出，大于 1 是断开时那一闪。
+ */
 export const MonolithLink: React.FC<{ from: V3; to: V3; sec: number; strength?: number }> = ({ from, to, sec, strength = 1 }) => {
   const m = useMemo(() => {
-    const texture = load(chainTexture, true);
-    return { texture, chain: new THREE.MeshBasicMaterial({ map: texture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }), halo: new THREE.MeshBasicMaterial({ color: '#8a2cff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }), core: new THREE.MeshBasicMaterial({ color: '#e6c8ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }) };
+    const texture = load(chainTexture, true), ends = { linkFrom: { value: new THREE.Vector3() }, linkTo: { value: new THREE.Vector3() } }, geometry = new THREE.BufferGeometry();
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    // position：x 从 from 走到 to，y 是线的哪一边；真正的位置在顶点着色器里算，才能一直正对镜头
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const chain = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.01, toneMapped: false, fog: false, side: THREE.DoubleSide });
+    chain.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, ends);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 linkFrom;\nuniform vec3 linkTo;').replace('#include <begin_vertex>', `
+        vec3 along = linkTo - linkFrom, eye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;
+        vec3 transformed = linkFrom + along * position.x + normalize( cross( along, linkFrom - eye ) ) * 0.25 * position.y;`);
+      // 像素块里头是平的，只在边上留一个屏幕像素宽的过渡；全透明的像素没有颜色，边上按不透明的那份补回来
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+        vec2 cell = vMapUv * 8.0, seam = floor( cell + 0.5 );
+        vec4 link = textureGrad( map, ( seam + clamp( ( cell - seam ) / max( fwidth( cell ), vec2( 1e-5 ) ), -0.5, 0.5 ) ) / 8.0, dFdx( vMapUv ), dFdy( vMapUv ) );
+        diffuseColor *= vec4( link.rgb / max( link.a, 1e-3 ), link.a );`);
+    };
+    chain.customProgramCacheKey = () => 'monolith-link';
+    return { texture, geometry, chain, ends };
   }, []);
-  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), length = a.distanceTo(b);
-  const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  const pulse = 0.82 + 0.18 * Math.sin(sec * 9);
-  m.texture.repeat.set(1, length * 2);
-  m.texture.offset.set(0, -sec * 2.4);
-  m.chain.opacity = strength;
-  m.halo.opacity = 0.2 * strength * pulse;
-  m.core.opacity = 0.9 * strength * pulse;
-  if (strength <= 0) return null;
-  return (
-    <group position={a.clone().add(b).multiplyScalar(0.5)} quaternion={quaternion}>
-      {[0, Math.PI / 2].map((r) => (
-        <mesh key={r} material={m.chain} rotation={[0, r, 0]} renderOrder={14}>
-          <planeGeometry args={[0.5, length]} />
-        </mesh>
-      ))}
-      <mesh material={m.halo} renderOrder={13}>
-        <cylinderGeometry args={[0.3, 0.3, length, 12, 1, true]} />
-      </mesh>
-      <mesh material={m.core} renderOrder={15}>
-        <cylinderGeometry args={[0.05, 0.05, length, 8, 1, true]} />
-      </mesh>
-    </group>
-  );
+  m.ends.linkFrom.value.set(...from);
+  m.ends.linkTo.value.set(...to);
+  m.texture.repeat.set(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 2, 1);
+  m.texture.offset.set((-1.2 * sec) % 1, 0);
+  m.chain.opacity = Math.min(1, strength);
+  m.chain.color.setScalar(1.5 * Math.max(1, strength));
+  return strength <= 0 ? null : <mesh geometry={m.geometry} material={m.chain} renderOrder={14} frustumCulled={false} />;
 };
