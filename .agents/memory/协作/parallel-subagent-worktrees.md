@@ -30,3 +30,4 @@ worktree 的开法、合并、清理、谁渲整段、派活写 `--tele` 见 `AG
 
 ## 资源
 - 资源允许就并行，负载太大就一个一个来（10-04、10-05，`.agents/memory/决策/0012`）。子 Agent 个数尽量开大，用户 12-12 原话：「并发数还是尽量拉大，因为显卡不一定是瓶颈，尤其是对于 Codex，莫名其妙会卡一下子，加上网络不稳定，所以并发数能尽可能再拉大一点。」出图靠渲染闸排队，不靠少派 Agent；见全局 [并发看资源](~/Developer/company/agent-context/memory/global/resource-concurrency-preference.md)、[Claude Code 工作流的坑](~/Developer/company/agent-context/memory/global/claude-code-workflow-pitfalls.md)。长任务加 `caffeinate -i`。
+- 省机器别去限制子 Agent 怎么干活：不要求攒批出图，不减少它们看图、跑检查的次数。画质靠改一处、看一眼、再改。主 Agent 曾为降负载发过这种要求，用户当场拦下（2026-12-23）：「感觉这样会影响它们出图工具调用的交互次数，会影响性能啊」。要省就改工具，让看一次更快，或让检查自动排队。
