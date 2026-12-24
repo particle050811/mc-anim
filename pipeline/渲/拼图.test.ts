@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { fakeBackend } from './假后端.ts';
-import { gridCols, gridHtml, gridTilesFromPairs, readGridManifest, splitLabel, writeGrid } from './拼图.ts';
+import { gridCols, gridHtml, gridTilesFromPairs, readGridManifest, sheetLayout, splitLabel, writeContactSheets, writeGrid } from './拼图.ts';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anim-拼图-'));
 
@@ -67,6 +67,22 @@ describe('拼图', () => {
     fs.rmSync(dir, { recursive: true });
   });
 
+  it('接触表：张数少排大一点，多了每行 4 格一页 20 格；给了每行几格或每格宽就照给的', () => {
+    expect([1, 2, 4, 5, 9, 10, 200].map((n) => sheetLayout(n))).toEqual([
+      { cols: 1, tileWidth: 1920, perPage: 1 },
+      { cols: 2, tileWidth: 960, perPage: 4 },
+      { cols: 2, tileWidth: 960, perPage: 4 },
+      { cols: 3, tileWidth: 640, perPage: 12 },
+      { cols: 3, tileWidth: 640, perPage: 12 },
+      { cols: 4, tileWidth: 480, perPage: 20 },
+      { cols: 4, tileWidth: 480, perPage: 20 },
+    ]);
+    expect(sheetLayout(30, { cols: 6 })).toEqual({ cols: 6, tileWidth: 320, perPage: 42 });
+    expect(sheetLayout(30, { tileWidth: 600 })).toEqual({ cols: 3, tileWidth: 600, perPage: 12 });
+    // 竖片一格很高：至少放一行
+    expect(sheetLayout(4, {}, 16 / 9).perPage).toBe(2);
+  });
+
   it('截图：量出的尺寸当视口和截图框，写到 out、删掉临时页；图不在先报错', async () => {
     const dir = tmp();
     const img = path.join(dir, 'a.png');
@@ -98,6 +114,10 @@ describe('拼图', () => {
     expect(calls[3]!.params).toMatchObject({ format: 'jpeg', quality: 85 });
     expect(fs.readdirSync(path.join(dir, '出'))).toEqual(['拼.png']);
     await expect(writeGrid({ tiles: [{ file: path.join(dir, '没有.png'), name: '乙' }] }, out, backend)).rejects.toThrow(/不在/);
+    // 接触表分页：一页放得下就不编号，标题只在分页时带第几页
+    const tiles = (n: number) => Array.from({ length: n }, (_, i) => ({ file: img, name: `格${i}` }));
+    expect(await writeContactSheets(tiles(3), { dir, ext: 'jpg', title: '片' }, backend)).toEqual([path.join(dir, '00-接触表.jpg')]);
+    expect(await writeContactSheets(tiles(21), { dir, ext: 'png' }, backend)).toEqual([path.join(dir, '00-接触表-1.png'), path.join(dir, '00-接触表-2.png')]);
     fs.rmSync(dir, { recursive: true });
   });
 });
