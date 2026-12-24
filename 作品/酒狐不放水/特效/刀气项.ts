@@ -3,7 +3,7 @@
 import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerpV, rad } from '@engine/core/数学.ts';
 import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
-import { vDist, vNorm, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
+import { vAddScaled, vDist, vNorm, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
 import type { Ribbon } from './流光项.ts';
 import { hues, type Hue, white } from './颜色.ts';
 import { Band } from './逐帧件.ts';
@@ -41,5 +41,8 @@ export const flyingArc = ({ sec, hit, from, to, roll, radius = 2.3, width = 0.26
 };
 /** 十字斩的两道：secs 是竖的、横的各几时离手，同一刻打到 */
 export const crossArcs = ({ secs, ...rest }: Omit<FlyingArc, 'sec' | 'roll' | 'seed'> & { secs: readonly [number, number] }): readonly [FlyingArc, FlyingArc] => [{ ...rest, sec: secs[0], roll: -62 }, { ...rest, sec: secs[1], roll: 28 }];
-/** 同一道刀气的声音、灯、平躺着的那片月牙 */
-export const arcDrive = ({ sec, hit, from, to, roll, radius = 2.3 }: FlyingArc): SwordArt => ({ kind: 'drive', drive: { sec, from, dir: vNorm(vSub(to, from)), roll, speed: vDist(from, to) / (hit - sec), radius: radius * 1.08, lifeSec: hit - sec + 0.05, color: white, intensity: 1.3 } });
+/** 同一道刀气的声音、灯，和剑技自带的那片薄月牙。它的位置按环心算，往后让一个半径，前沿才和上面那道对齐 */
+export const arcDrive = ({ sec, hit, from, to, roll, radius = 2.3 }: FlyingArc): SwordArt => {
+  const dir = vNorm(vSub(to, from)), big = radius * 1.08;
+  return { kind: 'drive', drive: { sec, from: vAddScaled(from, dir, -big), dir, roll, speed: vDist(from, to) / (hit - sec), radius: big, lifeSec: hit - sec + 0.05, color: white, intensity: 0.55 } };
+};
