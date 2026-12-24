@@ -1,4 +1,4 @@
-// 拼图：任意几张图按行列拼一张 PNG（out 是 .jpg/.jpeg 就出 JPEG，Agent 自己看的接触表用），每格上方标名字（可再带一行说明），整张可加标题。anim preview grid 和 still --contact 都用它。
+// 拼图：任意几张图按行列拼一张 PNG（out 是 .jpg/.jpeg 就出 JPEG，Agent 自己看的接触表用），每格上方标名字（可再带一行说明），整张可加标题。anim preview grid 和 frames、still 的 --contact 都用它。
 // 用户 11-24 定渲染和拼图分开：接触表只标组号和短名看不懂，要能自己写标签另拼。
 // 中文要字体（ffmpeg 没带 drawtext），所以拿渲染用的浏览器截一张本地 HTML（经渲染后端的 launchBrowser，不打包）、CDP 截图；
 // 字体只写字体族名，Mac、Windows、Linux 各取各的。chrome-headless-shell 自己的 --screenshot 在这台 Mac 上不退出或不出文件（11-17 试过）。
@@ -153,6 +153,31 @@ const shootGrid = async (page: ShotPage, spec: GridSpec, out: string): Promise<[
   } finally {
     fs.rmSync(htmlFile, { force: true });
   }
+};
+
+/** 接触表一页大约多宽、最多多高：Claude 看图长边超过约 1568 会先缩小，页再大格子就看不清了 */
+const sheetWidth = 1920, sheetHeight = 1600;
+/** 小字标签一行连边距 */
+const sheetLabelHeight = 36;
+
+export type SheetLayout = { cols?: number; tileWidth?: number };
+/** 接触表怎么排：张数少就排大一点（4 张 2×2、9 张每行 3 格、再多每行 4 格一页 20 格）；只给每行几格或每格宽，另一个照页宽算。aspect 是图的高比宽 */
+export const sheetLayout = (count: number, { cols, tileWidth }: SheetLayout = {}, aspect = 9 / 16) => {
+  const perRow = cols ?? (tileWidth ? Math.max(1, Math.floor(sheetWidth / tileWidth)) : count <= 1 ? 1 : count <= 4 ? 2 : count <= 9 ? 3 : 4);
+  const width = tileWidth ?? Math.round(sheetWidth / perRow);
+  return { cols: perRow, tileWidth: width, perPage: perRow * Math.max(1, Math.floor(sheetHeight / (width * aspect + sheetLabelHeight))) };
+};
+
+/** 一批图按顺序拼成几页接触表，放在 dir 里、文件名排最前；返回各页文件 */
+export const writeContactSheets = async (tiles: readonly GridTile[], o: { dir: string; ext: 'png' | 'jpg'; title?: string; aspect?: number } & SheetLayout, backend: RenderBackend = realBackend): Promise<string[]> => {
+  const { cols, tileWidth, perPage } = sheetLayout(tiles.length, o, o.aspect);
+  const count = Math.ceil(tiles.length / perPage);
+  const sheets = Array.from({ length: count }, (_, i) => ({
+    spec: { tiles: tiles.slice(i * perPage, (i + 1) * perPage), cols, tileWidth, smallLabels: true, ...(o.title ? { title: count > 1 ? `${o.title}　${i + 1}/${count}` : o.title } : {}) },
+    out: path.join(o.dir, `00-接触表${count > 1 ? `-${i + 1}` : ''}.${o.ext}`),
+  }));
+  await writeGrids(sheets, backend);
+  return sheets.map((s) => s.out);
 };
 
 /** 拼图写到 out（按扩展名出 PNG 或 JPEG）；返回整张的宽高 */

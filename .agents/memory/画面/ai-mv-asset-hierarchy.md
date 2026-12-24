@@ -1,6 +1,6 @@
 ---
 name: ai-mv-asset-hierarchy
-description: AI 分层底图 + Remotion 2.5D 动画/MV 的四层生图血缘规范与防漂移经验（12-07 《我参加了我的葬礼》全流程复盘沉淀）；开工任何 AI 分层图 MV 或多镜资产制作前必读
+description: AI 分层图动画、MV 的生图规矩：先定三视图、每张图最多整图改一轮、小穿帮裁片贴回（12-07《我参加了我的葬礼》复盘）；开工 AI 分层图 MV、多镜 AI 出图前读
 type: feedback
 ---
 
