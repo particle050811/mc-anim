@@ -12,7 +12,7 @@ import stoneTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith'
 import glowTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_glow';
 import crackTexture from 'asset:贴图/法术/黑曜石巨柱/obsidian_monolith_crack_3';
 import { MonolithLink } from '../物品/黑曜石柱.tsx';
-import { fallSec, risenAt, type Pillar } from './柱群项.ts';
+import { brokenFor, fallSec, risenAt, type Pillar } from './柱群项.ts';
 
 const px = 1 / 16, wide = 14, tall = 50;
 /** 横着切两刀、竖着切九刀；像素数加起来是整根 */
@@ -68,6 +68,12 @@ const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
     return { at: (a) => { const drop = Math.min(0.95, 0.5 * gravity * a * a), late = Math.max(0, a - 0.24); return new THREE.Matrix4().makeTranslation(0, 0, -drop).multiply(about([-d[0] * half, -d[1] * half, 1.9], side, -1.1 * (late / (end - 0.24)) ** 2)); }, end, kick: 1.4, lift: 0.5, wild: 3 };
   }
   if (style === 'topple') return c.row + 0.5 < 0.3 + r[0]! * 0.7 ? null : { at: (a) => about([d[0] * half, d[1] * half, 0.1], side, quarter * (a / end) ** 2), end, kick: 1 + 3 * h, lift: 1.2 * h, wild: 4 };
+  if (style === 'split' && p.strips) {
+    if (c.row === 0 && r[0]! < 0.6) return null;
+    // 两边的往外、往前斜着倒，中间那条顺着刀倒
+    const lane = across < -0.12 ? 0 : across > 0.12 ? 2 : 1, wait = p.strips[lane]!, w = new THREE.Vector3(d[0] * 0.7 + side[0] * (lane - 1), d[1] * 0.7 + side[1] * (lane - 1), 0).normalize(), axis: V3 = [-w.y, w.x, 0];
+    return { at: (a) => { const u = Math.max(0, a - wait), open = Math.min(0.3, u * 1.6); return new THREE.Matrix4().makeTranslation(w.x * open, w.y * open, 0).multiply(about([w.x * half * 0.6, w.y * half * 0.6, 0.12], axis, quarter * Math.min(1, u / (end - 0.1)) ** 2.3)); }, end: end - 0.1 + wait, kick: 1.4, lift: 0.8, wild: 3 };
+  }
   if (style === 'split') {
     if (c.row === 0) return null;
     const s = across + (r[0]! - 0.5) * 0.1 >= 0 ? 1 : -1, axis: V3 = [-side[1] * s, side[0] * s, 0];
@@ -80,7 +86,7 @@ const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
 };
 
 const pose = (p: Pillar, c: Chunk, i: number, sec: number): THREE.Matrix4 => {
-  const k = risenAt(p, sec), d = p.breakDir ?? [1, 0, 0], age = p.breakAt === undefined ? -1 : sec - p.breakAt, rand = mulberry32(p.seed * 131 + i * 17), r = [rand(), rand(), rand(), rand(), rand(), rand()];
+  const k = risenAt(p, sec), d = p.breakDir ?? [1, 0, 0], age = brokenFor(p, sec), rand = mulberry32(p.seed * 131 + i * 17), r = [rand(), rand(), rand(), rand(), rand(), rand()];
   const base = new THREE.Matrix4().makeTranslation(...p.at), rigid = age < 0 ? null : motion(p, c, d, r);
   if (!rigid) {
     const hit = Math.max(0, ...(p.chips ?? []).map((t) => (sec >= t ? Math.exp(-(sec - t) * 16) : 0)), age >= 0 ? Math.exp(-age * 14) : 0);
@@ -121,7 +127,7 @@ const sparks = (p: Pillar, sec: number): GlowItem[] => {
 export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫线连到她身上哪一点 */ to: V3; link?: number; /** 世界劈成两半以后，躺在那一点的碎块跟着哪半边走；不给就都不动 */ carry?: (at: V3) => THREE.Matrix4 | null }> = ({ items, sec, to, link = 1, carry }) => {
   const wounded = (p: Pillar) => (p.chips ?? []).some((t) => sec >= t) || (p.breakAt !== undefined && sec >= p.breakAt);
   // 挨过刀的排前面：裂纹那一遍只画到它们为止
-  const live = items.filter((p) => sec >= p.riseAt).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
+  const live = items.filter((p) => sec >= p.riseAt && sec < (p.clearAt ?? Infinity)).sort((a, b) => Number(wounded(b)) - Number(wounded(a))), count = items.length * chunks.length * vertsPer;
   const { geometry, cracks, stone, shine, crack, mask } = useMemo(() => {
     const g = new THREE.BufferGeometry(), only = new THREE.BufferGeometry(), attr = (n: number, size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size);
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) { const a = attr(count, size); g.setAttribute(name, a); only.setAttribute(name, a); }
@@ -173,7 +179,7 @@ export const Pillars: React.FC<{ items: readonly Pillar[]; sec: number; /** 紫�
       {hurt > 0 && <mesh geometry={cracks} material={crack} renderOrder={13} frustumCulled={false} />}
       {live.map((p, i) => {
         // 断了以后线头往她那边抽回去
-        const gone = p.breakAt === undefined ? 0 : clamp01((sec - p.breakAt) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
+        const gone = p.breakAt === undefined ? 0 : clamp01(brokenFor(p, sec) / 0.16), top: V3 = [p.at[0], p.at[1], p.at[2] + tall * px * (risenAt(p, sec) - 0.5)];
         return gone >= 1 ? null : <MonolithLink key={i} from={lerpV(top, to, gone)} to={to} sec={sec} strength={link * clamp01((sec - p.riseAt - 0.2) / 0.2) * (1 + gone)} />;
       })}
       <GlowQuads items={live.flatMap((p) => sparks(p, sec))} />

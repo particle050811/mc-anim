@@ -1,4 +1,4 @@
-// 跟着编排自动来的动作声（纯数据、纯函数）：打中、挥刀、剑技、火陨石、旋风、她的杖和蛛腿、起跳落地、起冲。各段只排动作，不用自己写这些声音，响度也就在这一处调。
+// 跟着编排自动来的动作声（纯数据、纯函数）：打中、挥刀、剑技、火陨石、旋风、她的杖和蛛腿、她的结界、起跳落地、起冲。各段只排动作，不用自己写这些声音，响度也就在这一处调。
 // 每种声是几层叠的，配法在 库/音效/打击音效.ts。连着来的太密会糊成一片，所以同一类隔够 minGap 才出下一声。
 import { clamp01 } from '@engine/core/数学.ts';
 import { swordArtEvents, type SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
@@ -6,9 +6,10 @@ import { bladeHitHeavy, clashHit, dashWhoosh, jumpLanding, jumpTakeoff, kickHit,
 import { groundY } from '../../地点/教堂外/战场.ts';
 import type { HerKey } from '../../角色/亚波伦招式.ts';
 import type { FireRock } from '../../特效/火陨石项.ts';
+import type { CageBeat } from '../../特效/结界轨.ts';
 import type { Whirl } from '../../特效/旋风项.ts';
 import { velocity, type PosAt } from './轨.ts';
-import type { Blow, SceneSound, Span, Trail } from './戏/类型.ts';
+import type { BladeStage, Blink, Blow, Phantom, SceneSound, Span, Trail } from './戏/类型.ts';
 
 const at = (asset: string, sec: number, peakDb: number, name: string, rate = 1): SceneSound => ({ asset, 在: { sec }, peakDb, name, ...(rate === 1 ? {} : { 速率: rate }) });
 /** 隔不够 gap 秒的丢掉（先按时间排好） */
@@ -19,7 +20,7 @@ const spaced = <T,>(items: readonly T[], sec: (x: T) => number, gap: number): T[
 };
 
 /** 整类再加减几 dB，嫌大嫌小只动这里。用户没听过，数是 Agent 取的 */
-const gain = { clash: -7, hurt: -5, smoke: -13, swing: -11, art: -10, rock: -9, whirl: -8, her: -9, leap: -12, dash: -11 } as const;
+const gain = { clash: -7, hurt: -5, smoke: -13, swing: -11, art: -10, rock: -9, whirl: -8, her: -9, cage: -10, leap: -12, dash: -11, phantom: -15, blink: -12 } as const;
 
 /** 打中。有烟无伤那种只有原版「没造成伤害」那一声，和前面真砍中的拉开 */
 export const blowSounds = (blows: readonly Blow[]): SceneSound[] => [
@@ -38,9 +39,13 @@ export const swingSounds = (trails: readonly Trail[]): SceneSound[] =>
     return swingWhoosh(tr.from + Math.min(0.1, (tr.to - tr.from) * 0.5), { strength: heavy ? 0.85 : 0.55, heavy, pitch: tr.hand === 'L' ? 'high' : 'mid', prefix: `挥刀${i}-`, gainDb: gain.swing });
   });
 
-/** 刀气、次元斩、幻影剑、迅冲斩。月牙跟着刀迹走，刀迹已经有破风，不再出声 */
+/** 同一刻裂开的几团次元斩只响一遍 */
+const cutsOf = (arts: readonly SwordArt[]) => spaced(arts.flatMap((a) => (a.kind === 'jc' ? [a.jc] : [])), (x) => x.sec, 0.05);
+/** 刀气、次元斩、幻影剑、迅冲斩、转一整圈的圆月。别的月牙跟着刀迹走，刀迹已经有破风，不再出声 */
 export const artSounds = (arts: readonly SwordArt[]): SceneSound[] => [
   ...arts.flatMap((a, i): SceneSound[] => {
+    if (a.kind === 'jc' && !cutsOf(arts).includes(a.jc)) return [];
+    if (a.kind === 'arc') return a.arc.sweepDeg < 360 ? [] : swingWhoosh(a.arc.sec + (a.arc.sweepSec ?? 0) * 0.6, { strength: 1, heavy: true, pitch: 'low', prefix: `圆月${i}-`, gainDb: gain.art + 1 });
     if (a.kind === 'drive') return swingWhoosh(a.drive.sec + 0.05, { strength: 0.8, heavy: true, pitch: 'high', prefix: `刀气${i}-`, gainDb: gain.art });
     if (a.kind === 'jc') return [at('音效/efn.dmc5_jc0', Math.max(0, a.jc.sec - 0.5), gain.art, `次元斩起${i}`), at('音效/efn.dmc5_jc1', a.jc.sec, gain.art + 3, `次元斩${i}`), at('音效/efn.yamato_in', a.jc.sec, gain.art + 2, `合锷${i}`)];
     if (a.kind === 'rapid') return dashWhoosh(a.rapid.sec, { strength: 0.8, prefix: `迅冲${i}-`, gainDb: gain.art });
@@ -49,6 +54,25 @@ export const artSounds = (arts: readonly SwordArt[]): SceneSound[] => [
   ...spaced(swordArtEvents(arts.filter((a) => a.kind === 'swords' || a.kind === 'rapid')).filter((e) => e.what.includes('扎') || e.what.includes('炸')), (e) => e.sec, 0.08)
     .map((e, i) => at(`音效/item.trident.hit_ground.${(i % 4) + 1}`, e.sec, gain.art - 4, `幻影剑${i}`, 1.25)),
 ];
+
+type Landed = Extract<BladeStage, { how: 'stuck' | 'wing' }>;
+/** 一把幻影剑的每一次飞：几时出手、几时到、扎在什么上（没扎上的是 undefined） */
+export const flightsOf = (p: Phantom): { from: number; until: number; onto?: Landed }[] => p.stages.flatMap((s, i) => {
+  if (s.how !== 'fly') return [];
+  const next = p.stages[i + 1], until = next?.from ?? p.end;
+  return [{ from: s.from, until, ...(next?.how === 'stuck' || next?.how === 'wing' ? { onto: next } : {}) }];
+});
+/** 幻影剑：出手一声破风、扎上一声、碎一声玻璃。一齐出手的几把隔开几十毫秒才出下一声，听得出不止一把 */
+export const phantomSounds = (items: readonly Phantom[]): SceneSound[] => {
+  const loud = items.filter((p) => !p.quiet), flights = loud.flatMap(flightsOf);
+  return [
+    ...spaced(flights, (f) => f.from, 0.04).map((f, i) => at(`音效/item.trident.throw.${(i % 2) + 1}`, f.from, gain.phantom - 2, `剑出手${i}`, 1.45)),
+    ...spaced(flights.filter((f) => f.onto), (f) => f.until, 0.04).flatMap((f, i) => [at(`音效/item.trident.hit_ground.${(i % 4) + 1}`, f.until, gain.phantom + 1, `剑扎上${i}`, 1.3), ...(f.onto!.how === 'wing' ? [at(`音效/epicfight.entity.hit.blade.${(i % 3) + 1}`, f.until, gain.phantom - 1, `剑扎翅膀${i}`, 1.15)] : [])]),
+    ...spaced(loud.filter((p) => (p.gone ?? 'shatter') === 'shatter'), (p) => p.end, 0.04).map((p, i) => at(`音效/block.glass.break.${(i % 3) + 1}`, p.end, gain.phantom, `剑碎${i}`, 1.5)),
+  ];
+};
+/** 瞬步：人走那一刻一声短促的位移，到的那一刻一声晶石 */
+export const blinkSounds = (items: readonly Blink[]): SceneSound[] => items.filter((k) => !k.quiet).flatMap((k, i) => [at('音效/epicfight.sfx.entity_move', Math.max(0, k.out - 0.04), gain.blink, `瞬步走${i}`, 1.5), at(`音效/block.amethyst_block.break.${(i % 4) + 1}`, k.in, gain.blink - 3, `瞬步到${i}`, 1.35)]);
 
 /** 火陨石：一路呼呼地烧过来，劈开、落地那一下呼声就停；劈开是石头裂，落地是一声闷炸 */
 export const rockSounds = (rocks: readonly FireRock[]): SceneSound[] =>
@@ -79,6 +103,19 @@ const herSound: Partial<Record<string, (t: number, prefix: string) => SceneSound
 export const herMoveSounds = (moves: readonly HerKey[]): SceneSound[] =>
   // 摆住不动的第二个关键点和上一个是同一招，不再响一遍
   spaced(moves.filter((m, i) => typeof m.pose === 'string' && herSound[m.pose] && moves[i - 1]?.pose !== m.pose), (m) => m.t, 0.1).flatMap((m, i) => herSound[m.pose as string]!(m.t, `她${i}-`));
+
+/** 她的结界：念一声张开、往杖尖一吸、甩出去、罩下来砸地、从外面收紧。切开那一下不出声：它落在世界斩出刀那一刻，那儿要先静后响 */
+export const cageSounds = (beats: readonly CageBeat[]): SceneSound[] => beats.flatMap(({ kind, sec, size }, i): SceneSound[] => {
+  const layer = (asset: string, db: number, what: string, rate = 1) => at(`音效/${asset}`, sec, gain.cage + db, `结界${i}-${what}`, rate);
+  switch (kind) {
+    case 'open': return [layer('诡厄巫法/goety.apostle_cast_spell.1', 0, '念'), layer('诡厄巫法/goety.wall_erupt.1', -3, '张开', 0.7)];
+    case 'gather': return [{ ...layer('irons_spellbooks.spell.gust.charge', 0, '收'), end: { sec: sec + size }, fadeOutSec: 0.04 }];
+    case 'throw': return [layer('诡厄巫法/goety.heavy_woosh.1', 0, '甩'), layer('诡厄巫法/goety.wraith_fire', -4, '火')];
+    case 'land': return [layer('诡厄巫法/goety.wall_erupt.1', 0, '罩', 0.85), layer('cataclysm.heavy_smash', -4, '砸')];
+    case 'snap': return [layer('诡厄巫法/goety.wall_spawn.1', -2, '收紧'), layer('block.chain.hit.3', -5, '绷', 0.6)];
+    case 'split': return [];
+  }
+});
 
 /** 起跳、落地、起冲：从走位里认。cuts 是直接换位置的时刻，不当成跳过去、冲过去 */
 export const bodySounds = (foxAt: PosAt, only: readonly Span[], cuts: readonly number[]): SceneSound[] => {

@@ -1,5 +1,5 @@
-// 聚合：界面退掉，十八件部件停在原来的屏幕位置，身后亮起一条星河；镜头掀上去，部件绕着刀轴散成两圈对转，再从柄头往刀尖一件件扣上去，扣一件亮一件、长出那一截真刀；
-// 最后一件刀尖压在第 30 小节第一拍，整把刀闪开，星河收进刀里，成刀停在画面正中。谁在哪在 聚合动作.ts，光在 聚合光.ts，星河在 星河.tsx。
+// 聚合：界面退掉，部件停在原来的屏幕位置，身后亮起一条星河。鞘的两排让到两边，刀身从柄头往刀尖一段段扣上，扣一段就长出那一截真刀；第 29 小节第一拍刀尖归位，光着的整把刀亮给人看。
+// 随后两排鞘熔成两片真鞘，从两边合上、扣严，绑在外边的短刀从背后贴上来；星河收进刀里，唱到「彩虹」整把刀连着鞘亮开。谁在哪在 聚合动作.ts，光在 聚合光.ts，星河在 星河.tsx。
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import React, { useMemo } from 'react';
@@ -12,11 +12,11 @@ import type { Png } from '@engine/model/贴图.ts';
 import { LensBloom } from '@engine/post/镜头泛光.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import type { Rgb } from '@库/特效/命中火花状态.ts';
-import { InfinityBlade } from '../../../物品/无尽拔刀剑.tsx';
+import { InfinityBlade, InfinityPiece, InfinityRunes } from '../../../物品/无尽拔刀剑.tsx';
 import { barAt as b } from '../../../配乐/雨爱.ts';
-import { burst, inkAt, latches, trails } from './聚合光.ts';
-import { heroBlade, heroRunes, heroSheath, lean, partAt, startFov, viewAt, type Pose } from './聚合动作.ts';
-import { collapseAt, detachAt, flashAt, latchAt } from './时刻.ts';
+import { gatherGlows, inkAt, segmentInk, towards } from './聚合光.ts';
+import { bladeGrown, bladeSeat, halfSeat, heroRunes, heroSword, latchOf, lean, partAt, sheathGrown, startFov, twinGrown, twinSeat, viewAt, type Pose } from './聚合动作.ts';
+import { bladeLatch, collapseAt, detachAt, flashAt, sheathFrom, sheathShut, shineAt, twinFrom, twinLatch } from './时刻.ts';
 import { DeepSky, Galaxy, RuneRing } from './星河.tsx';
 import { spectrumGlsl } from './彩虹.ts';
 import { outlineSprite, partSprite } from './部件图.ts';
@@ -50,17 +50,18 @@ const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; co
   return <mesh geometry={made.g} material={skin} position={pose.at} quaternion={pose.turn} scale={[flip ? -s : s, s, s * 1.4]} />;
 };
 const times = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
+/** 合成表上的部件：扣上那一下亮成自己颜色的剪影，随后由真刀、真鞘接着画 */
 const Pieces: React.FC<{ t: number }> = ({ t }) => (
   <>
     {parts.map((p, i) => {
-      const after = t - latchAt[i]!, pose = partAt(i, t), ink = inkAt(i, t);
-      // 扣上那三四帧整件亮成自己颜色的剪影；扣上以后留在刀上，一直到整把刀闪开
-      const struck = after >= 0 ? Math.exp(-after * 20) : 0, rim = pose.loose * (0.5 + 0.35 * pose.dive), shine = 1 + 0.12 * pose.loose;
+      const after = t - latchOf(p);
+      if (after > 0.12) return null;
+      const pose = partAt(i, t), ink = inkAt(i, t), flip = p.flip ?? false, rim = pose.loose * (0.32 + 0.5 * pose.dive), shine = 1 + 0.12 * pose.loose, struck = after >= 0 ? 1 - after / 0.12 : 0;
       return (
         <React.Fragment key={i}>
-          <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={p.flip} color={[shine, shine, shine]} keep={keepAt(t)} />
-          {rim > 0.02 && <Plate tex={outlineSprite(p.sheetRow)} pose={pose} scale={18 / 16} flip={p.flip} color={times(ink, rim)} lit />}
-          {struck > 0.04 && <Plate tex={outlineSprite(p.sheetRow, true)} pose={pose} scale={18 / 16} flip={p.flip} color={times(ink, 2.4 * struck)} lit />}
+          {after < 0.034 && <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={flip} color={[shine, shine, shine]} keep={keepAt(t)} />}
+          {after < 0 && rim > 0.02 && <Plate tex={outlineSprite(p.sheetRow)} pose={pose} scale={18 / 16} flip={flip} color={times(ink, rim)} lit />}
+          {struck > 0.04 && <Plate tex={outlineSprite(p.sheetRow, true)} pose={pose} scale={18 / 16} flip={flip} color={times(p.of === 'blade' ? ink : towards(ink, 0.7), 2.4 * struck * struck)} lit />}
         </React.Fragment>
       );
     })}
@@ -98,7 +99,6 @@ const Rig: React.FC<{ t: number }> = ({ t }) => {
   const three = useThree(), camera = three.camera as THREE.PerspectiveCamera, view = viewAt(t);
   // 中性映射不改中间调，部件从二维换成三维颜色不跳
   three.gl.toneMapping = THREE.NeutralToneMapping;
-  three.gl.localClippingEnabled = true;
   camera.near = 0.05;
   camera.far = 200;
   camera.aspect = 16 / 9;
@@ -111,33 +111,46 @@ const Rig: React.FC<{ t: number }> = ({ t }) => {
   return null;
 };
 
+const both = [1, -1] as const;
 const Weapon: React.FC<{ t: number }> = ({ t }) => {
   const age = t - flashAt;
-  if (age < 0) return null;
-  // 头两三帧整把刀是白的，随后露出成刀
-  const white = 40 * Math.exp(-age * 60);
+  if (age >= 0) {
+    // 头两三帧整把刀是白的，随后露出成刀
+    const white = 12 * Math.exp(-age * 60);
+    return <group matrix={heroSword(t)} matrixAutoUpdate={false}><InfinityBlade sheath runeTurn={heroRunes(t)} glow={1 + white} /></group>;
+  }
+  if (t < bladeLatch[0]!) return null;
+  const last = bladeLatch.reduce((k, at, i) => (t >= at ? i : k), 0), hot = Math.exp(-(t - bladeLatch[last]!) * 6), shut = t - sheathShut, tied = t - twinLatch;
+  // 光着的那一阵刀自己发亮；合了鞘压下来，憋到第 30 小节第一拍
+  const lit = smoothstep(shineAt - 0.1, shineAt + 0.1, t), bare = lit * (1 - smoothstep(-0.25, 0.05, shut));
   return (
     <>
-      <group matrix={heroBlade(t)} matrixAutoUpdate={false}><InfinityBlade runeTurn={heroRunes(t)} glow={1.1 + white} /></group>
-      <group matrix={heroSheath} matrixAutoUpdate={false}><InfinityBlade blade={false} sheath runes={0} glow={0.6 + 0.4 * white} /></group>
+      <group matrix={bladeSeat} matrixAutoUpdate={false}>
+        <InfinityPiece piece="blade" upTo={bladeGrown(t)} heat={1.1 * hot} tint={segmentInk(last, t)} glow={1 + 0.9 * bare} />
+        <InfinityRunes turn={heroRunes(t)} lit={0.9 * lit} />
+      </group>
+      {t > sheathFrom && shut < 0 && both.map((side) => <group key={side} matrix={halfSeat(side, t)} matrixAutoUpdate={false}><InfinityPiece piece="sheath" half={side} upTo={sheathGrown(t)} heat={0.7} tint={[0.8, 0.9, 1.4]} seam={0.7} glow={0.8} /></group>)}
+      {shut >= 0 && <group matrix={bladeSeat} matrixAutoUpdate={false}><InfinityPiece piece="sheath" seam={2.2 * Math.exp(-shut * 9)} glow={0.7 + 2 * Math.exp(-shut * 14)} /></group>}
+      {t > twinFrom && <group matrix={twinSeat(t)} matrixAutoUpdate={false}><InfinityPiece piece="twin" upTo={twinGrown(t)} heat={0.8 * Math.exp(-(t - twinFrom) * 7)} tint={[0.7, 0.9, 1.5]} glow={0.7 + (tied >= 0 ? 1.6 * Math.exp(-tied * 14) : 0)} /></group>}
     </>
   );
 };
 
 export const Gathering: React.FC<{ t: number }> = ({ t }) => {
   const age = t - detachAt, after = t - flashAt, camera = useMemo(() => new THREE.PerspectiveCamera(startFov, 16 / 9, 0.05, 200), []);
-  const ripples = latchAt.slice(0, 9).filter((at) => t >= at && t - at < 1).map((at) => ({ at: (t - at) * 11, strength: 0.8 * Math.exp(-(t - at) * 3.2) }));
-  const gather = easeInCubic((t - collapseAt) / (flashAt - collapseAt)), open = smoothstep(b(28, 3), b(29, 0.6), t), rings = after < 0 ? open * (1 - gather) : 0, dpr = canvasDpr(1);
+  const ripples = [...bladeLatch, sheathShut, twinLatch].filter((at) => t >= at && t - at < 1).slice(-6).map((at) => ({ at: (t - at) * 11, strength: 0.8 * Math.exp(-(t - at) * 3.2) }));
+  const gather = easeInCubic((t - collapseAt) / (flashAt - collapseAt)), open = smoothstep(b(28, 2.7), b(29, 0.6), t), rings = after < 0 ? open * (1 - gather) : 0, dpr = canvasDpr(1);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <ThreeCanvas width={1280} height={720} camera={camera} dpr={dpr} gl={{ antialias: false }}>
-        <LensBloom strength={0.28 + (after >= 0 ? 0.25 * Math.exp(-after * 30) : 0)} exposure={1} />
+        <LensBloom strength={0.28 + (after >= 0 ? 0.06 * Math.exp(-after * 30) : 0)} exposure={1} />
         <Rig t={t} />
         <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} keep={keepAt(t)} />
-        <group rotation={[0, 0, -lean]}>
-          <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={smoothstep(0.02, 0.7, age)} ripples={ripples} height={720 * dpr * 0.68} /></group>
-          <group rotation={[-Math.PI / 2, 0, 0]} scale={5.4 * (1 - 0.8 * gather)}><RuneRing turn={t * 0.5} open={open} power={0.38 * rings} /></group>
-        </group>
+        {/* 盘面朝镜头这边多仰一点：镜头不用掀得太高，刀不缩短，星河也铺得开 */}
+        <group rotation={[0, 0, -lean]}><group rotation={[0.34 * smoothstep(0, 0.9, age), 0, 0]}>
+          <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={smoothstep(0.02, 0.7, age) * (1 - smoothstep(0.3, 0.75, gather))} ripples={ripples} height={720 * dpr * 0.68} /></group>
+          <group rotation={[-Math.PI / 2, 0, 0]} scale={5.4 * (1 - 0.8 * gather)}><RuneRing turn={t * 0.5} open={open} power={0.3 * rings} /></group>
+        </group></group>
         <hemisphereLight args={['#dff0ff', '#5a4a9a', 1.5]} />
         <directionalLight position={[2.5, 3, 5]} intensity={2.4} color="#eef6ff" />
         <directionalLight position={[-4, -1, 2]} intensity={1.2} color="#8f7dff" />
@@ -145,7 +158,7 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
         {after < 0 && <Pieces t={t} />}
         <Rainbow age={after} />
         {after >= 0 && <group position={[0, 0, -0.7]} scale={2.02}><RuneRing turn={t * 0.35} open={easeOutCubic(after / 0.35)} power={0.24} /></group>}
-        <GlowQuads items={[...trails(t), ...latches(t), ...burst(t)]} nearFade={[0.4, 1.2]} />
+        <GlowQuads items={gatherGlows(t)} nearFade={[0.4, 1.2]} />
       </ThreeCanvas>
     </AbsoluteFill>
   );

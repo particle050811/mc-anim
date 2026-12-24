@@ -16,16 +16,18 @@ import { cageRise } from './炼狱火项.ts';
 export const cageSize = 5.6;
 /** 收在杖尖上时缩成多大一点 */
 const beadSize = 0.34;
-/** 甩出去飞几秒 */
-const flySec = 0.34;
+/** 甩出去飞几秒；攥碎用几秒 */
+const flySec = 0.34, crushSec = 0.22;
 
 type Step =
-  /** 套在她身上，跟着她走。size 顶点离中心几格（默认 5.6），sec 撑开用几秒（默认 0.5）。给了 from 就是从那么大一圈「啪」地收紧到 size（sec 默认 0.16） */
-  | { act: 'wear'; size?: number; sec?: number; from?: number }
+  /** 套在她身上，跟着她走。size 顶点离中心几格（默认 5.6），sec 撑开用几秒（默认 0.5）。给了 from 就是从那么大一圈「啪」地收紧到 size（sec 默认 0.16）。still 是「这一刻已经套着了」：直接就在、不撑开也不响，前一段没写 wear 的时候给这一段打底 */
+  | { act: 'wear'; size?: number; sec?: number; from?: number; still?: true }
   /** 收到杖尖：线往里抽，越缩越亮，缩成一点停在杖尖上等着甩（sec 默认 0.36，一拍以内） */
   | { act: 'gather'; sec?: number }
-  /** 从杖尖甩出去，罩在 to 上。to 是落点的地面；sec 飞几秒（默认 0.34）；arc 半路往上拱几格（默认 1.6） */
-  | { act: 'throw'; to: V3; sec?: number; size?: number; arc?: number }
+  /** 从杖尖甩出去，罩在 to 上。to 是落点的地面；sec 飞几秒（默认 0.34）；arc 半路往上拱几格（默认 1.6）；flash 出手那一下杖尖上的光团多大（默认 1，杖就在镜头跟前时写小，不然糊掉半个画面） */
+  | { act: 'throw'; to: V3; sec?: number; size?: number; arc?: number; flash?: number }
+  /** 隔空攥碎：罩子从四面往里缩，越缩越亮，缩到 to 成大（默认 0.42）的那一刻炸没了（按「收紧」那一下算震、响）。sec 从开始缩到炸开几秒（默认 0.22） */
+  | { act: 'crush'; sec?: number; to?: number }
   /** 慢慢灭，灭完就没有了（sec 默认 1.2） */
   | { act: 'fade'; sec?: number }
   /** 一刀切成两半，往 normal 的两边分开、灭掉（sec 默认 0.9）。at 是刀口经过的一点，不给就从中心切 */
@@ -44,7 +46,7 @@ export type CageState = CageShape & {
   size: number;
   /** 线多亮：1 是平常最亮的线，再往上往白里烧（收在杖尖上到 2.2） */
   glow: number;
-  stage: 'wear' | 'gather' | 'fly' | 'cover' | 'fade' | 'split';
+  stage: 'wear' | 'gather' | 'fly' | 'cover' | 'crush' | 'fade' | 'split';
   /** 切开了几秒、走到几成 */
   split?: { age: number; progress: number; normal: V3; at?: V3 };
 };
@@ -53,13 +55,15 @@ export type CageAnchors = {
   her: (sec: number) => V3;
   /** 杖尖 */
   wand: (sec: number) => V3;
+  /** 转动的钟：停拍的时候给一只几乎不走的，结界就跟着全场定住；不给就是场里的秒 */
+  clock?: (sec: number) => number;
 };
 
 const middle = (p: V3): V3 => [p[0], p[1], p[2] + cageRise];
 /** 到位以后弹一下：过头 by 成，很快定住 */
 const settle = (age: number, by: number) => 1 + by * Math.exp(-11 * age) * Math.cos(27 * age);
 
-export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors): ((sec: number) => CageState | null) => {
+export const cageTrack = (moves: readonly CageMove[], { her, wand, clock = (sec) => sec }: CageAnchors): ((sec: number) => CageState | null) => {
   for (let i = 1; i < moves.length; i++) if (moves[i]!.t < moves[i - 1]!.t) throw new Error(`结界的轨没按时间排：第 ${i + 1} 条（${moves[i]!.t} 秒）`);
   const steps = moves.filter((m) => m.act !== 'dim');
   const brightAt = (t: number) => moves.reduce((now, m) => (m.bright === undefined || t < m.t ? now : lerp(now, m.bright, m.act === 'dim' && m.sec ? smoothstep01((t - m.t) / m.sec) : 1)), 0.7);
@@ -71,8 +75,9 @@ export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors
     const age = t - m.t, base = at(i - 1, t), bright = brightAt(t);
     switch (m.act) {
       case 'wear': {
-        const size = m.size ?? cageSize, sec = m.sec ?? (m.from ? 0.16 : 0.5), u = clamp01(age / sec), spin = base?.spinSec ?? t, home = middle(her(t)), away = base ? vLen(vSub(base.center, home)) : 0;
+        const size = m.size ?? cageSize, sec = m.sec ?? (m.from ? 0.16 : 0.5), u = clamp01(age / sec), spin = base?.spinSec ?? clock(t), home = middle(her(t)), away = base ? vLen(vSub(base.center, home)) : 0;
         const center = away > 0.01 ? lerpV(base!.center, home, smoothstep01(u)) : home;
+        if (m.still) return shape(home, size, spin, bright, 'wear');
         if (m.from) return shape(center, u < 1 ? lerp(m.from, size * 0.86, u ** 2.4) : size * settle(age - sec, -0.14), spin + 0.5 * u ** 2, u < 1 ? bright * smoothstep(0, 0.5, u) * lerp(1, 2, u) : lerp(bright, 2, Math.exp(-9 * (age - sec))), 'wear');
         return shape(center, lerp(base?.size ?? 0.2, size, easeOutCubic(u)), spin + 0.8 * easeOutCubic(u), bright * lerp(1.5, 1, u), 'wear');
       }
@@ -85,8 +90,15 @@ export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors
       case 'throw': {
         const sec = m.sec ?? flySec, size = m.size ?? cageSize, from = wand(m.t), start = beadSize / cageSphereRadius, full = size / cageSphereRadius;
         const s = cagePerformanceStateAt(age, { ...cagePerformanceDefaults, from, target: middle(m.to), flyOutSec: sec, coverSec: 1e6, shrinkBurnSec: 0, startRadiusFactor: start, fullRadiusFactor: full });
-        const u = (s.radiusFactor - start) / (full - start), after = age - sec, spin = (at(i - 1, m.t)?.spinSec ?? m.t) + age + 1.5 * u;
+        const u = (s.radiusFactor - start) / (full - start), after = age - sec, spin = (at(i - 1, m.t)?.spinSec ?? clock(m.t)) + clock(t) - clock(m.t) + 1.5 * u;
         return shape([s.center[0], s.center[1], s.center[2] + 4 * (m.arc ?? 1.6) * u * (1 - u)], s.circumRadius * (after < 0 ? 1 : settle(after, 0.07)), spin, after < 0 ? lerp(2.2, Math.max(1.1, bright), u ** 0.6) : lerp(bright, 1.9, Math.exp(-8 * after)), after < 0 ? 'fly' : 'cover');
+      }
+      case 'crush': {
+        // 头一下攥得慢，像在较劲，末了猛地捏到底
+        const u = age / (m.sec ?? crushSec);
+        if (!base || u >= 1) return null;
+        const k = 0.35 * smoothstep01(u) + 0.65 * u ** 3;
+        return { ...base, size: base.size * lerp(1, m.to ?? 0.42, k), factor: base.factor * lerp(1, m.to ?? 0.42, k), spinSec: base.spinSec + 2.4 * k, glow: lerp(base.glow, 2, k), stage: 'crush' };
       }
       case 'fade': {
         const u = clamp01(age / (m.sec ?? 1.2));
@@ -130,13 +142,15 @@ export const cageTurn = (spinSec: number) => {
 
 // ── 跟着动作自动来的 ──
 /** 每一步最响的那一下。dir 甩出去的方向 */
-export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'split'; sec: number; at: V3; size: number; dir?: V3 };
+export type CageBeat = { kind: 'open' | 'gather' | 'throw' | 'land' | 'snap' | 'split'; sec: number; at: V3; size: number; dir?: V3; flash?: number };
 export const cageBeats = (moves: readonly CageMove[], anchors: CageAnchors): CageBeat[] => {
   const track = cageTrack(moves, anchors);
   return moves.flatMap((m): CageBeat[] => {
+    if (m.act === 'wear' && m.still) return [];
+    if (m.act === 'crush') { const sec = m.t + (m.sec ?? crushSec), s = track(sec - 1e-4); return s ? [{ kind: 'snap', sec, at: s.center, size: s.size }] : []; }
     if (m.act === 'wear') { const size = m.size ?? cageSize, sec = m.t + (m.from ? (m.sec ?? 0.16) : 0); return [{ kind: m.from ? 'snap' : 'open', sec, at: middle(anchors.her(sec)), size }]; }
     if (m.act === 'gather') return [{ kind: 'gather', sec: m.t, at: anchors.wand(m.t + (m.sec ?? 0.36)), size: m.sec ?? 0.36 }];
-    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
+    if (m.act === 'throw') { const from = anchors.wand(m.t), dir = vNorm(vSub(middle(m.to), from)); return [{ kind: 'throw', sec: m.t, at: from, size: m.size ?? cageSize, dir, flash: m.flash }, { kind: 'land', sec: m.t + (m.sec ?? flySec), at: m.to, size: m.size ?? cageSize, dir }]; }
     const s = m.act === 'split' ? track(m.t) : null;
     return s ? [{ kind: 'split', sec: m.t, at: m.act === 'split' && m.at ? m.at : s.center, size: s.size }] : [];
   });

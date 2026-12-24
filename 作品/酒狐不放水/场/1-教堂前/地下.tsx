@@ -31,8 +31,9 @@ const motesAt = (sec: number): GlowItem[] => Array.from({ length: 54 }, (_, i) =
   return { a: p, b: [p[0], p[1], p[2] + 0.05], w: 0.025, color: [0.55, 0.16, 1], alpha: Math.sin((h / 5) * Math.PI) * 0.9, hot: 0 };
 });
 
-export const Underground: React.FC<{ sec: number }> = ({ sec }) => {
-  const meshes = useMemo(() => rocks(), []), lava = useMemo(() => lavaMaterial(), []);
+/** rock：换一份石头来画（世界斩那一镜用剖开的），灯、岩浆湖、火星都一样 */
+export const Underground: React.FC<{ sec: number; rock?: () => THREE.Mesh[] }> = ({ sec, rock = rocks }) => {
+  const meshes = useMemo(() => rock(), [rock]), lava = useMemo(() => lavaMaterial(), []);
   lava.uniforms.sec!.value = sec;
   baseLight.block.value = 2.6;
   baseLight.glow.value = 0.62;

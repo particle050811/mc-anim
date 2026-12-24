@@ -16,3 +16,11 @@ id = "数据/下界剖面/体素"
 "license" = "LicenseRef-Minecraft-Derived"
 "visibility" = "发布"
 "note" = "世界斩切开的那一整块下界，320×128×392 格，每像素四格、一格一个方块号，方块号和范围见 地点/下界剖面/体素.ts"
+
+[["asset"]]
+id = "数据/合成树/小图表"
+"category" = "数据"
+"source" = "提取:合成树图标@56b71336d2b4+72a80be67ac4"
+"license" = "LicenseRef-Minecraft-EULA AND MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/小图表.json）"

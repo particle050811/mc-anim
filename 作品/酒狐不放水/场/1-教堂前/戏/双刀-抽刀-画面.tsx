@@ -2,7 +2,7 @@
 import React from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { lerp, lerpV, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, mulberry32, rad, smoothstep } from '@engine/core/数学.ts';
 import { type BedrockModel, BedrockModelView, boneGeometry } from '@engine/model/基岩模型.tsx';
 import { skeletonMatrix } from '@engine/model/基岩正解.ts';
 import { JIUHU } from '@库/角色/九胡.tsx';
@@ -10,8 +10,8 @@ import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { vDot, vLen, vMad, vNorm, vSub } from '@库/特效/向量.ts';
-import { bladeSpecs, dualBladeCenterY } from '../../../物品/双刀/刀位.ts';
-import { foxBladeMatrix, foxBladeMount, foxBoneMatrix, foxHandBone } from '../../../物品/双刀/握刀.tsx';
+import { bladeSpecs, dualBladeCenterY, sheathLength } from '../../../物品/双刀/刀位.ts';
+import { foxBladeMatrix, foxBladeMount, foxBladeScale, foxBoneMatrix, foxHandBone } from '../../../物品/双刀/握刀.tsx';
 import { foxBones, foxModelData, foxStance } from '../../../角色/酒狐.tsx';
 import type { FoxMoment } from '../../../角色/酒狐飘动.ts';
 import { Rifts } from '../../../特效/裂缝.tsx';
@@ -74,8 +74,34 @@ const bladeLight = (t: number, { act, when, rift, drawn }: DrawScene, stateAt: S
   return { ribbons, glows };
 };
 
+// ── 裂缝合上：碎光从并拢的那道线上脱开，在她身后兜半圈落到左胯，凝成第二把鞘（这时镜头在她身后） ──
+/** 左胯那把鞘挂在哪：同 角色/酒狐.tsx 的 sheathAt；鞘口在原点，往 +Z 是鞘尾 */
+const sheathSeat = new THREE.Matrix4().makeTranslation(-4.3, -2.7, -1.6).multiply(new THREE.Matrix4().makeRotationY(rad(-14))).multiply(new THREE.Matrix4().makeRotationX(rad(28))).multiply(new THREE.Matrix4().makeScale(foxBladeScale * 0.92, foxBladeScale * 0.92, foxBladeScale * 0.92));
+const shardCount = 26, sheathRows = 8, afterglow = 0.36;
+const sheathLight = (t: number, { rift, sheathed, way }: DrawScene, stateAt: StateAt): { ribbons: Ribbon[]; glows: GlowItem[] } => {
+  const age = t - sheathed, ribbons: Ribbon[] = [], glows: GlowItem[] = [];
+  if (age < -0.12 || age > afterglow) return { ribbons, glows };
+  const m = boneAt(stateAt(t), 'UpperBody').multiply(sheathSeat), end = sheathLength('vergil'), on = (k: number): V3 => new THREE.Vector3(0, dualBladeCenterY('vergil', k * end) * 0.6, k * end).applyMatrix4(m).toArray() as V3;
+  const up = vNorm(rift.up), out = way([-0.45, -0.8, 0.35]);
+  for (let i = 0; i < shardCount; i++) {
+    const rand = mulberry32(1700 + i * 31), k = (i + 0.5) / shardCount, leave = -0.09 + 0.05 * rand(), land = lerp(-0.012, 0.045, k * 0.7 + 0.3 * rand()), u = (age - leave) / (land - leave);
+    if (u <= 0 || u >= 1) continue;
+    const from = vMad(rift.at, up, rift.tall * lerp(-0.95, 0.95, rand())), to = on(k), swell = 0.4 + 0.25 * rand();
+    const at = (x: number): V3 => { const s = clamp01(x) ** 1.5; return vMad(lerpV(from, to, s), out, swell * Math.sin(Math.PI * s)); };
+    ribbons.push(new Band([at(u - 0.34), at(u - 0.17), at(u)], [0, 0.026, 0.014], 'beam', hues.blue, 1, 1740 + i, 0.7, 0, 3));
+  }
+  // 鞘身从鞘口往鞘尾亮过去，再慢慢暗回本色
+  const lit = age < 0 ? smoothstep(-0.035, 0, age) : (1 - age / afterglow) ** 1.6, reach = clamp01((age + 0.035) / 0.05);
+  if (lit > 0.02 && reach > 0.05) {
+    const line = Array.from({ length: sheathRows + 1 }, (_, i) => on((reach * i) / sheathRows));
+    ribbons.push(new Band(line, 0.11, 'beam', hues.blue, 0.95 * lit, 1770, 1.2, 0, 2), new Band(line, 0.036, 'beam', hues.white, lit, 1771, 0.7, 0, 2.2));
+    glows.push(new Glow(on(0.35), undefined, 0.2 + 0.45 * lit, hues.blue.body, 0.9 * lit, 0.7, 0.3));
+  }
+  return { ribbons, glows };
+};
+
 export const DrawExtra: React.FC<{ t: number; scene: DrawScene; stateAt: StateAt }> = ({ t, scene, stateAt }) => {
-  const { ribbons, glows } = bladeLight(t, scene, stateAt);
+  const blade = bladeLight(t, scene, stateAt), sheath = sheathLight(t, scene, stateAt), ribbons = [...blade.ribbons, ...sheath.ribbons], glows = [...blade.glows, ...sheath.glows];
   return (
     <>
       <Rifts items={[scene.rift]} sec={t} />

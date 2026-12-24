@@ -101,15 +101,35 @@ export const buildSlab = (cells: Uint8Array): { north: SlabGeometry; south: Slab
       }
     }
   }
-  const redAt = (x: number, y: number, z: number) => {
+  // 断面上的石头：洞边上的叫洞里的热气烤着，光往石头里渗几格，越深越暗。不接着算的话，亮的地方到粗格的边上直着断掉
+  const soaked = far.slice(), rock = 13;
+  {
+    let ring = [...soaked.keys()].filter((o) => soaked[o] !== Infinity);
+    while (ring.length) {
+      const next: number[] = [];
+      for (const o of ring) {
+        const x = o % cx, y = Math.floor(o / (cx * cz)), z = Math.floor((o - y * cx * cz) / cx), d = soaked[o]! + 4 + rock;
+        if (d > 110) continue;
+        for (const [dx, dy, dz] of step) {
+          const X = x + dx, Y = y + dy, Z = z + dz, q = (Y * cz + Z) * cx + X;
+          if (X < 0 || Y < 0 || Z < 0 || X >= cx || Y >= cy || Z >= cz || soaked[q]! <= d) continue;
+          soaked[q] = d;
+          next.push(q);
+        }
+      }
+      ring = next;
+    }
+  }
+  /** field 用哪一份：洞里的面 far（石头那几格不算），断面 soaked */
+  const redAt = (x: number, y: number, z: number, field: Float32Array) => {
     const X = x / 4 - 0.5, Y = y / 4 - 0.5, Z = z / 4 - 0.5, x0 = Math.floor(X), y0 = Math.floor(Y), z0 = Math.floor(Z);
     let sum = 0, all = 0;
     for (let k = 0; k < 8; k++) {
       const a = x0 + (k & 1), b = y0 + ((k >> 1) & 1), c = z0 + (k >> 2);
       if (a < 0 || b < 0 || c < 0 || a >= cx || b >= cy || c >= cz) continue;
-      const w = (k & 1 ? X - x0 : 1 - X + x0) * ((k >> 1) & 1 ? Y - y0 : 1 - Y + y0) * (k >> 2 ? Z - z0 : 1 - Z + z0), d = far[(b * cz + c) * cx + a]!;
-      if (d === Infinity) continue;
-      sum += w * Math.exp(-d / 26);
+      const w = (k & 1 ? X - x0 : 1 - X + x0) * ((k >> 1) & 1 ? Y - y0 : 1 - Y + y0) * (k >> 2 ? Z - z0 : 1 - Z + z0), d = field[(b * cz + c) * cx + a]!;
+      if (d === Infinity && field === far) continue;
+      sum += d === Infinity ? 0 : w * Math.exp(-d / 26);
       all += w;
     }
     return all > 0.05 ? sum / all : 0;
@@ -155,7 +175,7 @@ export const buildSlab = (cells: Uint8Array): { north: SlabGeometry; south: Slab
   const table = new Map<number, Float32Array>();
   const facesOf = (v: number) => { let f = table.get(v); if (!f) table.set(v, (f = faceTable[v]!)); return f; };
   /** 一个顶点（格子坐标）在面朝的那一侧：周围四格几格挡着、几级光、多少红光 */
-  const sample = (px: number, py: number, pz: number, axis: number, sign: number, side: number) => {
+  const sample = (px: number, py: number, pz: number, axis: number, sign: number, side: number, field: Float32Array) => {
     let shut = 0, lit = 0, free = 0;
     for (let k = 0; k < 4; k++) {
       const a = k & 1 ? 0.02 : -0.02, b = k >> 1 ? 0.02 : -0.02, off = sign * 0.5;
@@ -167,7 +187,7 @@ export const buildSlab = (cells: Uint8Array): { north: SlabGeometry; south: Slab
     }
     four[0] = 1 - shut * 0.21;
     four[1] = free ? lit / free / 15 : 0;
-    four[2] = redAt(px, py, pz);
+    four[2] = redAt(px, py, pz, field);
   };
 
   const exposed = (o: number, x: number, y: number, z: number, side: number) => x === 0 || z === (side === 0 ? cutZ - 1 : cutZ) || seen[o - 1]! > 0 || (x < nx - 1 && seen[o + 1]! > 0) || (z > 0 && seen[o - nx]! > 0) || (z < nz - 1 && seen[o + nx]! > 0) || (y > 0 && seen[o - layer]! > 0) || (y < ny - 1 && seen[o + layer]! > 0);
@@ -216,7 +236,7 @@ export const buildSlab = (cells: Uint8Array): { north: SlabGeometry; south: Slab
             b.tile[i + 1] = Math.round(faces[q + 18 + k * 2]! * 1024);
             b.tile[i + 2] = Math.round(faces[q + 19 + k * 2]! * 1024);
             b.tile[i + 3] = flags;
-            if (dir >= 6) { four[0] = 0.92; four[1] = light[o]! / 15; four[2] = redAt(gx, gy, gz); } else sample(gx, gy, gz, axis, sign, side);
+            if (dir >= 6) { four[0] = 0.92; four[1] = light[o]! / 15; four[2] = redAt(gx, gy, gz, far); } else sample(gx, gy, gz, axis, sign, side, flags & faceFlag.cut ? soaked : far);
             const deep = Math.min(x + px, Math.abs(gz - cutZ)) / kept;
             b.lit[i] = Math.round(four[0]! * 255);
             b.lit[i + 1] = Math.round(four[1]! * 255);

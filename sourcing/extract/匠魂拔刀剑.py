@@ -1,13 +1,13 @@
-"""拔刀剑锻造台（《酒狐不放水》锻刀）要的两张图集：十八格部件、左边工具格里的拔刀剑图标。
+"""神匠锻铸之砧（《酒狐不放水》锻刀）要的两张图：合成表上的部件、无尽拔刀剑的物品图标。
 
 用法（anim extract 按 sourcing/extract.toml 在暂存目录里调）：
-  python 匠魂拔刀剑.py <slashbladetic> <匠魂2> <匠魂3> <ticex> <cloudertinker> <tinkersinnovation> <拔刀剑重锋> <无尽拔刀剑> <产物来源.json>
+  python 匠魂拔刀剑.py <slashbladetic> <匠魂2> <匠魂3> <ticex> <cloudertinker> <tinkersinnovation> <无尽拔刀剑> <产物来源.json>
 
-- 部件.png：一行一格，次序照 PARTS（和 锻刀/部件表.ts 的 sheetRow 对着），横向九帧。部件是灰度图，照各材料自己的
+- 部件.png：一行一种，次序照 PARTS（和 锻刀/部件表.ts 的 sheetRow 对着），横向九帧。部件是灰度图，照各材料自己的
   assets/<模组>/tinkering/materials/<材料>.json 里那张「灰阶 → 颜色或贴图」表换色，中间线性插值，和游戏里现生成的一样。
   只有无尽是动图（九帧，帧序在 ticex 的 infinity_medium.png.mcmeta），别的材料九帧都一样。
-- 刀图标.png：六列，每格 128 像素。拔刀剑在物品栏里不是平面贴图，是 obj 里 item_blade、item_blade_luminous 这几组按正交投影画的，
-  ±62.5 单位正好一格；这里照样光栅化一遍（四倍超采样），次序是 BASE、重锋的全部命名刀（按文件名）、无尽拔刀剑模组的两把。
+- 刀图标.png：128 像素。拔刀剑在物品栏里不是平面贴图，是 obj 里 item_blade、item_blade_luminous 这几组按正交投影画的，
+  ±62.5 单位正好一格；这里照样光栅化一遍（四倍超采样）。
 """
 import io
 import json
@@ -22,25 +22,23 @@ from PIL import Image
 SLASHBLADETIC = "assets/slashbladetic/textures/items/parts/slashblade.{}.png"
 PARTS = [  # (部件, 材料所在模组, 材料)
     ("tough_rod", "ticex", "infinity"),
-    ("handle", "cloudertinker", "blue_fiery"),
     ("wide_guard", "ticex", "infinity"),
-    ("blade", "cloudertinker", "forestgem"),
     ("blade", "ticex", "infinity"),
+    ("saya", "ticex", "infinity"),
+    ("tough_rod", "cloudertinker", "forestgem"),
+    ("handle", "cloudertinker", "blue_fiery"),
+    ("wide_guard", "tinkersinnovation", "polychrome_alloy"),
+    ("blade", "ticex", "crystal_matrix"),
     ("blade", "tinkersinnovation", "eternium"),
     ("blade", "tinkersinnovation", "soul_bone"),
-    ("blade", "ticex", "crystal_matrix"),
-    ("saya", "cloudertinker", "magala"),
-    ("saya", "cloudertinker", "chimera"),
-    ("saya", "tinkersinnovation", "hostilium"),
-    ("saya", "ticex", "astral"),
     ("saya", "ticex", "chaotic"),
+    ("saya", "cloudertinker", "magala"),
     ("saya", "tinkersinnovation", "shulkerate"),
-    ("saya", "cloudertinker", "glavenus"),
+    ("saya", "ticex", "astral"),
     ("saya", "ticex", "draconic"),
     ("tough_binding", "ticex", "etheric"),
 ]
-BASE = ["blade", "wood", "bamboo", "silverbamboo", "white"]  # 无名、木偶、竹光、银纸竹光、白鞘：同一个 blade.obj 换贴图
-FRAMES, ICON, COLUMNS = 9, 128, 6
+FRAMES, ICON = 9, 128
 
 
 def rgba(jar: zipfile.ZipFile, entry: str) -> np.ndarray:
@@ -121,28 +119,17 @@ def save(pixels: np.ndarray, path: Path) -> None:
 
 def main(argv: list[str]) -> None:
     *files, provenance = argv
-    tic, tc2, tc3, ticex, cloudertinker, innovation, resharped, endless = (zipfile.ZipFile(f) for f in files)
+    tic, tc2, tc3, ticex, cloudertinker, innovation, endless = (zipfile.ZipFile(f) for f in files)
     grey = {name: rgba(tic, SLASHBLADETIC.format(name)) for name in ("blade", "handle", "saya")}
     grey["wide_guard"] = rgba(tc2, "assets/tconstruct/textures/items/parts/wide_guard.png")
     grey["tough_rod"] = rgba(tc2, "assets/tconstruct/textures/items/parts/tough_tool_rod.png")
     grey["tough_binding"] = rgba(tc3, "assets/tconstruct/textures/item/tool/parts/tough_binding.png")
     mods = {"ticex": ticex, "cloudertinker": cloudertinker, "tinkersinnovation": innovation}
     save(np.concatenate([np.concatenate([recolor(grey[part], mods[ns], ns, material, f) for f in range(FRAMES)], 1) for part, ns, material in PARTS]), Path("出/部件.png"))
-
-    icons = [bake(resharped, "assets/slashblade/model/blade.obj", f"assets/slashblade/model/{name}.png") for name in BASE]
-    at = lambda location: "assets/" + location.replace(":", "/")
-    for entry in sorted(n for n in resharped.namelist() if "named_blades/" in n and n.endswith(".json")):
-        render = json.loads(resharped.read(entry))["render"]
-        icons.append(bake(resharped, at(render.get("model", "slashblade:model/blade.obj")), at(render["texture"])))
-    icons += [bake(endless, f"assets/endless_sword/model/{name}.obj", f"assets/endless_sword/model/{name}.png") for name in ("warp_sb", "infinity_sb")]
-    sheet = np.zeros((math.ceil(len(icons) / COLUMNS) * ICON, COLUMNS * ICON, 4))
-    for i, icon in enumerate(icons):
-        y, x = divmod(i, COLUMNS)
-        sheet[y * ICON:(y + 1) * ICON, x * ICON:(x + 1) * ICON] = icon
-    save(sheet, Path("出/刀图标.png"))
+    save(bake(endless, "assets/endless_sword/model/infinity_sb.obj", "assets/endless_sword/model/infinity_sb.png"), Path("出/刀图标.png"))
     Path(provenance).parent.mkdir(parents=True, exist_ok=True)
     Path(provenance).write_text(json.dumps({"出/部件.png": files[:6], "出/刀图标.png": files[6:]}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"部件 {len(PARTS)} 种，刀图标 {len(icons)} 把")
+    print(f"部件 {len(PARTS)} 种，刀图标 1 把")
 
 
 if __name__ == "__main__":

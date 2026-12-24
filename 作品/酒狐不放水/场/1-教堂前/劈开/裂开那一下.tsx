@@ -1,6 +1,6 @@
 // 世界裂开的头半秒：裂口里先冲出一道光，两道光幕贴着地往南北扫出去，断口上崩起来的方块往上抛、再掉进裂口。之后靠画面本身撑着。时间是裂开后几秒。
 import React from 'react';
-import { mulberry32 } from '@engine/core/数学.ts';
+import { lerp, mulberry32, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { GlowQuads } from '@库/特效/光片.tsx';
 import { Glow } from '@库/特效/光片项.ts';
@@ -11,10 +11,10 @@ import { Shards, type Shard } from './碎块.tsx';
 
 const cutY = -pillar.z;
 const states = ['minecraft:bedrock', 'minecraft:bedrock', 'minecraft:netherrack', 'minecraft:netherrack', 'minecraft:blackstone', 'minecraft:magma_block'] as const;
-/** 崩起来的方块：越往东越多越远，近处几块小的 */
+/** 崩起来的方块：越往东越多越远越大，酒狐身边只有碎的，不挡人也不扑镜头 */
 const chips = Array.from({ length: 170 }, (_, i) => {
-  const r = mulberry32(8100 + i * 17), side = r() < 0.5 ? 1 : -1;
-  return { state: states[Math.floor(r() * states.length)]!, x: 39 + r() ** 1.7 * 150, side, up: 5 + r() * 14, out: (r() - 0.62) * 5, along: (r() - 0.4) * 5, size: 0.22 + 0.75 * r() ** 3, late: 0.12 * r(), turn: [r() * 6, r() * 6, r() * 6] as V3, spin: [(r() - 0.5) * 9, (r() - 0.5) * 9, (r() - 0.5) * 9] as V3 };
+  const r = mulberry32(8100 + i * 17), side = r() < 0.5 ? 1 : -1, state = states[Math.floor(r() * states.length)]!, x = 39 + r() ** 1.7 * 150;
+  return { state, x, side, up: 5 + r() * 14, out: (r() - 0.62) * 5, along: (r() - 0.4) * 5, size: (0.22 + 0.75 * r() ** 3) * lerp(0.4, 1, smoothstep(42, 62, x)), late: 0.12 * r(), turn: [r() * 6, r() * 6, r() * 6] as V3, spin: [(r() - 0.5) * 9, (r() - 0.5) * 9, (r() - 0.5) * 9] as V3 };
 });
 const chipsAt = (t: number): Shard[] => {
   const south = southPose(t);
