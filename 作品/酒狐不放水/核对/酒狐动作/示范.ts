@@ -5,7 +5,7 @@ import { breathe, cut, key, runner } from '../../场/1-教堂前/戏/小工具.t
 import type { FaceKey } from '../../角色/酒狐表情.ts';
 import type { FoxMoment } from '../../角色/酒狐飘动.ts';
 import { withInertia } from '../../角色/酒狐惯性.ts';
-import { dualRunHands, foxPoses, foxTrack, type FoxKey } from '../../角色/酒狐姿势.ts';
+import { dualRunHands, foxPoses, foxShiver, foxTrack, type FoxKey } from '../../角色/酒狐姿势.ts';
 import type { FoxHold } from '../../角色/酒狐.tsx';
 
 export type Demo = { name: string; hold: FoxHold; at: (t: number) => FoxMoment; faces: readonly FaceKey[]; wind?: (t: number) => V3; /** 从第几秒看起，每几帧一格，一页几格 */ from: number; every: number; cells: number };
@@ -28,5 +28,6 @@ export const demos: readonly Demo[] = [
   demo('挨一下，打飞，落地滑停', 'R', [{ t: 0, p: [0, 0, 0] }, { t: 0.5, p: [0, 0, 0] }, { t: 1.15, p: [-9, 0, 0], ease: 'fling', hop: 2.2 }, { t: 1.6, p: [-11.4, 0, 0], ease: 'fling' }], () => [key(0, 'guard'), key(0.5, 'guard'), key(0.54, 'struck', 'snap'), key(0.62, 'struck'), key(0.86, 'hurt', 'out'), key(1, 'hurt'), key(1.16, 'skid', 'out'), key(1.7, 'skid'), key(2.1, 'guard')], [0.47, 4], { locked: [[0, 9]], cells: 21, faces: [{ t: 0, face: 'focus' }, { t: 0.5, face: 'hurt', sec: 0.04 }, { t: 1.2, face: 'strain' }, { t: 1.8, face: 'fierce' }] }),
   demo('往后空翻一整圈', 'R', [{ t: 0, p: [0, 0, 0] }, { t: 0.5, p: [0, 0, 0] }, { t: 1.1, p: [-5, 0, 0], ease: 'linear', hop: 2.4 }, { t: 1.35, p: [-5.8, 0, 0], ease: 'fling' }], () => [key(0, 'guard'), key(0.4, 'crouch'), key(0.48, 'crouch'), key(0.56, { ...foxPoses.leap, pitch: 10 }, 'out'), key(0.72, { ...foxPoses.tuck, pitch: 130 }, 'linear'), key(0.92, { ...foxPoses.tuck, pitch: 270 }, 'linear'), key(1.06, { ...foxPoses.land, ground: 0, pitch: 360 + foxPoses.land.pitch }, 'linear'), key(1.06, { ...foxPoses.land, ground: 0 }), key(1.12, 'land', 'out'), key(1.5, 'guard')], [0.45, 4], { locked: [[0, 9]], cells: 21 }),
   demo('双刀冲刺中转一整圈', 'both', [{ t: 0, p: [0, 0, 0] }, { t: 1.6, p: [38, 0, 0], ease: 'linear' }], (at) => { const run = runner(at, 0, 1.6, dualRunHands); return [key(0, run), key(0.75, run), key(0.82, 'spin', 'out'), key(1.04, 'spin'), key(1.12, run)]; }, [0.55, 3], { spin: (t) => 360 * Math.min(1, Math.max(0, (t - 0.78) / 0.26)) }),
+  demo('单膝钉住硬扛，左手刀贴地一划', 'both', [{ t: 0, p: [0, 0, 0] }], () => [key(0, 'pant'), key(0.25, 'pant'), key(0.5, 'kneelBrace', 'out'), key(0.6, foxShiver('kneelBrace')), key(1.3, foxShiver('kneelBrace', 1.6)), key(1.48, 'kneelWind', 'inOut'), key(1.54, 'kneelWind'), key(1.62, 'kneelCut', 'snap'), key(2.1, 'kneelCut')], [0.25, 5], { cells: 21, faces: [{ t: 0, face: 'tired' }, { t: 0.4, face: 'strain' }, { t: 1.45, face: 'fierce' }], wind: (t) => [-9 * Math.min(1, Math.max(0, t - 0.4) * 3), 0, 2] }),
   demo('瞬移到别处', 'R', [{ t: 0, p: [0, 0, 0] }, { t: 1, p: [0, 0, 0] }, { t: 1.01, p: [14, 5, 0], cut: true }], () => [key(0, 'guard'), key(1, 'guard'), key(1.01, foxPoses.stare, 'hold')], [0.95, 2], { cuts: [1.005] }),
 ];
