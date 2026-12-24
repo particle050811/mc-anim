@@ -10,11 +10,12 @@ const layers = [{ tex: png(handheldPng) }];
 const screen = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.25, 2.4), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 /** 屏幕在终端自己的坐标里：正中往下一格，边长半个物品 */
 export const terminalScreen = { y: -1 / 16, size: 0.5 } as const;
-const seat = { position: [0, -1.5, -3.2], turn: -0.5, scale: 9 } as const;
+/** 手捏着下沿；胳膊往前伸直的时候，屏幕立直、正对着外面 */
+const seat = { position: [-1.14, -0.5, -3.7], rotation: [1.95, 1, 2.55], scale: 9 } as const;
 /** 终端自己的坐标 → 手心：算屏幕落在画面哪里用 */
-export const terminalMount = new THREE.Matrix4().makeTranslation(...seat.position).multiply(new THREE.Matrix4().makeRotationX(seat.turn)).multiply(new THREE.Matrix4().makeScale(seat.scale, seat.scale, seat.scale));
+export const terminalMount = new THREE.Matrix4().makeTranslation(...seat.position).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...seat.rotation))).multiply(new THREE.Matrix4().makeScale(seat.scale, seat.scale, seat.scale));
 export const HandTerminal: React.FC = () => (
-  <group position={seat.position} rotation={[seat.turn, 0, 0]} scale={seat.scale}>
+  <group position={seat.position} rotation={seat.rotation} scale={seat.scale}>
     <ItemSprite layers={layers} emissive={0.35} shadow={false} />
     {[-0.034, 0.034].map((z) => <mesh key={z} position={[0, terminalScreen.y, z]} material={screen}><planeGeometry args={[terminalScreen.size, terminalScreen.size]} /></mesh>)}
   </group>

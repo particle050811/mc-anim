@@ -58,7 +58,7 @@ const paintStack = (g: Brush, u: number) => {
   if (u > last + 0.2) return;
   const size = lerp(16 * bigCell, 96, shrink) * (1 + 0.16 * kick) * (1 - rush(span(u, last, last + 0.18), 2));
   g.glow(640, 360, 210, hex('#cbbcff'), 0.4 + 0.4 * flash(age, 4) + 0.3 * kick);
-  paintWave(g, 640, 360, age, 0.8, 90, 700, 10, white, 0.5);
+  paintWave(g, 640, 360, age, 0.7, 90, 640, 16 / 3, hex('#cbbcff'), 0.55);
   g.icon('infinity_catalyst', 640, 360, size, 1, 1.1 + 0.3 * kick, 3 * kick);
   if (age > 0.08 && left > 0) g.text(String(Math.min(left, Math.round(44 * span(age, 0.08, 0.24)))), 640 + 60, 360 + 26, 4 * (1 + 0.3 * flash(age - 0.1, 8) + 0.12 * kick), white, 1);
 };

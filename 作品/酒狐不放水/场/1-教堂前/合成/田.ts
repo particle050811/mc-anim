@@ -95,7 +95,7 @@ export const paintFarm = (g: Brush, u: number, view: View) => {
     paintBranch(g, points, 4.8, 1, color, 0.8, 1.05);
     // 订单一截截往下走；开始收了就换成光往上走
     const up = u >= reapAt(i) + 0.38;
-    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > 470 && y + 30 < end) g.box(fanX(x0, x1, y) - 3.4, y, fanX(x0, x1, y) + 3.4, y + 30, blend(color, white, 0.7), 0.85, 1.3); }
+    for (let k = 0; k < 6; k++) { const y = up ? cy + 420 - (((u * 1500 + k * 170 + c * 61) % 1020) + 1020) % 1020 : cy - 420 + ((((u - 8) * 1300 + k * 170 + c * 61) % 1020) + 1020) % 1020; if (y > 470 && y + 30 < end) for (let j = 0; j < 6; j++) g.dot(fanX(x0, x1, y + 5 * j), y + 5 * j + 3, 6.8, blend(color, white, 0.7), 0.85, 1.3); }
   }
   g.pop();
   // 落下来的精华

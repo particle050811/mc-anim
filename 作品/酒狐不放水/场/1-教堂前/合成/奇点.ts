@@ -20,8 +20,8 @@ const every = 0.017, speed = 1500, mouth = 455;
 const rand = mulberry32(1000), loose = Array.from({ length: 128 }, () => rand() * 2 - 1);
 
 const heart: Cell = singularityCells[13]!;
-/** 二十七颗转着并到正中：k 走到几成 */
-const gather = (c: Cell, k: number) => { const dx = c.x - heart.x, dy = c.y - heart.y, turn = 2.6 * k * k, s = 1 - rush(k, 1.6), cos = Math.cos(turn) * s, sin = Math.sin(turn) * s; return [heart.x + dx * cos - dy * sin, heart.y + dx * sin + dy * cos] as const; };
+/** 二十七颗转着并到正中：k 走到几成。靠里的先动身，外面的后甩进来，拧成漩涡 */
+const gather = (c: Cell, k: number) => { const dx = c.x - heart.x, dy = c.y - heart.y, lag = 0.42 * Math.min(1, Math.hypot(dx, dy) / 180), own = span(k, lag, 0.58 + lag), turn = 3.6 * own ** 1.3, s = 1 - rush(own, 1.5), cos = Math.cos(turn) * s, sin = Math.sin(turn) * s; return [heart.x + dx * cos - dy * sin, heart.y + dx * sin + dy * cos] as const; };
 
 const paintStreams = (g: Brush, u: number, cy: number) => {
   const rel0 = ground - hoverHigh * block - viewAt(cue.rise)[1], s = smoothstep01(span(u, cue.rise, cue.grid)), rest = viewAt(cue.grid + 0.1)[1];

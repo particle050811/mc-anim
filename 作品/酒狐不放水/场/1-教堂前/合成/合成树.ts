@@ -132,7 +132,7 @@ const paintFold = (g: Brush, u: number, view: View) => {
     for (let i = 1; i <= n; i++) g.dot(lerp(x0, x, i / n), lerp(y0, y, i / n), wide, blend(r.color, white, 0.3 * k * (1 - i / n)), 1, 1.1);
     if (k < 0.98) node(g, r.icon, x, y, itemCell * zoom * lerp(1, 0.22, k), blend(green, r.color, k), '', 1.1, u * r.fps * 0.426, 1 - rush(k, 4));
   }
-  if (k < 0.6) paintFrame(g, 640, 360, cell, green, 1 - k / 0.6);
+  if (k < 0.3) paintFrame(g, 640, 360, coreCell * zoom * (1 + 0.5 * k), green, 1 - k / 0.3, 1.12, 0);
   for (const p of pixelsOf(g.atlas, 'infinity_catalyst', 0)) g.pixel(p, 640, 360, 16 * cell, 1, 1.05 + 0.4 * k);
 };
 /** 停住的那一拍：不闪白，亮从正中一圈圈往外推，推到光尖以后顺着八道枝的方向接着往外走 */

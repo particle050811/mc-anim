@@ -13,10 +13,8 @@ export type Point = readonly [number, number];
 export const screenCorners = (world: number): readonly [Point, Point, Point, Point] => {
   const camera = makeCamera(shakeCam(shotAt(world).cam(world), world, impacts), pageWidth, pageHeight, { near: 0.05, far: 4000 }), s = foxStateAt(actionSec(world));
   const m = foxBladeMatrix(foxStance(s.loc, s.yaw, s.pose), foxBones(s.pose), 'L', terminalMount.clone()), half = terminalScreen.size / 2;
-  const points = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]): Point => { const q = projectToPicture(camera, new THREE.Vector3(x! * half, terminalScreen.y + y! * half, 0).applyMatrix4(m).toArray(), pageWidth, pageHeight); return [q.x, q.y]; });
-  // 正反两面都亮，哪一面朝着镜头不一定，照落在页面上的位置认角
-  const by = (f: (p: Point) => number) => points.reduce((a, p) => (f(p) > f(a) ? p : a));
-  return [by(([x, y]) => -x - y), by(([x, y]) => x - y), by(([x, y]) => x + y), by(([x, y]) => y - x)];
+  const corner = (x: number, y: number): Point => { const q = projectToPicture(camera, new THREE.Vector3(x * half, terminalScreen.y + y * half, 0).applyMatrix4(m).toArray(), pageWidth, pageHeight); return [q.x, q.y]; };
+  return [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
 };
 /** 页面上左上角在 (x, y)、宽 w 高 h 的那一块，挪到四个角（左上、右上、右下、左下）上要用的 CSS 矩阵，变换原点是页面左上角 */
 export const pinned = (x: number, y: number, w: number, h: number, [a, b, c, d]: readonly [Point, Point, Point, Point]) => {

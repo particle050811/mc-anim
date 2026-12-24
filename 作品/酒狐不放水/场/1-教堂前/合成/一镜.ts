@@ -34,7 +34,9 @@ export const paintJourney = (g: Brush, u: number) => {
   if (u < 2.1) { if (u >= cue.blade - 0.1) paintTree(g, u, view); paintOrdering(g, u); if (dark > 0) paintPage(g, u); return; }
   if (u < cue.stack) {
     if (u >= cue.detach - 0.1 && u < 12.1) paintFarm(g, u, view);
-    if (u < 9.6 || u > 13.4) paintTree(g, u, view);
+    // 塞格子那几拍只看格子，树等二十七颗开始转了再慢慢亮回来
+    if (u < 9.6) paintTree(g, u, view);
+    else if (u > 13.1) { g.veil(span(u, 13.1, 13.45)); paintTree(g, u, view); g.pop(); }
     paintSingularities(g, u, view);
   } else paintIngotsFrom(g, u);
   paintPage(g, u);

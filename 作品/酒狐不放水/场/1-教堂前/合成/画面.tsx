@@ -14,19 +14,19 @@ import { terminalSheet } from './终端.ts';
 
 const { x, y, w, h, scale } = terminalSheet, [wide, high] = [w * scale, h * scale];
 const flatCorners: readonly [Point, Point, Point, Point] = [[x, y], [x + wide, y], [x + wide, y + high], [x, y + high]];
-/** 界面几拍以前还贴在手里那块屏幕上，走到铺满 */
-const openBy = 0.36;
+/** 界面从第几拍起离开手里那块屏幕，到第几拍铺满：终端往镜头前递的那股劲还没停就接上 */
+const openFrom = 0.1, openBy = 0.42;
 const panelTransform = (t: number, u: number) => {
-  const k = 1 - (1 - span(u, 0.02, openBy)) ** 3, from = screenCorners(slowed(t));
+  const k = smoothstep01(span(u, openFrom, openBy)), from = screenCorners(slowed(t));
   return pinned(x, y, wide, high, flatCorners.map((p, i): Point => [lerp(from[i]![0], p[0], k), lerp(from[i]![1], p[1], k)]) as unknown as typeof flatCorners);
 };
 
 export const Synthesis: React.FC<{ t: number }> = ({ t }) => {
-  const u = beatOf(t), far = smoothstep01(span(u, 0.04, openBy + 0.06));
+  const u = beatOf(t), far = smoothstep01(span(u, openFrom + 0.08, openBy + 0.1));
   return (
     <AbsoluteFill style={{ background: handoverColor }}>
       {u < covered && <AbsoluteFill style={{ filter: far > 0 ? `blur(${(9 * far).toFixed(2)}px) brightness(${(1 - 0.5 * far).toFixed(3)})` : undefined }}><ChurchFight t={slowed(t)} /></AbsoluteFill>}
-      <AbsoluteFill style={u < openBy ? { transformOrigin: '0 0', transform: panelTransform(t, u) } : undefined}><FlowCanvas atlas={flowAtlas()} paint={(g) => paintJourney(g, u)} /></AbsoluteFill>
+      {u >= 0 && <AbsoluteFill style={u < openBy ? { transformOrigin: '0 0', transform: panelTransform(t, u) } : undefined}><FlowCanvas atlas={flowAtlas()} paint={(g) => paintJourney(g, u)} /></AbsoluteFill>}
     </AbsoluteFill>
   );
 };
