@@ -72,9 +72,9 @@ const seekL = seek(-26), seekR = seek(24);
 const hook = stance({ torso: { bend: -16, turn: 18, side: -5 }, hip: 6, look: [2, 20], hand: [0.3, 0.2, 1.84], axis: [-0.08, 0.05, 1], slide: 0.45, elbow: [1, 0.1, -0.2], left: [-0.56, 0.2, 1.2], elbowL: [-0.6, -0.5, -0.8], legs: [10, 26, -10, 26], shift: [0, 0, 0.06], wings: 'raised' });
 const haul = stance({ torso: { bend: 34, turn: -22 }, hip: -10, look: [0, 2], hand: [0.06, 0.62, 0.94], axis: [-0.05, 0.9, 0.2], slide: 0.55, hold: -0.2, elbow: [0.8, 0.1, -0.4], elbowL: [-0.8, 0, -0.4], legs: [24, 44, -20, 40], shift: [0, 0.1, -0.12], wings: 'downed' });
 /** 近景那三下：愣住 → 垂下眼 → 抬一点下巴 */
-const stunned = stance({ torso: { bend: -5, turn: 4 }, look: [0, 0], hand: [0.5, 0.18, 1.08], axis: [0.5, 0.44, 0.74], left: [-0.34, 0.34, 1.16], elbowL: [-1, -0.2, -0.5], wings: 'flare' });
-const lowered = stance({ torso: { bend: 6 }, look: [-3, -15], hand: [0.48, 0.1, 1.02], axis: [0.34, 0.24, 0.9], left: [-0.4, 0.2, 1.02], elbowL: [-0.7, -0.4, -0.8], wings: 'half' });
-const lifted = stance({ torso: { bend: 0, turn: -4 }, look: [3, -3, 4], hand: [0.47, 0.12, 1.02], axis: [0.34, 0.24, 0.9], left: [-0.38, 0.18, 1.0], elbowL: [-0.7, -0.4, -0.8], wings: 'half' });
+const stunned = stance({ torso: { bend: -5, turn: 4 }, look: [0, 0], hand: [0.56, 0.16, 1.02], axis: [0.8, 0.24, 0.55], left: [-0.34, 0.34, 1.16], elbowL: [-1, -0.2, -0.5], wings: 'flare' });
+const lowered = stance({ torso: { bend: 5 }, look: [-3, -13], hand: [0.54, 0.12, 0.98], axis: [0.78, 0.2, 0.6], left: [-0.4, 0.2, 1.02], elbowL: [-0.7, -0.4, -0.8], wings: 'half' });
+const lifted = stance({ torso: { bend: 0, turn: -4 }, look: [3, -3, 4], hand: [0.54, 0.14, 0.98], axis: [0.78, 0.2, 0.6], left: [-0.38, 0.18, 1.0], elbowL: [-0.7, -0.4, -0.8], wings: 'half' });
 
 export const herMoves: readonly HerKey[] = [
   // 拨着陨石追着砸，第三颗眼看要砸着自己的柱子，一杖拨开

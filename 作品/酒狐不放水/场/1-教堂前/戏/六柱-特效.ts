@@ -17,11 +17,13 @@ import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
 import { Band, Lamp } from '../../../特效/逐帧件.ts';
 import { arcDrive, flyingArc, type FlyingArc } from '../../../特效/刀气项.ts';
-import { cutArc, cutLine, dashStrands } from '../../../特效/斩光.ts';
+import { cutArc, cutLine, dashStrands, type CutArc } from '../../../特效/斩光.ts';
+import { viewOf } from '../../../特效/按画面.ts';
 import { hues, lamps, type Hue } from '../../../特效/颜色.ts';
 import { blades, onGround, ringSpots } from './交接.ts';
 import { add, chest, groundY, progress, row } from './小工具.ts';
 import type { Phantom, Trail } from './类型.ts';
+import { long } from './六柱-镜头.ts';
 import { at, breaks, cue, foxAt, her, passTrack, slow, twisterSpot } from './六柱-走位.ts';
 
 const post = (i: number, h: number): V3 => chest(onGround(ringSpots[i]!), h);
@@ -55,7 +57,7 @@ export const rocks: readonly FireRock[] = [
 
 // ── 黑光束落在哪 ──
 /** 从他脚后跟扫起，追着往东犁；快碰到第三根时往上一抬，从柱子头顶上过去 */
-const furrow: readonly V3[] = [[53.4, -143, 0], [55.2, -142.7, 0], [56.6, -141.7, 0], [57, -140.6, 0]];
+const furrow: readonly V3[] = [[53.5, -141.9, 0], [55, -141.1, 0], [56.3, -140.2, 0], [56.9, -139.3, 0]];
 export const beamSpan = [cue.beam, at(80)] as const;
 const furrowAt = (k: number): V3 => { const x = clamp01(k) * (furrow.length - 1), i = Math.min(furrow.length - 2, Math.floor(x)); return onGround(lerpV(furrow[i]!, furrow[i + 1]!, x - i)); };
 export const beamTarget = (t: number): V3 => {
@@ -75,7 +77,7 @@ const waves: readonly FlyingArc[] = [
   ...arrive.map((hit, i): FlyingArc => ({ sec: cue.waves + 0.022 + 0.02 * i, hit, from: fan(launch, (i - 1) * 0.3), to: fan(trunk, (i - 1) * 0.3), roll: 90, radius: 1.9, width: 0.26, hue: i === 1 ? hues.purple : hues.blue, past: 1.6, seed: 720 + 5 * i })),
 ];
 /** 右手刀过第一根时多甩出去的那道，先一步撞上第二根 */
-const thrown: FlyingArc = { sec: cue.passA, hit: cue.passB, from: post(0, 1.35), to: post(1, 1.35), roll: 14, radius: 1.8, width: 0.26, hue: hues.purple, past: 3, seed: 740 };
+const thrown: FlyingArc = { sec: cue.passA, hit: cue.passB, from: post(0, 1.35), to: post(1, 1.35), roll: 62, radius: 1.8, width: 0.26, hue: hues.purple, past: 2.4, seed: 740 };
 /** 声音、灯跟着这几道走；五道一起出手只响两声 */
 export const arts: readonly SwordArt[] = [arcDrive(thrown), arcDrive(waves[0]!), arcDrive(waves[3]!)];
 
@@ -117,16 +119,17 @@ const recoil = (t: number): Ribbon[] => breaks.flatMap((x, i): Ribbon[] => {
 
 // ── 斩线、弧光 ──
 const pass1 = post(0, 1.35), pass2 = post(1, 1.35), cross = post(2, 1.5), split = post(5, 1.7);
-const sideArc = (sec: number, hue: Hue, linger: number, width: number, seed: number) => ({ sec, center: chest(foxAt(cue.passB), 1.15), from: [run[1], -run[0], 0.12] as V3, axis: [0.1, 0.12, 1] as V3, sweepDeg: 215, radius: 2.7, width, hue, tail: hues.blue, linger, seed });
+/** 左手刀过第二根那道弧：照那一刻的机位摆成正对镜头的一弯，从左上抡到右下。平着的弧从地面高的机位看过去只剩一条粗线 */
+const [inward, rightward, upward] = viewOf(long(cue.passB)), leftArc = (sec: number, hue: Hue, linger: number, width: number, seed: number): CutArc => ({ sec, center: add(pass2, 0, 0, 0.1), from: vMad(vMad([0, 0, 0], rightward, -0.8), upward, 0.75), axis: vNorm(vMad(vMad(inward, upward, 0.5), rightward, -0.35)), sweepDeg: 205, radius: 2.35, width, hue, tail: hues.blue, linger, seed });
 const down = foxAt(cue.last);
 export const ribbons = (t: number): readonly Ribbon[] => [
   // 冲进来：身后两缕细光。远的时候人才占一成高，画宽一点
-  ...(t < at(47) ? dashStrands({ at: foxAt, lag: 0.34, width: lerp(0.34, 0.13, progress(t, at(4), at(28))), alpha: 1 - progress(t, at(34), at(46)) }, t) : []),
+  ...(t < at(38) ? dashStrands({ at: foxAt, lag: lerp(0.34, 0.2, progress(t, at(16), at(30))), width: lerp(0.32, 0.045, progress(t, at(6), at(28))), loose: 0.34, alpha: 1 - progress(t, at(29), at(38)) }, t) : []),
   // 第一根：右手刀拦腰过去，多甩出去的那道刀气先一步撞上第二根
   ...cutLine({ sec: cue.passA, at: pass1, dir: [run[0], run[1], -0.16], reach: 5.5, width: 0.15, hue: hues.purple, thin: hues.white, life: 0.4 }, t),
   ...flyingArc(thrown, t),
   // 第二根：左手刀的弧；隔 12 帧在原地自己又亮一遍，两根这才错开
-  ...cutArc(sideArc(cue.passB, hues.blue, 0.2, 0.36, 731), t), ...cutArc(sideArc(cue.passB + 0.2, hues.white, 0.34, 0.26, 732), t),
+  ...cutArc(leftArc(cue.passB, hues.blue, 0.16, 0.34, 731), t), ...cutArc(leftArc(cue.passB + 0.2, hues.white, 0.3, 0.24, 732), t),
   ...cutLine({ sec: cue.first - 0.02, at: pass1, dir: [run[0], run[1], -0.3], reach: 2.4, width: 0.07, life: 0.3 }, t), ...cutLine({ sec: cue.first, at: pass2, dir: [run[0], run[1], 0.1], reach: 2.4, width: 0.07, life: 0.3 }, t),
   // 第三根：两把刀交叉
   ...cutLine({ sec: cue.third, at: cross, dir: [0.74, 0.12, 0.62], reach: 5, width: 0.17, hue: hues.purple, thin: hues.white, life: 0.46 }, t), ...cutLine({ sec: cue.third + 0.018, at: cross, dir: [-0.74, -0.12, 0.62], reach: 5, width: 0.17, hue: hues.blue, thin: hues.white, life: 0.46 }, t),
