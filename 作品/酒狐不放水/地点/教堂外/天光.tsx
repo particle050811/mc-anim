@@ -80,8 +80,8 @@ export const FieldSky: React.FC<FieldLight & { sec?: number; air?: number; shado
 
 /** 给人打的灯用这个衰减指数当记号：战场的方块（战场材质.ts）认得它，不吃这几盏，地上才不会有一圈光斑跟着人走 */
 export const actorDecay = 1.75;
-/** 要打光的人：脚底在哪；black 一身黑的，轮廓光要给足 */
-export type LitActor = { at: V3; black?: boolean };
+/** 要打光的人：脚底在哪；black 一身黑的，轮廓光要给足；front 镜头这边托脸的那盏开几成，不写是 1（人站在阴影里、脸要沉下去时收小） */
+export type LitActor = { at: V3; black?: boolean; front?: number };
 /** 每个人两盏，跟着镜头换位置：背后斜上方勾出帽檐、肩头和头发的边，镜头这边托住脸。放在场景坐标那层，灯数固定 */
 export const ActorLights: React.FC<FieldLight & { rig: Cam; actors: readonly LitActor[] }> = ({ rig, actors, dim = 0, ember = 0.3, star = 0 }) => {
   const hot = clamp01((ember - 0.3) / 0.7), left = clamp01(1 - dim * 0.75);
@@ -89,14 +89,14 @@ export const ActorLights: React.FC<FieldLight & { rig: Cam; actors: readonly Lit
   const soft = mixColor('#ffd9c6', '#c9d6ff', Math.max(star, clamp01((dim - 0.3) / 0.5)));
   return (
     <>
-      {actors.map(({ at, black }, i) => {
+      {actors.map(({ at, black, front = 1 }, i) => {
         const [dx, dy] = [rig.pos[0] - at[0], rig.pos[1] - at[1]], n = Math.hypot(dx, dy) || 1, f = [dx / n, dy / n] as const, r = [-f[1], f[0]] as const;
         // 主光从镜头哪一边来，轮廓光就从另一边绕过来
         const side = -Math.max(-1, Math.min(1, (r[0] * fireFrom[0] + r[1] * fireFrom[1]) * 3));
         return (
           <React.Fragment key={i}>
             <pointLight position={[at[0] - f[0] * 1.5 + r[0] * side * 1.9, at[1] - f[1] * 1.5 + r[1] * side * 1.9, at[2] + 2.1]} color={rim} intensity={(black ? 34 : 15) * left} distance={7} decay={actorDecay} />
-            <pointLight position={[at[0] + f[0] * 2.3 - r[0] * side * 0.8, at[1] + f[1] * 2.3 - r[1] * side * 0.8, at[2] + 1.9]} color={soft} intensity={(black ? 9 : 5) * left} distance={7} decay={actorDecay} />
+            <pointLight position={[at[0] + f[0] * 2.3 - r[0] * side * 0.8, at[1] + f[1] * 2.3 - r[1] * side * 0.8, at[2] + 1.9]} color={soft} intensity={(black ? 9 : 5) * left * front} distance={7} decay={actorDecay} />
           </React.Fragment>
         );
       })}
