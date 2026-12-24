@@ -136,7 +136,8 @@ const rigs: readonly Rig[] = chains.map(({ links, ...chain }) => {
   const rods = links.map((l, i): Rod => {
     const q = boneQuat(l.rest ?? [0, 0, 0]), next = links[i + 1] ? between(l.pivot, links[i + 1]!.pivot) : l.end ? between(l.pivot, l.end) : new THREE.Vector3();
     const dir = (l.aim ? new THREE.Vector3(...l.aim) : next.clone().applyQuaternion(q)).normalize();
-    const side = new THREE.Vector3(1, 0, 0).addScaledVector(dir, -dir.x).normalize(), out = dir.clone().cross(side);
+    // 袖子静止时正好朝着 ±x，减完就没了，换 z 轴当那根轴：不换的话 confine 量不出偏了多少，转过 90 度就整片贴到反面、再也回不来
+    const across = Math.abs(dir.x) > 0.999 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0), side = across.addScaledVector(dir, -across.dot(dir)).normalize(), out = dir.clone().cross(side);
     const bind = dir.clone().applyQuaternion(bound);
     bound.multiply(q);
     return { ...l, q, dir, next, side, out, bind, length: Math.max(1, next.length()) * px };

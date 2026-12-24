@@ -197,8 +197,8 @@ export const dual: Act = {
   sounds: [
     say('音效/诡厄巫法/goety.apostle_teleport.2', returnSec, -12, '瞬移回'), say('音效/诡厄巫法/goety.apostle_cast_spell.1', plantSec, -10, '结界'), say('音效/诡厄巫法/goety.wall_erupt.1', plantSec, -13, '结界炸开', 0.7),
     say('音效/诡厄巫法/goety.wraith_fire', burnSec, -13, '烧起来'), say('音效/entity.player.hurt_on_fire.1', b(8, 2.5), -17, '烧着1'), say('音效/entity.player.hurt_on_fire.3', b(8, 3), -17, '烧着2'),
-    // 拔刀那一下：刀出鞘的清响叠一声低吼；第二拍两把刀点着
-    say('音效/efn.yamato_in', b(9, 1), -9, '第二把出鞘', 0.8), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 1), -13, '觉醒', 0.75), say('音效/诡厄巫法/goety.soul_explode.1', b(9, 2), -13, '点着', 1.3),
+    // 拔刀那一下：刀出鞘的清响叠一声低吼；第二拍两把刀点着。低吼原件有五秒长，过了这一小节就收掉，不然一直垫在歌底下
+    say('音效/efn.yamato_in', b(9, 1), -9, '第二把出鞘', 0.8), { ...say('音效/诡厄巫法/goety.soul_explode.1', b(9, 1), -14, '觉醒', 0.75), end: { sec: b(9, 3) }, fadeOutSec: 0.7 }, { ...say('音效/诡厄巫法/goety.soul_explode.1', b(9, 2), -15, '点着', 1.3), end: { sec: b(10) }, fadeOutSec: 0.6 },
     // 绞碎骷髅头：一群一声脆的，追着咬的那串一颗一声
     ...[b(10, 1.5), b(10, 2.5), b(10, 3.5), ...skulls.slice(0, 7).map((s) => s.to)].map((t, i) => say(`音效/block.pointed_dripstone.land.${(i % 5) + 1}`, t, i < 3 ? -11 : -15, `骷髅碎${i}`, 1.25)),
     say('音效/block.lever.click', b(14, 1.92), -13, '响指', 1.7),
