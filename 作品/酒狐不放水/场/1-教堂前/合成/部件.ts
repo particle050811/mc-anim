@@ -1,8 +1,8 @@
 // 2D 那一镜到处用的几样东西（纯函数）：深色的底和星点、合成树的框和枝、配方格、数量、溅开的像素。单位跟着当时那层机位走。
 import { lerp, lerpV, mod, mulberry32 } from '@engine/core/数学.ts';
-import { flash, pop, settle, span } from './缓动.ts';
+import { settle } from './缓动.ts';
 import { hex, white, type Brush, type Rgb } from './笔.ts';
-import { deepRed, night, red, texel, type Cell } from './版式.ts';
+import { deepRed, night, red, texel } from './版式.ts';
 import type { View } from './镜头.ts';
 
 const slotFill = hex('#2c2242'), cellFill = hex('#150d24'), nebula = hex('#160c2c');
@@ -56,15 +56,12 @@ export const paintSlot = (g: Brush, x: number, y: number, color: Rgb, a: number,
   g.box(x - h, y - i, x - i, y + i, color, 0.7 * a, gain); g.box(x + i, y - i, x + h, y + i, color, 0.7 * a, gain);
   g.box(x - i, y - i, x + i, y + i, cellFill, 0.94 * a);
 };
-/** 一整张配方格从 near 那头往外一格格冒出来：open 几时开始、turn 几时变绿（没有就一直红） */
-export const paintRecipe = (g: Brush, cells: readonly Cell[], u: number, open: number, fromX: number, fromY: number, color: (cell: number) => Rgb, a = 1, light = 1, frame = 0, skipIcon = false) => {
-  cells.forEach((c, i) => {
-    const t0 = open + Math.min(0.24, 0.00042 * Math.hypot(c.x - fromX, c.y - fromY)), k = span(u, t0, t0 + 0.12);
-    if (k <= 0) return;
-    const fresh = flash(u - t0, 9);
-    paintSlot(g, c.x, c.y, lerpV(color(i), white, 0.5 * fresh), a * k, 1 + 0.6 * fresh);
-    if (!skipIcon) g.icon(c.icon, c.x, c.y, 16 * texel * pop(k, 2.2), a, light * (1 + 0.5 * fresh), frame);
-  });
+/** 星盘上的一个小节点：20 格见方、切掉四角的细框。glowing 是整格亮成那个颜色几成 */
+export const paintNode = (g: Brush, x: number, y: number, cell: number, color: Rgb, a: number, gain = 1, glowing = 0) => {
+  const h = 10 * cell, i = 9 * cell;
+  g.box(x - i, y - i, x + i, y + i, lerpV(slotFill, color, glowing), 0.94 * a, 1 + 0.15 * glowing);
+  g.box(x - i, y - h, x + i, y - i, color, a, gain); g.box(x - i, y + i, x + i, y + h, color, a, gain);
+  g.box(x - h, y - i, x - i, y + i, color, a, gain); g.box(x + i, y - i, x + h, y + i, color, a, gain);
 };
 
 /** 溅开的像素：age 是几拍以前炸的，n 粒，最远飞 far，cell 一粒多大 */

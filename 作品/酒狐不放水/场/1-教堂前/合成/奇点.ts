@@ -5,8 +5,8 @@ import { hex, white, type Brush } from './笔.ts';
 import { cue, litAt } from './时刻.ts';
 import { viewAt, type View } from './镜头.ts';
 import { paintHero, paintSlot, paintSparks, paintWave } from './部件.ts';
-import { block, emerald, essence, green, ground, oreColor, ores, red, texel, type Cell } from './版式.ts';
-import { singularityCells } from './合成树.ts';
+import { block, emerald, essence, green, ground, oreColor, ores, red, singularityCells, texel, type Cell } from './版式.ts';
+import { mainCell, seatAt } from './星盘.ts';
 import { fanX, hoverHigh, plots } from './田.ts';
 
 /** 最下一行离正中第几列：几时塞满 */
@@ -63,7 +63,7 @@ export const paintSingularities = (g: Brush, u: number, view: View) => {
     if (left > 0 && k > 0) g.text(String(Math.floor(1000 * k)), cell.x + 0.8, cell.y + 9.6 * texel, 1.6, k >= 1 ? lerpV(white, green, 0.5) : white, 0.5, left);
   }
   if (merge >= 0.75) {
-    const age = u - cue.eternal, fly = rush(span(u, cue.eternal + 0.1, litAt.S), 1.7), y = lerp(heart.y, 210, fly), size = lerp(16 * texel * 2.2, 16 * 3.6, fly) * pop(span(merge, 0.75, 1), 2) * (1 + 0.3 * flash(age, 8));
+    const age = u - cue.eternal, fly = rush(span(u, cue.eternal + 0.1, litAt.S), 1.7), y = lerp(heart.y, seatAt, fly), size = lerp(16 * texel * 2.2, 16 * mainCell, fly) * pop(span(merge, 0.75, 1), 2) * (1 + 0.3 * flash(age, 8));
     if (fly > 0) g.beam(0, y, 0, y + 170 * Math.sin(Math.PI * fly), 34, hex('#93fd7c'), 0.9, 1, 0, 1.2);
     g.glow(0, y, 110, hex('#93fd7c'), 0.45 + 0.4 * flash(age, 4));
     if (u < litAt.S) g.icon('eternal', 0, y, size, 1, 1.15 + 0.6 * flash(age, 6), u * 8.5);

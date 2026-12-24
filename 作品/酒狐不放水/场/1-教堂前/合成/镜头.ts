@@ -25,10 +25,12 @@ export const track = (keys: readonly Key[]) => {
 
 /** 停在田里时：眼睛离地几格、地平线在页面哪一行、放大几倍 */
 const eyeHeight = 2.53, horizon = 330, fieldZoom = 8 / 9;
+/** 整颗星正好塞进底栏上面那块（二十一格高，外加一点边） */
+const wholeStar = 0.832;
 const landed = ground - eyeHeight * block + (360 - horizon) / fieldZoom;
 const x = track([[8.35, 0, 0], [9.6, -200, 0], [11.4, 200, 0], [12.1, 0, 0]]);
-const y = track([[2, -352, 60], [3, -210], [3.35, -188], [4, 24, 0], [4.35, 24, 0], [7.7, 124, 0], [8.03, 124, 0], [8.5, 452], [9.68, landed, 0], [11.3, landed, 0], [12.08, 466, 0], [13.2, 452], [13.5, 420], [14, 0, 0]]);
-const zoom = track([[2, Math.log(0.98), -0.05], [3, Math.log(8 / 9)], [3.35, Math.log(8 / 9)], [4, Math.log(10 / 9), 0], [4.35, Math.log(10 / 9), 0], [7.7, Math.log(5 / 9), 0], [8.03, Math.log(5 / 9), 0], [8.5, Math.log(1.3)], [9.68, Math.log(fieldZoom), 0], [11.3, Math.log(fieldZoom), 0], [12.08, Math.log(5 / 3), 0], [13.2, Math.log(1.72)], [14, Math.log(35 / 27), 0]]);
+const y = track([[2, -352, 60], [3, -210], [3.35, -188], [4, 25, 0], [4.4, 26], [5, 32], [6, 44], [6.5, 45.5, 0], [8.03, 45.5, 0], [8.5, 452], [9.68, landed, 0], [11.3, landed, 0], [12.08, 466, 0], [13.2, 452], [13.5, 420], [14, 0, 0]]);
+const zoom = track([[2, Math.log(0.98), -0.05], [3, Math.log(8 / 9)], [3.35, Math.log(8 / 9)], [4, Math.log(1.5), 0], [4.4, Math.log(1.45)], [5, Math.log(1.2)], [6, Math.log(0.86)], [6.5, Math.log(wholeStar), 0], [8.03, Math.log(wholeStar), 0], [8.5, Math.log(1.3)], [9.68, Math.log(fieldZoom), 0], [11.3, Math.log(fieldZoom), 0], [12.08, Math.log(5 / 3), 0], [13.2, Math.log(1.72)], [14, Math.log(0.92), 0], [15.6, Math.log(0.935), 0]]);
 /** 这一刻镜头正中对着树上哪一点、放大几倍 */
 export type View = readonly [x: number, y: number, zoom: number];
 export const viewAt = (u: number): View => [x(u), y(u), Math.exp(zoom(u))];
