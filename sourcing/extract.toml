@@ -1293,6 +1293,37 @@
 ["sourcing"."artifacts"]
 "贴图/方块/催化剂产线/*" = "产线.贴图/*.png"
 
+# 合成树（作品/酒狐不放水/场/1-教堂前/合成/）补的小图标：永恒奇点二十七种奇点各自的作物和精华、第二圈那些料的精华，加上原版按钮、龙蛋、耀魂结晶
+[["sourcing"]]
+"displayName" = "合成树图标"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1", "mysticalagriculture", "slashblade"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1；神秘农业 Mystical Agriculture 7.0.18；拔刀剑重锋 SlashBlade: Resharped 1.9.65"
+"license" = "Mojang EULA；MIT；拔刀剑重锋的资源 All Rights Reserved（代码 MIT）"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "--with", "numpy==2.4.6", "python", "{脚本}/合成图标.py", "{jar:client-1.20.1}", "{jar:mysticalagriculture}", "{jar:slashblade}", "{产物来源}"],
+]
+["sourcing"."artifacts"]
+"贴图/物品/合成树/小图" = "出/小图.png"
+"数据/合成树/小图表" = "出/小图表.json"
+"贴图/物品/合成树/龙蛋" = "出/龙蛋.png"
+"贴图/物品/合成树/耀魂结晶" = "出/耀魂结晶.png"
+"贴图/界面/合成树/按钮" = "出/按钮.png"
+
+[["sourcing"]]
+"displayName" = "合成像素字"
+"work" = "酒狐不放水"
+"requires" = ["client-1.20.1"]
+"publicVersion" = "提取"
+"source" = "原版 Minecraft 1.20.1 默认字体；GNU Unifont 15.0.06（资源索引 5 里的 unifont.zip）"
+"license" = "位图字 Mojang EULA；Unifont OFL-1.1 / GPL-2+ 带字体例外"
+"steps" = [
+  ["uv", "run", "-q", "--with", "pillow==13.0.0", "{脚本}/导出像素字.py", "{jar:client-1.20.1}", "像素字.json", "{作品根}/界面/合成文案.txt"],
+]
+["sourcing"."artifacts"]
+"字体/合成/像素字" = "像素字.json"
+
 # 粉色教堂地上结构 → 体素方块列表（坐标、状态串），核对-体素教堂 用 方块拼搭 照附加方块表一格一格拼。输入是结构模板（配方「粉色教堂结构」在分支 亚波伦-教堂）
 [["sourcing"]]
 "displayName" = "粉色教堂体素方块"
