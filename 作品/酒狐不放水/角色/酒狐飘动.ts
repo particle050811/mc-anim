@@ -276,10 +276,12 @@ const deg = 180 / Math.PI;
 /** 耳朵自己抖一下：几秒一次，左右不一起 */
 const twitch = (t: number, side: number) => { const every = 3.4, slot = Math.floor((t + side * 1.3) / every), u = (t + side * 1.3) / every - slot, at = 0.2 + 0.6 * (Math.abs(Math.sin((slot + side * 7) * 12.9898) * 43758.5453) % 1), x = (u - at) * every; return x < 0 || x > 0.24 ? 0 : Math.sin((x / 0.24) * Math.PI * 2) * (1 - x / 0.24); };
 
+/** 落地以后裙摆多快散开（1/秒）：腾空时收着，一落地就全张开的话那一两帧从下面看得进去 */
+const gatherRate = 8;
 /** 走到某一刻的全部状态 */
-type Sim = { at: number; from: Sample; tips: Tip[][]; bases: THREE.Vector3[]; roots: THREE.Vector3[]; speed: number; airborne: number; carried: THREE.Vector3; cloth: Cloth };
+type Sim = { at: number; from: Sample; tips: Tip[][]; bases: THREE.Vector3[]; roots: THREE.Vector3[]; speed: number; airborne: number; /** 裙子当成腾空了多少：落地以后过一小会儿才散开 */ gathered: number; carried: THREE.Vector3; cloth: Cloth };
 const rootOf = (s: Sample, rig: Rig) => vec().copy(rig.root).multiplyScalar(px).applyQuaternion(s.q[rig.anchor]).add(s.p[rig.anchor]);
-const start = (from: Sample, at: number): Sim => { const roots = rigs.map((r) => rootOf(from, r)); return { at, from, roots, bases: roots.map((r) => r.clone()), tips: rigs.map((r) => r.rods.map(fresh)), speed: 0, airborne: from.fig.onGround ? 0 : 1, carried: vec(), cloth: freshCloth(from.skirt) }; };
+const start = (from: Sample, at: number): Sim => { const roots = rigs.map((r) => rootOf(from, r)); return { at, from, roots, bases: roots.map((r) => r.clone()), tips: rigs.map((r) => r.rods.map(fresh)), speed: 0, airborne: from.fig.onGround ? 0 : 1, gathered: from.fig.aloft, carried: vec(), cloth: freshCloth(from.skirt) }; };
 const copyTip = (t: Tip): Tip => ({ x: t.x.clone(), v: t.v.clone(), aim: t.aim.clone(), rest: t.rest.clone(), d: t.d.clone(), ready: t.ready });
 const q = quat(), real = vec(), body: Body = { p: vec(), q: quat() }, fore = vec(), left = vec();
 /** 走到 end 那一刻：身子到了 to，刮着 blow。原来那份不动，返回新的 */
@@ -288,7 +290,7 @@ const advance = (prev: Sim, to: Sample, end: number, blow: V3): Sim => {
   travel.set(to.fig.loc[0] - from.fig.loc[0], to.fig.loc[1] - from.fig.loc[1], to.fig.loc[2] - from.fig.loc[2]).divideScalar(span);
   if (travel.length() > cutSpeed || Math.abs(from.q.body.dot(to.q.body)) < cutTurn) {
     rigs.forEach((rig, c) => carry(rig, sim.tips[c]!, from.q[rig.anchor], to.q[rig.anchor], sim.bases[c]!));
-    carryCloth(sim.cloth, from.skirt, to.skirt);
+    carryCloth(sim.cloth, from.skirt, to.skirt, end);
     return sim;
   }
   // 迎面的气流 = 风减去她自己的速度：站着吹大风和自己跑起来是一回事
@@ -302,7 +304,8 @@ const advance = (prev: Sim, to: Sample, end: number, blow: V3): Sim => {
   if (behind > 0) wake.addScaledVector(fore, -wake.dot(fore) * 0.85 * behind).addScaledVector(zAxis, 0.75 * behind).normalize();
   const gust: Blow = { pull, spread: 0.1 * pull + 0.85 * behind * pull + 0.5 * above, left, floor: to.fig.onGround ? 0 : -1e3 };
   const drift = capped(v1.copy(travel)).clone();
-  stepCloth(sim.cloth, from.skirt, to.skirt, end, span, [flow.x / px, flow.y / px, flow.z / px], [(drift.x - prev.carried.x) / span / px, (drift.y - prev.carried.y) / span / px, (drift.z - prev.carried.z) / span / px]);
+  sim.gathered = Math.max(to.fig.aloft, prev.gathered * Math.exp(-span * gatherRate));
+  stepCloth(sim.cloth, { ...from.skirt, aloft: prev.gathered }, { ...to.skirt, aloft: sim.gathered }, end, span, [flow.x / px, flow.y / px, flow.z / px], [(drift.x - prev.carried.x) / span / px, (drift.y - prev.carried.y) / span / px, (drift.z - prev.carried.z) / span / px]);
   sim.carried = drift;
   wind.copy(drift).add(flow);
   // 挂点怎么走：走位加上身子自己的摆动，一起压到上限以内；跑步一颠一颠的上下几乎不传过去，不然尾巴每一步都甩过头顶

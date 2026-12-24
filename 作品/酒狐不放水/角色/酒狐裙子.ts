@@ -162,6 +162,8 @@ type Drape = { x: Float64Array; out: Float64Array; sides: Float64Array; slack: F
 const gravity = 520, air = 2.6, memory = 110, substep = 1 / 180, passes = 4;
 /** 每一排最多晃出去多远（像素）；横着最多拉开到静止时的几倍（褶子是能打开的） */
 const reach = [0, 1.1, 3.4, 6.2], open = [1, 1.15, 1.45, 1.75];
+/** 晃出去的里面，往上掀最多占几成：跑起来往后拖就好，不能翻起来 */
+const rise = 0.55;
 /** 每一节最多往外抬多少度：身前、身侧、身后。身后收得紧，小腿往后勾起来的时候宁可让它穿过裙摆；离了地常从下面往上拍，更紧 */
 const lift = { ground: [[78, 92, 84], [44, 54, 60], [30, 38, 52]], air: [[84, 98, 80], [40, 48, 48], [20, 26, 30]] } as const;
 /** 离了地、躺平、倒过来：裙摆收到几成，晃出去也只许几成；单膝跪着裙摆压在腿和地上，也只许晃这么多 */
@@ -175,6 +177,8 @@ const thick = [2.7, 2.65] as const;
 const zAxis = new THREE.Vector3(0, 0, 1), xAxis = new THREE.Vector3(1, 0, 0);
 const flat = (v: THREE.Vector3, up: THREE.Vector3) => v.addScaledVector(up, -v.dot(up));
 const [g1, g2] = [vec(), vec()];
+/** 从 p 转到 q 走 k 成：方向沿弧转，长度直着变。改的是 p */
+const swing = (p: THREE.Vector3, q: THREE.Vector3, k: number) => { const n = p.length() || 1, m = q.length() || 1; return p.divideScalar(n).applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(p, q.clone().divideScalar(m)), k)).multiplyScalar(lerp(n, m, k)); };
 /** 布不许叫胯和腿顶穿：每个点、每块布的中间、下沿和两边的中点，陷进去就把下面那排点往外推（上面那排归上一排管，一起推会越拽越长），总共不超过 3 像素。sides 是每列朝外的方向，绕开胯用它；绕开腿照布朝外的方向 */
 const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods: readonly Rod[], sunk: Float64Array) => {
   const before = x.slice();
@@ -223,12 +227,13 @@ const drapeAt = (b: SkirtBody): Drape => {
   // 两条大腿一起往一边抬（蹲、团身、空翻、滑铲）：整圈跟着裹过去，对面那片兜到大腿底下，从前面、从下面都看不进去；前片过了膝盖照小腿往下垂
   const [thighR, shinR, thighL, shinL] = limbs as [(typeof limbs)[0], (typeof limbs)[0], (typeof limbs)[0], (typeof limbs)[0]], along = thighR.away.clone().multiplyScalar(thighR.tilt).addScaledVector(thighL.away, thighL.tilt).normalize();
   const common = (r: (typeof limbs)[0], l: (typeof limbs)[0]) => clamp(Math.min(r.tilt * r.away.dot(along), l.tilt * l.away.dot(along)), 0, wrapLimit);
-  // 踩着地时两条大腿离竖直都有四五十度才算：跑步交错那一下两条腿也都略微朝前，不能裹一下又放开
-  const fromPlumb = (r: Rod) => Math.acos(clamp(-r.axis.z, -1, 1)), loose = heavy * (1 - b.aloft), pinch = Math.max(1 - loose, smoothstep(0.65, 1, Math.min(fromPlumb(thighR), fromPlumb(thighL)))), both = common(thighR, thighL) * pinch;
+  // 整圈裹住、正中往两腿中间陷（pinch）：腾空时，或者踩着地两条大腿都朝一边抬了四五十度。跑步交错那一下两条腿也都略微朝前，不能裹一下又放开
+  const loose = heavy * (1 - b.aloft), fromPlumb = (r: Rod) => Math.acos(clamp(-r.axis.z, -1, 1)), bothUp = smoothstep(-0.2, 0.4, thighR.away.dot(thighL.away)) * smoothstep(0.65, 1, Math.min(fromPlumb(thighR), fromPlumb(thighL)));
+  /** 弓步、单膝跪：一边膝盖压得很低，另一边抬着。身前照样搭在抬着的腿上，身后正中那几列从底下往前兜，贴着抬着的大腿下沿，从前面、后面、下面看进来都是布 */
+  const kneeR = b.limbs[0]!.to[2], kneeL = b.limbs[2]!.to[2], kneeling = heavy * (1 - bothUp) * smoothstep(8, 5.5, Math.min(kneeR, kneeL) - b.floor) * smoothstep(0.5, 2, Math.abs(kneeR - kneeL)) * smoothstep(0, 2.5, thighR.root.z - Math.min(kneeR, kneeL));
+  const pinch = (1 - kneeling) * Math.max(smoothstep(0, 0.5, 1 - loose), bothUp), both = common(thighR, thighL) * pinch;
   /** 两条大腿有多并着：一前一后劈开的时候，身前只有正中那道折往中间陷，不把旁边那道拽进抬着的腿里 */
   const together = smoothstep(0.3, 0.8, thighR.axis.dot(thighL.axis));
-  /** 单膝跪：一边膝盖挨着地，另一边抬着。身前照样搭在抬着的腿上，身后正中那几列从底下往前兜，贴着抬着的大腿下沿，从前面、从下面看进来都是布 */
-  const kneeR = b.limbs[0]!.to[2], kneeL = b.limbs[2]!.to[2], kneeling = loose * (1 - pinch) * smoothstep(7.5, 4.5, Math.min(kneeR, kneeL) - b.floor) * smoothstep(2, 5, Math.abs(kneeR - kneeL));
   // 跪着拧上身，裙摆搭在腿上不跟着转：腰上那圈转过去多少，下面两排就转回来多少
   const hips = flat(thighR.root.clone().sub(thighL.root), up).normalize(), belly = vec().set(1, 0, 0).applyQuaternion(hang), stay = new THREE.Quaternion().setFromAxisAngle(up, kneeling * Math.atan2(m.crossVectors(belly, hips).dot(up), belly.dot(hips)));
   const sunk = new Float64Array(count);
@@ -285,28 +290,31 @@ const drapeAt = (b: SkirtBody): Drape => {
   const out = outwardOf(x), rods: readonly Rod[] = [hipRod(b), ...limbs];
   clearBody(x, out, sides, rods, sunk);
   aboveFloor(x, b.floor);
-  if (pinch > 0) for (const [c, { share, left, past }] of pinned) for (const r of [2, 3] as const) {
+  /** 第 c 列的下面两排往 two、three 兜 k 成。每一节是荡过去的，不是直着抽过去：抽到半路裙摆比裆还高，底下就空了 */
+  const bring = (c: number, two: THREE.Vector3, three: THREE.Vector3, k: number) => {
+    const [r1, r2, r3] = [1, 2, 3].map((r) => vec().fromArray(x, (cols * r + c) * 3)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3], lower = swing(r3.sub(r2), three.clone().sub(two), k), upper = swing(r2.sub(r1), two.clone().sub(r1), k).add(r1);
+    upper.toArray(x, (cols * 2 + c) * 3);
+    lower.add(upper).toArray(x, (cols * 3 + c) * 3);
+    for (const r of [2, 3]) sunk[cols * r + c] = Math.max(sunk[cols * r + c]!, k);
+  };
+  if (pinch > 0) for (const [c, { share, left, past }] of pinned) {
     // 两条腿上同样远的两点，正中间；能陷多深看两腿离得多开
-    const i = (r * cols + c) * 3, down = r === 2 ? 6.6 : 10.8, on = (thigh: Rod, shin: Rod, to: THREE.Vector3) => (down < thigh.length ? to.copy(thigh.root).addScaledVector(thigh.axis, down) : to.copy(shin.root).addScaledVector(shin.axis, down - thigh.length));
-    on(thighR, shinR, g1); on(thighL, shinL, g2);
-    const across = side.copy(g2).sub(g1), half = across.length() / 2;
-    across.normalize();
-    const centre = m.copy(g1).add(g2).multiplyScalar(0.5), off = flat(a.fromArray(x, i).sub(centre), across).normalize(), room = Math.sqrt(Math.max(0, 4.2 - half * half));
-    centre.addScaledVector(off, room > 0 ? room : -past).addScaledVector(across, left);
-    const deep = pinch * share * (share < 1 ? together : 1);
-    centre.lerp(a.fromArray(x, i), 1 - deep).toArray(x, i);
-    sunk[r * cols + c] = Math.max(sunk[r * cols + c]!, deep);
+    const [two, three] = [2, 3].map((r) => {
+      const down = r === 2 ? 6.6 : 10.8, on = (thigh: Rod, shin: Rod, to: THREE.Vector3) => (down < thigh.length ? to.copy(thigh.root).addScaledVector(thigh.axis, down) : to.copy(shin.root).addScaledVector(shin.axis, down - thigh.length));
+      on(thighR, shinR, g1); on(thighL, shinL, g2);
+      const across = side.copy(g2).sub(g1), half = across.length() / 2, centre = g1.clone().add(g2).multiplyScalar(0.5);
+      across.normalize();
+      const off = flat(a.fromArray(x, (r * cols + c) * 3).sub(centre), across).normalize(), room = Math.sqrt(Math.max(0, 4.2 - half * half));
+      return centre.addScaledVector(off, room > 0 ? room : -past).addScaledVector(across, left);
+    }) as [THREE.Vector3, THREE.Vector3];
+    bring(c, two, three, pinch * share * (share < 1 ? together : 1));
   }
   if (kneeling > 0) {
     // 正中那列和抬着的腿那边一列：第二排从那三块的前沿底下绕过去，裙摆贴住抬着的大腿的下沿；正中那列的裙摆挨着大腿里侧往上收一点，不留缝
     const [raised, toward] = kneeR > kneeL ? [thighR, 1] as const : [thighL, -1] as const, below = flat(up.clone().negate(), raised.axis).normalize(), middle = thighR.root.clone().add(thighL.root).multiplyScalar(0.5);
-    const tuck = (i: number) => { m.fromArray(x, i * 3).lerp(a, kneeling).toArray(x, i * 3); sunk[i] = Math.max(sunk[i]!, kneeling); };
     for (const [c, across, down] of [[backCol + toward, 1.8, 1.6], [backCol, -0.9, 0.2]] as const) {
-      a.set(across * toward, hipFloor, hipFront).applyQuaternion(b.q).add(b.p).addScaledVector(up, -0.9).addScaledVector(raised.away, -0.5);
-      tuck(cols * 2 + c);
-      a.copy(raised.root).addScaledVector(raised.axis, 4).addScaledVector(below, down);
-      a.addScaledVector(hips, across * toward - side.copy(a).sub(middle).dot(hips));
-      tuck(cols * 3 + c);
+      const two = vec().set(across * toward, hipFloor, hipFront).applyQuaternion(b.q).add(b.p).addScaledVector(up, -0.9).addScaledVector(raised.away, -0.5), three = raised.root.clone().addScaledVector(raised.axis, 4).addScaledVector(below, down);
+      bring(c, two, three.addScaledVector(hips, across * toward - side.copy(three).sub(middle).dot(hips)), kneeling);
     }
   }
   for (let i = cols; i < count; i++) slack[i] = clamp(Math.min(...rods.map((l) => { side.fromArray(x, i * 3).sub(l.root); const t = clamp(side.dot(l.axis), 0, l.length); return side.addScaledVector(l.axis, -t).length() - l.thick; })), 0, 2.4);
@@ -314,10 +322,12 @@ const drapeAt = (b: SkirtBody): Drape => {
 };
 export const freshCloth = (b: SkirtBody): Cloth => ({ x: drapeAt(b).x, v: new Float64Array(count * 3) });
 export const copyCloth = (c: Cloth): Cloth => ({ x: c.x.slice(), v: c.v.slice() });
-/** 瞬移、换场：跟着身子整个搬过去 */
-export const carryCloth = (c: Cloth, from: SkirtBody, to: SkirtBody) => {
+/** 瞬移、换场、一帧里翻过去大半圈：跟着身子整个搬过去，再收拾到新姿势搭得住的地方（腿可能已经换了样子） */
+export const carryCloth = (c: Cloth, from: SkirtBody, to: SkirtBody, at: number) => {
   const turn = to.q.clone().multiply(from.q.clone().invert()), a = vec();
   for (let i = 0; i < count; i++) a.fromArray(c.x, i * 3).sub(from.p).applyQuaternion(turn).add(to.p).toArray(c.x, i * 3);
+  c.v.fill(0);
+  stepOnce(c, drapeAt(to), at, substep, [0, 0, 0], [0, 0, 0]);
   c.v.fill(0);
 };
 
@@ -334,7 +344,7 @@ export const stepCloth = (c: Cloth, from: SkirtBody, to: SkirtBody, at: number, 
 const p = new Float64Array(count * 3);
 /** 一小步：先照受的力走，再反复收拾——布不能拉长、不能晃过头、不能穿进腿里 */
 const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) => {
-  const pace = Math.hypot(...flow), weight = gravity * (0.12 + 0.88 * d.heavy);
+  const pace = Math.hypot(...flow), weight = gravity * (0.12 + 0.88 * d.heavy), /** 从脚下往上吹（往下掉得快）：本来最容易掀起来，许它晃的就更少 */ sway = d.sway * lerp(1, 0.35, smoothstep(60, 200, flow[2]));
   for (let i = 0; i < cols * 3; i++) p[i] = d.x[i]!;
   for (let i = cols; i < count; i++) {
     // 风里一鼓一鼓的：一波一波往裙摆传，每条褶错开
@@ -358,12 +368,12 @@ const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) 
       else if (n < least) pull(i, j, lerp(n, least, 0.4), 1, 1);
     }
     for (let i = cols; i < count; i++) {
-      const a = i * 3, most = reach[Math.floor(i / cols)]! * d.sway * (1 - 0.7 * d.sunk[i]!);
+      const a = i * 3, most = reach[Math.floor(i / cols)]! * sway * (1 - 0.7 * d.sunk[i]!);
       let x = p[a]! - d.x[a]!, y = p[a + 1]! - d.x[a + 1]!, z = p[a + 2]! - d.x[a + 2]!;
       const inward = -(x * d.out[a]! + y * d.out[a + 1]! + z * d.out[a + 2]!) - d.slack[i]!;
       if (inward > 0) { x += d.out[a]! * inward; y += d.out[a + 1]! * inward; z += d.out[a + 2]! * inward; }
       const n = Math.hypot(x, y, z), k = n > most ? most / n : 1;
-      p[a] = d.x[a]! + x * k; p[a + 1] = d.x[a + 1]! + y * k; p[a + 2] = d.x[a + 2]! + z * k;
+      p[a] = d.x[a]! + x * k; p[a + 1] = d.x[a + 1]! + y * k; p[a + 2] = d.x[a + 2]! + Math.min(z * k, most * rise);
     }
     if (pass > 1) clearBody(p, d.out, d.sides, d.rods, d.sunk);
     aboveFloor(p, d.floor);
