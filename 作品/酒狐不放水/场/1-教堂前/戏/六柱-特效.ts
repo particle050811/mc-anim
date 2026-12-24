@@ -75,7 +75,7 @@ const fan = (p: V3, x: number): V3 => vMad(p, aside, x);
 /** 一排五道：两道快的把火龙卷剖开，三道慢的从缺口里过去，一道接一道切在柱子上 */
 export const arrive = [cue.fourth - 0.045, cue.fourth - 0.02, cue.fourth] as const;
 const waves: readonly FlyingArc[] = [
-  ...[-0.55, 0.55].map((x, i): FlyingArc => ({ sec: cue.waves - 0.01, hit: cue.split + 0.012 * i, from: fan(launch, x), to: fan(through, x), roll: 90 + 7 * (i ? 1 : -1), radius: 2.5, width: 0.32, past: 3.4, seed: 700 + 5 * i })),
+  ...[-0.55, 0.55].map((x, i): FlyingArc => ({ sec: cue.waves - 0.01, hit: cue.split + 0.012 * i, from: fan(launch, x), to: fan(through, x), roll: 90 + 7 * (i ? 1 : -1), radius: 2.5, width: 0.22, past: 3.4, seed: 700 + 5 * i })),
   ...arrive.map((hit, i): FlyingArc => ({ sec: cue.waves + 0.022 + 0.02 * i, hit, from: fan(launch, (i - 1) * 0.3), to: fan(trunk, (i - 1) * 0.3), roll: 90, radius: 1.9, width: 0.26, hue: i === 1 ? hues.purple : hues.blue, past: 1.6, seed: 720 + 5 * i })),
 ];
 /** 右手刀过第一根时多甩出去的那道，先一步撞上第二根 */
@@ -137,7 +137,7 @@ export const ribbons = (t: number): readonly Ribbon[] => [
   ...cutLine({ sec: cue.third, at: cross, dir: [0.74, 0.12, 0.62], reach: 5, width: 0.17, hue: hues.purple, thin: hues.white, life: 0.46 }, t), ...cutLine({ sec: cue.third + 0.018, at: cross, dir: [-0.74, -0.12, 0.62], reach: 5, width: 0.17, hue: hues.blue, thin: hues.white, life: 0.46 }, t),
   // 火龙卷、五道刀气、第四根
   ...twister(t), ...waves.flatMap((w) => flyingArc(w, t)),
-  ...[-0.55, 0.55].flatMap((x, i) => cutLine({ sec: cue.split + 0.012 * i, at: fan(add(through, 0, 0, 1.4), x), dir: [forward[0] * 0.12, forward[1] * 0.12, 1], reach: 3.7, width: 0.14, life: 0.36 }, t)),
+  ...[-0.55, 0.55].flatMap((x, i) => cutLine({ sec: cue.split + 0.012 * i, at: fan(add(through, 0, 0, 1.4), x), dir: [forward[0] * 0.12, forward[1] * 0.12, 1], reach: 3.7, width: 0.1, life: 0.32 }, t)),
   ...arrive.flatMap((sec, i) => cutLine({ sec, at: fan(add(trunk, 0, 0, 0.15), (i - 1) * 0.3), dir: [0.02, 0.02, 1], reach: 2.3, width: 0.09, hue: hues.white, life: 0.34 }, t)),
   // 第六根：两把刀并着从顶上压到底
   ...(t > at(160) && t < cue.last + 0.12 ? dashStrands({ at: foxAt, lag: 0.2, width: 0.13, height: 1.2, alpha: 0.8 * (1 - progress(t, cue.last, cue.last + 0.12)) }, t) : []),
@@ -150,7 +150,7 @@ const gold: V3 = [1, 0.72, 0.26], ember: V3 = [1, 0.42, 0.1];
 export const starbursts: readonly Starburst[] = [
   { sec: cue.first, at: post(0, 1.3), dir: [run[0], run[1], 0.2], strength: 0.45, color: gold, seed: 61 }, { sec: cue.first, at: post(1, 1.3), dir: [run[0], run[1], 0.2], strength: 0.55, color: gold, seed: 62 },
   { sec: cue.third, at: cross, dir: [-0.5, 0.8, 0.3], strength: 0.95, color: gold, seed: 63 },
-  { sec: cue.split, at: add(through, 0, 0, 0.6), dir: forward, strength: 0.5, color: ember, seed: 64 },
+  { sec: cue.split, at: add(through, 0, 0, 0.6), dir: forward, strength: 0.32, color: ember, seed: 64 },
   { sec: cue.fourth, at: trunk, dir: forward, strength: 0.8, color: gold, seed: 65 },
   { sec: cue.last, at: split, dir: [0.9, 0.1, 0.3], strength: 1.15, color: gold, seed: 66 }, { sec: cue.last, at: struck, strength: 1.5, color: ember, seed: 67 },
 ];
