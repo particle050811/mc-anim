@@ -1,8 +1,10 @@
 // 对射（2:2～4:2）的时刻和走位（纯数据、纯函数）：几时开弓、几时亮剑、谁在哪、跑多快。姿势在 对射-动作，镜头在 对射-机位，特效和声音在 对射-特效。
 // 时刻照歌的十六分音符排（一拍四支箭）；跨段的几把剑和瞬步的时刻在 交接.ts。
 import type { V3 } from '@engine/core/坐标.ts';
+import { rad } from '@engine/core/数学.ts';
+import { facing, type PosAt } from '../轨.ts';
 import { b, blades, blinks, onGround, starts, toCircle, toSalvo } from './交接.ts';
-import type { PosAt } from '../轨.ts';
+import type { Span } from './类型.ts';
 
 /** 弓连射一下隔多久：十六分音符 */
 export const beat16 = 0.42612 / 4;
@@ -60,3 +62,25 @@ export const herAt = path([
   [128, [56.15, -99.55, 0.55], [5, 1.4, 1]], [138, [56.6, -99.7, 0.6], [1.6, -0.5, 0]], [166, [57.3, -99.95, 0.55], [1.2, -0.2, 0]], [187, [57.8, -100.1, 0.4], [0.8, 0, 0]],
   [189, [58.25, -100.2, 0.38], [17, -2.4, -0.5]], [197, [59.7, -100.45, 0.2], [4, -0.4, -1]], [205, [toCircle.her[0], toCircle.her[1], toCircle.her[2]], [0.4, 0, 0]],
 ]);
+/** 被箭顶着往后退、站住两刀的时候，脚往哪滑都面朝着她 */
+export const eyesOn: readonly Span[] = [[starts.salvo, cue.turn + 0.02], [cue.fire, cue.split]];
+const heading = facing(foxAt, herAt, [cue.arrive], { locked: eyesOn });
+/** 酒狐身上的方向（往右、往前、往上几格）→ 场景里的方向 */
+export const foxWay = (t: number, right: number, ahead: number, up: number): V3 => { const a = rad(heading(t)); return [Math.cos(a) * right - Math.sin(a) * ahead, Math.sin(a) * right + Math.cos(a) * ahead, up]; };
+
+// ── 大火球和十字 ──
+const from = (p: V3, q: V3, k: number): V3 => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+/** 十字劈开火球的地方；十字砸在横杖上的地方 */
+export const splitSpot = onGround([51.9, -103.1, 1.35]);
+export const blockSpot: V3 = (() => { const p = herAt(cue.block); return [p[0] - 0.5, p[1] - 0.24, p[2] + 1.3]; })();
+/** 火球从杖尖出去的地方；一出手就胀到这么大（直径，格） */
+export const ballFrom: V3 = (() => { const p = herAt(cue.fire); return [p[0] - 0.95, p[1] - 0.5, p[2] + 1.35]; })();
+export const ballSize = 1.9;
+/** 火球的球心：起步沉，越飞越快。劈开以后各瓣从 splitSpot 接着往前飞，自己算 */
+export const ballAt = (t: number): V3 => { const u = Math.min(1, Math.max(0, (t - cue.fire) / (cue.split - cue.fire))); return from(ballFrom, splitSpot, u ** 1.35); };
+/** 十字两道弧的中点：横的先停在身前往前漂，竖的一叠上去就一起飞出去，劈开火球接着往前，砸到横杖上 */
+export const crossAt = (t: number): V3 => {
+  const p = foxAt(cue.slash[1]), near: V3 = [p[0] + 1.75, p[1] + 0.95, p[2] + 1.25], q = foxAt(cue.slash[0]), born: V3 = [q[0] + 1.05, q[1] + 0.58, q[2] + 1.2];
+  if (t < cue.slash[1]) return from(born, near, Math.max(0, (t - cue.slash[0]) / (cue.slash[1] - cue.slash[0])));
+  return t < cue.split ? from(near, splitSpot, (t - cue.slash[1]) / (cue.split - cue.slash[1])) : from(splitSpot, blockSpot, Math.min(1, (t - cue.split) / (cue.block - cue.split)));
+};
