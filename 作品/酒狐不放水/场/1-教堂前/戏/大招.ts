@@ -1,6 +1,7 @@
 // 大招（14:0～17:0）：她把结界甩出去罩住酒狐，酒狐刀扎地面从裂缝里掉下去；结界攥碎里头是空的，背后伸出两把刀绞她，只有灰烟；次元斩·绝铺满全屏，收鞘碎掉，烟散开她原地没动，掸了掸肩。
 // 每一下都有来由：地上没剑了她才舍得把结界甩出去；他看见结界反而迎上去，是早想好从地里走；她听见背后有动静也懒得躲。她从头到尾没挪过一步（脚底下还压着第七根柱子），丙、戊两镜都要看得见两只脚。
 // 逐镜的时刻、站位照数据根 run/酒狐第三版/打戏分镜-定稿.md 第四节；三维的特效在 大招-画面.tsx。
+import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerp, mulberry32, rad, smoothstep01 } from '@engine/core/数学.ts';
 import { herFaces, type HerFacePose } from '../../../角色/亚波伦表情.ts';
@@ -12,11 +13,12 @@ import { throwToLand } from '../../../特效/结界轨.ts';
 import type { CutPlane } from '../../../特效/切齐.tsx';
 import { riftLights, type Rift } from '../../../特效/裂缝项.ts';
 import { dashStrands } from '../../../特效/斩光.ts';
+import { fullCut } from '../../../特效/次元斩项.ts';
 import { lamps } from '../../../特效/颜色.ts';
 import { Lamp } from '../../../特效/逐帧件.ts';
 import { facing, headingOf, moveTrack } from '../轨.ts';
 import { at, finaleBeats } from './大招-时刻.ts';
-import { crawl, hush, netLights, wardFlow } from './大招-特效.ts';
+import { crawl, hush, wardRing } from './大招-特效.ts';
 import { b, cageSpot, onGround, perch, starts, toFinale, toReveal } from './交接.ts';
 import { dualPoses } from './双刀-招式.ts';
 import { cam, key, lift, row, spline } from './小工具.ts';
@@ -27,7 +29,7 @@ const { gather, land, stab, sink, gone, squeeze, burst, behind, clang, freeze, c
 // ── 站位 ──
 const her = onGround(perch), neck: V3 = [perch[0], perch[1], 1.34];
 /** 绞脖子的时候她脸朝东；他从她右肩后头斜着探出来（朝东北），脸才不会让她的帽子全挡住。off 往后退几格 */
-const neckYaw = -58, hang = (off: number): V3 => { const p = foxBehindNeck(neck, neckYaw), a = rad(neckYaw); return [p[0] + Math.sin(a) * off, p[1] - Math.cos(a) * off, p[2]]; };
+const neckYaw = -64, hang = (off: number): V3 => { const p = foxBehindNeck(neck, neckYaw), a = rad(neckYaw); return [p[0] + 0.22 + Math.sin(a) * off, p[1] + 0.08 - Math.cos(a) * off, p[2] + 0.04]; };
 /** 弹开落在哪；全场定住以后绕着她跑的几个点 */
 const bounced: V3 = [48.1, -132.2, 0];
 /** 他从这一刻起快得看不见，只剩残影（大招-特效.ts 的 echoes）和斩线；到 back 又滑出来，人已经在她背后远处 */
@@ -51,7 +53,7 @@ export const foxPath = moveTrack(lift([
   { t: back, p: [40.2, -132.1, 0], cut: true },
   { t: at(198), p: toReveal.fox, ease: 'fling' },
 ]));
-const herAt = () => her;
+const herAt = () => her, facingCage = headingOf(cageSpot[0] - her[0], cageSpot[1] - her[1]), facingFox = headingOf(toReveal.fox[0] - her[0], toReveal.fox[1] - her[1]);
 /** 滑停的时候背对着她，朝西偏南 */
 const away = headingOf(-3.7, -0.8);
 const turn = facing(foxPath, herAt, [behind], { locked: [[at(100), at(151)]] });
@@ -75,12 +77,10 @@ const pinned: FoxPose = { ...foxPoses.kneelBrace, bend: 20, twist: 6, head: [16,
 const stabWind: FoxPose = { ...pinned, bend: 8, twist: 22, lean: -4, head: [18, -26, 0], armR: [-31, -57, -12, 76], armL: [-62, 71, -66, 2], aimL: [0.05, 0.49, -0.87, 0, 0.87, 0.49] };
 /** 扎进地里：整个上身跟着压下去，眼睛还盯着她 */
 const stabEnd: FoxPose = { ...pinned, bend: 34, twist: -10, head: [34, 8, 0], armR: [-37, -33, -9, 109], armL: [-9, 24, -20, 74], aimL: [0.04, 0.44, -0.9, 0, 0.9, 0.44], ears: 0.9 };
-/** 从裂缝里探出来绞脖子：姿势和手的位置用现成的 rift 那三个，两把刀改成从她肩膀两边斜着往前往上、在喉咙前头交叉，刀面朝着镜头（侧着薄薄一条，远了看不见）。tip 写右手的，左手镜像 */
-const scissor = (name: 'riftReach' | 'riftLock' | 'riftCut', tip: V3): FoxPose => {
-  const p = foxPoses[name], side = (k: 1 | -1): Aim => { const t: V3 = [k * tip[0], tip[1], tip[2]], [cx, cy] = [Math.sin(rad(22)), Math.cos(rad(22))], e: V3 = [-t[2] * cy, t[2] * cx, t[0] * cy - t[1] * cx], flip = e[2] > 0 ? -1 : 1; return level(p.pitch, [t[0], t[1], t[2], flip * e[0], flip * e[1], flip * e[2]]); };
-  return { ...p, aimR: side(1), aimL: side(-1) };
-};
-const reaching = scissor('riftReach', [-0.5, 0.74, 0.44]), locking = scissor('riftLock', [-0.8, 0.4, 0.45]), cutting = scissor('riftCut', [-0.96, 0.16, 0.2]);
+/** 从裂缝里探出来绞脖子：先是两把刀从她脖子两边竖着探出来，再往里一合，在喉咙前头交叉成一个 X，最后一拽。手臂照 neckYaw 和 hang 摆的位置反解：两只手绕到她脖子两边，刀都从喉咙前头过，刀面斜着朝镜头（刃正对着她脖子的话，从前面看只剩一条线）。改了站位要连手臂一起重解 */
+const reaching: FoxPose = { ...foxPoses.riftReach, armR: [-27, 22, 42, 126], aimR: [0.34, -0.72, 0.61, -0.93, -0.15, 0.34], armL: [-128, 54, 33, 2], aimL: [-0.07, -0.62, 0.78, 0.76, -0.54, -0.37] };
+const locking: FoxPose = { ...foxPoses.riftLock, armR: [-36, -1, 6, 99], aimR: [-0.78, 0.1, 0.62, -0.54, 0.41, -0.74], armL: [-130, 52, 31, 2], aimL: [0.99, -0.07, 0.12, 0.14, 0.37, -0.92] };
+const cutting: FoxPose = { ...locking, bend: -18, twist: -10, head: [58, 16, 5], ears: 0.6, armR: [-39, -28, -26, 90], aimR: [-0.83, 0.09, 0.55, -0.48, 0.4, -0.78], armL: [-125, 50, 27, 2], aimL: [0.99, -0.06, 0.11, 0.12, 0.38, -0.92] };
 /** 弹开：两条手臂被震得甩到身后上方，人往后仰 */
 const thrown = aimed(foxPose({ ground: 0, pitch: 20, bend: -12, twist: 8, head: [-14, -6, 0], armR: [-118, 0, 58, 20], armL: [-108, 0, -62, 24], legR: [46, 40, 8], legL: [22, 58, 8], aimR: [0.72, -0.2, 0.66, 0, 0.9, 0.3], aimL: [-0.72, -0.2, 0.66, 0, 0.9, 0.3], ears: 0.7 }));
 /** 刹住，两把刀往腰后收，眼睛抬起来：换成来真的 */
@@ -152,10 +152,12 @@ const throughCage = spline([
   [at(179), cam(eyeAt(67.3, -126.3, 1.66), eyeAt(52.5, -129, 1.44), 6)],
 ]);
 const backToHer = spline([
-  [at(179), cam(eyeAt(33.5, -131.9, 1.5), eyeAt(38.6, -132.35, 1.1), 40)],
-  [at(204), cam(eyeAt(33.65, -131.95, 1.48), eyeAt(38.6, -132.4, 1.08), 39)],
-  [at(241), cam(eyeAt(33.8, -132, 1.46), eyeAt(38.6, -132.4, 1.08), 38.5)],
+  [at(179), cam(eyeAt(30.6, -132, 1.62), eyeAt(38.6, -131.95, 1.06), 26)],
+  [at(204), cam(eyeAt(30.7, -132, 1.61), eyeAt(38.6, -131.95, 1.06), 25.6)],
+  [at(241), cam(eyeAt(30.8, -132, 1.6), eyeAt(38.6, -131.95, 1.06), 25.4)],
 ]);
+/** 次元斩·绝：铺到一半换镜头，两个机位各排一份线，画面碎用后一份 */
+const cutAll = (rig: Cam, fox?: V3) => fullCut({ sec: click, at: [her[0], her[1], her[2] + 1.2], ground: her[2], seed: 716, cam: rig, ...(fox ? { fox } : {}) }), netEarly = cutAll(throughCage(at(178))), netLate = cutAll(backToHer(click), foxPath(click));
 const bothAgain = spline([
   [at(241), cam(eyeAt(22.8, -133.2, 1.65), eyeAt(38, -132.1, 1.02), 10.4)],
   [b(17), cam(eyeAt(23.2, -133.2, 1.62), eyeAt(38, -132.1, 1.04), 10)],
@@ -166,17 +168,17 @@ const runDust: readonly Puff[] = row(20, (i) => {
   const rand = mulberry32(1400 + i * 37), sec = at(11 + i * 2.2), p = foxPath(sec);
   return new Puff({ sec, p: [p[0] + 0.25, p[1] + (rand() - 0.5) * 0.4, her[2] + 0.1], v: [lerp(0.4, 1.6, rand()), (rand() - 0.5) * 1.6, lerp(0.5, 1.2, rand())], drag: 2.4, rise: 0.3, r0: 0.12, r1: lerp(0.36, 0.62, rand()), grow: 0.25, life: lerp(0.45, 0.75, rand()), alpha: 0.5, fadeIn: 0.03, fadeOut: 0.7, color: [0.52, 0.45, 0.5], angle: rand() * 6.28, tex: i % 4, floor: her[2] });
 });
-/** 绞上去那一下，灰烟从脖子两边刀口里挤出来；紧接着全场定住，烟就停在半空 */
-const neckSmoke: readonly Puff[] = row(26, (i) => {
+/** 绞上去那一下，灰烟从脖子两边刀口里挤出来；全场定住的时候只剩几缕停在半空，不挡她的脸 */
+const neckSmoke: readonly Puff[] = row(40, (i) => {
   const rand = mulberry32(1560 + i * 41), side = i % 2 ? 1 : -1, s = lerp(1.6, 5.2, rand()), g = lerp(0.6, 0.84, rand());
-  return new Puff({ sec: clang + 0.03 * rand(), p: [neck[0] + 0.12, neck[1] + side * 0.14, her[2] + 1.36], v: [lerp(-0.4, 1.6, rand()), side * s, lerp(-0.3, 2, rand())], drag: 6.5, rise: 0.3, r0: 0.08, r1: lerp(0.2, 0.4, rand()), grow: 0.16, life: lerp(0.5, 0.85, rand()), alpha: 0.8, fadeIn: 0.02, fadeOut: 0.55, color: [g, g * 0.985, g * 1.02], angle: rand() * 6.28, spin: (rand() - 0.5) * 2, tex: i % 4 });
+  return new Puff({ sec: clang + 0.03 * rand(), p: [neck[0] + 0.12, neck[1] + side * 0.14, her[2] + 1.36], v: [lerp(-0.4, 1.6, rand()), side * s, lerp(-0.3, 2, rand())], drag: 6.5, rise: 0.3, r0: 0.08, r1: lerp(0.2, 0.4, rand()), grow: 0.16, life: lerp(0.32, 0.62, rand()), alpha: 0.8, fadeIn: 0.02, fadeOut: 0.6, color: [g, g * 0.985, g * 1.02], angle: rand() * 6.28, spin: (rand() - 0.5) * 2, tex: i % 4 });
 });
 // ── 声音：hit 是文件里要对上 sec 的那一刻。结界、没伤的那声闷响由公用的那几样自动出 ──
 const say = (asset: string, sec: number, peakDb: number, name: string, { rate = 1, hit = 0, until, fade = 0.1 }: { rate?: number; hit?: number; until?: number; fade?: number } = {}): SceneSound => ({ asset: `音效/${asset}`, 在: { sec: sec - hit / rate }, peakDb, name: `大招-${name}`, 速率: rate, ...(until === undefined ? {} : { end: { sec: until }, fadeOutSec: fade }) });
 const sounds: readonly SceneSound[] = [
   say('item.trident.hit_ground.1', stab, -9, '扎地'), say('efn.dmc5_jc2', stab + 0.03, -11, '地上裂开', { hit: 0.03 }), say('诡厄巫法/goety.wall_disappear', gone + 0.08, -13, '地上合拢', { hit: 0.11 }),
   say('efn.whoosh_light_3', at(107), -15, '伸刀', { hit: 0.14 }), say('item.shield.block.2', clang, -5, '当', { rate: 1.25 }), say('block.amethyst_block.hit.1', clang + 1 / 60, -12, '紫纹', { rate: 0.7 }),
-  say('efn.whoosh_heavy_1', at(153), -12, '起跑', { hit: 0.2 }), say('efn.dmc5_jc2', at(157), -8, '头一道', { hit: 0.03, rate: 1.1 }), say('efn.dmc5_jc2', at(170), -8, '第二道', { hit: 0.03, rate: 0.92 }), say('epicfight.entity.weapon.whoosh_sharp', at(184), -14, '补成网', { hit: 0.17 }),
+  say('efn.whoosh_heavy_1', at(153), -12, '起跑', { hit: 0.2 }), say('efn.dmc5_jc2', at(156.5), -8, '头一道', { hit: 0.03, rate: 1.1 }), say('efn.dmc5_jc2', at(162), -9, '第二道', { hit: 0.03, rate: 0.92 }), say('epicfight.entity.weapon.whoosh_sharp', at(184), -14, '补成网', { hit: 0.17 }),
   say('efn.yamato_in', clickL, -16, '左手入鞘', { rate: 1.15, hit: 0.03 }), say('efn.yamato_in', click, -2, '入鞘', { rate: 0.8, hit: 0.03 }), say('block.lever.click', click, -8, '咔', { rate: 0.8 }), say('诡厄巫法/goety.soul_explode.1', click + 2 / 60, -4, '碎'),
   ...finaleBeats.fan.map((sec, i) => say('诡厄巫法/goety.wind_blast.1', sec, -15 - 2 * i, `扇${i + 1}`, { rate: 1.2 - 0.1 * i })),
 ];
@@ -187,11 +189,11 @@ export const finale: Act = {
     at: foxPath,
     yaw: (t) => (t < behind ? turn(t) : t < at(178) ? lerp(neckYaw, turn(t), smoothstep01((t - at(132)) / 0.13)) : away),
     poses: [
-      key(at(8), 'crouch'), key(at(16), dashOpen, 'out'), key(at(21), dashOpen), key(at(33), dashFlip), key(at(49), dashFlip), key(at(58), pinned, 'out'), key(at(67), foxShiver(pinned, 0.5)),
+      key(at(8), 'crouch'), key(at(16), dashOpen, 'out'), key(at(21), dashOpen), key(at(33), dashFlip), key(at(48), dashFlip), key(at(61), pinned), key(at(68), foxShiver(pinned, 0.5)),
       key(at(73), stabWind, 'out'), key(stab - 2 / 60, stabWind), key(stab + 1 / 60, stabEnd, 'snap'), key(gone, stabEnd),
       { t: behind, pose: reaching, ease: 'hold' }, key(at(116), reaching), key(at(122), locking, 'out'), key(at(126), locking), key(clang + 1 / 60, cutting, 'snap'), key(clang + 3 / 60, cutting),
-      key(at(139), thrown, 'out'), key(at(141), thrown), key(at(147), settle), key(vanish, settle), { t: back, pose: dualPoses.brake, ease: 'hold' },
-      key(at(183), sheathing(9, 9), 'out'), key(at(185), sheathing(9, 6)), key(at(187.5), sheathing(9, 3)), key(clickL, sheathing(9, 0)), key(at(194), sheathing(9, 0)), key(at(197.5), sheathing(6, 0)), key(at(201), sheathing(3, 0)), key(at(203), sheathing(3, 0)), key(click, sheathing(0, 0), 'snap'), key(at(232), sheathing(0, 0)), key(at(245), pant), key(at(261), pant), key(at(271), pantGrip), key(at(284), pantGrip), key(at(303), lookBack), key(b(17), lookBack),
+      key(at(139), thrown, 'out'), key(at(141), thrown), key(at(151), settle), key(vanish, settle), { t: back, pose: sheathing(9, 9), ease: 'hold' },
+      key(at(182), sheathing(9, 9)), key(at(185), sheathing(9, 6)), key(at(187.5), sheathing(9, 3)), key(clickL, sheathing(9, 0)), key(at(194), sheathing(9, 0)), key(at(197.5), sheathing(6, 0)), key(at(201), sheathing(3, 0)), key(at(203), sheathing(3, 0)), key(click, sheathing(0, 0), 'snap'), key(at(232), sheathing(0, 0)), key(at(245), pant), key(at(261), pant), key(at(271), pantGrip), key(at(284), pantGrip), key(at(303), lookBack), key(b(17), lookBack),
     ],
     faces: [{ t: b(14), face: 'focus' }, { t: at(30), face: 'cold', sec: 0.1 }, { t: at(136), face: 'strain', sec: 0.08 }, { t: at(148), face: 'cold', sec: 0.1 }, { t: at(241), face: 'tired', sec: 0.1 }],
     gear: (t) => new Gear(t < clickL ? 'both' : t < click ? 'R' : 'none', t >= stab && t < gone + 0.1 ? floorCut : t >= gone && t < at(140) ? neckCut(t) : undefined, 1 + 1.6 * smoothstep01((t - behind) / 0.1) * (1 - smoothstep01((t - at(140)) / 0.2))),
@@ -199,7 +201,9 @@ export const finale: Act = {
   },
   her: {
     at: herAt,
-    lookAt: (t) => (t < at(226) ? onGround(cageSpot) : foxPath(t)),
+    lookAt: (t) => (t < at(220) ? onGround(cageSpot) : foxPath(t)),
+    // 斩光一碎，她在烟里头慢慢转过身来朝着他：脚还踩在原地
+    yaw: (t) => (t < at(196) || t > at(246) ? undefined : lerp(facingCage, facingFox, smoothstep01((t - at(210)) / (30 / 60)))),
     bars: [{ start: b(14), pose: '站立' }],
     moves: [
       { t: at(1), pose: 'free' }, { t: at(9), pose: scan }, { t: at(13), pose: scan }, { t: at(21), pose: drawIn }, { t: at(24), pose: drawIn }, { t: at(29), pose: windUp }, { t: at(33), pose: fling, ease: 'snap' }, { t: at(50), pose: fling },
@@ -225,23 +229,25 @@ export const finale: Act = {
     { name: '4-丁 收鞘', from: at(179), cam: backToHer },
     { name: '4-戊 脚没挪', from: at(241), cam: bothAgain },
   ],
-  blows: [{ t: clang, who: 'her', kind: 'smoke', strength: 1, at: [neck[0] + 0.24, neck[1], her[2] + 1.36], dir: [1, 0, 0.35] }, { t: click, who: 'her', kind: 'smoke', strength: 1.6, at: [her[0], her[1], her[2] + 1.1], dir: [-0.6, 0, 1], plain: true }],
+  blows: [{ t: clang, who: 'her', kind: 'smoke', strength: 1, at: [neck[0] + 0.24, neck[1], her[2] + 1.36], dir: [1, 0, 0.35], plain: true }, { t: click, who: 'her', kind: 'smoke', strength: 1.6, at: [her[0], her[1], her[2] + 1.1], dir: [-0.6, 0, 1], plain: true }],
   stops: [[clang, 5 / 60], [click, 9 / 60]],
   freeze: [freeze, click],
   blinks: [{ out: gone, in: behind, quiet: true }, { out: vanish, in: back, quiet: true }],
   cageMoves: [
     { t: b(14), act: 'wear', still: true, bright: 0.5 }, { t: gather, act: 'gather', sec: 0.3, bright: 0.4 },
-    throwToLand(land, { to: onGround(cageSpot), sec: 20 / 60, bright: 0.9 }), { t: squeeze, act: 'crush', sec: burst - squeeze },
+    throwToLand(land, { to: onGround(cageSpot), sec: 20 / 60, bright: 0.8, flash: 0.45 }), { t: squeeze, act: 'crush', sec: burst - squeeze, bright: 0.45 },
   ],
   burns: [{ who: foxPath, sec: at(49), from: [cageSpot[0] - 2.6, cageSpot[1] + 0.4, her[2] + 3.4], out: gone, lingers: burst - gone, power: 0.42, surges: [stab] }],
   dim: hush,
-  ribbons: (t) => (t >= at(12) && t < at(60) ? dashStrands({ at: foxPath, lag: 0.42, width: 0.085, height: 0.9, loose: 0.34, alpha: 0.85 * smoothstep01((t - at(12)) / 0.12) * (1 - smoothstep01((t - at(50)) / 0.16)), seed: 1410 }, t) : t >= vanish && t < at(196) ? dashStrands({ at: foxPath, lag: 0.16, width: 0.1, loose: 0.36, alpha: 1 - smoothstep01((t - at(180)) / 0.26), cuts: [back], seed: 1520 }, t) : []),
+  arts: netLate.arts,
+  ribbons: (t) => [...(t < at(179) ? netEarly : netLate).ribbons(t), ...(t >= at(12) && t < at(60) ? dashStrands({ at: foxPath, lag: 0.42, width: 0.085, height: 0.9, loose: 0.34, alpha: 0.85 * smoothstep01((t - at(12)) / 0.12) * (1 - smoothstep01((t - at(50)) / 0.16)), seed: 1410 }, t) : t >= vanish && t < at(196) ? dashStrands({ at: foxPath, lag: 0.16, width: 0.1, loose: 0.36, alpha: 1 - smoothstep01((t - at(180)) / 0.26), cuts: [back], seed: 1520 }, t) : [])],
   lights: (t) => [
-    ...riftLights(floorRift, t, { gain: 1.6 }), ...neckRifts.flatMap((r) => riftLights(r, t, { gain: 0.8 })), ...crawl(t).lights, ...wardFlow(t).lights, ...netLights(t),
-    // 她一身黑，背后又是黑墙：每一镜从镜头那边给她脸上补一盏。甲镜照低头扫地那一眼；丙镜照脸；戊镜烟一散，画面里最亮的得是她
+    ...riftLights(floorRift, t, { gain: 1.6 }), ...neckRifts.flatMap((r) => riftLights(r, t, { gain: 0.8 })), ...crawl(t).lights, ...wardRing(t).lights,
+    // 她一身黑，背后又是黑墙：每一镜从镜头那边给她脸上补一盏。甲镜照低头扫地那一眼；丙镜照脸；丁镜她站在斩线中间，远远地也得认得出；戊镜烟一散，画面里最亮的得是她
     ...(t < at(26) ? [new Lamp([her[0] + 0.8, her[1] - 1.1, her[2] + 1.2], '#ffb8a0', 7 * (1 - smoothstep01((t - at(14)) / 0.2)), 3)] : []),
     ...(t >= at(92) && t < at(179) ? [new Lamp([her[0] + 2.4, her[1] + 0.9, her[2] + 1.9], '#ffdccd', 11, 5)] : []),
-    ...(t >= at(241) ? [new Lamp([her[0] - 1.9, her[1] - 0.2, her[2] + 1.7], '#ffeadd', 34 * smoothstep01((t - at(245)) / 0.3), 5), new Lamp([her[0] - 0.9, her[1] - 1.4, her[2] + 0.7], '#ffd9c8', 9 * smoothstep01((t - at(250)) / 0.3), 3)] : []),
+    ...(t >= at(179) && t < at(241) ? [new Lamp([her[0] - 1.8, her[1] - 0.9, her[2] + 1.8], '#ffd2c4', 30, 5)] : []),
+    ...(t >= at(241) ? [new Lamp([her[0] - 1.9, her[1] - 0.2, her[2] + 1.7], '#ffeadd', 24 * smoothstep01((t - at(245)) / 0.3), 5), new Lamp([her[0] - 0.9, her[1] - 1.4, her[2] + 0.7], '#ffd9c8', 7 * smoothstep01((t - at(250)) / 0.3), 3)] : []),
   ],
   puffs: [...runDust, ...neckSmoke, ...dustRing({ sec: stab, at: onGround([cageSpot[0] - 0.4, cageSpot[1] - 0.3, 0]), radius: 1.1, height: 0.32, count: 16, color: [0.42, 0.36, 0.42], floor: her[2], seed: 1431 })],
   shocks: [
