@@ -6,7 +6,7 @@ import path from 'node:path';
 import { listWorks } from '../环境/作品.ts';
 import { commandLineText } from '../环境/命令文本.ts';
 import { isWindows } from '../环境/配置.ts';
-import { lazyPassGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { masterSize } from '../渲/设置.ts';
 import { trialEnvName } from '../渲/地形注入.ts';
 import { yuvToRgb, type BlockVerdict, type Threshold } from './比较.ts';
@@ -137,14 +137,13 @@ export const videoReviewCommand = (plan: DiffPlan, results: readonly PairResult[
 
 const imageName = (r: PairResult, width: number) => `${String(r.index).padStart(width, '0')}-${r.pair.label.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/（.*）$/, '')}-${r.verdict}.png`;
 
-export const runDiff = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: number; results: PairResult[] }> => {
+const diffPairs = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: number; results: PairResult[] }> => {
   const log = o.log ?? ((s: string) => console.log(s));
   const maxImages = o.maxImages ?? 24;
   const numWidth = Math.max(2, String(plan.pairs.length).length);
   const results: PairResult[] = [];
   // 留着待写的并排图（缩小后的 rgb），只留最差的 图数 张
   const kept: { r: PairResult; panel: ReturnType<typeof diffPanel> }[] = [];
-  if (plan.kind === '视频') await lazyPassGate()();
   if (plan.kind === '视频' && o.probeOffset) {
     const hint = await probeVideoOffset(plan, o.threshold);
     if (hint) {
@@ -205,6 +204,9 @@ export const runDiff = async (plan: DiffPlan, o: DiffOptions): Promise<{ code: n
   log(`\n旧｜新｜差 并排图和 00-说明.md 在 ${o.outDir}`);
   return { code: failed ? 1 : 0, results };
 };
+
+/** 视频边解边比，整趟占一个短活位 */
+export const runDiff = (plan: DiffPlan, o: DiffOptions) => (plan.kind === '视频' ? passShortGate(() => diffPairs(plan, o), undefined, {}, { kind: 'diff' }) : diffPairs(plan, o));
 
 const countText = (r: PairResult) => {
   const t = r.analysis!.tiles;
