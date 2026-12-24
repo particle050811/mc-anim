@@ -28,19 +28,19 @@ export const mouthShapes = {
   open: even([[0, 0.86], [0.15, 0.84], [0.3, 0.82], [0.42, 0.8], [0.54, 0.78]], [[0, 0.24], [0.12, 0.24], [0.24, 0.24], [0.36, 0.24], [0.52, 0.66]]),
   oh: even([[0, 0.92], [0.1, 0.92], [0.2, 0.92], [0.3, 0.92], [0.37, 0.76]], [[0, 0.14], [0.11, 0.14], [0.22, 0.14], [0.34, 0.14], [0.4, 0.32]]),
   shout: even([[0, 1.02], [0.2, 1.28], [0.4, 1.02], [0.64, 1.28], [0.98, 0.94]], [[0, 0.06], [0.28, 0.06], [0.56, 0.06], [0.84, 0.06], [1.12, 0.06]], { fang: 1 }),
-  // 咬牙使劲（用户 12-24 嫌原来那张小圆角的丑）：左右不一样，画面右边的嘴角扯开、露出虎牙，另一边往下压。右边正好是 strain 里眯得更紧、hurt 里挤上的那只眼
+  // 咬牙使劲（用户 12-24 嫌原来那张小圆角的丑）：左右不一样，画面右边的嘴角扯开、上排尖出一颗虎牙，另一边往下压。右边正好是 strain 里眯得更紧、hurt 里挤上的那只眼
   grit: {
-    top: [[-1.16, 0.6], [-0.98, 0.84], [-0.62, 0.9], [-0.26, 0.96], [0.1, 1.02], [0.46, 1.07], [0.82, 1.12], [1.18, 1.17], [1.32, 0.98]],
-    low: [[-1.36, 0.05], [-0.98, 0.1], [-0.62, 0.15], [-0.26, 0.2], [0.1, 0.18], [0.46, 0.15], [0.82, 0.12], [1.18, 0.09], [1.46, 0.06]], fang: 0, teeth: 1,
+    top: [[-1.16, 0.58], [-0.92, 0.88], [-0.58, 1.0], [-0.24, 1.07], [0.1, 1.13], [0.44, 1.19], [0.78, 1.25], [1.12, 1.31], [1.3, 1.2]],
+    low: [[-1.3, 0.2], [-0.96, 0.26], [-0.6, 0.31], [-0.24, 0.33], [0.1, 0.32], [0.45, 0.29], [0.8, 0.24], [1.16, 0.19], [1.42, 0.3]], fang: 0, teeth: 1,
   },
 } as const satisfies Record<string, MouthShape>;
 export type FoxMouth = keyof typeof mouthShapes;
 
 /** 牙的一片：四个角依次是左上、右上、右下、左下，坐标同 MouthShape。gap 是牙和牙之间，edge 是虎牙背后那圈边 */
 export type ToothPiece = { part: 'upper' | 'lower' | 'gap' | 'edge' | 'fang'; corners: readonly [V2, V2, V2, V2] };
-/** 几颗牙从哪分开：按沿上第几个点（0～8）算。上排最右边空出来给虎牙 */
-const toothCuts = { upper: [0.55, 2.1, 3.7, 5.3], lower: [0.5, 2.9, 5.1, 7.55], fang: { from: 5.42, to: 7, tip: 6.2 } } as const;
-/** 咬紧的两排牙：四周留一圈嘴的底色，中间一道横缝，一颗大虎牙从上排压到下排外面。teeth 从 0 到 1 时上排从上沿往下长、下排从下沿往上长，不会一下蹦出来。
+/** 几颗牙从哪分开：按沿上第几个点（0～8）算。上排中间空一颗的地方给虎牙，深到嘴高的七成 */
+const toothCuts = { upper: [[0.55, 2.2, 3.8, 5.1], [6.5, 7.55]], lower: [0.55, 2.2, 3.8, 5.3, 7.55], fang: { from: 5.24, to: 6.36, tip: 5.86, deep: 0.74 } } as const;
+/** 咬紧的两排牙：四周留一圈嘴的底色，中间一道横缝，一颗虎牙从上排尖出来、压过横缝。teeth 从 0 到 1 时上排从上沿往下长、下排从下沿往上长，不会一下蹦出来。
  * 全按「沿上第几个点、上沿到下沿几成」摆，嘴挪到一半、薄成一条线时跟着变窄，不翻面 */
 export const gritTeeth = ({ top, low, teeth }: MouthShape): ToothPiece[] => {
   if (teeth <= 0.02) return [];
@@ -57,13 +57,13 @@ export const gritTeeth = ({ top, low, teeth }: MouthShape): ToothPiece[] => {
     };
     for (let i = 1; i < cuts.length; i++) { strip(cuts[i - 1]! + gap, cuts[i]! - gap, part); if (i < cuts.length - 1) strip(cuts[i]! - gap, cuts[i]! + gap, 'gap'); }
   };
-  row(toothCuts.upper, 'upper');
+  for (const cuts of toothCuts.upper) row(cuts, 'upper');
   row(toothCuts.lower, 'lower');
   // 虎牙的尖从牙根连线上往下伸，两条横边平行：嘴薄、带折的时候也不打结
-  const { from, to, tip } = toothCuts.fang, [a, b] = [spot(from, rim(from)), spot(to, rim(to))], root = (k: number): V2 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
-  const under = (tip - from) / (to - from), end = spot(tip, 1 - 1.5 * rim(tip)), lean = teeth * (end[0] - root(under)[0]), drop = teeth * Math.max(0.01, root(under)[1] - end[1]);
+  const { from, to, tip, deep } = toothCuts.fang, [a, b] = [spot(from, rim(from)), spot(to, rim(to))], root = (k: number): V2 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+  const under = (tip - from) / (to - from), end = spot(tip, deep), lean = teeth * (end[0] - root(under)[0]), drop = teeth * Math.max(0.01, root(under)[1] - end[1]);
   const wedge = (part: 'edge' | 'fang', more: number, deeper: number): ToothPiece => { const point = (k: number): V2 => [root(k)[0] + lean, root(k)[1] - drop - deeper]; return { part, corners: [root(-more), root(1 + more), point(under + 0.1 + more), point(under - 0.1 - more)] }; };
-  pieces.push(wedge('edge', 0.14 * teeth, 0.05 * teeth), wedge('fang', 0, 0));
+  pieces.push(wedge('edge', 0.16 * teeth, 0.07 * teeth), wedge('fang', 0, 0));
   return pieces;
 };
 
