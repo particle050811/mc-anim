@@ -14,8 +14,8 @@ const fullAt = [cue.full, 12.86, 12.7, 12.52, 12.32] as const;
 /** 上两行那十八颗几时到：由外往里，上一行先 */
 const sideAt = (i: number) => 11.98 + 0.045 * (4 - Math.abs((i % 9) - 4)) + 0.13 * Math.floor(i / 9) + 0.012 * (i % 2);
 export const doneAt = (i: number) => (i < 18 ? sideAt(i) : fullAt[Math.abs(i - emerald)]!);
-/** 一粒粒料进格子的间隔（拍）、每拍走多远 */
-const every = 0.017, speed = 1500, mouth = 455;
+/** 一粒粒料进格子的间隔（拍）、每拍走多远、走到哪算进去了：停在数字底下，不压着数 */
+const every = 0.017, speed = 1500, mouth = 482;
 /** 每粒左右、前后偏多少：料是一把一把的，不排成一条，九列也不对齐 */
 const rand = mulberry32(1000), loose = Array.from({ length: 128 }, () => rand() * 2 - 1);
 

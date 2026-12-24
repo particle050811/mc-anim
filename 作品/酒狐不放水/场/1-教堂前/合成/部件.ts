@@ -1,5 +1,5 @@
 // 2D 那一镜到处用的几样东西（纯函数）：深色的底和星点、合成树的框和枝、配方格、数量、溅开的像素。单位跟着当时那层机位走。
-import { lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, mulberry32 } from '@engine/core/数学.ts';
 import { flash, pop, settle, span } from './缓动.ts';
 import { blend, hex, white, type Brush, type Rgb } from './笔.ts';
 import { deepRed, night, red, texel, type Cell } from './版式.ts';
@@ -89,4 +89,3 @@ export const paintHero = (g: Brush, icon: string, x: number, y: number, size: nu
 };
 /** 没有的那种红，暗着喘气 */
 export const breathing = (u: number, lag = 0) => blend(deepRed, red, 0.62 + 0.16 * Math.sin(u * Math.PI - lag));
-export const ease = smoothstep01;

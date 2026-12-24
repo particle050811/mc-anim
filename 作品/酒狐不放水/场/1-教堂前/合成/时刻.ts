@@ -22,7 +22,7 @@ export const cue = {
   // 11 四十四颗摆进四张配方，压成四个锭
   stack: 17, sheets: 17.5, press: 19.5, ingots: 20,
   // 12 四个锭排好，枝一根根变绿，刀亮；最后只剩四个锭
-  row: 20.3, owned: 22, leave: 22.75, clear: 23.5,
+  row: 20.3, owned: 22, leave: 22.75, clear: 23.8,
 } as const;
 /** 09 八样料一样样做好：正下起顺时针到正上，再从右上到右下。第 23 小节第 3 拍后半多一脚底鼓，正好是第八样 */
 export const litAt = { S: 14, SW: 14.28, W: 14.54, NW: 14.78, N: 15, NE: 15.2, E: 15.36, SE: 15.5 } as const;

@@ -91,7 +91,7 @@ const paintSword = (g: Brush, u: number) => {
   if (leave <= 0) { g.icon('blade', 640, y, 128, 1, own ? 1.12 + 0.7 * flash(hit, 4) : 0.34 + 0.05 * linked); return; }
   pixelsOf(g.atlas, 'blade', 0).forEach((p, n) => {
     if (n % 11) return;
-    const i = n % 4, t = span(u, cue.leave + 0.28 * ((n * 7919) % 97) / 97, cue.leave + 0.42 + 0.28 * ((n * 7919) % 97) / 97);
+    const i = n % 4, wait = 0.52 * ((n * 7919) % 97) / 97, t = span(u, cue.leave + wait, cue.leave + 0.42 + wait);
     if (t >= 1) return;
     const e = rush(t, 1.8), x0 = 640 + p.x * 128, y0 = swordAt.y + p.y * 128;
     g.dot(lerp(x0, ingotRow.x[i]! + p.x * 60, e) + 26 * Math.sin(Math.PI * t) * (i < 2 ? -1 : 1), lerp(y0, ingotRow.y + p.y * 40, e), lerp(4.4, 3, t), blend(p.rgb, white, 0.35 * t), 1, 1.2);

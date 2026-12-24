@@ -1,5 +1,5 @@
 // 2D 那一镜的镜头（纯函数）：从刀走到锭、走到催化剂，慢慢退着看树长开，顺着正下那道枝扎到地里，沿着田走一段，再跟着料冲回正中。一条线走到底，中间不切。
-import { clamp01, lerp } from '@engine/core/数学.ts';
+import { clamp01 } from '@engine/core/数学.ts';
 import { block, ground } from './版式.ts';
 
 /** 一个数随拍子走：关键点之间接成滑的曲线，不冲过头；第三项给了就照这个速度（每拍）过去，0 是停住 */
@@ -24,7 +24,7 @@ export const track = (keys: readonly Key[]) => {
 };
 
 /** 停在田里时：眼睛离地几格、地平线在页面哪一行、放大几倍 */
-export const eyeHeight = 2.53, horizon = 330, fieldZoom = 8 / 9;
+const eyeHeight = 2.53, horizon = 330, fieldZoom = 8 / 9;
 const landed = ground - eyeHeight * block + (360 - horizon) / fieldZoom;
 const x = track([[8.35, 0, 0], [9.6, -200, 0], [11.4, 200, 0], [12.1, 0, 0]]);
 const y = track([[2, -352, 60], [3, -210], [3.35, -188], [4, 24, 0], [4.35, 24, 0], [7.7, 124, 0], [8.03, 124, 0], [8.5, 452], [9.68, landed, 0], [11.3, landed, 0], [12.08, 466, 0], [13.2, 452], [13.5, 420], [14, 0, 0]]);
@@ -43,4 +43,3 @@ export const rowAt = ([cx, cy, k]: View, depth: number) => {
 };
 /** 从 a 到 b 走到几成，夹住 */
 export const span = (u: number, a: number, b: number) => clamp01((u - a) / (b - a));
-export const mixView = (a: View, b: View, t: number): View => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
