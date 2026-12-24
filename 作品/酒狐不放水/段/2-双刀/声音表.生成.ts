@@ -46,6 +46,12 @@ const soundTable: SoundTable = {
       "loudness": -28.3,
       "sha": "2e71fb598007"
     },
+    "音效/block.deepslate_bricks.break.1": {
+      "duration": 0.654771,
+      "peakDb": -3.1,
+      "loudness": -26.3,
+      "sha": "d781ffe75aff"
+    },
     "音效/block.deepslate_bricks.break.2": {
       "duration": 0.654771,
       "peakDb": -4.1,
@@ -226,6 +232,12 @@ const soundTable: SoundTable = {
       "loudness": -26.2,
       "sha": "2a45cd8f5199"
     },
+    "音效/诡厄巫法/goety.apostle_cast_spell.1": {
+      "duration": 1.691995,
+      "peakDb": 0.1,
+      "loudness": -11.9,
+      "sha": "497795f7a0ac"
+    },
     "音效/诡厄巫法/goety.apostle_teleport.1": {
       "duration": 0.915714,
       "peakDb": -0.1,
@@ -243,6 +255,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.6,
       "loudness": -15.9,
       "sha": "08042e1e7a4c"
+    },
+    "音效/诡厄巫法/goety.rumble.1": {
+      "duration": 4.101338,
+      "peakDb": -1.7,
+      "loudness": -17.9,
+      "sha": "f04d3af3b59d"
     },
     "音效/诡厄巫法/goety.shock_cast.1": {
       "duration": 1.214354,
@@ -273,6 +291,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.4,
       "loudness": -18.1,
       "sha": "f5f415cdc1d1"
+    },
+    "音效/诡厄巫法/goety.wall_erupt.1": {
+      "duration": 1.239592,
+      "peakDb": -3.6,
+      "loudness": -19.8,
+      "sha": "7cad16462e1d"
     },
     "音效/酒狐不放水/ambient.nether_wastes.loop": {
       "duration": 28.505417,

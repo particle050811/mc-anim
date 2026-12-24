@@ -952,12 +952,6 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "3f1fda9cf4a1"
     },
-    "音效/item.armor.equip_generic.2": {
-      "duration": 0.215333,
-      "peakDb": -7.8,
-      "loudness": -70,
-      "sha": "3f1fda9cf4a1"
-    },
     "音效/item.armor.equip_generic.5": {
       "duration": 0.217333,
       "peakDb": -7.9,
@@ -1017,6 +1011,12 @@ const soundTable: SoundTable = {
       "peakDb": 0.4,
       "loudness": -70,
       "sha": "f69421ba0522"
+    },
+    "音效/诡厄巫法/goety.apostle_cast_spell.1": {
+      "duration": 1.691995,
+      "peakDb": 0.1,
+      "loudness": -11.9,
+      "sha": "497795f7a0ac"
     },
     "音效/诡厄巫法/goety.apostle_prepare_spell.1": {
       "duration": 3.871746,
@@ -1161,6 +1161,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.4,
       "loudness": -18.1,
       "sha": "f5f415cdc1d1"
+    },
+    "音效/诡厄巫法/goety.wall_erupt.1": {
+      "duration": 1.239592,
+      "peakDb": -3.6,
+      "loudness": -19.8,
+      "sha": "7cad16462e1d"
     },
     "音效/诡厄巫法/goety.wall_spawn.1": {
       "duration": 0.83737,
