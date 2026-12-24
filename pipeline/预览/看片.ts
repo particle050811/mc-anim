@@ -7,7 +7,7 @@ import { lowPriority, runCapture, runCmd } from '../环境/子进程.ts';
 import { hasAudioTrack } from '../渲/探测.ts';
 import { checkFilmClock } from '../出片/视频时钟.ts';
 import { readFilmManifest, segFrameFromManifest } from '../验收/对比配对.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { isDraft, newPreviewDir } from './预览.ts';
 import { gateAboveFrames, probeVideo } from './抽帧.ts';
 
@@ -83,7 +83,7 @@ export const reviewClips = async (video: string, ranges: readonly string[] | 'sp
     const key = manifest?.file?.film === path.basename(video) ? manifest.segment?.findLast((s) => s.filmStartFrame <= start)?.filmStartFrame : undefined;
     return sum + end - (key ?? start) + 1;
   }, 0);
-  if (frames > gateAboveFrames) await passGate(run);
+  if (frames > gateAboveFrames) await passShortGate(run, undefined, {}, { kind: 'preview clip' });
   else await run();
   return [...files, table];
 };

@@ -14,9 +14,8 @@ export default defineSceneTimeline({
   duration: beatGrid.firstBeat + barSec * 41 + 0.1,
   events: {
     opening: { 在: { sec: 0 }, basis: '歌一进来就是人声，前两拍弱起' },
-    clash: { ...at(1), basis: '1-02 冲阵' },
-    dual: { ...at(8), basis: '2-01 她瞬移回来，张开炼狱结界' },
-    reveal: { ...at(16), basis: '3-01 副歌下半段开头，烟散开，她毫发无伤' },
+    dual: { ...at(9), basis: '她从场子中间钻出来，结界撑开，六根柱子围成一圈' },
+    reveal: { ...at(17), basis: '烟散开，她毫发无伤，酒狐想不通' },
     order: { ...at(20), basis: '4 掏出无线终端下单，接 2D 合成' },
     forge: { ...at(26), basis: '5 匠魂工具台锻刀' },
     brace: { ...at(31), basis: '6 她把会的全倒出来，酒狐收刀按柄' },

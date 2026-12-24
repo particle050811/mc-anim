@@ -370,7 +370,7 @@ export const runStillDaemonServer = async (o: { key: string; level: RenderLevel;
         },
         undefined,
         {},
-        { kind: 'still', work: wName, segment: req.segKey, level: req.level, frameCount: req.frames.length * req.variants.length, frame: req.frames.join(',').slice(0, 60), purpose: req.purpose },
+        { kind: 'still', work: wName, segment: req.segKey, level: req.level, frameCount: req.frames.length * req.variants.length, frame: req.frames.join(',').slice(0, 60), purpose: req.purpose, sideSlot: true },
       );
       await waitSolveCacheWrites();
       await meshServer?.flush();

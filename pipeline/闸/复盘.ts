@@ -19,6 +19,7 @@ export type ReviewOptions = {
 };
 export const review = (events: SchedulerEvent[], { matches = () => true, now }: ReviewOptions = {}) => {
     const rows = [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp)), endTime = now ?? (rows.length ? timeOf(rows.at(-1)!) : 0);
+    // 这两个按位子记（位子.ts）：主位和队同名，旧日志没有 slot 就是主位。
     const lockHolds = new Map<string, SchedulerEvent>(), segments = new Map<string, HoldSpan[]>();
     // 键是 任务|锁：票会改名；同一任务多段时后一段的领票覆盖前一段。
     const waitingEvents = new Map<string, SchedulerEvent>(), waitSeen = new Map<string, Set<number>>(), stuckSeen = new Map<string, Set<string>>(), memWaitStarts = new Map<string, SchedulerEvent>();
@@ -52,7 +53,7 @@ export const review = (events: SchedulerEvent[], { matches = () => true, now }: 
         }
         const startMs = endMs - waitSec * 1000, lockHolds = segments.get(e.lock ?? '渲染') ?? [], seenPids = new Set<number | undefined>();
         let totalSec = 0;
-        // 同一把锁的持锁段不重叠且按时间排好，往回找到等待开始就够了。
+        // 等的是主位。同一个位子的持锁段不重叠且按时间排好，往回找到等待开始就够了。
         for (let i = lockHolds.length - 1; i >= 0 && lockHolds[i]!.end > startMs; i--) {
             const h = lockHolds[i]!, elapsedSec = Math.max(0, Math.min(endMs, h.end) - Math.max(startMs, h.start)) / 1000;
             if (!elapsedSec)
@@ -97,7 +98,7 @@ export const review = (events: SchedulerEvent[], { matches = () => true, now }: 
             }
     };
     for (const e of rows) {
-        const t = timeOf(e), report = matches(e), lock = e.lock ?? '渲染', bucketKey = `${e.task}|${lock}`;
+        const t = timeOf(e), report = matches(e), lock = e.lock ?? '渲染', slot = String(e.slot ?? lock), bucketKey = `${e.task}|${lock}`;
         if (e.event === '领票')
             waitingEvents.set(bucketKey, e);
         else if (e.event === '排队' && e.waitingOn)
@@ -106,8 +107,8 @@ export const review = (events: SchedulerEvent[], { matches = () => true, now }: 
             getSet(stuckSeen, bucketKey).add(String(e.stuckOn));
         else if (e.event === '拿锁') {
             // 上一任既没放锁也没崩溃事件就被接手，只可能是死了而事件没写成。
-            closeDeadHolder(lock, e);
-            lockHolds.set(lock, e);
+            closeDeadHolder(slot, e);
+            lockHolds.set(slot, e);
             if (report)
                 computeWait(e, waitingEvents.get(bucketKey), waitSeen.get(bucketKey), stuckSeen.get(bucketKey));
             waitingEvents.delete(bucketKey);
@@ -117,8 +118,8 @@ export const review = (events: SchedulerEvent[], { matches = () => true, now }: 
         else if (e.event === '放锁') {
             if (report)
                 addSec(lockSecByPurpose, purposeOf(e), Number(e.lockHoldSec ?? 0));
-            if (lockHolds.get(lock)?.task === e.task)
-                closeLock(lock, t, false);
+            if (lockHolds.get(slot)?.task === e.task)
+                closeLock(slot, t, false);
         }
         else if (e.event === '等内存起')
             memWaitStarts.set(e.task ?? '', e);
@@ -128,7 +129,7 @@ export const review = (events: SchedulerEvent[], { matches = () => true, now }: 
                 addSec(memWaitSec, e.task ?? e.ticket!, Number(e.sec ?? 0));
         }
         else if (e.event === '回收死锁')
-            closeDeadHolder(lock, e);
+            closeDeadHolder(slot, e);
         if (e.event === '崩溃')
             for (const [k, h] of lockHolds)
                 if (h.task === e.task)

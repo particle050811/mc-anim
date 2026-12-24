@@ -80,7 +80,7 @@ export const hasNewFingerprint = (segKey: string, newSeg: { 画面: string; soun
 
 /**
  * 拿来比的旧版：同一档（渲染级别、输出帧率一样）渲过的画面指纹里最近一份（和 anim stale 比差异的是同一串，新的在前），
- * 切片和配的 wav 都在、切片帧数和这段现在的输出帧数一样、check 不拦（认指纹拿它挡静帧证明不了的、找不到旧提交的，再往前找）。段签缺了、不是这一对派生的，过放行闸当场补。
+ * 切片和配的 wav 都在、切片帧数和这段现在的输出帧数一样、check 不拦（认指纹拿它挡静帧证明不了的、找不到旧提交的，再往前找）。段签缺了、不是这一对派生的，占短活位当场补。
  * only 先按指纹记录筛（不补段签、不探文件）。都不行返回 null 和每份为什么不行
  */
 export const findOldVersion = async (segKey: string, newFingerprint: SegFingerprint, o: { frameCount: number; waitGate: () => Promise<void>; work?: string; only?: (record: SegFingerprint) => boolean; check?: (oldVersion: OldVersion) => string | null }): Promise<{ oldVersion: OldVersion | null; unused: string[] }> => {

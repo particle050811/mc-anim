@@ -10,7 +10,7 @@ import { fakeBackend } from '../渲/假后端.ts';
 
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-逐帧校验-'));
 process.env.ANIM_DATA = dataRoot;
-const fake = vi.hoisted(() => ({ fingerprint: 'a'.repeat(64), changedFrames: new Set<number>(), renderCalls: [] as { frame: number[]; withAudio: boolean }[], 打包: 0, gate: 0, passGate: 0, thumb: false, missingTerrain: new Set<string>(), lookPrevFrame: false, png: null as ((f: number, changed: boolean) => Buffer) | null }));
+const fake = vi.hoisted(() => ({ fingerprint: 'a'.repeat(64), changedFrames: new Set<number>(), renderCalls: [] as { frame: number[]; withAudio: boolean }[], 打包: 0, gate: 0, shortGate: 0, thumb: false, missingTerrain: new Set<string>(), lookPrevFrame: false, png: null as ((f: number, changed: boolean) => Buffer) | null }));
 
 const makeSegmentInfo = (segKey: string, frameCount: number) => ({ key: segKey, segmentName: segKey, 章: 0, serial: null, 目录: `/没有/${segKey}`, segment: { frameCount: frameCount, fps: 24, width: 320, height: 180 } });
 const firstSegment = makeSegmentInfo('甲', 5);
@@ -55,14 +55,14 @@ const runFrameCheck = async (segments: unknown[], o: { checkMode: '存' | '比';
   } finally {
     fake.打包 += f.sessions.length;
     fake.gate += f.tickets.filter((t) => t.gate === 'render').length;
-    fake.passGate += f.tickets.filter((t) => t.gate === 'pass').length;
+    fake.shortGate += f.tickets.filter((t) => t.gate === 'short').length;
   }
 };
 
 afterAll(() => fs.rmSync(dataRoot, { recursive: true, force: true }));
 beforeEach(() => {
   fs.rmSync(path.join(dataRoot, 'run'), { recursive: true, force: true });
-  Object.assign(fake, { fingerprint: 'a'.repeat(64), changedFrames: new Set(), renderCalls: [], 打包: 0, gate: 0, passGate: 0, thumb: false, missingTerrain: new Set(), lookPrevFrame: false, png: null });
+  Object.assign(fake, { fingerprint: 'a'.repeat(64), changedFrames: new Set(), renderCalls: [], 打包: 0, gate: 0, shortGate: 0, thumb: false, missingTerrain: new Set(), lookPrevFrame: false, png: null });
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 
@@ -321,7 +321,7 @@ describe('报差多少', () => {
     expect(errorText).toMatch(/甲：5 帧里 2 帧不同（1、3）/);
     expect(errorText).toMatch(/第 1 帧：差像素 >0 6\.25%（64 像素）、>8 6\.25%（64 像素）、>32 6\.25%（64 像素），最大差 40 级；块平均差 16×16 10\.0、64×64 0\.0、8×8 40\.0（按 verify 的门槛：变了）/);
     expect(errorText).toMatch(/乙：3 帧里 1 帧不同（1）/);
-    expect(fake.passGate).toBe(2);
+    expect(fake.shortGate).toBe(2);
     const output = vi.mocked(console.log).mock.calls.map((c) => String(c[0])).join('\n');
     expect(output).toMatch(/最差的 3 帧（共比了 3 帧不同的）：\n  (甲|乙) 第 [13] 帧：差像素/);
     expect([...scratchDirs()].filter((f) => !before.has(f))).toEqual([]);
@@ -347,7 +347,7 @@ describe('报差多少', () => {
     expect(await runFrameCheck([firstSegment], { checkMode: '比', name: '无图', tolerance: 5 }, r)).toBe(1);
     expect(r.events.join()).toMatch(/第 0 帧：基准 [0-9a-f]{16}，这次 [0-9a-f]{16}/);
     expect(vi.mocked(console.log).mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/基准没留图.*报不了差多少，--tolerance 也用不上/);
-    expect(fake.passGate).toBe(0);
+    expect(fake.shortGate).toBe(0);
   });
 
   it('--keep-images 时不同的帧留在那里，差多少照报', async () => {
