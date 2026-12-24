@@ -81,6 +81,15 @@ describe('取匀', () => {
 });
 
 describe('写进顶点', () => {
+  it('草稿数组反复用，前后几条带子互不串', () => {
+    const [long, short] = [ribbon(smooth[2]![1], { width: 0.9 }), ribbon(uneven, { look: 'blade', veil: { at: [0, 0, 1], radius: 1 } })], alone = lay(uneven, short);
+    const both = [long, short, long].map((r) => layStrip(r, 0)!), eye = eyes[0]!, swapped = [both[1]!, both[0]!];
+    expect(both[1]).toEqual(alone);
+    expect(both[2]).toEqual(both[0]);
+    expect(unfold(both[1]!, eye)).toEqual(unfold(alone, eye));
+    // 写的次序只看远近，和给的次序无关
+    expect(write(swapped, eye)).toEqual(write([both[0]!, both[1]!], eye));
+  });
   it('怎么乱给都是有限的数，索引不越界', () => each([...smooth, ...messy], (path, eye, name) => {
     const strips = (Object.keys(looks) as RibbonLook[]).flatMap((look) => [{}, { spread: [0, 0, 1] as V3, burn: 0.5 }, { width: path.map((_, i) => 0.3 * (i % 2)), veil: { at: [0, 0, 1] as V3, radius: 1 } }].flatMap((more) => layStrip(ribbon(path, { look, ...more }), 0.7) ?? []));
     expect(strips.length, name).toBeGreaterThan(0);

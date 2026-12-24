@@ -24,7 +24,7 @@ const Arrow: React.FC<{ cell: Cell; grid: Grid }> = ({ cell, grid }) => {
   return <ArrowShape 位={mouth!} dir={[next![0] - mouth![0], next![1] - mouth![1], next![2] - mouth![2]]} image={png(deathArrow)} />;
 };
 const Girl: React.FC<{ cell: Cell; grid: Grid }> = ({ cell, grid }) => {
-  const pose = { loc: footOf(cell, grid), yaw: cell.yaw }, sec = 0.5 + cell.t, bones = herTrack(cell.keys)(cell.t, raisedPose.站, pose);
+  const pose = { loc: footOf(cell, grid), yaw: cell.yaw }, sec = 0.5 + cell.t, bones = herTrack(cell.keys, cell.wings)(cell.t, raisedPose.站, pose);
   const a = (cell.yaw * Math.PI) / 180, d = cell.dummy, face = typeof cell.face === 'string' ? herFaces[cell.face] : cell.face, close = isClose(grid), worn = wearMoves({ pose, sec, act: stand }, bones, face);
   return (
     <>

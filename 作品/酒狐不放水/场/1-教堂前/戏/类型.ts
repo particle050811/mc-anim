@@ -15,6 +15,7 @@ import type { Impact } from '@库/特效/震屏.ts';
 import type { FoxHold, FoxWeapon } from '../../../角色/酒狐.tsx';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
+import type { WingKey } from '../../../角色/亚波伦翅膀.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
@@ -74,6 +75,8 @@ export type HerPart = {
   bars: readonly PerformanceBar[];
   /** 近身的招式，盖在上面；用完写一个 'free' 交还 */
   moves?: readonly HerKey[];
+  /** 翅膀另外怎么动（猛扇、裹住自己、耷拉……），盖在招式自带的那副上面；用完写一个 'body' 交还 */
+  wings?: readonly WingKey[];
   faces?: readonly HerFaceKey[];
   cuts?: readonly number[];
   /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
