@@ -13,7 +13,7 @@ let dir: string;
 beforeEach(() => { vi.resetAllMocks(); dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-采样中被杀-')); });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 it('首轮采样途中被杀：票已删', async () => {
-  const e: GateEnv = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), memFloor: 30, readMemory: () => ({ grandTotal: 100, free: 80, freePercent: 80, swapTotal: 0, swapUsed: 0 }), readPressure: () => 1, load1Min: () => 0, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
+  const e: GateEnv = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), memFloor: 30, readMemory: () => ({ grandTotal: 100, free: 80, freePercent: 80, swapTotal: 0, swapUsed: 0 }), readPressure: () => 1, load1Min: () => 0, watchIdleCores: () => () => null, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
   vi.mocked(readMachineSnapshot).mockReturnValue(fakeMachine());
   let release!: () => void, reachedSampling!: () => void;
   const sampleStarted = new Promise<void>(r => { reachedSampling = r; });

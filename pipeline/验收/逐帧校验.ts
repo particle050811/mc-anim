@@ -262,12 +262,12 @@ export const runPerFrame = async (segments: readonly SegInfo[], o: PerFrameOptio
           console.log(`✓ ${segKey}：${same} 帧全部相同；${fingerprintNote}`);
           continue;
         }
-        // 差多少：两边都是无损 PNG，解码逐像素比；解码是重活，懒过放行闸（只在有不同的帧、基准留了图时）
+        // 差多少：两边都是无损 PNG，解码逐像素比；只在有不同的帧、基准留了图时占短活位
         const diffs = new Map<number, FrameDiff | string>();
         if (x.baselineImages) {
           const newDir = x.writeDir ?? scratch();
           const threshold = readThresholds();
-          await backend.passGate(async () => {
+          await backend.passShortGate(async () => {
             for (const m of mismatches) {
               try {
                 const d = frameDiff(fs.readFileSync(stillFile(newDir, segKey, m.frame)), fs.readFileSync(stillFile(x.baselineImages!, segKey, m.frame)), threshold);

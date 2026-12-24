@@ -1,6 +1,6 @@
 // 取段签：verify、accept、认指纹 要段签时用。切片（mp4）和 wav 都在就看它们：段签是这一对派生的直接用，缺了或对不上当场从它们派生（派生 '补'）；
 // 切片不在的，有齐全的段签就用（同一指纹的另一次渲染，字节对不上也只能用它），没有返回 null。
-// 派生要解码切片，调用方传「等放行」（懒放行闸），真要派生时才过闸、一条命令只过一次。
+// 派生要解码切片，调用方传「等放行」（闸/闸.ts 的 withShortGate），真要派生时才占短活位、一条命令只排一次。
 import fs from 'node:fs';
 import type { RunRecord } from '../运行记录/记录.ts';
 import { sameVersion, type Signature } from './认可.ts';
