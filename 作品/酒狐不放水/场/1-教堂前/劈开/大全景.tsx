@@ -1,4 +1,4 @@
-// 从维度外面看：整块下界漂在星空里，被一刀切成两半，慢慢错开。这一镜的天、灯、地全是自己的，场景里别的东西都不画。
+// 从维度外面看：整块下界漂在星空里，被一刀切成两半，慢慢错开。这一镜的天、灯、地全是自己的，场景里只有地上的痕迹、断柱和碎渣跟过来，别的都不画。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -13,10 +13,13 @@ import { slab } from '../../../地点/下界剖面/体素.ts';
 import type { SlabLook } from '../../../地点/下界剖面/材质.ts';
 import { buildUnderground } from '../地下洞.ts';
 import { hellUniforms } from '../../../地点/教堂外/地狱天.ts';
+import { GroundMarks } from '../../../特效/地痕.tsx';
+import { Pillars } from '../../../特效/柱群.tsx';
+import { marks, pillars } from '../全场.ts';
 import { SkyShell, smallShell } from './天壳.tsx';
 import { cosmicClock, openAt, outsidePose, outsideSpan } from '../戏/世界斩.ts';
 import { LavaFalls } from './岩浆瀑.tsx';
-import { VoidDome } from './裂开的世界.tsx';
+import { rubbleCarry, VoidDome } from './裂开的世界.tsx';
 import { Shards, type Shard } from './碎块.tsx';
 
 const cutY = -slab.cutZ;
@@ -50,7 +53,7 @@ const shardsAt = (t: number): Shard[] => {
 };
 
 export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, church }) => {
-  const clock = cosmicClock(t), since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
+  const clock = cosmicClock(t), since = t - openAt, carry = rubbleCarry(t, true), poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
   const look: SlabLook = { sec: t, cosmicSec: clock * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
   // 这一镜不画 天光.tsx，地狱天的那几个数自己给：火光照着、沾一点星空的冷
   hellUniforms.hellMood.value.set(0, 0.75, 0.22, t);
@@ -67,6 +70,8 @@ export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, c
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <WorldHalf side="north" wide pose={poses.north} look={look} cave={buildUnderground}>{church}<LavaFalls side="north" since={since} sec={t} /><SkyShell side="north" shape={smallShell} eye={skyEye} heat={heat} /></WorldHalf>
         <WorldHalf side="south" wide pose={poses.south} look={look} cave={buildUnderground}><LavaFalls side="south" since={since} sec={t} /><SkyShell side="south" shape={smallShell} eye={skyEye} heat={heat} /></WorldHalf>
+        <GroundMarks items={marks} sec={t} carry={carry} />
+        <Pillars items={pillars} sec={t} to={skyEye} link={0} carry={carry} />
         <Shards items={shardsAt(t)} />
         <GlowQuads items={[...rimLines(poses.north, heat), ...rimLines(poses.south, heat)]} />
       </group>
