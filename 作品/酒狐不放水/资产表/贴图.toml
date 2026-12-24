@@ -1384,3 +1384,35 @@ id = "贴图/粒子/落叶/leaf_0"
 "license" = "LicenseRef-Minecraft-EULA"
 "visibility" = "提取"
 "note" = "anim extract --register 自动登记（落叶.贴图/leaf_0.png）"
+
+[["asset"]]
+id = "贴图/物品/合成树/小图"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4+72a80be67ac4"
+"license" = "LicenseRef-Minecraft-EULA AND MIT"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/小图.png）"
+
+[["asset"]]
+id = "贴图/物品/合成树/耀魂结晶"
+"category" = "贴图"
+"source" = "提取:合成树图标@2a6eb8d2ead2"
+"license" = "LicenseRef-All-Rights-Reserved"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/耀魂结晶.png）"
+
+[["asset"]]
+id = "贴图/物品/合成树/龙蛋"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/龙蛋.png）"
+
+[["asset"]]
+id = "贴图/界面/合成树/按钮"
+"category" = "贴图"
+"source" = "提取:合成树图标@56b71336d2b4"
+"license" = "LicenseRef-Minecraft-EULA"
+"visibility" = "提取"
+"note" = "anim extract --register 自动登记（出/按钮.png）"
