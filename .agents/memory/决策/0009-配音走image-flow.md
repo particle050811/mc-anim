@@ -1,6 +1,6 @@
 ---
 name: 0009-配音走image-flow
-description: 决策 0009 调模型的事归 image-flow（定了什么、为什么、做到哪）；改相关系统前读
+description: 决策 0009 调模型的事归 image-flow：配音、绘图、视频都经它调，本仓库只管台词和登记；改 anim voice 后端或想接新模型前读
 type: project
 ---
 
