@@ -1,6 +1,6 @@
 ---
 name: li-ying-3d-model
-description: 李樱体素模型：用户定的外观要求、文件头没写的结构、量脸的方法、Blender 出展示图的坑；改李樱模型、出展示图前读
+description: 李樱体素模型：用户定的外观、模型文件头没写的结构、怎么照参考图量脸、Blender 出展示图的坑；改李樱的模型和脸、用 Blender 出图前读
 type: project
 ---
 
