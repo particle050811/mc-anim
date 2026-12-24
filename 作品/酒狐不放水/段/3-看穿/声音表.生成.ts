@@ -208,6 +208,12 @@ const soundTable: SoundTable = {
       "loudness": -28.1,
       "sha": "bd2024d6210d"
     },
+    "音效/block.lever.click": {
+      "duration": 0.279646,
+      "peakDb": -0.2,
+      "loudness": -70,
+      "sha": "c8e78aea3a02"
+    },
     "音效/block.metal.hit.3": {
       "duration": 0.421882,
       "peakDb": -12,
@@ -585,6 +591,12 @@ const soundTable: SoundTable = {
       "peakDb": -7.9,
       "loudness": -70,
       "sha": "ba61b799d385"
+    },
+    "音效/item.shield.block.2": {
+      "duration": 0.230208,
+      "peakDb": 1,
+      "loudness": -70,
+      "sha": "9e7809d4ec87"
     },
     "音效/item.shield.block.3": {
       "duration": 0.291042,
