@@ -58,15 +58,16 @@ export const rocks: readonly FireRock[] = [
 // ── 黑光束落在哪 ──
 /** 从西边兜过来扫到他脚后跟，追着往东犁；快碰到第三根时往上一抬，甩开自己的柱子。
  * 腐化的光束不分前后、总盖在人上头，所以起头那几帧落点放远：从画面左上兜下来，等他跑开了才到他站过的地方 */
-const furrow: readonly V3[] = [[48.8, -131.5, 0], [50, -136, 0], [52.2, -139.3, 0], [54.2, -140.7, 0], [55.5, -140.7, 0], [56.3, -140.1, 0], [56.9, -139.3, 0]], ploughed = at(66);
-export const beamSpan = [cue.beam, at(80)] as const;
+const furrow: readonly V3[] = [[48.8, -131.5, 0], [50, -136, 0], [52.2, -139.3, 0], [54.2, -140.7, 0], [55.5, -140.7, 0], [56.3, -140.1, 0], [56.9, -139.3, 0]], fires = at(53), ploughed = at(66);
+/** 真看得见光束的那一段。出手的时刻是 cue.beam（50），头三帧杖尖还在攒，他正好趁这会儿跑开 */
+export const beamSpan = [fires, at(80)] as const;
 const furrowAt = (k: number): V3 => { const x = clamp01(k) * (furrow.length - 1), i = Math.min(furrow.length - 2, Math.floor(x)); return onGround(lerpV(furrow[i]!, furrow[i + 1]!, x - i)); };
 export const beamTarget = (t: number): V3 => {
-  const k = progress(t, cue.beam, ploughed), up = progress(t, ploughed, at(73)) ** 1.4, down = furrowAt(k), away = add(down, -5, 1, 0);
+  const k = progress(t, fires, ploughed), up = progress(t, ploughed, at(73)) ** 1.4, down = add(furrowAt(k), -3 * smoothstep01(progress(t, at(64), at(68))), 0, 0), away = add(down, -2, 1, 0);
   // 抬起来的时候打在天上，往左让：放平那一帧要是朝右，光束正好横着穿过柱子、糊到镜头上
   return [lerp(down[0], away[0], up), lerp(down[1], away[1], up), groundY + 26 * up];
 };
-const ploughing = (t: number) => t >= cue.beam && t < ploughed;
+const ploughing = (t: number) => t >= fires && t < ploughed;
 
 // ── 立着飞的刀气 ──
 const launch = chest(foxAt(cue.waves), 1.25), through = chest(onGround(twisterSpot), 1.5), trunk = post(3, 1.45), forward = vNorm([trunk[0] - launch[0], trunk[1] - launch[1], 0]), aside = vCross(forward, [0, 0, 1]);
@@ -160,7 +161,7 @@ export const shocks: readonly Shock[] = [
   { at: struck, sec: cue.last, radius: 9, strength: 1.4, rim: 0.3, rimColor: [1, 0.66, 0.4], maxScreen: 0.9 },
 ];
 export const impacts: readonly Impact[] = [
-  ...landed.map((r): Impact => ({ sec: r.t, strength: 0.007, durationSec: 0.25 })), { sec: cue.beam, strength: 0.007, durationSec: 0.3 }, { sec: cue.twister, strength: 0.006, durationSec: 0.3 }, { sec: cue.split, strength: 0.008, durationSec: 0.25 },
+  ...landed.map((r): Impact => ({ sec: r.t, strength: 0.007, durationSec: 0.25 })), { sec: fires, strength: 0.007, durationSec: 0.3 }, { sec: cue.twister, strength: 0.006, durationSec: 0.3 }, { sec: cue.split, strength: 0.008, durationSec: 0.25 },
   { sec: cue.last, strength: 0.018, durationSec: 0.5 },
 ];
 
@@ -168,7 +169,7 @@ export const impacts: readonly Impact[] = [
 const soot = [0.2, 0.16, 0.17] as const, smoke = [0.42, 0.36, 0.36] as const;
 export const puffs: readonly Puff[] = [
   ...landed.flatMap((r, i) => [...dustRing({ sec: r.t, at: r.spot, radius: 2.8, height: 1.5, count: 20, color: [...soot], floor: groundY, seed: 500 + i }), ...fireBurst({ sec: r.t, at: r.spot, radius: 1.5, count: 20, floor: groundY, seed: 510 + i })]),
-  ...row(6, (i) => { const t = cue.beam + 0.05 * i, p = furrowAt((t - cue.beam) / (ploughed - cue.beam)); return dustJet({ sec: t, at: p, dir: [0.2, -0.5, 1], speed: 7, count: 6, cone: 0.7, size: 0.42, life: 0.8, color: [...soot], floor: groundY, seed: 520 + i, alpha: 0.5 }); }).flat(),
+  ...row(6, (i) => { const t = fires + 0.05 * i, p = furrowAt((t - fires) / (ploughed - fires)); return dustJet({ sec: t, at: p, dir: [0.2, -0.5, 1], speed: 7, count: 6, cone: 0.7, size: 0.42, life: 0.8, color: [...soot], floor: groundY, seed: 520 + i, alpha: 0.5 }); }).flat(),
   ...dustRing({ sec: cue.twister, at: onGround(twisterSpot), radius: 2.6, height: 0.8, count: 18, color: [...soot], floor: groundY, seed: 530 }),
   // 龙卷散开的烟：他就借着这一片往里圈绕
   ...row(4, (i) => dustJet({ sec: cue.split + 0.04 * i, at: add(onGround(twisterSpot), 0.6 * (i - 1.5), 0.4 * (i - 1.5), 0.8 + 0.7 * i), dir: vMad([0, 0, 0.5], twist, i % 2 ? 1 : -1), speed: 5, count: 9, cone: 1.1, size: 0.75, life: 1.5, color: [...smoke], floor: groundY, seed: 540 + i, alpha: 0.5 })).flat(),
@@ -177,13 +178,13 @@ export const puffs: readonly Puff[] = [
 ];
 export const gusts: readonly Gust[] = [
   ...row(5, (i): Gust => ({ sec: at(3 + 7 * i), at: foxAt(at(3 + 7 * i)), radius: 4.5, power: 0.8, kind: 'wake', dir: run })), ...landed.map((r): Gust => ({ sec: r.t, at: r.spot, radius: 6, power: 0.8, kind: 'ring' })),
-  { sec: cue.third, at: foxAt(cue.third), radius: 5, power: 0.6, kind: 'ring' }, ...row(4, (i): Gust => ({ sec: cue.twister + 0.1 * i, at: onGround(twisterSpot), radius: 4, power: 1, kind: 'lift' })), { sec: cue.split, at: onGround(twisterSpot), radius: 8, power: 0.9, kind: 'ring' },
+  { sec: cue.third, at: foxAt(cue.third), radius: 5, power: 0.6, kind: 'ring' }, ...row(4, (i): Gust => ({ sec: cue.twister + 0.1 * i, at: onGround(twisterSpot), radius: 4, power: 0.6, kind: 'lift' })), { sec: cue.split, at: onGround(twisterSpot), radius: 6, power: 0.45, kind: 'ring' },
   { sec: at(158), at: foxAt(at(158)), radius: 4, power: 0.6, kind: 'ring' }, { sec: cue.last, at: [down[0], down[1], groundY], radius: 9, power: 1, kind: 'ring' },
 ];
 export const marks: readonly GroundMark[] = [
   ...landed.map((r, i): GroundMark => ({ sec: r.t, at: [r.spot[0], r.spot[1], groundY], kind: 'crater', size: 1.5, seed: 70 + i })), ...landed.map((r, i): GroundMark => ({ sec: r.t, at: [r.spot[0], r.spot[1], groundY], kind: 'scorch', size: 2.2, hold: 2.4, seed: 72 + i })),
   { sec: cue.passB, at: onGround([45.4, -135.6, 0]), kind: 'slash', size: 14, dir: run, hold: 1.6, seed: 74 },
-  ...row(13, (i): GroundMark => { const k = i / 12; return { sec: lerp(cue.beam, ploughed, k), at: furrowAt(k), kind: 'scorch', size: 0.95, hold: 2.2, seed: 80 + i }; }),
+  ...row(13, (i): GroundMark => { const k = i / 12; return { sec: lerp(fires, ploughed, k), at: furrowAt(k), kind: 'scorch', size: 0.95, hold: 2.2, seed: 80 + i }; }),
   { sec: cue.split, at: onGround(twisterSpot), kind: 'scorch', size: 2.2, hold: 2, seed: 88 }, { sec: cue.fourth, at: [(launch[0] + trunk[0]) / 2, (launch[1] + trunk[1]) / 2, groundY], kind: 'slash', size: 9, dir: forward, hold: 1.8, seed: 89 },
   { sec: cue.last, at: [down[0] + 1.6, down[1], groundY], kind: 'slash', size: 8, dir: [1, 0, 0], hold: 2, seed: 90 }, { sec: cue.last, at: onGround(ringSpots[4]!), kind: 'scorch', size: 2.6, hold: 3, seed: 91 },
 ];
@@ -199,6 +200,11 @@ export const lights = (t: number): readonly FxLight[] => {
   const burning = smoothstep01(progress(t, fired, fired + 0.2)) * (1 - smoothstep01(progress(t, cue.split, gone)));
   if (burning > 0) out.push(new Lamp(add(onGround(twisterSpot), 0, 0, 2.2), lamps.fire, 95 * burning, 15));
   out.push(new Lamp(add(launch, 0, 0, 0.4), lamps.fox, 60 * flare(t, cue.waves, 0.08), 9), new Lamp(chest(foxAt(cue.third), 1.6), lamps.fox, 60 * flare(t, cue.third, 0.08), 9));
+  // 掷假剑、踩断桩那一小截他背着光，跟一盏
+  const tossing = smoothstep01(progress(t, at(134), at(142))) * (1 - smoothstep01(progress(t, at(158), at(170))));
+  if (tossing > 0) out.push(new Lamp(add(foxAt(t), 0.4, -1.8, 2.2), lamps.fox, 24 * tossing, 6));
+  // 她站在深处又穿一身黑，身前补一盏；拽陨石那几下再亮一倍，末两根断的时候才看得出是她拽的
+  if (t < cue.face) out.push(new Lamp(add(her, 1.3, -1.7, 2), lamps.fire, 16 + 20 * smoothstep01(progress(t, at(158), at(168))), 6));
   if (t < cue.last) out.push(new Lamp(hangingAt(t), lamps.fire, 26 + 40 * progress(t, cue.grab, cue.last), 10));
   out.push(new Lamp(add(struck, 0, 0, 0.6), lamps.fire, 170 * flare(t, cue.last, 0.16), 18), new Lamp(add(split, -1, -1, 0), lamps.fox, 80 * flare(t, cue.last, 0.1), 11));
   return out.filter((l) => l.intensity > 0.5);
@@ -206,7 +212,7 @@ export const lights = (t: number): readonly FxLight[] => {
 /** 光束啃着地面的那一点：一团烫的，火星往她那头反溅 */
 const biting = (t: number): GlowItem[] => {
   if (!ploughing(t)) return [];
-  const p = beamTarget(t), rand = mulberry32(6100 + Math.floor((t - cue.beam) * 30)), on = Math.min(1, (t - cue.beam) / 0.05), out: GlowItem[] = [new Glow(add(p, 0, 0, 0.12), undefined, 0.85 * on, [1, 0.42, 0.12], 0.75 * on, 0.35), new Glow(add(p, 0, 0, 0.12), undefined, 0.3 * on, [1, 0.8, 0.55], on, 0.8)];
+  const p = beamTarget(t), rand = mulberry32(6100 + Math.floor((t - fires) * 30)), on = Math.min(1, (t - fires) / 0.05), out: GlowItem[] = [new Glow(add(p, 0, 0, 0.12), undefined, 0.85 * on, [1, 0.42, 0.12], 0.75 * on, 0.35), new Glow(add(p, 0, 0, 0.12), undefined, 0.3 * on, [1, 0.8, 0.55], on, 0.8)];
   for (let i = 0; i < 9; i++) { const a = rand() * Math.PI * 2, r = 0.5 + 1.1 * rand(), q = add(p, Math.cos(a) * r, Math.sin(a) * r, 0.25 + 1.1 * rand()); out.push(new Glow(lerpV(p, q, 0.45), q, 0.028, [1, 0.6, 0.2], 0.95 * on, 0.7)); }
   return out;
 };

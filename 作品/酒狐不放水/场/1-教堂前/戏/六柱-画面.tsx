@@ -4,6 +4,9 @@ import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { lerpV } from '@engine/core/数学.ts';
 import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
+import { GlowQuads } from '@库/特效/光片.tsx';
+import { Glow } from '@库/特效/光片项.ts';
+import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { Band } from '../../../特效/逐帧件.ts';
@@ -22,6 +25,15 @@ const Beam: React.FC<{ t: number }> = ({ t }) => {
   return <SpellPerformance id="corruption" sec={t - beamSpan[0]} from={from} target={aimed(from, beamTarget(t))} seed={173} />;
 };
 
+/** 光束出去之前杖尖攒着的一团暗紫，三缕往里收 */
+const gathering = (t: number): GlowItem[] => {
+  const k = progress(t, at(42), beamSpan[0]), off = 1 - progress(t, beamSpan[0], beamSpan[0] + 0.08);
+  if (k <= 0 || off <= 0) return [];
+  const tip = wandTipAt(t), out: GlowItem[] = [new Glow(tip, undefined, 0.2 + 0.75 * k * k, hues.purple.body, 0.8 * k * off, 0.25), new Glow(tip, undefined, 0.1 + 0.2 * k, hues.white.body, k * off, 0.7)];
+  for (let i = 0; i < 7; i++) { const u = (t * 5 + i / 7) % 1, r = 1.5 * (1 - u), a = i * 2.4 + 3 * u, p = add(tip, Math.cos(a) * r, 0.5 * Math.sin(a) * r, Math.sin(a) * r); out.push(new Glow(p, lerpV(p, tip, 0.3), 0.03, hues.purple.body, 0.9 * u * k * off, 0.6)); }
+  return out;
+};
+
 /** 杖尖牵着悬在头顶那颗：攥住时两股绷直，往下拽时跟着抽 */
 const tether = (t: number): Ribbon[] => {
   const on = progress(t, at(160), at(166)), off = progress(t, cue.last - 0.05, cue.last);
@@ -31,8 +43,8 @@ const tether = (t: number): Ribbon[] => {
 };
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
-  if (t < cue.beam || t > cue.last + 0.1) return null;
-  const pull = tether(t);
-  return <><Beam t={t} />{pull.length > 0 && <StreamRibbons items={pull} sec={t} />}</>;
+  if (t < at(42) || t > cue.last + 0.1) return null;
+  const pull = tether(t), ball = gathering(t);
+  return <><Beam t={t} />{ball.length > 0 && <GlowQuads items={ball} renderOrder={27} />}{pull.length > 0 && <StreamRibbons items={pull} sec={t} />}</>;
 };
 export const Overlay: React.FC<{ t: number; rig: Cam }> = () => null;

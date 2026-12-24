@@ -15,7 +15,7 @@ import { act, at, cue, foxAt, slow, spots } from './六柱-走位.ts';
 // ── 酒狐 ──
 /** 朝哪（度，0 朝北、正 = 往左转）：关键点之间匀着转过去 */
 const turns: readonly (readonly [t: number, deg: number])[] = [
-  [at(0), -99.7], [at(14), -106], [at(28), -122], [at(46), -128], [at(52), -112], [at(61), -58], [at(67), -10], [at(75), 58], [cue.third, 62], [at(93), 44], [at(105), -40], [at(131), -42],
+  [at(0), -99.7], [at(14), -106], [at(28), -122], [at(46), -128], [at(54), -104], [at(62), -52], [at(69), 0], [at(77), 56], [cue.third, 62], [at(93), 44], [at(105), -40], [at(131), -42],
   [cue.toss, 4], [at(155), -8], [act(166), -34], [act(176), -78], [act(202), -90], [act(214), -100], [act(226), -210], [starts.finale - slow.late, -262],
 ];
 export const foxYaw = slow.play((t: number): number => {
@@ -89,12 +89,12 @@ export const herMoves: readonly HerKey[] = [
   { t: at(134), pose: count }, { t: at(142), pose: count }, { t: at(147), pose: seekL }, { t: at(153), pose: seekR }, { t: at(158), pose: seekR },
   // 勾住悬着那颗，拽下来
   { t: at(165), pose: hook, ease: 'out' }, { t: at(173), pose: hook }, { t: cue.last, pose: haul }, { t: at(190), pose: haul },
-  { t: at(199), pose: stunned, ease: 'out' }, { t: at(211), pose: stunned }, { t: at(216), pose: lowered }, { t: at(222), pose: lowered }, { t: at(229), pose: lifted },
+  { t: at(199), pose: stunned, ease: 'out' }, { t: at(211), pose: stunned }, { t: at(217), pose: lowered }, { t: at(224), pose: lowered }, { t: at(231), pose: lifted },
 ];
 export const herWings: readonly WingKey[] = [];
 export const herFaces: readonly HerFaceKey[] = [
   { t: at(0), face: 'glare' }, { t: at(20), face: 'strain' }, { t: at(34), face: 'glare' }, { t: at(66), face: 'strain' }, { t: cue.third, face: 'shock' }, { t: at(88), face: 'glare' }, { t: cue.split, face: 'shock' }, { t: at(130), face: 'down' }, { t: at(144), face: 'side' }, { t: at(150), face: 'sideR' },
-  { t: cue.stuck, face: 'shock' }, { t: at(161), face: 'smirk' }, { t: cue.last + 0.04, face: 'shock' }, { t: at(213), face: 'down', sec: 0.1 }, { t: at(225), face: { ...lookBack('smirk') }, sec: 0.12 },
+  { t: cue.stuck, face: 'shock' }, { t: at(161), face: 'smirk' }, { t: cue.last + 0.04, face: 'shock' }, { t: at(212), face: 'down', sec: 0.1 }, { t: at(226), face: { ...lookBack('smirk') }, sec: 0.12 },
 ];
 function lookBack(mouth: 'smirk') { return { lid: 0.24, look: [0, 0] as const, iris: 1, slant: 4, mouth, blink: false }; }
 /** 她看着谁：假剑一亮，头就从烟里转到第五根柱子上去，砸完才转回酒狐 */
