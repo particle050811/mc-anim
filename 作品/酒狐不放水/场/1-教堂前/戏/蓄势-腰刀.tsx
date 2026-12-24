@@ -18,6 +18,7 @@ import { actionSec, foxStateAt, shotAt } from '../全场.ts';
 import { toCut } from './交接.ts';
 import { bladeOut, closeUps, runeLit, runeLocks, runeTurn, sheathFrom, spellSec, starLeak, thumbAt } from './蓄势.ts';
 import { stopAt } from './蓄势-法术阵项.ts';
+import { cutIn } from './世界斩.ts';
 
 /** 鞘挂在上身骨骼的左腰，同 酒狐.tsx 的 infinitySheath */
 const mount = new THREE.Matrix4().makeTranslation(-4.6, -1.2, -2.6).multiply(new THREE.Matrix4().makeRotationY(rad(-10))).multiply(new THREE.Matrix4().makeRotationX(rad(24))).multiply(new THREE.Matrix4().makeScale(foxBladeScale, foxBladeScale, foxBladeScale));
@@ -149,7 +150,7 @@ export const WaistBlade: React.FC<{ t: number }> = ({ t }) => {
     <>
       <group matrix={m} matrixAutoUpdate={false}>
         <InfinityBlade sheath blade={false} runes={0} glow={0.1} />
-        <group position={[0, 0, -out]}><InfinityBlade runes={0} glow={0.1 + 0.4 * leak} /><Runes t={t} /></group>
+        <group position={[0, 0, -out]}><InfinityBlade runes={0} glow={0.1 + 0.4 * leak} />{t < cutIn && <Runes t={t} />}</group>
         {pushing && out > 0.5 && <mesh position={[0, lip.y, (back + lip.mouth) / 2]} material={bareSteel}><boxGeometry args={[0.44, 1.1, lip.mouth - back]} /></mesh>}
         <mesh position={[-0.35, 1.32, (back + knuckle) / 2]} material={thumbSkin}><boxGeometry args={[0.8, 0.72, knuckle - back]} /></mesh>
       </group>
