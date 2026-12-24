@@ -36,11 +36,17 @@ const uncoiled: FoxPose = { ...mixPose(P.riseWind, P.riseEnd, 0.6), ground: 0.6,
 /** 踩在断桩上一蹬 */
 const spring: FoxPose = { ...P.coil, pitch: -20, bend: 26 };
 const k = (t: number, pose: FoxPose, kind: FlowKind = 'free'): FlowKey => ({ t, pose, kind });
+/** 摆好以后稳住几帧再出手 */
+const held = (from: number, to: number, pose: FoxPose): FlowKey[] => [k(from, pose), k(to, pose, 'wind')];
+/** 压低了贴地绕过去：两把刀还垂在身侧，边跑边往肩后收 */
+const prowl: FoxPose = { ...mixPose(settled, P.glide, 0.55), legR: P.glide.legR, legL: P.glide.legL, pitch: -44, head: [36, 0, 0] };
+/** 剖开以后不收势，刀从头顶顺着往后落，人已经往前钻 */
+const dive: FoxPose = { ...mixPose(P.riseEnd, P.throwWind, 0.5), pitch: -30, bend: 10, head: [26, -10, 0], legR: P.glide.legR, legL: P.glide.legL };
 const body = slow.play(flowTrack([
-  k(at(0), P.glide), k(at(9), P.glide), k(at(18), P.scissorWind, 'wind'), k(cue.passA, throughA, 'hit'), k(cue.passB, throughB, 'hit'), k(at(35), P.scissorEnd, 'end'), k(at(41), P.brake), k(at(47), settled),
-  k(at(56), P.glide), k(at(63), P.glide), k(at(76), P.lastWind, 'wind'), k(cue.third, mixPose(P.lastWind, P.lastEnd, 0.55), 'hit'), k(at(87), P.lastEnd, 'end'),
-  k(at(97), P.brake), k(at(107), stacked, 'wind'), k(cue.waves, uncoiled, 'hit'), k(at(117), P.riseEnd, 'end'), k(at(127), P.glide), k(at(137), P.throwWind, 'wind'), k(cue.toss, mixPose(P.throwWind, P.throwEnd, 0.6), 'hit'), k(at(148), P.throwEnd, 'end'),
-  k(at(156), spring), k(act(166), P.riseEnd), k(act(176), P.axeWind, 'wind'), k(cue.last - slow.late, mixPose(P.axeWind, P.axeEnd, 0.8), 'hit'), k(act(189), P.axeEnd, 'end'), k(act(202), P.axeEnd), k(act(212), P.glide), k(starts.finale - slow.late, P.brake),
+  k(at(0), P.glide), k(at(4), P.glide), ...held(at(14), at(19), P.scissorWind), k(cue.passA, throughA, 'hit'), k(cue.passB, throughB, 'hit'), k(at(35), P.scissorEnd, 'end'), k(at(43), settled), k(at(48), settled),
+  k(at(58), prowl), ...held(at(71), at(77), P.lastWind), k(cue.third, mixPose(P.lastWind, P.lastEnd, 0.55), 'hit'), k(at(87), P.lastEnd, 'end'),
+  ...held(at(102), at(107), stacked), k(cue.waves, uncoiled, 'hit'), k(at(117), P.riseEnd, 'end'), k(at(121), P.riseEnd), k(at(129), dive), ...held(at(135), at(139), P.throwWind), k(cue.toss, mixPose(P.throwWind, P.throwEnd, 0.6), 'hit'), k(at(148), P.throwEnd, 'end'),
+  k(at(156), spring), ...held(act(170), act(178), P.axeWind), k(cue.last - slow.late, mixPose(P.axeWind, P.axeEnd, 0.8), 'hit'), k(act(189), P.axeEnd, 'end'), k(act(202), P.axeEnd), k(act(212), P.glide), k(starts.finale - slow.late, P.brake),
 ]));
 export const foxPoses: readonly FoxKey[] = [{ t: at(8), pose: body }, { t: starts.finale, pose: body }];
 export const foxFaces: readonly FaceKey[] = [{ t: at(0), face: 'fierce' }, { t: at(36), face: 'focus' }, { t: at(76), face: 'shout' }, { t: at(92), face: 'focus' }, { t: cue.waves - 0.03, face: 'shout' }, { t: at(124), face: 'focus' }, { t: cue.toss, face: 'smug' }, { t: at(164), face: 'fierce' }, { t: at(176), face: 'shout' }, { t: at(196), face: 'fierce' }];
@@ -72,11 +78,11 @@ const lifted = stance({ torso: { bend: 0, turn: -4 }, look: [3, -3, 4], hand: [0
 
 export const herMoves: readonly HerKey[] = [
   // 拨着陨石追着砸，第三颗眼看要砸着自己的柱子，一杖拨开
-  { t: at(0), pose: 'castWind' }, { t: at(8), pose: 'castWind' }, { t: cue.rockA, pose: 'castEnd', ease: 'snap' }, { t: at(16), pose: 'castEnd' }, { t: at(21), pose: flick, ease: 'snap' }, { t: at(33), pose: flick },
+  { t: at(0), pose: 'castWind' }, { t: at(8), pose: 'castWind' }, { t: cue.rockA, pose: 'castEnd', ease: 'snap' }, { t: at(16), pose: 'castEnd' }, { t: at(23), pose: flick, ease: 'out' }, { t: at(33), pose: flick },
   // 杖尖攒黑光，压着地扫过来，到第三根跟前往上一抬
-  { t: at(43), pose: 'thrustWind' }, { t: at(47), pose: 'thrustWind' }, { t: cue.beam, pose: sweepLow, ease: 'snap' }, { t: at(66), pose: sweepLow }, { t: at(73), pose: heave, ease: 'snap' }, { t: at(82), pose: heave },
+  { t: at(42), pose: 'thrustWind' }, { t: at(45), pose: 'thrustWind' }, { t: at(51), pose: sweepLow, ease: 'out' }, { t: at(66), pose: sweepLow }, { t: at(74), pose: heave, ease: 'out' }, { t: at(82), pose: heave },
   // 合掌，龙卷立起来；剖开那一下手给震开
-  { t: at(87), pose: palmsOpen }, { t: cue.clap, pose: palmsShut, ease: 'snap' }, { t: at(115), pose: palmsShut }, { t: at(121), pose: burst, ease: 'snap' }, { t: at(127), pose: burst },
+  { t: at(87), pose: palmsOpen }, { t: at(92), pose: palmsShut, ease: 'out' }, { t: at(116), pose: palmsShut }, { t: at(122), pose: burst, ease: 'out' }, { t: at(127), pose: burst },
   // 低头一看只剩两条链子，抬眼找人，看见第五根上那点蓝光
   { t: at(134), pose: count }, { t: at(142), pose: count }, { t: at(147), pose: seekL }, { t: at(153), pose: seekR }, { t: at(158), pose: seekR },
   // 勾住悬着那颗，拽下来

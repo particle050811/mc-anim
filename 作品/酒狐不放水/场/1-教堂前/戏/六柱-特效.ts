@@ -7,6 +7,7 @@ import type { FxLight } from '@库/特效/动态光.tsx';
 import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import { dustJet, dustRing, fireBurst, type Puff } from '@库/特效/烟尘计划.ts';
+import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { Impact } from '@库/特效/震屏.ts';
 import { vCross, vDot, vMad, vNorm } from '@库/特效/向量.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
@@ -15,6 +16,7 @@ import type { Gust } from '../../../特效/花瓣项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import type { Starburst } from '../../../特效/星芒项.ts';
 import { Band, Lamp } from '../../../特效/逐帧件.ts';
+import { arcDrive, flyingArc, type FlyingArc } from '../../../特效/刀气项.ts';
 import { cutArc, cutLine, dashStrands } from '../../../特效/斩光.ts';
 import { hues, lamps, type Hue } from '../../../特效/颜色.ts';
 import { blades, onGround, ringSpots } from './交接.ts';
@@ -64,29 +66,18 @@ export const beamTarget = (t: number): V3 => {
 const ploughing = (t: number) => t >= cue.beam && t < at(69);
 
 // ── 立着飞的刀气 ──
-type Wave = { t0: number; t1: number; from: V3; to: V3; /** 弯月立着是 90，平着是 0 */ roll: number; radius: number; width: number; hue: Hue; seed: number; /** 到了以后再往前冲几成、多久散掉 */ past?: number };
-/** 迎着光看是一道弯月，两头往后掠；贴着地的那一头不伸进地里 */
-const flying = ({ t0, t1, from, to, roll, radius, width, hue, seed, past = 0 }: Wave, t: number): Ribbon[] => {
-  const span = t1 - t0, u = (t - t0) / span;
-  if (u <= 0 || u >= 1 + past) return [];
-  const d = vNorm([to[0] - from[0], to[1] - from[1], to[2] - from[2]]), a = (roll * Math.PI) / 180, flat = vNorm([d[1], -d[0], 0]), side: V3 = [flat[0] * Math.cos(a), flat[1] * Math.cos(a), Math.sin(a)];
-  const mid = lerpV(from, to, u), size = radius * (0.35 + 0.65 * Math.min(1, (t - t0) / 0.05)), out = u > 1 ? 1 - (u - 1) / past : 1, path: V3[] = [], widths: number[] = [];
-  for (let i = 0; i <= 20; i++) {
-    const x = (i / 10 - 1) * 1.2, p = vMad(vMad(mid, side, size * Math.sin(x)), d, -size * 0.75 * (1 - Math.cos(x)));
-    if (p[2] < groundY + 0.05) continue;
-    path.push(p);
-    widths.push(width * Math.cos(x * 1.22) ** 0.7 + 0.012);
-  }
-  return path.length < 4 ? [] : [new Band(path, widths, 'blade', hue, out, seed, 1, 12)];
-};
 const launch = chest(foxAt(cue.waves), 1.25), through = chest(onGround(twisterSpot), 1.5), trunk = post(3, 1.45), forward = vNorm([trunk[0] - launch[0], trunk[1] - launch[1], 0]), aside = vCross(forward, [0, 0, 1]);
 const fan = (p: V3, x: number): V3 => vMad(p, aside, x);
 /** 一排五道：两道快的把火龙卷剖开，三道慢的从缺口里过去，一道接一道切在柱子上 */
 export const arrive = [cue.fourth - 0.045, cue.fourth - 0.02, cue.fourth] as const;
-const waves: readonly Wave[] = [
-  ...[-0.55, 0.55].map((x, i): Wave => ({ t0: cue.waves - 0.01, t1: cue.split + 0.012 * i, from: fan(launch, x), to: fan(through, x), roll: 90 + 7 * (i ? 1 : -1), radius: 2.5, width: 0.3, hue: hues.white, seed: 700 + i, past: 0.55 })),
-  ...arrive.map((t1, i): Wave => ({ t0: cue.waves + 0.022 + 0.02 * i, t1, from: fan(launch, (i - 1) * 0.3), to: fan(trunk, (i - 1) * 0.3), roll: 90, radius: 1.9, width: 0.24, hue: i === 1 ? hues.purple : hues.blue, seed: 710 + i, past: 0.12 })),
+const waves: readonly FlyingArc[] = [
+  ...[-0.55, 0.55].map((x, i): FlyingArc => ({ sec: cue.waves - 0.01, hit: cue.split + 0.012 * i, from: fan(launch, x), to: fan(through, x), roll: 90 + 7 * (i ? 1 : -1), radius: 2.5, width: 0.32, past: 3.4, seed: 700 + 5 * i })),
+  ...arrive.map((hit, i): FlyingArc => ({ sec: cue.waves + 0.022 + 0.02 * i, hit, from: fan(launch, (i - 1) * 0.3), to: fan(trunk, (i - 1) * 0.3), roll: 90, radius: 1.9, width: 0.26, hue: i === 1 ? hues.purple : hues.blue, past: 1.6, seed: 720 + 5 * i })),
 ];
+/** 右手刀过第一根时多甩出去的那道，先一步撞上第二根 */
+const thrown: FlyingArc = { sec: cue.passA, hit: cue.passB, from: post(0, 1.35), to: post(1, 1.35), roll: 14, radius: 1.8, width: 0.26, hue: hues.purple, past: 3, seed: 740 };
+/** 声音、灯跟着这几道走；五道一起出手只响两声 */
+export const arts: readonly SwordArt[] = [arcDrive(thrown), arcDrive(waves[0]!), arcDrive(waves[3]!)];
 
 // ── 火龙卷 ──
 const tall = 6.4, strands = 26, fired = cue.twister, gone = cue.split + 0.42;
@@ -133,14 +124,14 @@ export const ribbons = (t: number): readonly Ribbon[] => [
   ...(t < at(47) ? dashStrands({ at: foxAt, lag: 0.34, width: lerp(0.34, 0.13, progress(t, at(4), at(28))), alpha: 1 - progress(t, at(34), at(46)) }, t) : []),
   // 第一根：右手刀拦腰过去，多甩出去的那道刀气先一步撞上第二根
   ...cutLine({ sec: cue.passA, at: pass1, dir: [run[0], run[1], -0.16], reach: 5.5, width: 0.15, hue: hues.purple, thin: hues.white, life: 0.4 }, t),
-  ...flying({ t0: cue.passA, t1: cue.passB, from: pass1, to: pass2, roll: 14, radius: 1.7, width: 0.24, hue: hues.purple, seed: 720, past: 0.4 }, t),
+  ...flyingArc(thrown, t),
   // 第二根：左手刀的弧；隔 12 帧在原地自己又亮一遍，两根这才错开
   ...cutArc(sideArc(cue.passB, hues.blue, 0.2, 0.36, 731), t), ...cutArc(sideArc(cue.passB + 0.2, hues.white, 0.34, 0.26, 732), t),
   ...cutLine({ sec: cue.first - 0.02, at: pass1, dir: [run[0], run[1], -0.3], reach: 2.4, width: 0.07, life: 0.3 }, t), ...cutLine({ sec: cue.first, at: pass2, dir: [run[0], run[1], 0.1], reach: 2.4, width: 0.07, life: 0.3 }, t),
   // 第三根：两把刀交叉
   ...cutLine({ sec: cue.third, at: cross, dir: [0.74, 0.12, 0.62], reach: 5, width: 0.17, hue: hues.purple, thin: hues.white, life: 0.46 }, t), ...cutLine({ sec: cue.third + 0.018, at: cross, dir: [-0.74, -0.12, 0.62], reach: 5, width: 0.17, hue: hues.blue, thin: hues.white, life: 0.46 }, t),
   // 火龙卷、五道刀气、第四根
-  ...twister(t), ...waves.flatMap((w) => flying(w, t)),
+  ...twister(t), ...waves.flatMap((w) => flyingArc(w, t)),
   ...[-0.55, 0.55].flatMap((x, i) => cutLine({ sec: cue.split + 0.012 * i, at: fan(add(through, 0, 0, 1.4), x), dir: [forward[0] * 0.12, forward[1] * 0.12, 1], reach: 3.7, width: 0.14, life: 0.36 }, t)),
   ...arrive.flatMap((sec, i) => cutLine({ sec, at: fan(add(trunk, 0, 0, 0.15), (i - 1) * 0.3), dir: [0.02, 0.02, 1], reach: 2.3, width: 0.09, hue: hues.white, life: 0.34 }, t)),
   // 第六根：两把刀并着从顶上压到底
@@ -220,7 +211,7 @@ export const glows = (t: number): readonly GlowItem[] => {
 // ── 骗她的那把剑、刀迹 ──
 const planted: V3 = [ringSpots[4]![0] + 0.05, ringSpots[4]![1] - 0.44, groundY + 1.95], shoulder = (t: number): V3 => add(foxAt(t), 0.55, 0.35, 1.75);
 export const phantoms: readonly Phantom[] = [{
-  id: 'decoy', born: at(134), end: blades.decoy.end, gone: 'shatter', glints: blades.decoy.glints,
+  id: 'decoy', born: at(134), end: blades.decoy.end, gone: 'shatter', glints: [0, 0.16, 0.32, 0.46].map((x) => blades.decoy.hit + x),
   stages: [{ from: at(134), how: 'free', pose: (t) => { const p = shoulder(t); return { at: p, dir: vNorm([planted[0] - p[0], planted[1] - p[1], planted[2] - p[2]]) }; } }, { from: blades.decoy.shoot, how: 'fly', to: planted }, { from: blades.decoy.hit, how: 'stuck', at: planted, dir: vNorm([-0.1, 1, 0.02]) }],
 }];
 const cutTrail = (hit: number, hand: 'R' | 'L', before = 0.1, after = 0.12): Trail => ({ hand, from: hit - before, to: hit + after, color: hand === 'R' ? '#b266ff' : '#46b4ff' });

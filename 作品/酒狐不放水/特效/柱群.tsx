@@ -68,6 +68,12 @@ const motion = (p: Pillar, c: Chunk, d: V3, r: readonly number[]): Rigid => {
     return { at: (a) => { const drop = Math.min(0.95, 0.5 * gravity * a * a), late = Math.max(0, a - 0.24); return new THREE.Matrix4().makeTranslation(0, 0, -drop).multiply(about([-d[0] * half, -d[1] * half, 1.9], side, -1.1 * (late / (end - 0.24)) ** 2)); }, end, kick: 1.4, lift: 0.5, wild: 3 };
   }
   if (style === 'topple') return c.row + 0.5 < 0.3 + r[0]! * 0.7 ? null : { at: (a) => about([d[0] * half, d[1] * half, 0.1], side, quarter * (a / end) ** 2), end, kick: 1 + 3 * h, lift: 1.2 * h, wild: 4 };
+  if (style === 'split' && p.strips) {
+    if (c.row === 0 && r[0]! < 0.6) return null;
+    // 两边的往外、往前斜着倒，中间那条顺着刀倒
+    const lane = across < -0.12 ? 0 : across > 0.12 ? 2 : 1, wait = p.strips[lane]!, w = new THREE.Vector3(d[0] * 0.7 + side[0] * (lane - 1), d[1] * 0.7 + side[1] * (lane - 1), 0).normalize(), axis: V3 = [-w.y, w.x, 0];
+    return { at: (a) => { const u = Math.max(0, a - wait), open = Math.min(0.3, u * 1.6); return new THREE.Matrix4().makeTranslation(w.x * open, w.y * open, 0).multiply(about([w.x * half * 0.6, w.y * half * 0.6, 0.12], axis, quarter * Math.min(1, u / (end - 0.1)) ** 2.3)); }, end: end - 0.1 + wait, kick: 1.4, lift: 0.8, wild: 3 };
+  }
   if (style === 'split') {
     if (c.row === 0) return null;
     const s = across + (r[0]! - 0.5) * 0.1 >= 0 ? 1 : -1, axis: V3 = [-side[1] * s, side[0] * s, 0];
