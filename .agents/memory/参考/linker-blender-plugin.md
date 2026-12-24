@@ -1,10 +1,10 @@
 ---
 name: linker-blender-plugin
-description: Linker（BaiGave 的开源 Blender 插件，和 mc-anim 同一定位的参考项目）：用户定的态度和做法、是什么（许可、环境、skill、动作来源、rig）、10-30 对比结论、借了什么、11-15 代码和地形体积、11-16 面合并实测；用户说「那个 Blender 插件」、定做法、做打戏或录制、拿它比优化前读
+description: Linker（BaiGave 的 Blender 插件，用户说「那个 Blender 插件」就是它，和我们同一定位）：用户要求做新功能前先看它怎么做，许可和环境、对比结论、借了什么、地形体积和面合并实测；定导入、动画、录制、打戏的做法，或拿它比优化前读
 type: reference
 ---
 
-用户说「那个 Blender 插件」「和我类似定位的 Blender 插件」，就是 **Linker**。
+用户说「那个 Blender 插件」「和我类似定位的 Blender 插件」，就是 **Linker**。文中预览夹的说明文字在数据根 `archive/预览/`。
 
 ## 用户定的
 - 不叫竞品（两边都开源），当同一定位的参考项目：做新功能、定做法（导入、动画、录制、打戏 K 帧）前先看它怎么做（11-11）。

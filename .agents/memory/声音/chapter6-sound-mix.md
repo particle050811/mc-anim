@@ -1,6 +1,6 @@
 ---
 name: chapter6-sound-mix
-description: 音效与混音里规矩表和代码文件头没写的决定和坑：机械动力的声音和声景、播放规则、古城打击音效封顶、放箭要狂风呼啸（12-05）、截断和删声、量电平的坑；配音效、调混音前读
+description: 音效与混音的决定和坑：音效从哪取、机械动力声景的公式、慢放和余音怎么放、打击音效封顶、放箭要狂风呼啸（12-05）、什么声该截断或删、量电平的坑；配音效、调混音前读
 type: project
 ---
 
@@ -11,7 +11,7 @@ type: project
 - 机械动力（create 6.0.8）10-18 导了 53 个事件、169 个文件，只缺物流和界面类；它自己的声音只有 38 个文件，风扇、钻头、压机没有专属运转声。
 - 机械动力的音量、音高写在代码（AllSoundEvents）里，sounds.json 没有，`游戏音效.json` 里都记成 1 / 1；用扳手、压机、装配这些事件时照代码给（如 wrench_rotate 0.25 / 1.25）。
 - 机械运转的声景（SoundScapes）：除轴、齿轮、齿轮箱外，转着的方块放 KINETIC = `entity.minecart.inside` × 0.25；齿轮、齿轮箱放 COG = `create:cogs` × 1.5；粉碎轮只在碾东西时放 crushing_1～3。音高 clamp(|rpm|/256 + 0.45, 0.85, 1)，音量 = 相对音量 × clamp(数量/150, 0.025, 0.1) × 2(1 − 距离/16)，16 格内同类合成一个声源；站在风扇气流里另放 `item.elytra.flying`。鼓风机、风扇虚影用 KINETIC 是对的。
-- `anim assets add` 入库时量时长、采样峰值和积分响度。`anim cues` 优先读资产锁，缺时长时查缓存或现量。旧锁可用 `anim assets measure --check` 查缺，再用 `anim assets measure` 补。旧的 `音效峰值.py`、`音效响度.py` 和起音表仅供追溯，文件头有静音时核对实际起音（2026-12-13 核对 `pipeline/资产/音频量.ts`、`pipeline/段框架/音频数.ts`）。
+- `anim assets add` 入库时量时长、采样峰值和积分响度。`anim cues` 优先读资产锁，缺时长时查缓存或现量。旧锁可用 `anim assets measure --check` 查缺，再用 `anim assets measure` 补。文件头有静音时核对实际起音（2026-12-13 核对 `pipeline/资产/音频量.ts`、`pipeline/段框架/音频数.ts`）。
 
 ## 播放
 - 线性距离衰减，听者 = 镜头机位（项目定的），没做左右声像。
