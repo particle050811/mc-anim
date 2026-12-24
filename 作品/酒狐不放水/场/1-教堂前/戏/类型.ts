@@ -17,6 +17,7 @@ import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import type { FoxKey } from '../../../角色/酒狐姿势.ts';
+import type { EarFlick } from '../../../角色/酒狐耳朵.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
@@ -39,8 +40,8 @@ export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hu
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
 export type Trail = { hand: 'R' | 'L'; from: number; to: number; color: string; weapon?: FoxWeapon };
-/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1 */
-export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
+/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1；slip 拇指把鞘里的刀顶出来几像素 */
+export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; slip?: number; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
 export type Span = readonly [from: number, to: number];
 export type SceneSound = SceneSoundDef<never, never>;
 
@@ -64,6 +65,8 @@ export type FoxPart = {
   lift?: (a: number) => number;
   /** 惯性、提前量用几成（酒狐惯性.ts，照走位和姿势自动加的）：0 = 照编排原样，不写 = 1 */
   inertia?: (a: number) => number;
+  /** 单只耳朵抽一下 */
+  earFlicks?: readonly EarFlick[];
   trails?: readonly Trail[];
   /** 拖残影的几段和残影的颜色 */
   ghosts?: readonly { span: Span; tint: string }[];
