@@ -4,6 +4,7 @@ import type { RenderBackend } from './后端.ts';
 import type { SegInfo } from '../清单/清单.ts';
 import { encoderArgsOverride, frameTimeoutMs, type RenderParamsTable } from './设置.ts';
 import { prepareOfflineMix, type AudioDecodeCache } from './离线混音.ts';
+import { withPageAllowance, type PageAllowance } from './页池.ts';
 
 export type RenderMediaParams = Parameters<RenderBackend['renderMedia']>[0];
 
@@ -14,6 +15,8 @@ export type SegmentMediaInput<R> = {
   composition: RenderMediaParams['composition'];
   browser: RenderMediaParams['puppeteerInstance'];
   params: RenderParamsTable & { audioCodec?: RenderMediaParams['audioCodec'] };
+  /** 同段几页交错出帧（页数.ts 定）；不给照渲染参数，1 页 */
+  pages?: PageAllowance;
   envVariables: Record<string, string>;
   outputLocation: string;
   /** 写入声音 WAV 的路径；纯声明段由 Node 并发混音，非声明段交给 Remotion separateAudioTo */
@@ -63,7 +66,7 @@ export const renderSegmentMedia = async <R>(input: SegmentMediaInput<R>): Promis
     imageFormat: params.imageFormat,
     jpegQuality: params.jpegQuality,
     scale: params.scale,
-    concurrency: params.concurrency,
+    concurrency: input.pages?.limit ?? params.concurrency,
     ffmpegOverride: encoderArgsOverride(params, { fastEncode: input.fastEncode }),
     timeoutInMilliseconds: frameTimeoutMs,
     overwrite: true,
@@ -71,7 +74,7 @@ export const renderSegmentMedia = async <R>(input: SegmentMediaInput<R>): Promis
   };
   // 任一侧失败后，仍需等另一侧释放浏览器、关文件，才能让外层清理临时产物。
   const [video, audio] = await Promise.allSettled([
-    Promise.resolve().then(() => input.runRender(mediaOptions)),
+    Promise.resolve().then(() => (input.pages ? withPageAllowance(input.pages, () => input.runRender(mediaOptions)) : input.runRender(mediaOptions))),
     offlineAudio && input.audioLocation ? offlineAudio.renderTo(input.audioLocation) : null,
   ]);
   if (video.status === 'rejected') throw video.reason;

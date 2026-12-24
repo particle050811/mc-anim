@@ -18,6 +18,7 @@ import { findComposition, missingLocalTerrain, measureRender } from '../渲/渲.
 import { segOutputWindow, segPictureParams, type FilmPiece } from '../渲/段产物.ts';
 import { filmProfile } from '../渲/设置.ts';
 import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { PagePlanner } from '../渲/页数.ts';
 import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
@@ -28,7 +29,7 @@ const trialLabel = (segKey: string, level: RenderLevel) => `试看:${workName()}
  * 各段出到 工作目录/<段键>.mp4、.wav，返回接成片要的样子（没有指纹）。frames：段内输出帧号的闭区间，只给一段时用。
  * 页面只拿 地形版本表 和试看参数：不给地形用量的段名，页面就不记用量
  */
-export const renderTrialSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { frames?: [number, number]; loadLimit?: number; workDir: string; runRecord: RunRecord; backend?: RenderBackend }): Promise<FilmPiece[]> => {
+export const renderTrialSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { frames?: [number, number]; loadLimit?: number; pages?: number | null; workDir: string; runRecord: RunRecord; backend?: RenderBackend }): Promise<FilmPiece[]> => {
   const backend = opts.backend ?? realBackend;
   if (opts.frames && selected.length !== 1) throw new Error('试看的 --frames 只能配一段');
   for (const s of selected) {
@@ -47,6 +48,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
     return { piece, params: params[i]!, frameRange: [a, b] as [number, number], whole: !opts.frames };
   });
   fs.mkdirSync(opts.workDir, { recursive: true });
+  const planner = new PagePlanner({ pages: opts.pages, say: (text) => opts.runRecord.log('警告', text) });
   await backend.perResourcePackGroup(workRoot(), pieces, (x) => x.piece.segment.key, (group) => backend.openSession(level, async (h) => {
     const audioCache = new AudioDecodeCache();
     try {
@@ -63,8 +65,9 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
         recordPhase(opts.runRecord.stage, label, '等闸', queueStartMs, (t0 - queueStartMs) / 1000);
         let code = 1;
         const holder: { detail?: DetailCollector } = {};
+        const pages = await planner.start(label, level);
         try {
-          console.log(`== 试看 ${s.key} 第 ${frameRange[0]}-${frameRange[1]} 帧（${piece.outputFrames} 帧）画面、声音`);
+          console.log(`== 试看 ${s.key} 第 ${frameRange[0]}-${frameRange[1]} 帧（${piece.outputFrames} 帧）画面、声音，${pages.note}`);
           const { result: detailResult } = await renderSegmentMedia({
             segment: s,
             workDir: workRoot(),
@@ -72,6 +75,7 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             composition,
             browser: h.browser,
             params: p,
+            pages: pages.allowance,
             envVariables: env,
             outputLocation: piece.画面,
             audioLocation: piece.sound,
@@ -82,12 +86,14 @@ export const renderTrialSegments = async (allSegments: readonly SegInfo[], selec
             audioCache,
             runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks }), frameRange[0]),
           });
+          detailResult.pages = { opened: pages.opened, left: pages.allowance.limit };
           holder.detail = detailResult;
           const frameCount = videoInfo(piece.画面).frameCount;
           if (frameCount !== piece.outputFrames) throw new Error(`${s.key} 试看渲出来 ${frameCount} 帧，应该是 ${piece.outputFrames} 帧`);
           code = 0;
           holder.detail?.stopTimer();
         } finally {
+          pages.stop();
           const elapsedSec = (Date.now() - t0) / 1000;
           recordTiming(label, t0, elapsedSec, code, `anim film ${s.key}（试看 ${frameRange[0]}-${frameRange[1]}）`);
           if (code === 0) console.log(`   ${s.key}：${elapsedSec.toFixed(0)} 秒（${(elapsedSec / piece.outputFrames).toFixed(2)} 秒/帧）`);
