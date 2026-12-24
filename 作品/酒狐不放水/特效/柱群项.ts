@@ -24,6 +24,8 @@ export type Pillar = {
   style?: PillarBreak;
   /** 碎了以后留多高的断桩（格），断口一列高一列低；不给就按碎法自己的，都不到一格。连根掀倒、竖着劈开的不用给 */
   stump?: number;
+  /** 碎的时候走哪只钟：慢放里碎的给 slowMotion（戏/慢放.ts）的返回值，碎块、线头、落地的时刻一起慢，火星照飘。不给就按场里的秒 */
+  clock?: { /** 场里的秒 → 动作的秒 */ act: (t: number) => number; /** 反过来 */ real: (a: number) => number };
   seed: number;
 };
 /** 顶出来几成 */
@@ -36,8 +38,12 @@ const chest = (p: Pillar, h: number): V3 => [p.at[0], p.at[1], p.at[2] + h];
 /** 上半截砸到地上的时刻（碎的那一刻往后几秒） */
 export const fallSec: Record<PillarBreak, number> = { slice: 0.44, burst: 0, pierce: 0.5, topple: 0.52, split: 0.62, dice: 0.3 };
 
+/** 碎了几秒，还没碎是负的；上半截砸到地上是场里的第几秒。写了 clock 的都照那只钟 */
+export const brokenFor = (p: Pillar, sec: number): number => (p.breakAt === undefined ? -1 : p.clock ? p.clock.act(sec) - p.clock.act(p.breakAt) : sec - p.breakAt);
+export const landsAt = (p: Pillar): number => { const from = p.breakAt ?? 0, fall = fallSec[p.style ?? 'burst']; return p.clock ? p.clock.real(p.clock.act(from) + fall) : from + fall; };
+
 export const pillarPuffs = (items: readonly Pillar[]): Puff[] => items.flatMap((p) => {
-  const floor = p.at[2], style = p.style ?? 'burst', d = p.breakDir ?? [1, 0, 0], drop = p.breakAt === undefined ? 0 : p.breakAt + fallSec[style];
+  const floor = p.at[2], style = p.style ?? 'burst', d = p.breakDir ?? [1, 0, 0], drop = p.breakAt === undefined ? 0 : landsAt(p);
   return [
     ...dustRing({ sec: p.riseAt, at: p.at, radius: 2.2, height: 0.8, count: 16, color: [...grit], floor, seed: p.seed }),
     ...(p.breakAt === undefined ? [] : [
@@ -48,11 +54,11 @@ export const pillarPuffs = (items: readonly Pillar[]): Puff[] => items.flatMap((
 });
 export const pillarImpacts = (items: readonly Pillar[]): Impact[] => items.flatMap((p) => [
   { sec: p.riseAt, strength: 0.008, durationSec: 0.3 },
-  ...(p.breakAt === undefined ? [] : [{ sec: p.breakAt, strength: 0.016, durationSec: 0.35 }, { sec: p.breakAt + fallSec[p.style ?? 'burst'], strength: 0.01, durationSec: 0.25 }]),
+  ...(p.breakAt === undefined ? [] : [{ sec: p.breakAt, strength: 0.016, durationSec: 0.35 }, { sec: landsAt(p), strength: 0.01, durationSec: 0.25 }]),
 ]);
 export const pillarGusts = (items: readonly Pillar[]): Gust[] => items.flatMap((p): Gust[] => [
   { sec: p.riseAt, at: p.at, radius: 3.2, power: 0.45, kind: 'ring' },
-  ...(p.breakAt === undefined ? [] : [{ sec: p.breakAt + fallSec[p.style ?? 'burst'], at: p.at, radius: 5, power: 0.6, kind: 'ring' as const, dir: p.breakDir }]),
+  ...(p.breakAt === undefined ? [] : [{ sec: landsAt(p), at: p.at, radius: 5, power: 0.6, kind: 'ring' as const, dir: p.breakDir }]),
 ]);
 /** 顶出来和碎掉那一下的紫光 */
 export const pillarLights = (items: readonly Pillar[], sec: number): FxLight[] => items.flatMap((p) => {

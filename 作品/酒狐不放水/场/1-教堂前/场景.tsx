@@ -1,5 +1,5 @@
 // 教堂前这一场的整张画面：给场里的秒，画这一刻。各段只管窗口，画面都在这里；谁在哪、出什么招在 戏/，拼起来在 全场.ts。
-// 动作用 actionSec（打中停顿），法术用 spellSec（抽空那一小节停住），镜头和特效用原来的秒。
+// 酒狐的动作用 actionSec（打中停顿），她的动作用 herSec，没主的东西（花瓣、烟、法术、结界、流光）用 stillSec（全场定住、抽空那一小节停住），镜头和剑技用原来的秒。
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import React from 'react';
@@ -37,6 +37,7 @@ import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
 import { ChurchIndoor, ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
+import { flickEars } from '../../角色/酒狐耳朵.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
@@ -51,7 +52,7 @@ import { Pillars } from '../../特效/柱群.tsx';
 import { UnhurtHits } from '../../特效/没伤.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, earFlicks, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt, onStill, stillSec } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -62,6 +63,7 @@ import { spellSec } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, chest, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
+import { cue as opening, faceLamp, hallLamp, hallNear, inHall } from './戏/开头.ts';
 import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { BlinkFx, PhantomBlades, phantomLights } from './幻影剑.tsx';
 import { footLink } from './戏/看穿.ts';
@@ -73,18 +75,18 @@ import { Underground } from './地下.tsx';
 
 export const page = { width: 1280, height: 720 } as const;
 const allShocks = [...shocks, ...cageHits];
-const stillGusts = gusts.map((g) => ({ ...g, sec: spellSec(g.sec) })), stillMarks = marks.map((m) => ({ ...m, sec: spellSec(m.sec) }));
+const stillGusts = onStill(gusts), stillMarks = onStill(marks), stillPuffs = onStill(puffs), stillUnhurt = onStill(unhurt);
 /** 花瓣那只钟停过一会儿，往后比场里的秒慢这么多；问风的时候换回来 */
-const petalLag = slashAt - spellSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
+const petalLag = slashAt - stillSec(slashAt), petalWind = (s: number): V3 => windAt(s < slashAt - petalLag ? s : s + petalLag);
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
-const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) => {
+const PlaceRig: React.FC<{ rig: Cam; exposure: number; near?: number }> = ({ rig, exposure, near = 0.05 }) => {
   const { camera, gl } = useThree();
   gl.toneMapping = THREE.NeutralToneMapping;
   gl.toneMappingExposure = exposure;
   gl.localClippingEnabled = true;
-  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near: 0.05, far: 4000 });
+  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near, far: 4000 });
   return null;
 };
 
@@ -93,7 +95,7 @@ const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 /** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
 const foxMoment = (x: number) => foxStateAt(actionSec(x));
 /** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住。换回真时间要踩在切镜上：等到重拍才换，切过去第二帧长发会跳 67 度 */
-const flowAt = (t: number) => foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt);
+const flowAt = (t: number) => flickEars(foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt), earFlicks, t);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (
@@ -127,7 +129,7 @@ const landOnGround = (p: readonly number[]): V3 => [p[0]!, p[1]!, groundY];
 const lives = casts.map((c) => spellDuration(getSpellMeta(c.id), wandNear(c.sec), c.target, c.options).长秒);
 const spellFade = [1.6, 3.6] as const;
 const Spells: React.FC<{ t: number }> = ({ t }) => {
-  const s = spellSec(t);
+  const s = stillSec(t);
   return (
     <>
       {casts.map((c, i) => (s < c.sec || s >= c.sec + lives[i]! || (c.end !== undefined && t >= c.end) ? null : (
@@ -152,8 +154,8 @@ export type TornWorld = {
 /** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
 export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld }> = ({ t, dpr, world }) => {
   const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
-  // 抽空那一小节时间几乎停住：没主的东西（花瓣、结界、流光、头发）跟法术走同一只钟
-  const still = spellSec(t);
+  // 全场定住、抽空那一小节：没主的东西（花瓣、烟、结界、流光）跟法术走同一只钟
+  const still = stillSec(t);
   const mood = moodAt(t), slash = t - slashAt, buried = underground && slash < 0, sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
@@ -164,14 +166,12 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
-  /** 开场从教堂里飞出来：门洞在 y −75，到门口时屋里的灯收掉、门口的灯接上（镜头贴着树过，只开一半） */
-  const out = smoothstep01(clamp01((-rig.pos[1] - 60) / 17));
+  const inChurch = inHall(t), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
-        <PlaceRig rig={rig} exposure={fieldExposure} />
+        <PlaceRig rig={rig} exposure={fieldExposure} near={inChurch ? hallNear : undefined} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={allShocks} drawsScene={false} />
@@ -179,23 +179,23 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
         {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
-          {inChurch && <ChurchIndoor power={1 - out} />}
+          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0 : 1} glass={!inChurch} /></>}
+          {inChurch && <ChurchIndoor power={hallLamp} />}
           {inChurch && <LyingSteve />}
-          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} adrift={t < opening.end ? 0.12 : 1} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= starts.reveal && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && !foxGone(t) && <Fox t={t} />}
           <Apollyon t={t} />
           <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
-          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
+          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc, front: faceLamp(t) }, { at: her, black: true }]} />
           {!buried && <Cage t={t} burns={cageBurns} />}
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           <SwordArtLayer frame={sword} /><PhantomBlades t={t} /><BlinkFx t={t} />
-          <UnhurtHits items={unhurt} sec={t} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
-          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={puffs} sec={t} /></ParticleNearFade.Provider>
+          <UnhurtHits items={stillUnhurt} sec={still} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
+          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={stillPuffs} sec={still} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} carry={rubble} />
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} carry={rubble} />
           <FireRocks items={rocks} sec={t} />

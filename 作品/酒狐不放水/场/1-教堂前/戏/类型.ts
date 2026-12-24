@@ -12,12 +12,13 @@ import type { SwordArt } from '@库/特效/拔刀剑剑技/剑技.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import type { Puff } from '@库/特效/烟尘计划.ts';
 import type { Impact } from '@库/特效/震屏.ts';
-import type { FoxHold, FoxWeapon } from '../../../角色/酒狐.tsx';
+import type { FoxHold, FoxWeapon, SheathSeat } from '../../../角色/酒狐.tsx';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
 import type { WingKey } from '../../../角色/亚波伦翅膀.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import type { FoxKey } from '../../../角色/酒狐姿势.ts';
+import type { EarFlick } from '../../../角色/酒狐耳朵.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { FireRock } from '../../../特效/火陨石项.ts';
 import type { CageBurn } from '../../../特效/炼狱火项.ts';
@@ -40,8 +41,8 @@ export type Blow = { t: number; who: 'her' | 'fox' | 'both'; kind: 'clash' | 'hu
 export type Stop = readonly [sec: number, hold: number];
 /** 刀迹：哪只手、动作的钟几秒到几秒、什么颜色 */
 export type Trail = { hand: 'R' | 'L'; from: number; to: number; color: string; weapon?: FoxWeapon };
-/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1 */
-export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
+/** 手里、腰上、头上带着什么。loneSheath 第二把刀还没抽出来，腰上只有右手那把的鞘；mask 头侧戴着狐狸面具；cut 整个人齐着这个面切掉过去的那半截、cutL 只切左手那把刀（进出裂缝用）；glow 刀刃多亮，不写是 1；slip 拇指把鞘里的刀顶出来几像素；sling 只有一把鞘时换个挂法 */
+export type FoxGear = { hold: FoxHold; weapon: FoxWeapon; sheaths: boolean; loneSheath?: boolean; slip?: number; sling?: SheathSeat; mask?: boolean; cut?: CutPlane; cutL?: CutPlane; glow?: number };
 export type Span = readonly [from: number, to: number];
 
 // ── 幻影剑、瞬步 ──
@@ -86,6 +87,8 @@ export type FoxPart = {
   lift?: (a: number) => number;
   /** 惯性、提前量用几成（酒狐惯性.ts，照走位和姿势自动加的）：0 = 照编排原样，不写 = 1 */
   inertia?: (a: number) => number;
+  /** 单只耳朵抽一下 */
+  earFlicks?: readonly EarFlick[];
   trails?: readonly Trail[];
   /** 拖残影的几段和残影的颜色 */
   ghosts?: readonly { span: Span; tint: string }[];
@@ -102,6 +105,8 @@ export type HerPart = {
   cuts?: readonly number[];
   /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
   lookAt?: PosAt;
+  /** 自己定朝向（度，0 朝北、正 = 往左转）：原地转身要一帧一帧排的时候用。这一刻给 undefined 就照 lookAt */
+  yaw?: (t: number) => number | undefined;
   /** 0 = 一直盯着酒狐，1 = 懒得看她，朝 idleYaw 那边 */
   lazy?: (t: number) => number;
   /** 懒得看她时脸朝哪（度，0 朝北、正 = 往左转）；不给就朝西南慢慢晃 */
@@ -139,6 +144,8 @@ export type Act = {
   gusts?: readonly Gust[];
   /** 刮的风（格/秒，场景坐标）：头发、尾巴、花瓣都跟着；不给就是平常的微风 */
   wind?: (t: number) => V3;
+  /** 全场定住的一小段：花瓣、烟、灰、法术、结界、流光、她的身子和翅膀全停，酒狐、镜头、剑技、她的脸照走。到 to 放开，半秒里赶回真的时刻，后面排的都不受影响。画法见 全场.ts 的 stillSec */
+  freeze?: Span;
   /** 只吹酒狐头发、尾巴、袖子、裙子的风，不给就同 wind：贴着她身子卷的，或者停拍以后还把头发撑在半空的 */
   hairWind?: (t: number) => V3;
   starbursts?: readonly Starburst[];

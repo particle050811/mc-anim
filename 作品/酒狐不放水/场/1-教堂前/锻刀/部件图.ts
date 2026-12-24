@@ -1,7 +1,7 @@
-// 锻刀用到的图：十八件部件（无尽那几件是动图）、无尽锭、左边工具格的拔刀剑图标。都是从图集里切出来的 Png，二维界面和三维聚合用同一份。
+// 锻刀用到的图：合成表上的部件（无尽那几件是动图）、无尽锭、成品的图标。都是从图集里切出来的 Png，二维界面和三维聚合用同一份。
 import { lerp, mod } from '@engine/core/数学.ts';
 import { png, type Png } from '@engine/model/贴图.ts';
-import iconsPng from 'asset:贴图/锻刀/刀图标';
+import iconPng from 'asset:贴图/锻刀/刀图标';
 import partsPng from 'asset:贴图/锻刀/部件';
 import ingotPng from 'asset:贴图/物品/无尽/infinity_ingot';
 import { animatedRows } from './部件表.ts';
@@ -47,6 +47,5 @@ export const ingotSprite = (sec: number): Png => {
   return once(`ingot:${f}`, () => cut(png(ingotPng), 0, f * 16, 16));
 };
 
-/** 拔刀剑图标：基础刀五把、重锋的命名刀二十六把、无尽拔刀剑模组的两把，末一把就是要打的这把 */
-export const bladeIcons = 33;
-export const bladeIcon = (i: number): Png => once(`icon:${i}`, () => cut(png(iconsPng), (i % 6) * 128, Math.floor(i / 6) * 128, 128));
+/** 无尽拔刀剑的物品图标：左栏末格、成品格、格子后面那张淡底图 */
+export const bladeIcon = (): Png => png(iconPng);

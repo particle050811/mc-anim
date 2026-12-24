@@ -43,7 +43,7 @@
 |---|---|
 | [从零渲染.md](.agents/memory/代码/从零渲染.md) | 想在自己电脑上渲出成片的人（和他们的 AI 助手） |
 | [二次开发.md](.agents/memory/代码/二次开发.md) | 想改作品、加素材、做自己作品的人 |
-| [架构.md](.agents/memory/代码/架构.md)、[命名.md](.agents/memory/代码/命名.md) | 要读代码的人，先看这两篇 |
+| [架构.md](.agents/memory/代码/架构.md)、[命名.md](.agents/memory/代码/命名.md) | 要读代码的人，先看这两篇。指纹、数据、光照、配音的单页从架构.md 开头的表里找 |
 | [新段.md](.agents/memory/代码/新段.md)、[世界.md](.agents/memory/取材/世界.md)、[游戏导表.md](.agents/memory/取材/游戏导表.md) | 写新段、改地形、从游戏取数据 |
 | [动作体检](.agents/memory/代码/动作体检.md)、[亚波伦 YSM 往返](作品/亚波伦不放水/制作/ysm/README.md) | 查同镜跳位、穿裙和视频帧距，或编辑 YSM 模型、贴图与舞轨 |
 | [决策记录](.agents/memory/决策/) | 每个大决定为什么这样做；公开素材的来龙去脉在 [0017-全部公开.md](.agents/memory/决策/0017-全部公开.md) |
