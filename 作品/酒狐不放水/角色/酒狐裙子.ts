@@ -236,8 +236,8 @@ const flat = (v: THREE.Vector3, up: THREE.Vector3) => v.addScaledVector(up, -v.d
 const [g1, g2] = [vec(), vec()];
 /** 从 p 转到 q 走 k 成：方向沿弧转，长度直着变。改的是 p */
 const swing = (p: THREE.Vector3, q: THREE.Vector3, k: number) => { const n = p.length() || 1, m = q.length() || 1; return p.divideScalar(n).applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(p, q.clone().divideScalar(m)), k)).multiplyScalar(lerp(n, m, k)); };
-/** 布不许叫胯和腿顶穿：每个点、每块布的中间、下沿和两边的中点，陷进去就把下面那排点往外推（上面那排归上一排管，一起推会越拽越长），总共不超过 3 像素，看得见的每一节也不许拽过原来的一倍半。腿那几节两头各管到膝盖外面一点，再多布就在膝盖上翻起来。sides 是每列朝外的方向，绕开胯用它；绕开腿照布朝外的方向 */
-const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods: readonly Rod[], sunk: Float64Array) => {
+/** 布不许叫胯和腿顶穿：每个点、每块布的中间、下沿和两边的中点，陷进去就把下面那排点往外推（上面那排归上一排管，一起推会越拽越长），总共不超过 3 像素，看得见的每一节也不许拽过原来的一倍半。改的是 x，回来推之前的。腿那几节两头各管到膝盖外面一点，再多布就在膝盖上翻起来。sides 是每列朝外的方向，绕开胯用它；绕开腿照布朝外的方向 */
+const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods: readonly Rod[], sunk: Float64Array): Float64Array => {
   const before = x.slice();
   const push = (nodes: readonly number[], low: readonly number[], rod: Rod) => {
     g1.set(0, 0, 0); g2.set(0, 0, 0);
@@ -264,6 +264,7 @@ const clearBody = (x: Float64Array, out: Float64Array, sides: Float64Array, rods
     if (sunk[i] === 0) { g2.fromArray(x, (i - cols) * 3); g1.sub(g2).clampLength(0, 1.55 * tall[i]!).add(g2); }
     g1.toArray(x, i * 3);
   }
+  return before;
 };
 /** 躲腿躲到地底下的提回来 */
 const aboveFloor = (x: Float64Array, floor: number) => { for (let i = cols * 3 + 2; i < x.length; i += 3) x[i] = Math.max(x[i]!, floor + 0.4); };
@@ -455,11 +456,14 @@ export const stepCloth = (c: Cloth, from: SkirtBody, to: SkirtBody, at: number, 
   for (let i = 1; i <= n; i++) stepOnce(c, drapeAt(mixBody(from, to, i / n)), at - sec + (sec * i) / n, sec / n, flow, push);
 };
 
-const p = new Float64Array(count * 3);
+const p = new Float64Array(count * 3), pushed = new Float64Array(count * 3);
+/** 腿把布顶开的那一截，几成不算成速度：全算的话布挨一下就弹出去老远，裙角一翘一翘的 */
+const dull = 0.9;
 /** 一小步：先照受的力走，再反复收拾——布不能拉长、不能晃过头、不能穿进腿里 */
 const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) => {
   const pace = Math.hypot(...flow), weight = gravity * (0.12 + 0.88 * d.heavy), /** 从脚下往上吹（往下掉得快）：本来最容易掀起来，许它晃的就更少 */ sway = d.sway * lerp(1, 0.35, smoothstep(60, 200, flow[2]));
   for (let i = 0; i < cols * 3; i++) p[i] = d.x[i]!;
+  pushed.fill(0);
   for (let i = cols; i < count; i++) {
     // 风里一鼓一鼓的：一波一波往裙摆传，每条褶错开
     const row = Math.floor(i / cols), beat = pace * 1.3 * (row / 3) * Math.sin(t * 34 - row * 1.5 + (i % cols) * 2.2);
@@ -489,10 +493,10 @@ const stepOnce = (c: Cloth, d: Drape, t: number, h: number, flow: V3, push: V3) 
       const n = Math.hypot(x, y, z), k = n > most ? most / n : 1;
       p[a] = d.x[a]! + x * k; p[a + 1] = d.x[a + 1]! + y * k; p[a + 2] = d.x[a + 2]! + Math.min(z * k, most * rise);
     }
-    if (pass > 1) clearBody(p, d.out, d.sides, d.rods, d.sunk);
+    if (pass > 1) { const before = clearBody(p, d.out, d.sides, d.rods, d.sunk); for (let j = cols * 3; j < count * 3; j++) pushed[j] = pushed[j]! + p[j]! - before[j]!; }
     aboveFloor(p, d.floor);
   }
-  for (let j = 0; j < count * 3; j++) { c.v[j] = j < cols * 3 ? 0 : clamp((p[j]! - c.x[j]!) / h, -420, 420); c.x[j] = p[j]!; }
+  for (let j = 0; j < count * 3; j++) { c.v[j] = j < cols * 3 ? 0 : clamp((p[j]! - pushed[j]! * dull - c.x[j]!) / h, -420, 420); c.x[j] = p[j]!; }
 };
 /** 布的点换到上身骨骼自己的坐标，画的时候挂在那根骨骼上 */
 export const clothOnBody = (c: Cloth, b: SkirtBody): Float64Array => {
