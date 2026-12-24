@@ -27,7 +27,7 @@ import sound21 from "asset:音效/block.metal.hit.5";
 import sound22 from "asset:音效/block.metal.hit.6";
 import sound23 from "asset:音效/block.respawn_anchor.deplete.1";
 import sound24 from "asset:音效/block.respawn_anchor.set_spawn.1";
-import sound25 from "asset:音效/block.stone.step.2";
+import sound25 from "asset:音效/block.stone.step.3";
 import sound26 from "asset:音效/block.water.ambient";
 import sound27 from "asset:音效/cataclysm.heavy_smash";
 import sound28 from "asset:音效/cataclysm.remnant_shockwave";
@@ -104,7 +104,7 @@ const soundUrl: SoundUrl = {
     "音效/block.metal.hit.6": sound22,
     "音效/block.respawn_anchor.deplete.1": sound23,
     "音效/block.respawn_anchor.set_spawn.1": sound24,
-    "音效/block.stone.step.2": sound25,
+    "音效/block.stone.step.3": sound25,
     "音效/block.water.ambient": sound26,
     "音效/cataclysm.heavy_smash": sound27,
     "音效/cataclysm.remnant_shockwave": sound28,
