@@ -1,5 +1,5 @@
 // 酒狐脸上的眼睛、睫毛、嘴、红晕、汗珠：照 酒狐表情.ts 给的数现拼一张网格，挂在模型的 Head 骨骼上（原点 = 头的 pivot，单位模型像素，+X 是她的右手边，正面 −Z）。
-// 睁着眼的样子和模型原来的一格不差（位置、颜色都从模型、贴图上量的），再往下合、往里拧、往上弯都从这个样子变过去。
+// 睁着眼的样子和模型原来的一格不差（位置、颜色都从模型、贴图上量的），再往下合、往里拧都从这个样子变过去。全是直边、平涂的小块，不描边、不磨圆，和模型自己的嘴、眼皮一个画法。
 // 同一层上不叠面：眼睛按竖条切开，每条里从下眼皮到上睫毛依次是哪个颜色就铺哪个颜色，合上的部分不画、露出头自己的皮肤，远了也不闪。
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -14,8 +14,8 @@ const blend = (a: Tint, b: Tint, k: number): Tint => [lerp(a[0], b[0], k), lerp(
 /** 从九胡的贴图上取的颜色 */
 const color = {
   whiteTop: tint('#bbc6d0'), white: tint('#e3e1e9'), iris: tint('#d04d41'), irisLow: tint('#fda656'), pupil: tint('#79323d'), dot: tint('#f8f8f8'),
-  lash: tint('#3c2a3d'), wing: tint('#583a5b'), skin: tint('#feedde'), lid: tint('#f6c9b6'), under: tint('#c98f82'), blush: tint('#f58f8c'),
-  litIris: tint('#ff3a22'), litIrisLow: tint('#ff8a2e'), lip: tint('#8f3a44'), mouth: tint('#7a2433'), tongue: tint('#e8848e'), tooth: tint('#fbf6f0'), sweat: tint('#a9dcf5'), sweatLight: tint('#f4fcff'),
+  lash: tint('#3c2a3d'), wing: tint('#583a5b'), skin: tint('#feedde'), blush: tint('#f7a39c'), blushLine: tint('#ea7f80'),
+  litIris: tint('#ff3a22'), litIrisLow: tint('#ff8a2e'), mouth: tint('#ef8a8a'), tooth: tint('#fdf7f0'), gloom: tint('#393576'), sweat: tint('#7cc4e8'), sweatLight: tint('#f4fcff'),
 } as const;
 
 /** 一张带顶点色的网格：一片片往里加四边形 */
@@ -48,29 +48,31 @@ class Sheet {
 // u 从鼻子那边往外量：0～2 是眼白。y 从头的 pivot（下巴）往上量，眼睛占 1～3
 const eyeInner = 1.4;
 const eyeLow = 1, eyeHigh = 3;
-const layer = { skin: -3.52, shade: -3.53, eye: -3.545, mouth: -3.54, lashBack: -3.4, lash: -3.825, wing: -4.025 } as const;
+const layer = { skin: -3.52, shade: -3.53, line: -3.537, eye: -3.545, mouth: -3.54, lashBack: -3.4, lash: -3.825, wing: -4.025 } as const;
 /** 睫毛绕这一点拧 */
 const hinge = 1.475;
-type Lids = { upper: (u: number) => number; lower: (u: number) => number; thick: number; shut: number; bend: number; lash: (u: number) => number };
+/** 笑眯眯的睫毛折成三段：中间一段平，两头往下折 */
+const bends: readonly (readonly [u: number, down: number])[] = [[-0.125, 0.34], [0.5, 0], [1.2, 0], [1.875, 0.44]];
+const foldAt = (u: number) => { let i = 0; while (i < bends.length - 2 && bends[i + 1]![0] < u) i++; const [p, q] = [bends[i]!, bends[i + 1]!]; return lerp(p[1], q[1], (u - p[0]) / (q[0] - p[0])); };
+type Lids = { upper: (u: number) => number; lower: number; thick: number; shut: number; bend: number; lash: (u: number) => number };
 const lidsOf = (f: FoxFace, side: Side): Lids => {
   const closed = clamp01(side > 0 ? f.lidR : f.lidL), brow = f.brow + (f.tilt ?? 0) * side, squint = clamp01(f.squint ?? 0);
   const shut = smoothstep01((closed - 0.72) / 0.28), bend = (f.arc ?? 0) * shut;
-  const slope = Math.tan(rad((f.frown >= 0 ? 17 : 13) * f.frown * (1 - 0.7 * shut)));
-  const drop = 1.5 * closed + (brow < 0 ? -brow * 0.42 : -brow * 0.34) * (1 - shut);
-  const lash = (u: number) => 2.85 - drop + (u - hinge) * slope + bend * 0.62 * (0.75 - ((u - 1) / 1.1) ** 2);
+  const slope = Math.tan(rad((f.frown >= 0 ? 15 : 12) * f.frown * (1 - 0.7 * shut)));
+  const drop = 1.42 * closed + (brow < 0 ? -brow * 0.42 : -brow * 0.34) * (1 - shut);
+  const lash = (u: number) => 2.85 - drop + (u - hinge) * slope + bend * (0.3 - foldAt(u));
   // 合到底时上下眼皮并在一条线上
-  const rise = 0.34 * squint + 0.35 * shut, lower = (u: number) => eyeLow + rise * (1 - 0.35 * ((u - 1) / 1) ** 2);
-  return { lash, lower, upper: (u) => (shut >= 1 ? -Infinity : Math.min(eyeHigh, lash(u) + 0.03)), thick: lerp(1, 0.36, smoothstep01((closed - 0.35) / 0.65)), shut, bend };
+  return { lash, lower: eyeLow + 0.34 * squint + 0.35 * shut, upper: (u) => (shut >= 1 ? -Infinity : Math.min(eyeHigh, lash(u) + 0.03)), thick: lerp(1, 0.7, shut), shut, bend };
 };
 
 const eye = (s: Sheet, glow: Sheet, f: FoxFace, side: Side) => {
   const x = (u: number) => side * (eyeInner + u), lids = lidsOf(f, side), size = f.pupil ?? 1;
   // 她往左看：两只眼都往 −X 挪，右眼是往里、左眼是往外
   const shiftU = -side * clamp(f.look[0], -1, 1) * 0.46, shiftY = clamp(f.look[1], -1, 1) * 0.4;
-  const open = clamp01((lids.upper(0.8) - lids.lower(0.8)) / 1.2);
+  const open = clamp01((lids.upper(0.8) - lids.lower) / 1.2), gloom = clamp01(f.gloom ?? 0);
   const iris = { a: 0.125 + shiftU, b: 1.525 + shiftU, lo: eyeLow + shiftY, hi: eyeHigh + shiftY };
   // 眼皮压下来时虹膜上半截的红、瞳孔跟着往下让一点，露出来的还是红眼睛，不是一片橙
-  const seen = (lids.upper(0.8) + lids.lower(0.8)) / 2, half = open > 0.1 ? Math.min(2, seen) + shiftY : 2 + shiftY;
+  const seen = (lids.upper(0.8) + lids.lower) / 2, half = open > 0.1 ? Math.min(2, seen) + shiftY : 2 + shiftY;
   const [pw, ph, py] = [0.275 * size, 0.45 * size, open > 0.1 ? Math.min(2, seen + 0.12) + shiftY : 2 + shiftY], pc = 0.825 + shiftU;
   // 高光总在画面的同一边；上眼皮压下来时跟着往下让，瞪着也留一点亮
   const dotU = (side > 0 ? 0.24 : 1.475) + shiftU * 0.8, dotY = Math.min(2.6 + shiftY, lids.upper(dotU) - 0.24);
@@ -78,32 +80,28 @@ const eye = (s: Sheet, glow: Sheet, f: FoxFace, side: Side) => {
     { a: 0, b: 2, lo: eyeLow, hi: 2, c: color.white }, { a: 0, b: 2, lo: 2, hi: eyeHigh, c: color.whiteTop },
     { a: iris.a, b: iris.b, lo: iris.lo, hi: half, c: color.irisLow }, { a: iris.a, b: iris.b, lo: half, hi: iris.hi + 0.5, c: color.iris },
     { a: pc - pw, b: pc + pw, lo: py - ph, hi: py + ph, c: color.pupil },
-    ...(open > 0.25 ? [{ a: dotU - 0.25, b: dotU + 0.25, lo: dotY - 0.15, hi: dotY + 0.15, c: color.dot }] : []),
+    ...(open > 0.25 && gloom < 0.5 ? [{ a: dotU - 0.25, b: dotU + 0.25, lo: dotY - 0.15, hi: dotY + 0.15, c: color.dot }] : []),
   ];
   const cuts = [...new Set([...Array.from({ length: 17 }, (_, i) => i / 8), ...rects.flatMap((r) => [r.a, r.b])])].filter((u) => u >= 0 && u <= 2).sort((p, q) => p - q);
   for (let i = 1; i < cuts.length; i++) {
     const [ua, ub] = [cuts[i - 1]!, cuts[i]!], um = (ua + ub) / 2;
     if (ub - ua < 1e-6) continue;
-    const [ta, tb, la, lb] = [lids.upper(ua), lids.upper(ub), lids.lower(ua), lids.lower(ub)], [xa, xb] = [x(ua), x(ub)];
+    const [ta, tb, la] = [lids.upper(ua), lids.upper(ub), lids.lower], [xa, xb] = [x(ua), x(ub)];
     const here = rects.filter((r) => um > r.a && um < r.b), ys = [...new Set([eyeLow, eyeHigh, ...here.flatMap((r) => [r.lo, r.hi])])].filter((y) => y >= eyeLow && y <= eyeHigh).sort((p, q) => p - q);
     for (let j = 1; j < ys.length; j++) {
       const [ya, yb] = [ys[j - 1]!, ys[j]!], top = here.findLast((r) => (ya + yb) / 2 > r.lo && (ya + yb) / 2 < r.hi);
       if (!top) continue;
       // 紧挨睫毛那一条压暗，像睫毛投下来的影子
       const cast = 0.26, band = (lo: (u: number, t: number) => number, hi: (u: number, t: number) => number, dim: number) => {
-        const [loA, hiA, loB, hiB] = [Math.max(ya, la, lo(ua, ta)), Math.min(yb, ta, hi(ua, ta)), Math.max(yb > ya ? ya : yb, lb, lo(ub, tb)), Math.min(yb, tb, hi(ub, tb))];
+        const [loA, hiA, loB, hiB] = [Math.max(ya, la, lo(ua, ta)), Math.min(yb, ta, hi(ua, ta)), Math.max(ya, la, lo(ub, tb)), Math.min(yb, tb, hi(ub, tb))];
         if (hiA <= loA && hiB <= loB) return;
-        const c: Tint = top.c === color.dot ? top.c : [top.c[0] * dim, top.c[1] * dim, top.c[2] * dim];
+        const k = dim * (1 - 0.5 * gloom), c: Tint = top.c === color.dot ? top.c : [top.c[0] * k, top.c[1] * k, top.c[2] * k];
         s.strip(xa, xb, loA, hiA, loB, hiB, layer.eye, c);
         if (top.c === color.iris || top.c === color.irisLow || top.c === color.dot) glow.strip(xa, xb, loA, hiA, loB, hiB, layer.eye - 0.01, top.c === color.iris ? color.litIris : top.c === color.irisLow ? color.litIrisLow : top.c);
       };
       band(() => -Infinity, (_u, t) => t - cast, 1);
       band((_u, t) => t - cast, () => Infinity, 0.62);
     }
-    // 上眼皮：睫毛压下来以后露出来的那一片；下眼皮：顶上来时底下一道线
-    if (lids.lash((ua + ub) / 2) < eyeHigh - 0.05) s.strip(xa, xb, Math.max(eyeLow, lids.lash(ua)), eyeHigh + 0.08, Math.max(eyeLow, lids.lash(ub)), eyeHigh + 0.08, layer.skin, color.lid);
-    const line = 0.075 * smoothstep01((f.squint ?? 0) / 0.3) * (1 - lids.shut);
-    if (line > 0.01) s.strip(xa, xb, la - line, la, lb - line, lb, layer.skin, color.under);
   }
   lashes(s, lids, x);
 };
@@ -118,76 +116,61 @@ const lashes = (s: Sheet, lids: Lids, x: (u: number) => number) => {
     s.quad([[xb, lb, front], [xb, lb, back], [xb, hb, back], [xb, hb, front]], c, [out, 0, 0]);
     s.quad([[xa, la, back], [xa, la, front], [xa, ha, front], [xa, ha, back]], c, [-out, 0, 0]);
   };
-  const steps = Math.abs(lids.bend) > 0.02 ? 8 : 1, inner = [-0.125, 1.875] as const;
-  for (let i = 0; i < steps; i++) box(lerp(inner[0], inner[1], i / steps), lerp(inner[0], inner[1], (i + 1) / steps), lids.lash, (u) => lids.lash(u) + lids.thick, layer.lash, color.lash);
-  // 外面那截：睁着时低半格，合上以后贴着那条线往下垂；笑弯了眼就缩短
-  const hang = lerp(0.5, 0.16, lids.shut), tall = lerp(1, 0.42, lids.shut), end = lerp(2.975, 2.45, Math.max(0, lids.bend));
-  const at = (u: number) => lids.lash(Math.min(u, 2.2)) - hang - 0.18 * lids.shut * (u - 1.875);
-  box(1.875, end, at, (u) => at(u) + tall, layer.wing, color.wing);
+  const knots = Math.abs(lids.bend) > 0.02 ? bends.map(([u]) => u) : [bends[0]![0], bends[bends.length - 1]![0]];
+  for (let i = 1; i < knots.length; i++) box(knots[i - 1]!, knots[i]!, lids.lash, (u) => lids.lash(u) + lids.thick, layer.lash, color.lash);
+  // 外面那截：低半格；笑弯了眼就缩短，挂在梢上往下垂
+  const smile = Math.max(0, lids.bend), tail = (u: number) => lids.lash(1.875) - 0.5 - 0.35 * smile * (u - 1.875);
+  box(1.875, lerp(2.975, 2.4, smile), tail, (u) => tail(u) + lerp(1, 0.85, lids.shut), layer.wing, color.wing);
 };
 
 // ── 嘴 ──
+/** 上下沿之间一格一格平涂；gape 是张到几倍，绕着嘴正中竖着拉 */
 const mouth = (s: Sheet, f: FoxFace) => {
-  const m = mouthOf(f.mouth), gape = f.gape ?? 1, n = 26, line = 0.055;
-  const mid = (k: number) => m.y + m.smile * (k * k * 1.6 - 0.55) + m.skew * k + m.wave * Math.sin(k * Math.PI * 2.5) - m.cat * Math.abs(Math.sin(k * Math.PI)) + m.cat * 0.4;
-  // 上沿平、下沿圆；宽嘴的上沿比小嘴更平
-  const flat = lerp(2, 5, clamp01((m.w - 0.4) / 0.5));
-  const top = (k: number) => mid(k) + m.up * gape * (1 - Math.abs(k) ** flat), low = (k: number) => mid(k) - m.down * gape * (1 - Math.abs(k) ** lerp(2, 3.2, clamp01((m.w - 0.4) / 0.5)));
-  for (let i = 0; i < n; i++) {
-    const [ka, kb] = [-1 + (2 * i) / n, -1 + (2 * (i + 1)) / n], km = (ka + kb) / 2, [xa, xb] = [-ka * m.w, -kb * m.w];
-    const [ta, tb, la, lb] = [top(ka), top(kb), low(ka), low(kb)], rim = line * (1 - 0.45 * km ** 4);
-    const put = (loA: number, hiA: number, loB: number, hiB: number, c: Tint) => s.strip(xa, xb, loA, hiA, loB, hiB, layer.mouth, c);
-    // 唇线：张开时上下各一道，闭着就并成一道
-    put(ta, ta + rim, tb, tb + rim, color.lip);
-    put(la - rim, la, lb - rim, lb, color.lip);
-    const gap = Math.min(ta - la, tb - lb);
-    if (gap < 0.02) continue;
-    if (m.grit > 0.5) {
-      // 咬着牙：上下两排，中间一道缝，竖着几道牙缝
-      const seam = 0.03, cut = Math.abs((((km * 3.5) % 1) + 1) % 1 - 0.5) > 0.44, mA = (ta + la) / 2, mB = (tb + lb) / 2, white = cut ? blend(color.tooth, color.mouth, 0.4) : color.tooth;
-      put(la, mA - seam, lb, mB - seam, white); put(mA - seam, mA + seam, mB - seam, mB + seam, color.mouth); put(mA + seam, ta, mB + seam, tb, white);
-      continue;
-    }
-    const band = (y: number) => Math.min(m.teeth * clamp01(gape), y * 0.5);
-    // 虎牙：左右各一颗，从上沿往下尖
-    const fangAt = (k: number) => m.fang * 0.3 * Math.max(0, 1 - Math.abs(Math.abs(k) - 0.6) / 0.2);
-    const toothA = ta - Math.min(ta - la, band(ta - la) + fangAt(ka)), toothB = tb - Math.min(tb - lb, band(tb - lb) + fangAt(kb));
-    const tongueTop = (k: number, y0: number, y1: number) => Math.min(y1, y0 + m.tongue * 0.42 * (y1 - y0) * Math.max(0, 1 - (k / 0.78) ** 2) + 0.0001);
-    const gA = Math.min(toothA, tongueTop(ka, la, ta)), gB = Math.min(toothB, tongueTop(kb, lb, tb));
-    put(la, gA, lb, gB, color.tongue); put(gA, toothA, gB, toothB, color.mouth); put(toothA, ta, toothB, tb, color.tooth);
+  const { top, low, fang, teeth } = mouthOf(f.mouth), gape = f.gape ?? 1, mid = (Math.max(...top.map((p) => p[1])) + Math.min(...low.map((p) => p[1]))) / 2;
+  const put = ([x, y]: readonly [number, number], z: number): Point => [-x, mid + (y - mid) * gape, z];
+  const fill = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[], z: number, c: Tint) => { for (let i = 1; i < a.length; i++) s.quad([put(b[i - 1]!, z), put(b[i]!, z), put(a[i]!, z), put(a[i - 1]!, z)], c); };
+  fill(top, low, layer.mouth, color.mouth);
+  if (teeth > 0.3) {
+    // 咬紧的牙：往里收一圈，中间一道锯齿缝，上下两排尖牙咬在一起
+    const rim = 0.1, seam = 0.07, inner = top.map(([x, y], i): readonly [x: number, hi: number, lo: number, mid: number] => { const hi = y - rim, lo = Math.min(hi, low[i]![1] + rim); return [x * (1 - rim / 0.82), hi, lo, (hi + lo) / 2 + (i % 2 ? 0.1 : -0.1) * teeth]; });
+    fill(inner.map(([x, hi]) => [x, hi]), inner.map(([x, hi, , m]) => [x, Math.min(hi, m + seam / 2)]), layer.mouth - 0.008, color.tooth);
+    fill(inner.map(([x, , lo, m]) => [x, Math.max(lo, m - seam / 2)]), inner.map(([x, , lo]) => [x, lo]), layer.mouth - 0.008, color.tooth);
   }
-  // 闭着的嘴露一颗虎牙
-  if (m.fang > 0 && m.up + m.down < 0.05) {
-    const k0 = -0.55 * Math.sign(m.skew || 1), y = (k: number) => mid(k), w = 0.13 / m.w, d = 0.2 * m.fang;
-    s.quad([[-(k0 - w) * m.w, y(k0 - w), layer.mouth - 0.01], [-(k0 + w) * m.w, y(k0 + w), layer.mouth - 0.01], [-k0 * m.w, y(k0) - d, layer.mouth - 0.01], [-k0 * m.w, y(k0) - d, layer.mouth - 0.01]], color.tooth);
-  }
+  // 虎牙：上沿往下两颗小三角
+  if (fang > 0.05) for (const i of [2, 6]) { const [x, y] = top[i]!, w = 0.12 * fang; s.quad([put([x - w, y + 0.02], layer.mouth - 0.008), put([x + w, y + 0.02], layer.mouth - 0.008), put([x, y - 0.26 * fang], layer.mouth - 0.008), put([x, y - 0.26 * fang], layer.mouth - 0.008)], color.tooth); }
 };
 
 // ── 红晕、汗 ──
+/** 腮上一块粉，上面几道细斜线 */
 const cheeks = (s: Sheet, blush: number) => {
   if (blush <= 0.01) return;
-  for (const side of [1, -1] as const) for (let i = 0; i < 3; i++) {
-    const x = side * (2.05 + i * 0.42), lean = 0.14;
-    s.quad([[x - 0.1, 0.46, layer.skin], [x + 0.1, 0.46, layer.skin], [x + 0.1 - lean, 0.88, layer.skin], [x - 0.1 - lean, 0.88, layer.skin]], blend(color.skin, color.blush, 0.8 * blush));
+  for (const side of [1, -1] as const) {
+    const box = (xa: number, xb: number, lo: number, hi: number, lean: number, z: number, c: Tint) => s.quad([[xa, lo, z], [xb, lo, z], [xb - lean, hi, z], [xa - lean, hi, z]], c);
+    box(side * 2.05, side * 3.4, 0.3, 0.8, 0, layer.skin, blend(color.skin, color.blush, 0.3 * blush));
+    for (let i = 0; i < 4; i++) { const x = side * 2.7 + (i - 1.5) * 0.27 + 0.1; box(x - 0.04, x + 0.04, 0.34, 0.88, 0.2, layer.skin - 0.006, blend(color.skin, color.blushLine, 0.95 * blush)); }
   }
 };
+/** 汗珠：一小块蓝，上头收成尖，左上角一格亮 */
 const sweatDrop = (s: Sheet, k: number) => {
   if (k <= 0.05) return;
-  const [cx, cy, r, z] = [-2.95, 0.78, 0.17 * k, -3.62], n = 10;
-  const edge = (i: number): [number, number] => { const a = (i / n) * Math.PI * 2, up = Math.max(0, Math.sin(a)); return [cx + Math.cos(a) * r * (1 - 0.75 * up ** 2), cy + Math.sin(a) * r + up ** 3 * r * 1.1]; };
-  for (let i = 0; i < n; i++) { const [p, q] = [edge(i), edge(i + 1)]; s.quad([[cx, cy, z], [p[0], p[1], z + 0.06], [q[0], q[1], z + 0.06], [q[0], q[1], z + 0.06]], i > n / 2 ? color.sweat : blend(color.sweat, color.sweatLight, 0.45)); }
-  s.quad([[cx + 0.03, cy - 0.02, z - 0.01], [cx + 0.09 * k, cy - 0.02, z - 0.01], [cx + 0.09 * k, cy + 0.07 * k, z - 0.01], [cx + 0.03, cy + 0.07 * k, z - 0.01]], color.sweatLight);
+  const [cx, cy, r, z] = [-3.0, 0.72, 0.2 * k, -3.62];
+  s.quad([[cx - r, cy - r, z], [cx + r, cy - r, z], [cx + r, cy + 0.55 * r, z], [cx - r, cy + 0.55 * r, z]], color.sweat);
+  s.quad([[cx - r, cy + 0.55 * r, z], [cx + r, cy + 0.55 * r, z], [cx, cy + 2.1 * r, z], [cx, cy + 2.1 * r, z]], color.sweat);
+  s.quad([[cx + 0.15 * r, cy - 0.1 * r, z - 0.01], [cx + 0.65 * r, cy - 0.1 * r, z - 0.01], [cx + 0.65 * r, cy + 0.5 * r, z - 0.01], [cx + 0.15 * r, cy + 0.5 * r, z - 0.01]], color.sweatLight);
 };
 
-/** 眉眼间那层阴影：从刘海根往下淡到颧骨，压在皮肤上面、眼睛下面 */
-const shadeGeometry = (() => {
-  const g = new THREE.BufferGeometry(), rows: readonly (readonly [number, number])[] = [[5.5, 1], [3, 0.95], [2, 0.6], [1.1, 0]];
-  const pos = rows.flatMap(([y]) => [3.5, y, layer.shade, -3.5, y, layer.shade]), col = rows.flatMap(([, a]) => [1, 1, 1, a, 1, 1, 1, a]);
+/** 眉眼间那层阴影：平涂的两级，硬边。压在皮肤上面、眼睛下面 */
+const shadeOf = (rows: readonly (readonly [from: number, to: number, alpha: number])[]) => {
+  const g = new THREE.BufferGeometry(), pos = rows.flatMap(([hi, lo]) => [3.5, hi, layer.shade, -3.5, hi, layer.shade, 3.5, lo, layer.shade, -3.5, lo, layer.shade]), col = rows.flatMap(([, , a]) => Array.from({ length: 4 }, () => [1, 1, 1, a]).flat());
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setIndex(rows.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]));
+  g.setIndex(rows.flatMap((_, i) => [0, 1, 3, 0, 3, 2].map((j) => i * 4 + j)));
   return g;
-})();
+};
+const shadeGeometry = shadeOf([[5.5, 2.75, 1], [2.75, 2, 0.55]]);
+/** 黑脸：影子压到眼睛一半，边是齐的；额头垂下来五道长短不一的竖线 */
+const gloomGeometry = shadeOf([[5.5, 1.62, 1]]);
+const gloomLines: readonly (readonly [x: number, to: number])[] = [[1.12, 2.1], [0.6, 1.35], [0.08, 1.95], [-0.44, 1.05], [-0.98, 1.7]];
 
 /** 挂到模型 Head 骨骼上的脸 */
 export const FoxFaceMesh: React.FC<{ face: FoxFace }> = ({ face }) => {
@@ -199,14 +182,16 @@ export const FoxFaceMesh: React.FC<{ face: FoxFace }> = ({ face }) => {
     mouth(s, f);
     cheeks(s, f.blush ?? 0);
     sweatDrop(s, f.sweat ?? 0);
+    if ((f.gloom ?? 0) > 0.02) for (const [x, to] of gloomLines) { const lo = lerp(4.4, to, clamp01(f.gloom!)); s.quad([[x - 0.1, lo, layer.line], [x + 0.1, lo, layer.line], [x + 0.1, 4.6, layer.line], [x - 0.1, 4.6, layer.line]], color.gloom); }
     return [s.build(), g.build()];
   }, [key]);
   useEffect(() => () => { solid.dispose(); lit.dispose(); }, [solid, lit]);
-  const shade = face.shade ?? 0, glow = 0.14 + 0.7 * (face.glow ?? 0);
+  const shade = face.shade ?? 0, gloom = face.gloom ?? 0, glow = (0.14 + 0.7 * (face.glow ?? 0)) * (1 - gloom);
   return (
     <>
       <mesh geometry={solid} receiveShadow><meshStandardMaterial vertexColors roughness={0.9} side={THREE.DoubleSide} /></mesh>
       {shade > 0.01 && <mesh geometry={shadeGeometry} renderOrder={1}><meshBasicMaterial vertexColors color="#2a1022" transparent opacity={0.62 * shade} depthWrite={false} side={THREE.DoubleSide} /></mesh>}
+      {gloom > 0.01 && <mesh geometry={gloomGeometry} renderOrder={1}><meshBasicMaterial vertexColors color="#5b5070" transparent opacity={0.8 * gloom} depthWrite={false} side={THREE.DoubleSide} /></mesh>}
       {/* 虹膜和高光总带一点自己的亮：战场是暗的，背着光也要认得出她在看哪 */}
       <mesh geometry={lit} renderOrder={2}><meshBasicMaterial vertexColors transparent blending={THREE.AdditiveBlending} opacity={glow} depthWrite={false} side={THREE.DoubleSide} /></mesh>
     </>

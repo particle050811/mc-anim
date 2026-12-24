@@ -73,8 +73,8 @@ const backing = moveTrack(lift([
 ]));
 const herAt = (t: number): V3 => vMad(backing(t), bolt, bolted(t) - 1);
 const foxAt = moveTrack(lift([{ t: toBrace.t, p: toBrace.fox }, { t: toCut.t, p: toCut.fox }]));
-/** 被掀得往后飞：两条胳膊往外甩开，不挡脸，蛛腿全炸开 */
-const flung = { ...stance({ torso: { bend: -16, turn: 8, side: 5 }, look: [0, 0], hand: [0.6, 0.16, 1.3], axis: [0.72, 0.3, 0.62], slide: 0.4, left: [-0.68, 0.02, 1.3], elbow: [0.4, -0.6, -0.8], elbowL: [-0.2, -0.8, -0.6], legs: [36, 30, 14, 44], tilt: [-8, 0] }), limbs: herPoses.startle.limbs };
+/** 被掀得往后飞：两条胳膊往外甩开，不挡脸，翅膀全炸开 */
+const flung = stance({ torso: { bend: -16, turn: 8, side: 5 }, look: [0, 0], hand: [0.6, 0.16, 1.3], axis: [0.72, 0.3, 0.62], slide: 0.4, left: [-0.68, 0.02, 1.3], elbow: [0.4, -0.6, -0.8], elbowL: [-0.2, -0.8, -0.6], legs: [36, 30, 14, 44], tilt: [-8, 0], wings: 'flare' });
 
 // ── 光 ──
 /** 法术的光从正面照着她：越近越亮，几种颜色抢着闪；一停就灭，只剩鞘口的冷光 */
@@ -168,7 +168,7 @@ export const brace: Act = {
       { t: b(31), pose: 'free' }, { t: b(31, 0.1), pose: 'free' }, { t: b(31, 0.34), pose: flung, ease: 'snap' }, { t: b(31, 0.56), pose: flung },
       { t: b(31, 0.7), pose: 'spread', ease: 'snap' }, { t: b(31, 1.35), pose: 'spread' },
       // 砸、推两下不写招式名：按名字自动配的声音有尾巴，会拖进停拍以后的安静里，换成下面自己收口的
-      { t: b(31, 1.8), pose: 'slamWind' }, { t: b(31, 2.05), pose: herPoses.slamEnd, ease: 'snap' }, { t: b(31, 2.5), pose: 'legCoil' }, { t: b(31, 2.9), pose: herPoses.push, ease: 'snap' }, { t: toCut.t, pose: herPoses.push },
+      { t: b(31, 1.8), pose: 'slamWind' }, { t: b(31, 2.05), pose: herPoses.slamEnd, ease: 'snap' }, { t: b(31, 2.5), pose: 'pushWind' }, { t: b(31, 2.9), pose: herPoses.push, ease: 'snap' }, { t: toCut.t, pose: herPoses.push },
     ],
     faces: [{ t: b(31), face: 'shock', sec: 0.05 }],
   },
@@ -193,6 +193,8 @@ export const brace: Act = {
   ribbons: (t) => cutArc({ sec: b(31, 1.3), center: near(0.35, 0, 1.05), from: [0.2, 0.34, 0.92], axis: [1, 0, 0], sweepDeg: 145, radius: 1.45, width: 0.07, hue: hues.white, swing: 0.1, linger: 0.16 }, t),
   glows,
   lights,
+  // 结界从外面一大圈「啪」地套回身上，收紧到三格；停拍时跟着暗下去；重拍那一刀劈过来，它齐着刀口断成两半
+  cageMoves: [{ t: b(31, 2), act: 'wear', from: 9.5, size: 3, bright: 0.85 }, { t: stopAt, act: 'dim', bright: 0.4, sec: 0.2 }, { t: toCut.t, act: 'split', normal: [0, 1, 0] }],
   wind,
   hairWind,
   sounds,

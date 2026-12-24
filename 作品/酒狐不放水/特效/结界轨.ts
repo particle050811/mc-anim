@@ -53,13 +53,15 @@ export type CageAnchors = {
   her: (sec: number) => V3;
   /** 杖尖 */
   wand: (sec: number) => V3;
+  /** 转动的钟：停拍的时候给一只几乎不走的，结界就跟着全场定住；不给就是场里的秒 */
+  clock?: (sec: number) => number;
 };
 
 const middle = (p: V3): V3 => [p[0], p[1], p[2] + cageRise];
 /** 到位以后弹一下：过头 by 成，很快定住 */
 const settle = (age: number, by: number) => 1 + by * Math.exp(-11 * age) * Math.cos(27 * age);
 
-export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors): ((sec: number) => CageState | null) => {
+export const cageTrack = (moves: readonly CageMove[], { her, wand, clock = (sec) => sec }: CageAnchors): ((sec: number) => CageState | null) => {
   for (let i = 1; i < moves.length; i++) if (moves[i]!.t < moves[i - 1]!.t) throw new Error(`结界的轨没按时间排：第 ${i + 1} 条（${moves[i]!.t} 秒）`);
   const steps = moves.filter((m) => m.act !== 'dim');
   const brightAt = (t: number) => moves.reduce((now, m) => (m.bright === undefined || t < m.t ? now : lerp(now, m.bright, m.act === 'dim' && m.sec ? smoothstep01((t - m.t) / m.sec) : 1)), 0.7);
@@ -71,7 +73,7 @@ export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors
     const age = t - m.t, base = at(i - 1, t), bright = brightAt(t);
     switch (m.act) {
       case 'wear': {
-        const size = m.size ?? cageSize, sec = m.sec ?? (m.from ? 0.16 : 0.5), u = clamp01(age / sec), spin = base?.spinSec ?? t, home = middle(her(t)), away = base ? vLen(vSub(base.center, home)) : 0;
+        const size = m.size ?? cageSize, sec = m.sec ?? (m.from ? 0.16 : 0.5), u = clamp01(age / sec), spin = base?.spinSec ?? clock(t), home = middle(her(t)), away = base ? vLen(vSub(base.center, home)) : 0;
         const center = away > 0.01 ? lerpV(base!.center, home, smoothstep01(u)) : home;
         if (m.from) return shape(center, u < 1 ? lerp(m.from, size * 0.86, u ** 2.4) : size * settle(age - sec, -0.14), spin + 0.5 * u ** 2, u < 1 ? bright * smoothstep(0, 0.5, u) * lerp(1, 2, u) : lerp(bright, 2, Math.exp(-9 * (age - sec))), 'wear');
         return shape(center, lerp(base?.size ?? 0.2, size, easeOutCubic(u)), spin + 0.8 * easeOutCubic(u), bright * lerp(1.5, 1, u), 'wear');
@@ -85,7 +87,7 @@ export const cageTrack = (moves: readonly CageMove[], { her, wand }: CageAnchors
       case 'throw': {
         const sec = m.sec ?? flySec, size = m.size ?? cageSize, from = wand(m.t), start = beadSize / cageSphereRadius, full = size / cageSphereRadius;
         const s = cagePerformanceStateAt(age, { ...cagePerformanceDefaults, from, target: middle(m.to), flyOutSec: sec, coverSec: 1e6, shrinkBurnSec: 0, startRadiusFactor: start, fullRadiusFactor: full });
-        const u = (s.radiusFactor - start) / (full - start), after = age - sec, spin = (at(i - 1, m.t)?.spinSec ?? m.t) + age + 1.5 * u;
+        const u = (s.radiusFactor - start) / (full - start), after = age - sec, spin = (at(i - 1, m.t)?.spinSec ?? clock(m.t)) + clock(t) - clock(m.t) + 1.5 * u;
         return shape([s.center[0], s.center[1], s.center[2] + 4 * (m.arc ?? 1.6) * u * (1 - u)], s.circumRadius * (after < 0 ? 1 : settle(after, 0.07)), spin, after < 0 ? lerp(2.2, Math.max(1.1, bright), u ** 0.6) : lerp(bright, 1.9, Math.exp(-8 * after)), after < 0 ? 'fly' : 'cover');
       }
       case 'fade': {

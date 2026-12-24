@@ -1,4 +1,4 @@
-// 教堂前这一场按戏拆成几个文件（交手、双刀、看穿、下单、接刀、世界斩），一个文件管自己那几小节：谁在哪、什么姿势和表情、机位、法术、打中、特效、声音。
+// 教堂前这一场按戏拆成几个文件（打戏一两镜一个，再是看穿、下单、接刀、蓄势、世界斩），一个文件管自己那几小节：谁在哪、什么姿势和表情、机位、法术、打中、特效、声音。
 // 这里是它们共同的形状；拼起来在 ../全场.ts，段与段之间谁站在哪写死在 交接.ts。纯类型。
 import type { Cam } from '@engine/core/机位.ts';
 import type { V3 } from '@engine/core/坐标.ts';
@@ -15,6 +15,7 @@ import type { Impact } from '@库/特效/震屏.ts';
 import type { FoxHold, FoxWeapon } from '../../../角色/酒狐.tsx';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import type { HerKey } from '../../../角色/亚波伦招式.ts';
+import type { WingKey } from '../../../角色/亚波伦翅膀.ts';
 import type { FaceKey } from '../../../角色/酒狐表情.ts';
 import type { FoxKey } from '../../../角色/酒狐姿势.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
@@ -74,6 +75,8 @@ export type HerPart = {
   bars: readonly PerformanceBar[];
   /** 近身的招式，盖在上面；用完写一个 'free' 交还 */
   moves?: readonly HerKey[];
+  /** 翅膀另外怎么动（猛扇、裹住自己、耷拉……），盖在招式自带的那副上面；用完写一个 'body' 交还 */
+  wings?: readonly WingKey[];
   faces?: readonly HerFaceKey[];
   cuts?: readonly number[];
   /** 看着哪，不给就看酒狐（被翻到背后、没反应过来的时候用） */
@@ -98,6 +101,12 @@ export type Act = {
   stops?: readonly Stop[];
   /** 她的血条：几时掉到几成 */
   health?: readonly (readonly [sec: number, to: number])[];
+  /** 她的血条这一刻亮几成，不写就不画：真掉血前后才亮出来 */
+  healthBar?: (t: number) => number;
+  /** 全场再压暗几成（抽刀时冷光一亮，背景沉下去） */
+  dim?: (t: number) => number;
+  /** 刀上缠的电多强，不写就没有 */
+  spark?: (t: number) => number;
   bursts?: readonly HitBurstPlan[];
   shocks?: readonly Shock[];
   impacts?: readonly Impact[];
@@ -112,8 +121,6 @@ export type Act = {
   whirls?: readonly Whirl[];
   rocks?: readonly FireRock[];
   marks?: readonly GroundMark[];
-  /** 她那圈结界的线这一刻亮几成（0～1）；不给就按远近两档 */
-  cage?: (t: number) => number;
   /** 柱子连着她的紫线这一刻亮几成，默认 1；近身镜头里压暗，免得横在两个人脸前 */
   links?: (t: number) => number;
   /** 立在地面上的黑曜石柱 */
@@ -123,8 +130,8 @@ export type Act = {
   lights?: (t: number) => readonly FxLight[];
   /** 谁、几时、从哪闯进她那圈结界：从碰到的地方起火，火舌往他身上卷，弹出去以后还追着烧一小段 */
   burns?: readonly CageBurn[];
-  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算，线和火共用。
-   * 画面还没有读它：接的时候 结界.tsx 里写死跟着她的那两套数、只管亮度的 cage 一起换掉，近景压暗写成 { act: 'dim' } */
+  /** 她的结界做什么：套在身上、收到杖尖、甩出去罩住人、灭、收紧、被切开，按时刻一条条写（见 特效/结界轨.ts 的 CageMove）。结界在哪、多大、多亮、转到哪全从这一串算。
+   * 各段的接成一整串：上一段末尾什么样，下一段不写就一直那样，灭了以后要再写一条 wear 才有。线、火、红光、冲击、震屏、灰、花瓣、声音都自动跟着，不用另排；近景里线横在脸前就写一条 { act: 'dim' } 压暗 */
   cageMoves?: readonly CageMove[];
   sounds?: readonly SceneSound[];
 };
