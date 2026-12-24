@@ -118,7 +118,6 @@ export const wall: readonly WallSpell[] = [
   beam('corruption', onCanvas(0.52, 0.02, 11), 2, 1.2, 1.4),
   beam('water_jet', onCanvas(0.42, 0.22, 9), 2.1, 1.2, 1.8),
   beam('leeching', onCanvas(0.3, 0.02, 10), 2.4, 1.1),
-  beam('sonic_boom', onCanvas(0.5, 0.5, 8), 2.7, 0.58),
   beam('killing', onCanvas(0.38, 0.68, 9), 3.4, 0.16, 1.4),
   beam('shocking', onCanvas(0.62, 0.1, 11), 2.2, 1.2),
   beam('fire_breath', onCanvas(0.36, 0.48, 9.5), 1.9, 1.4),
@@ -146,7 +145,7 @@ export const strays: readonly Stray[] = (() => {
   return Array.from({ length: count }, (_, i): Stray => {
     const a = Math.PI * (0.02 + 0.96 * rand()), r = 0.95 + 4.2 * rand() ** 1.4, speed = 46 + 22 * rand();
     return { at: near(0, r * Math.cos(a), 0.5 + 0.85 * r * Math.sin(a)), launch: b(31, 1.7 + (1.7 * i) / count), speed, length: speed * (0.05 + 0.05 * rand()), width: 0.035 + 0.05 * rand(), tint: i, seed: 40 + i };
-  }).filter((s) => clearOf(s.at) > 0.9 && clearOfFace(s.at) > 0.6);
+  }).filter((s) => clearOf(s.at) > 0.9 && clearOfFace(s.at) > 1);
 })();
 
 /** 第 i 发停在哪（场景坐标）：世界斩照它分南北两半 */

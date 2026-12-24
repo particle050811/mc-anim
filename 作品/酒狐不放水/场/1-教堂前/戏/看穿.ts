@@ -49,6 +49,10 @@ export const bootPulse = (t: number) => (t < bootsAt - 0.03 || t > b(18) ? 0 : 0
 /** 上面那一刀剁在基岩上；蓝线从西头划到东头用几秒，划完多久灭干净 */
 export const chopAt = b(18, 3);
 export const scratch = { draw: 0.12, fade: 0.62 } as const;
+/** 不死心，再剁一刀：观众看着她的脸、听见这一声，下一镜切过去刀正好弹起来 */
+const chopAgain = b(19, 3.8);
+/** 第 20 小节第一拍的酒狐：右手的刀刚从基岩上弹回来，甩在身后，人被顶得往后让，左手已经空出来。下单从这个姿势接 */
+export const bounced: FoxPose = foxStand(15.2, [-7.6, 2.2], [6.2, 2], { pitch: 16, bend: -4, twist: 10, head: [-8, -10, 6], armR: [-128, 0, 52, 30], aimR: [0.62, -0.62, 0.48, 0.3, 0.6, 0.7], armL: [-84, 10, -10, 62], ears: 0.7 });
 /** 蓝线亮几成：划的时候最亮，抖一下，慢慢灭 */
 export const scratchLight = (t: number) => { const u = t - chopAt; return u < 0 || u > scratch.draw + scratch.fade ? 0 : u < scratch.draw ? 1 : Math.max(1 - (u - scratch.draw) / 0.07, 0.75 * Math.exp(-(((u - scratch.draw - 0.12) / 0.06) ** 2)), 0.34 * (1 - smoothstep01((u - scratch.draw) / scratch.fade))); };
 /** 镜头从哪往哪看：离柱心往东、往北几格，场景高度，朝哪（正东往北几度）、抬头几度，视角 */
@@ -137,7 +141,10 @@ export const reveal: Act = {
   fox: {
     at: foxAt,
     yaw: (t) => facingHer + (t < b(17, 2.5) ? 180 + bodyTurn(t) : 0),
-    poses: [key(b(17), looking), key(b(17, 2.5), looking), key(b(18, 1), breathe('pant', 3)), key(b(20) - 0.02, 'stare')],
+    poses: [
+      key(b(17), looking), key(b(17, 2.5), looking), key(b(18, 1), breathe('pant', 3)), key(chopAt - 0.24, 'chopWind'), key(chopAt, 'chopEnd', 'in'), key(b(19, 0.6), breathe('pant', 3)),
+      key(chopAgain - 0.24, 'chopWind'), key(chopAgain, 'chopEnd', 'in'), key(toOrder.t, bounced, 'out'),
+    ],
     faces: looks,
     gear: (t) => ({ hold: t < b(17, 2.5) ? 'none' : 'R', weapon: 'dual', sheaths: true }),
   },
@@ -147,7 +154,7 @@ export const reveal: Act = {
     wings: [{ t: b(17), pose: 'half' }, { t: b(18, 3), pose: 'half' }, { t: b(19), pose: 'body' }],
   },
   shots: [{ name: '3-01', from: b(17), cam: backShot }, { name: '3-02', from: b(17, 2), cam: dive }, { name: '3-03', from: caught, cam: grinShot }],
-  impacts: [{ sec: chopAt, strength: 0.02, durationSec: 0.3 }],
+  impacts: [{ sec: chopAt, strength: 0.02, durationSec: 0.3 }, { sec: chopAgain, strength: 0.007, durationSec: 0.2 }],
   glows: glint,
   lights,
   sounds: [
@@ -155,6 +162,8 @@ export const reveal: Act = {
     { asset: '音效/block.portal.trigger', 在: { sec: b(17, 2.6) }, peakDb: -13, name: '往下坠', 速率: 1.25, end: { 长秒: 2.6 }, fadeOutSec: 0.5 },
     { asset: '音效/block.anvil.land', 在: { sec: chopAt }, peakDb: -5, name: '剁在基岩上', 速率: 0.74 }, { asset: '音效/block.metal.hit.3', 在: { sec: chopAt }, peakDb: -9, name: '刀弹开', 速率: 0.8 },
     { asset: '音效/block.deepslate.break.2', 在: { sec: chopAt + 0.01 }, peakDb: -9, name: '石头闷响', 速率: 0.55 },
+    // 再剁一刀：这回在地面上听，离得近、更脆，尾音盖过切镜
+    { asset: '音效/block.anvil.land', 在: { sec: chopAgain }, peakDb: -7, name: '又剁一刀', 速率: 0.92 }, { asset: '音效/block.metal.hit.3', 在: { sec: chopAgain }, peakDb: -10, name: '刀又弹开', 速率: 1 },
     ...[0.16, 0.3, 0.47, 0.6].map((late, i) => ({ asset: `音效/block.gravel.hit.${i + 1}`, 在: { sec: chopAt + late }, peakDb: -20 - 2 * i, name: `掉渣${i}`, 速率: 1.2 })),
     { asset: '音效/block.chain.hit.2', 在: { sec: b(19, 0) }, peakDb: -9, name: '锁链1', 速率: 0.55 }, { asset: '音效/block.chain.hit.5', 在: { sec: caught }, peakDb: -12, name: '锁链2', 速率: 0.62 },
     { asset: '音效/entity.warden.heartbeat.3', 在: { sec: b(19, 0) }, peakDb: -9, name: '心跳3' }, { asset: '音效/entity.experience_orb.pickup', 在: { sec: pop + 0.02 }, peakDb: -10, name: '牙上叮一下', 速率: 1.7 },

@@ -73,4 +73,4 @@ export const onFloor = (u: number, deep: number): V3 => { const p = onCanvas(u, 
 
 // ── 3 推镡 ──
 /** 从酒狐左手边稍后看：鞘横着，镡和鞘口之间的缝正对镜头，上头是下巴 */
-export const thumbCam = (k: number): Cam => cam(near(-0.36 + 0.04 * k, 1.14 - 0.12 * k, 1.0 - 0.03 * k), near(-0.02 - 0.04 * k, 0.19, 0.82 - 0.04 * k), 34);
+export const thumbCam = (k: number): Cam => cam(near(-0.34 + 0.02 * k, 1.04 - 0.06 * k, 0.97), near(-0.05 - 0.03 * k, 0.19, 0.8 - 0.03 * k), 34);

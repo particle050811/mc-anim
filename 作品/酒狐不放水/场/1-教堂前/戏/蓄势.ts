@@ -121,8 +121,8 @@ export const eyesOpenAt = b(32, 1.2);
 /** 压过来的浪推着风走，从正东迎面吹，花瓣拉成一道道；一停就没 */
 const front = (t: number) => lerp(3, 26, smoothstep01(progress(t, b(31, 2), b(31, 3.4))));
 const wind = (t: number): V3 => (t >= stopAt ? [0, 0, 0] : t < shotFrom.pour ? [-0.8, 0.5, 0] : [-front(t), 0.8 * Math.sin(t * 17), 1]);
-/** 酒狐的头发、尾巴：第 1 镜往右手边吹，让出腰上的刀；后面吃浪里的风。时间停住，头发和尾巴也就这么停在风里 */
-const hairWind = (t: number): V3 => (t < shotFrom.pour ? [-2, -7, 1] : [-front(t), -4, 3]);
+/** 酒狐的头发、尾巴：第 1 镜往右手边吹，让出腰上的刀；后面吃浪里的风。停拍前那股风把垂在胸前的长发往后、往右手边掀开，时间一停就停在那儿，推镡那一镜才看得见左手 */
+const hairWind = (t: number): V3 => { if (t < shotFrom.pour) return [-2, -7, 1]; const aside = smoothstep01((t - b(31, 3.05)) / 0.16); return [-front(t), lerp(-4, -9, aside), lerp(3, 7, aside)]; };
 
 // ── 声音 ──
 // 前两拍安静，只有她自己的一点动静；倾泻时一层叠一层往上堆，第 32 小节第一拍全断；抽空那一小节歌没有鼓，只剩心跳、刀鸣和推镡。响度是 Agent 取的，都压在歌（−16 LUFS）底下，用户没听过。
@@ -166,9 +166,9 @@ export const brace: Act = {
     at: herAt, bars: [{ start: b(31), dest: b(31) + 0.1, pose: '站立' }, { start: startleAt, dest: startleAt + 0.25, pose: '悬停' }],
     moves: [
       { t: b(31), pose: 'free' }, { t: b(31, 0.32), pose: eyeing, ease: 'out' }, { t: b(31, 0.56), pose: eyeing }, { t: b(31, 0.9), pose: peeking }, { t: startleAt - 0.02, pose: peeking },
-      { t: startleAt + 0.1, pose: flung, ease: 'snap' }, { t: b(31, 1.85), pose: flung }, { t: b(31, 2.1), pose: 'spread', ease: 'snap' }, { t: b(31, 2.35), pose: 'spread' },
-      // 砸、推两下不写招式名：按名字自动配的声音有尾巴，会拖进停拍以后的安静里，换成下面自己收口的
-      { t: b(31, 2.65), pose: herPoses.slamWind }, { t: b(31, 2.9), pose: herPoses.slamEnd, ease: 'snap' }, { t: b(31, 3.05), pose: herPoses.slamEnd }, { t: b(31, 3.35), pose: herPoses.pushWind }, { t: b(31, 3.6), pose: herPoses.push, ease: 'snap' }, { t: toCut.t, pose: herPoses.push },
+      { t: startleAt + 0.1, pose: flung, ease: 'snap' }, { t: b(31, 1.85), pose: flung }, { t: b(31, 2.15), pose: 'spread', ease: 'out' },
+      // 往前推这一下不写招式名：按名字自动配的声音有尾巴，会拖进停拍以后的安静里，换成下面自己收口的
+      { t: b(31, 2.6), pose: 'spread' }, { t: b(31, 3.1), pose: herPoses.pushWind }, { t: b(31, 3.55), pose: herPoses.push }, { t: toCut.t, pose: herPoses.push },
     ],
     faces: [
       { t: b(31), face: 'calm' }, { t: b(31, 0.22), face: { ...herFaces.calm, lid: 0.06, look: [-0.2, -0.35], slant: 3, blink: false }, sec: 0.08 }, { t: b(31, 0.62), face: { ...herFaces.down, lid: 0.2, blink: false }, sec: 0.1 },
