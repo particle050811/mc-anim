@@ -1,4 +1,4 @@
-// 亚波伦的招式：亚波伦骨架.ts 里照抄的轴心、转角和正片模型对得上，杖、手、蛛腿的位置算得准，对准场景里一点的蛛腿、杖尖、左手、弓真落在那一点上，杖不穿过身体、帽子、脸和裙子。
+// 亚波伦的招式：亚波伦骨架.ts 里照抄的轴心、转角和正片模型对得上，杖、手、翅膀的位置算得准，对准场景里一点的杖尖、左手、弓真落在那一点上，杖不穿过身体、帽子、脸和裙子。翅膀自己的在 亚波伦翅膀.test.ts。
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { mulMat3Vec, type Mat3 } from '@engine/anim/BVH.ts';
@@ -12,7 +12,7 @@ import { bowFire, herVolley, swapSmoke } from './亚波伦机枪箭.ts';
 import { bowLine, bowReach, heldBy } from './亚波伦拉弓.ts';
 import { gestureSec, herGesture, herPin, type HerGestureName } from './亚波伦小动作.ts';
 import { faceCell, mouthArt, mouthCenter, toonEye } from './亚波伦脸型.ts';
-import { grabAt, herPoses, herTrack, plantAt, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
+import { grabAt, herPoses, herTrack, stabAt, stabPoint, touchAt, type HerKey, type HerPoseName } from './亚波伦招式.ts';
 
 const model = GirlYaBoLunCreature.getModel({}), scale = GirlYaBoLunCreature.definition.scale!, names = Object.keys(herPoses) as HerPoseName[];
 const place = { loc: [3, -5, 2], yaw: 37 } as const, base: Bones = { ...raisedPose.站, MAllBody: { rot: [9, 0, -6] } };
@@ -39,7 +39,7 @@ describe('亚波伦的招式', () => {
   it('杖尖、杖尾、左手：和真模型的骨骼正解对得上', () => {
     for (const name of names) {
       const bones = posed(name), real = holdWandPose({ pose: { loc: [...place.loc], yaw: place.yaw }, sec: 0, act: stand, bonePose: bones as Record<string, BonePose>, gripOffset: slideOf(bones) }), mine = wandLine(bones);
-      // 杖头比杖身的中轴偏半个像素，差这一点不算；杖在蛛腿手里的不归这里管
+      // 杖头比杖身的中轴偏半个像素，差这一点不算；杖浮着的不归这里管
       if (!bones.carry) {
         expect(apart(toScene(mine.tip, bones, place), real.tip), `${name} 杖尖`).toBeLessThan(0.03);
         expect(apart(toScene(mine.tail, bones, place), real.tail), `${name} 杖尾`).toBeLessThan(0.03);
@@ -48,10 +48,10 @@ describe('亚波伦的招式', () => {
     }
   });
 
-  it('蛛腿：没人动时和模型原样一样；摆开以后三根爪的尖和真模型的方盒末端对得上', () => {
+  it('翅骨：没人动时和模型原样一样；摆开以后三根的梢和真模型的方盒末端对得上', () => {
     for (const [name, p] of Object.entries(limbBones(undefined))) for (const v of [...p.rot!, ...(p.pos ?? []), ...((p.scale as number[] | undefined) ?? [1]).map((s) => s - 1)]) expect(Math.abs(v), name).toBeLessThan(1e-6);
     const last: Record<Side, Record<Finger, string>> = { L: { outer: 'bone39', middle: 'bone36', inner: 'bone34' }, R: { outer: 'bone49', middle: 'bone46', inner: 'bone44' } };
-    for (const name of ['legCoil', 'legStab', 'legShield'] as const) {
+    for (const name of ['legCoil', 'legStab', 'legShield', 'reel', 'slamWind', 'push', 'wrapUp', 'startle'] as const) {
       const bones = posed(name), tips = limbTips(bones);
       for (const side of ['L', 'R'] as const) for (const finger of fingers) {
         const bone = model.bones.find((b) => b.name === last[side][finger]) as BedrockBone, { origin: [x, y, z], size: [w, h, d] } = bone.cubes![0]!, end = side === 'L' ? x + w : x;
@@ -60,7 +60,7 @@ describe('亚波伦的招式', () => {
     }
   });
 
-  it('蛛腿刺向场景里的一点：不管身子怎么斜、离多远，爪尖都围着那一点', () => {
+  it('旧的翅骨刺向场景里的一点：不管身子怎么斜、离多远，爪尖都围着那一点', () => {
     for (const target of [[2.2, -3.1, 3.4], [1.4, -2.4, 2.6], [3.6, -3.4, 4.4]] as V3[]) {
       const bones = posed(stabAt(target)), tips = limbTips(bones), center = fingers.flatMap((f) => [tips.L[f], tips.R[f]]).map((p) => toScene(p, bones, place)), stretch = apart(target, place.loc) / stabPoint[1];
       expect(Math.min(...center.map((p) => apart(p, target)))).toBeLessThan(0.16 * Math.max(1, stretch));
@@ -75,19 +75,13 @@ describe('亚波伦的招式', () => {
     expect(Math.min(...fingers.map((f) => apart(toScene(one.R[f], bones, place), target)))).toBeLessThan(0.2);
   });
 
-  it('蛛腿扎到地上：离地多高爪尖都落在地面，前后左右不动', () => {
-    const free = posed('skid'), floor = place.loc[2] - 0.7, bones = posed(plantAt(floor)), tips = (b: Bones) => { const t = limbTips(b); return fingers.flatMap((f) => [t.L[f], t.R[f]]).map((p) => toScene(p, b, place)); };
-    for (const [i, p] of tips(bones).entries()) { expect(p[2]).toBeCloseTo(floor); expect(apart(p.slice(0, 2), tips(free)[i]!.slice(0, 2))).toBeLessThan(0.01); }
-  });
-
-  it('杖交给蛛腿：接的前后杖不跳，右边三根爪的尖都贴着杖身', () => {
-    const [before, after, held] = (['handOver', 'handedOver', 'cheeks'] as const).map(posed), [a, b] = [wandLine(before!), wandLine(after!)];
-    expect(apart(a.tip, b.tip)).toBeLessThan(0.01);
-    expect(apart(a.tail, b.tail)).toBeLessThan(0.01);
-    for (const bones of [before!, held!]) {
-      const { grip, axis } = wandLine(bones), tips = limbTips(bones).R;
-      for (const f of fingers) { const d = minus(tips[f], grip), along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]; expect(Math.sqrt(Math.max(0, apart(tips[f], grip) ** 2 - along ** 2)), f).toBeLessThan(0.09); }
-    }
+  it('杖脱手浮着：松手前后杖不跳，松开以后慢慢飘，不碰着她', () => {
+    const [before, after] = (['handOver', 'handedOver'] as const).map((name) => wandLine(posed(name))) as [ReturnType<typeof wandLine>, ReturnType<typeof wandLine>];
+    expect(apart(before.tip, after.tip)).toBeLessThan(0.01);
+    expect(apart(before.tail, after.tail)).toBeLessThan(0.01);
+    const at = herTrack([{ t: 0, pose: 'cheeks' }]), grips = Array.from({ length: 180 }, (_, i) => { const bones = at(i / 30, raisedPose.站); expect(wandDepth(bones), `第 ${i} 格`).toBeLessThan(0.01); return wandLine(bones).grip; }), highs = grips.map((g) => g[2]);
+    expect(Math.max(...highs) - Math.min(...highs)).toBeGreaterThan(0.03);
+    for (let i = 1; i < grips.length; i++) expect(apart(grips[i]!, grips[i - 1]!)).toBeLessThan(0.004);
   });
 
   it('呲牙：两只方块手各拿一条棱对着嘴角，不盖住嘴和 Q 版的眼，也不扎进脸里', () => {

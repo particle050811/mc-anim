@@ -67,12 +67,12 @@ const dive = spline([
 /** 镜头落到她脚边时，脚底下那条紫线露出来：几成 */
 export const footLink = (t: number) => (t < starts.order ? smoothstep01(clamp01((t - b(18, 0)) / 0.2)) : 0);
 
-// 被发现了，她摆出那张呲牙的表情包（用户 12-23 给的图）：杖早递给了蛛腿，两只方块手拿棱对着嘴角。脸在 角色/亚波伦表情.ts，动作在 亚波伦小动作.ts
+// 被发现了，她摆出那张呲牙的表情包（用户 12-23 给的图）：杖早松了手、浮在身边，两只方块手拿棱对着嘴角，翅膀半张着。脸在 角色/亚波伦表情.ts，动作在 亚波伦小动作.ts
 const [herFront, herLeft] = axes(perch, toOrder.fox), herFeet = groundY + perch[2];
 /** 她脸上一点：离身子中线往画面左边 side 格、离脚底 up 格。数是照静帧量的 */
 const onHer = (side: number, up: number, front = 0.2): V3 => [px + herFront[0] * front + herLeft[0] * side, py + herFront[1] * front + herLeft[1] * side, herFeet + up];
 const herEyes = onHer(0.06, 1.544), herGap = 0.135;
-/** 3-05 定住半拍，镜头往后一弹，看得见蛛腿替她举着杖 */
+/** 3-05 定住半拍，镜头往后一弹，看得见杖自己浮在她身边 */
 const grinShot = (t: number) => {
   const back = easeOutCubic(progress(t, pop, pop + 0.1)), close = facingEyes(herEyes, herGap, herFront, 30), far = 2.45 + 0.12 * progress(t, pop + 0.1, starts.order);
   return back <= 0 ? close : lerpRig(close, cam(onHer(0.02, 1.4, far), onHer(0.02, 1.36, 0), 34), back);

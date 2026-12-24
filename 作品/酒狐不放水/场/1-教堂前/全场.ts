@@ -68,6 +68,7 @@ export const ghostAt = (t: number) => ghosts.find((g) => within([g.span], t));
 // ── 亚波伦的动作（骨骼在 她的演出.ts，那边要用角色组件，声音这边引不得） ──
 export const herBars = all((a) => a.her.bars);
 export const herMoves = all((a) => a.her.moves);
+export const herWings = all((a) => a.her.wings);
 export const herFaces = all((a) => a.her.faces);
 export const casts = [...all((a) => a.casts)].sort((x, y) => x.sec - y.sec);
 export const wandNear = wandNearOf(apollyonAt, foxAt);
