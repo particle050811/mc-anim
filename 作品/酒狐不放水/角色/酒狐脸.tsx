@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { clamp, clamp01, lerp, rad, smoothstep01 } from '@engine/core/数学.ts';
-import { gritTeeth, mouthOf, type FoxFace, type ToothPiece } from './酒狐表情.ts';
+import { mouthOf, type FoxFace } from './酒狐表情.ts';
 
 type Side = 1 | -1;
 type Point = readonly [number, number, number];
@@ -15,7 +15,7 @@ const blend = (a: Tint, b: Tint, k: number): Tint => [lerp(a[0], b[0], k), lerp(
 const color = {
   whiteTop: tint('#bbc6d0'), white: tint('#e3e1e9'), iris: tint('#d04d41'), irisLow: tint('#fda656'), pupil: tint('#79323d'), dot: tint('#f8f8f8'),
   lash: tint('#3c2a3d'), wing: tint('#583a5b'), skin: tint('#feedde'), blush: tint('#f7a39c'), blushLine: tint('#ea7f80'),
-  litIris: tint('#ff3a22'), litIrisLow: tint('#ff8a2e'), mouth: tint('#ef8a8a'), tooth: tint('#fdf7f0'), wine: tint('#7e283b'), gloom: tint('#393576'), sweat: tint('#7cc4e8'), sweatLight: tint('#f4fcff'),
+  litIris: tint('#ff3a22'), litIrisLow: tint('#ff8a2e'), mouth: tint('#ef8a8a'), tooth: tint('#fdf7f0'), mouthDeep: tint('#d65f6b'), gloom: tint('#393576'), sweat: tint('#7cc4e8'), sweatLight: tint('#f4fcff'),
 } as const;
 
 /** 一张带顶点色的网格：一片片往里加四边形 */
@@ -124,18 +124,12 @@ const lashes = (s: Sheet, lids: Lids, x: (u: number) => number) => {
 };
 
 // ── 嘴 ──
-/** 咬紧的牙：和脸一个色相、只亮一点，线用酒红，不用纯白纯黑（用户给亚波伦呲牙定的，12-23） */
-const toothColor: Record<ToothPiece['part'], Tint> = { upper: tint('#fffaf2', 1.12), lower: tint('#fbe9e2', 1.06), gap: tint('#c98a92'), edge: color.wine, fang: tint('#fffaf2', 1.12) };
-/** 往外垫几层（模型像素）：叠着的才分层，隔开些远了也不闪 */
-const toothLift: Record<ToothPiece['part'], number> = { upper: 0.016, lower: 0.016, gap: 0.016, edge: 0.024, fang: 0.032 };
 /** 上下沿之间一格一格平涂；gape 是张到几倍，绕着嘴正中竖着拉 */
 const mouth = (s: Sheet, f: FoxFace) => {
-  const { top, low, fang, teeth } = mouthOf(f.mouth), gape = f.gape ?? 1, mid = (Math.max(...top.map((p) => p[1])) + Math.min(...low.map((p) => p[1]))) / 2;
+  const { top, low, fang, deep } = mouthOf(f.mouth), gape = f.gape ?? 1, mid = (Math.max(...top.map((p) => p[1])) + Math.min(...low.map((p) => p[1]))) / 2;
   const put = ([x, y]: readonly [number, number], z: number): Point => [-x, mid + (y - mid) * gape, z];
   const fill = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[], z: number, c: Tint) => { for (let i = 1; i < a.length; i++) s.quad([put(b[i - 1]!, z), put(b[i]!, z), put(a[i]!, z), put(a[i - 1]!, z)], c); };
-  // 咬着牙时嘴的底色从鲑鱼粉变成酒红：粉的和脸一个颜色，远看分不出嘴在哪
-  fill(top, low, layer.mouth, teeth > 0 ? blend(color.mouth, color.wine, clamp01(teeth)) : color.mouth);
-  for (const { part, corners } of gritTeeth(mouthOf(f.mouth))) s.quad(corners.map((p) => put(p, layer.mouth - toothLift[part])), toothColor[part]);
+  fill(top, low, layer.mouth, blend(color.mouth, color.mouthDeep, clamp01(deep)));
   // 虎牙：上沿往下两颗小三角
   if (fang > 0.05) for (const i of [2, 6]) { const [x, y] = top[i]!, w = 0.12 * fang; s.quad([put([x - w, y + 0.02], layer.mouth - 0.008), put([x + w, y + 0.02], layer.mouth - 0.008), put([x, y - 0.26 * fang], layer.mouth - 0.008), put([x, y - 0.26 * fang], layer.mouth - 0.008)], color.tooth); }
 };
