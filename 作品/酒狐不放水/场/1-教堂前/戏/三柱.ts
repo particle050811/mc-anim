@@ -3,9 +3,9 @@
 import { starts } from './交接.ts';
 import { foxFaceKeys, foxGear, foxPoseKeys, herBars, herFaceKeys, herMoveKeys, herWingKeys, trails } from './三柱-动作.ts';
 import { shots } from './三柱-机位.ts';
-import { arts, blows, gusts, impacts, lights, marks, phantoms, pillars, puffs, stops } from './三柱-特效.ts';
+import { arts, blows, gusts, impacts, lights, marks, phantoms, pillars, puffs, ribbons, stops } from './三柱-特效.ts';
 import { sounds } from './三柱-声音.ts';
-import { cue, foxAt, foxYaw, herAt, herLook, ownChains } from './三柱-走位.ts';
+import { cue, foxAt, foxYaw, herAt, herLook, herYaw, ownChains } from './三柱-走位.ts';
 import type { Act } from './类型.ts';
 
 const inSpans = (spans: readonly (readonly [number, number])[], t: number) => spans.some(([p, q]) => t >= p && t < q);
@@ -13,10 +13,10 @@ const inSpans = (spans: readonly (readonly [number, number])[], t: number) => sp
 export const trio: Act = {
   name: '三柱', from: starts.trio, to: starts.dual,
   fox: { at: foxAt, yaw: foxYaw, poses: foxPoseKeys, faces: foxFaceKeys, gear: foxGear, trails },
-  her: { at: herAt, bars: herBars, moves: herMoveKeys, wings: herWingKeys, faces: herFaceKeys, lookAt: herLook, gone: [[cue.smoke, starts.dual + 0.01]] },
+  her: { at: herAt, bars: herBars, moves: herMoveKeys, wings: herWingKeys, faces: herFaceKeys, lookAt: herLook, yaw: herYaw, gone: [[cue.smoke, starts.dual + 0.01]] },
   shots, blows, stops, pillars, phantoms, blinks: [{ out: cue.out, in: cue.in }],
   health: [[cue.lash, 0.7]],
   // 刀磕柱子以后、断了以后的链子要抖、要甩，换成 三柱-画面.tsx 自己画
   links: (t) => (inSpans(ownChains, t) ? 0 : 1),
-  arts, puffs, impacts, gusts, marks, lights, sounds,
+  arts, ribbons, puffs, impacts, gusts, marks, lights, sounds,
 };

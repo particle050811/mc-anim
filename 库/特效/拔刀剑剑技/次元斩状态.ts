@@ -31,8 +31,16 @@ export type JudgementCut = {
   variant: 'A' | 'B';
   /** 仅限甲版可选高对比度模式（用户 12-04 拍板甲版在古城暗青底子下防融黑）：保留 5 层原样暗蓝减色内球，叠加亮银蓝菲涅尔外轮廓壳、3 圈细边脉冲波与微亮反衬动态光；不传保持旧版/核对段原样 */
   rimContrast?: boolean;
+  /** 乙：碎片停几秒才散开（散开那一刻后炸），默认 0.4 */
+  releaseSec?: number;
+  /** 压住：甲不画球、月牙、斩击环，乙不反色，都不起大闪光，灯和扭曲收小；斩线由作品自己画（lines 给 0）时用。默认照旧 */
+  calm?: boolean;
+  /** 乙：画面照这几道直线裂，整个画面都碎；不给就照旧，球那一圈裂成泰森多边形 */
+  cuts?: ShatterCuts;
   seed?: number;
 };
+/** lines 每道写线上的两点（场景坐标），最多 16 道，投到画面上当成一整条直线；spare 是不许碎的那个人，脚底到头顶、身子多粗（格） */
+export type ShatterCuts = { lines: readonly (readonly [V3, V3])[]; spare?: { feet: V3; head: V3; radius: number } };
 
 const R = (jc: JudgementCut) => jc.radius ?? 3.2;
 const build = (jc: JudgementCut) => jc.buildSec ?? 0.8;
@@ -42,8 +50,9 @@ const D2R = Math.PI / 180;
 const JC_B_RELEASE = 0.4;
 /** 乙：反色几秒（两帧） */
 const JC_B_INVERT = 2 / 60;
+const releaseOf = (jc: JudgementCut) => jc.releaseSec ?? JC_B_RELEASE;
 /** 炸开（碎方块、大闪光）的时刻：甲 = 咔，乙 = 碎片散开 */
-export const jcBlastSec = (jc: JudgementCut) => jc.sec + (jc.variant === 'B' ? JC_B_RELEASE : 0);
+export const jcBlastSec = (jc: JudgementCut) => jc.sec + (jc.variant === 'B' ? releaseOf(jc) : 0);
 
 type CutLine = { a: V3; b: V3; appear: number; seed: number };
 const lineCache = new WeakMap<JudgementCut, CutLine[]>();
@@ -73,7 +82,7 @@ export type JcSphereKind = 'subtract' | 'rim' | 'pulse';
 /** 球这一刻：几层（默认 subtract 乘补色减在画面上；开启 rimContrast 后新增 rim 亮银蓝外轮廓壳与 pulse 亮银蓝细边脉冲波） */
 export type JcSphereLayer = { center: V3; radius: number; alpha: number; kind?: JcSphereKind; phase?: number };
 export const jcSphereLayers = (jc: JudgementCut, sec: number): JcSphereLayer[] => {
-  if (jc.variant !== 'A') return [];
+  if (jc.variant !== 'A' || jc.calm) return [];
   const t0 = jc.sec - build(jc);
   if (sec < t0 || sec >= jc.sec + 0.12) return [];
   const r = R(jc);
@@ -171,7 +180,7 @@ const jcJustArcs = (jc: JudgementCut): SlashArc[] => {
   return arcs;
 };
 
-export const jcCrescents = (jc: JudgementCut, sec: number): CrescentFrame[] => [
+export const jcCrescents = (jc: JudgementCut, sec: number): CrescentFrame[] => jc.calm ? [] : [
   ...jcWindCrescents(jc, sec),
   ...(jc.variant === 'A' ? jcJustArcs(jc).flatMap((a) => slashArcFrame(a, sec) ?? []) : []),
 ];
@@ -230,7 +239,7 @@ export const jcLineGlows = (jc: JudgementCut, sec: number): GlowItem[] => {
       }
     }
   }
-  if (jc.variant === 'A') for (const a of jcJustArcs(jc)) out.push(...slashArcLines(a, sec));
+  if (jc.variant === 'A' && !jc.calm) for (const a of jcJustArcs(jc)) out.push(...slashArcLines(a, sec));
   return out;
 };
 
@@ -260,13 +269,15 @@ export const jcFlares = (jc: JudgementCut, sec: number): Flare[] => {
   const out: Flare[] = [];
   const r = R(jc);
   const tb = sec - jcBlastSec(jc);
-  if (tb >= 0 && tb < 0.4) {
+  if (tb >= 0 && tb < 0.4 && !jc.calm) {
     const u = tb / 0.4;
     // 球心的闪光压小压淡：主角是几十道线一起亮、一起斩开，闪光大了糊成一整团白，线反而看不见
     if (tb < 0.2) out.push({ tex: 'Star', at: jc.center, size: r * (1 - 0.3 * (tb / 0.2)), rot: 0.2, color: SA_COLORS.core, alpha: 0.7 * (1 - tb / 0.2) ** 1.2, bias: r });
     if (tb < 0.16) out.push({ tex: 'Burst01', at: jc.center, size: r * (0.5 + 0.4 * (tb / 0.16)), rot: 1.1, color: SA_COLORS.rim, alpha: 0.35 * (1 - tb / 0.16) ** 1.5, bias: r });
     out.push({ tex: 'Halo', at: jc.center, size: r * (0.6 + 1.8 * easeOutCubic(u)), color: SA_COLORS.body, alpha: (1 - u) ** 2, bias: r });
   }
+  // 压住的甲：中间只闪一颗小星
+  if (jc.calm && jc.variant === 'A' && tb >= 0 && tb < 0.12) out.push({ tex: 'Star', at: jc.center, size: 0.5 * r, rot: 0.2, color: SA_COLORS.core, alpha: 0.8 * (1 - tb / 0.12), bias: r });
   // 斩线划出来：线头一个小四芒星
   for (const l of jcLines(jc)) {
     const t = sec - l.appear;
@@ -281,7 +292,7 @@ export const jcLights = (jc: JudgementCut, sec: number): FxLight[] => {
   const out: FxLight[] = [];
   const r = R(jc);
   const tb = sec - jcBlastSec(jc);
-  if (tb >= 0 && tb < 1) out.push({ at: jc.center, color: rgbHex(SA_COLORS.rim), intensity: 40 * Math.exp(-tb / 0.12) + 3 * (1 - tb), distance: r * 6 });
+  if (tb >= 0 && tb < 1) out.push({ at: jc.center, color: rgbHex(SA_COLORS.rim), intensity: (jc.calm ? 12 : 40) * Math.exp(-tb / 0.12) + 3 * (1 - tb), distance: r * 6 });
   else if (sec < jcBlastSec(jc)) {
     // 攒线的时候：球里一闪一闪（最近一道线的亮）
     let flick = 0;
@@ -300,8 +311,8 @@ export const jcLights = (jc: JudgementCut, sec: number): FxLight[] => {
 };
 
 export const jcShocks = (jc: JudgementCut): Shock[] => [
-  { at: jc.center, sec: jcBlastSec(jc), radius: R(jc) * 2.4, strength: 1.6, ringSec: 0.35 },
-  { at: jc.center, sec: jc.sec, radius: R(jc) * 0.9, strength: 0.8 },
+  { at: jc.center, sec: jcBlastSec(jc), radius: R(jc) * 2.4, strength: jc.calm ? 0.7 : 1.6, ringSec: 0.35 },
+  { at: jc.center, sec: jc.sec, radius: R(jc) * 0.9, strength: jc.calm ? 0.4 : 0.8 },
 ];
 
 /** 碎方块：球底下一个坑（给方块崩碎计划，脚底下的地面和身边的墙）；高潮那一下碎块要满（原片 11:26 炸完满屏碎块），坑比球略大、整块多放一些 */
@@ -321,14 +332,14 @@ export const jcBreaks = (jc: JudgementCut, groundZ: number): SphereBreak => ({
 
 // ======================= 乙：屏幕碎裂、反色 =======================
 /** 屏幕碎裂这一刻：球心、半径（场景）、裂开程度（0 刚裂、1 散完）、反色（0～1） */
-export type JcShatter = { center: V3; radius: number; crack: number; open: number; invert: number; seed: number };
+export type JcShatter = { center: V3; radius: number; crack: number; open: number; invert: number; seed: number; cuts?: ShatterCuts };
 export const jcShatterAt = (jc: JudgementCut, sec: number): JcShatter | null => {
   if (jc.variant !== 'B') return null;
-  const t = sec - jc.sec;
-  if (t < 0 || t >= JC_B_RELEASE + 0.3) return null;
-  const invert = t < JC_B_INVERT ? 1 : 0;
+  const t = sec - jc.sec, release = releaseOf(jc);
+  if (t < 0 || t >= release + 0.3) return null;
+  const invert = t < JC_B_INVERT && !jc.calm ? 1 : 0;
   // 裂：咔以后裂纹 0.08 秒爬满；散：碎片停到 RELEASE，之后 0.3 秒往外散开、淡掉
   const crack = clamp01((t - JC_B_INVERT * 0.5) / 0.08);
-  const open = t < JC_B_RELEASE ? 0.08 * clamp01(t / JC_B_RELEASE) : lerp(0.08, 1, easeOutCubic((t - JC_B_RELEASE) / 0.3));
-  return { center: jc.center, radius: R(jc) * 1.15, crack, open, invert, seed: (jc.seed ?? 41) % 997 };
+  const open = t < release ? 0.08 * clamp01(t / release) : lerp(0.08, 1, easeOutCubic((t - release) / 0.3));
+  return { center: jc.center, radius: R(jc) * 1.15, crack, open, invert, seed: (jc.seed ?? 41) % 997, ...(jc.cuts ? { cuts: jc.cuts } : {}) };
 };

@@ -64,6 +64,7 @@ const configItems = {
   ffmpeg: { 变量: 'ANIM_FFMPEG', note: 'ffmpeg 程序（默认从 PATH 找）', isPath: false, 默认: () => 'ffmpeg' },
   ffprobe: { 变量: 'ANIM_FFPROBE', note: 'ffprobe 程序（默认从 PATH 找）', isPath: false, 默认: () => 'ffprobe' },
   渲染内存下限: { 变量: 'ANIM_RENDER_FREE_MIN', note: '渲染放行要的空闲内存百分比（照旧资源闸 30%）', isPath: false, 默认: () => '30' },
+  renderPages: { 变量: 'ANIM_RENDER_PAGES', note: '整段渲染同段开几个页面交错出帧：auto（默认）按空闲内存定，不够就 1 页，渲到一半变紧当场少开；写 1～8 就固定几页、不看内存；见 pipeline/渲/页数.ts', isPath: false, 默认: () => 'auto' },
   主机: { 变量: 'ANIM_HOST', note: '本机名（写进锁和运行记录）', isPath: false, 默认: () => os.hostname() },
   记忆: {
     变量: 'ANIM_MEMORY',

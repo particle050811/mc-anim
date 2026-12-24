@@ -35,7 +35,7 @@ const foxMoment = (x: number) => foxStateAt(actionSec(x));
 const Ghost: React.FC<{ k: Blink; t: number }> = ({ k, t }) => {
   const left = k.out - 1 / 240, { hold, weapon, sheaths, loneSheath, mask } = foxGear(left);
   return (
-    <Afterimage sec={t} lags={[t - left]} opacity={0.62 * (1 - clamp01((t - k.out) / blinkSpan.ghost)) ** 1.2} tint="#b8dcff" tintMix={0.6}
+    <Afterimage sec={t} lags={[t - left]} opacity={0.62 * (1 - clamp01((t - k.out) / blinkSpan.ghost)) ** 1.2} tint="#6db8ff" tintMix={0.75}
       render={() => { const g = foxMoment(left); return <FightingFox loc={g.loc} yaw={g.yaw} pose={g.pose} hold={hold} weapon={weapon} sheaths={sheaths} loneSheath={loneSheath} mask={mask} flow={foxFlow(foxMoment, left, hairWindAt)} />; }} />
   );
 };

@@ -1,6 +1,7 @@
 // 三柱这一段两个人的动作（纯数据）：酒狐的关键姿态、亚波伦的招式和翅膀、两个人的表情。时刻和位置取自 三柱-走位.ts。
 // 酒狐从头到尾是一条连招轨：甩剑、横斩、磕柱子、横扫、收刀、居合，每一招都从上一招甩到头的地方起，中间不回架子；跑着出手的时候上身照招式、两条腿照跑步。
 import type { PerformanceBar } from '@库/角色/亚波伦/动作/亚波伦演出.ts';
+import { lerp } from '@engine/core/数学.ts';
 import type { HerFaceKey } from '../../../角色/亚波伦表情.ts';
 import { herPoses, stance, touchAt, type HerKey, type HerPose } from '../../../角色/亚波伦招式.ts';
 import { wingBeat, type WingKey } from '../../../角色/亚波伦翅膀.ts';
@@ -14,6 +15,8 @@ import type { FoxGear, Trail } from './类型.ts';
 
 const f = 1 / 60;
 const run = runner(foxAt, starts.trio, cue.end, { armR: [34, 0, 52, 10], armL: [-22, 0, -18, 72], aimR: [0.6, -0.78, -0.12, 0.1, -0.1, -1], aimL: [-0.2, 0.75, -0.55, 0, -0.55, -0.8] });
+/** 冲过去那几步另起一条，换腿最快的那一下正好落在切镜上 */
+const dash = runner(foxAt, cue.split, cue.end);
 
 // ── 酒狐的关键姿态 ──
 const slides = { 32: [-54.9, 39.8, -4.7, 46.9], 16: [-37.3, 56.8, 2, 71.7], 8: [-32.7, 66.5, 3.2, 75.2], 0: [-28.6, 76.3, 1.5, 73.7] } as const;
@@ -40,8 +43,8 @@ const moves = {
   gaze: foxStand(13.4, [4.6, 2.8], [-6, 3], { pitch: -6, bend: 4, twist: -16, head: [30, 10, 0], armR: [-14, 0, 38, 40], armL: [-30, 0, -18, 44], aimR: [0.5, 0.72, -0.46, 0.3, -0.6, -0.6], ears: 0.4 }),
   /** 刀尖往柱子上一磕：手腕一带一送 */
   tapWind: foxStand(14.6, [5, 2.6], [-5.8, 2.8], { pitch: -6, bend: 8, twist: -30, head: [0, 20, 0], armR: [-44, -10, 44, 52], armL: [2, 0, -26, 34], aimR: [0.5, 0.7, 0.5, 0.7, -0.7, 0], ears: 0 }),
-  tapHit: foxStand(14, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 8, twist: -6, head: [4, 0, 0], armR: [-74, 4, 14, 26], armL: [6, 0, -30, 30], aimR: [-0.16, 0.97, 0.16, -0.97, -0.16, 0], ears: 0 }),
-  tapEnd: foxStand(13.6, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 10, twist: -12, head: [8, 4, 0], armR: [-66, 0, 22, 38], armL: [2, 0, -34, 34], aimR: [0.12, 0.95, 0.28, -0.97, 0.12, 0], ears: 0 }),
+  tapHit: foxStand(14.8, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 8, twist: -6, head: [4, 0, 0], armR: [-86, 4, 14, 26], armL: [6, 0, -30, 30], aimR: [-0.1, 0.87, 0.48, -0.97, -0.1, 0], ears: 0 }),
+  tapEnd: foxStand(13.6, [7, 2.6], [-6.4, 2.8], { pitch: -10, bend: 10, twist: -12, head: [8, 4, 0], armR: [-78, 0, 22, 38], armL: [2, 0, -34, 34], aimR: [0.16, 0.9, 0.42, -0.97, 0.16, 0], ears: 0 }),
   /** 蹬着柱脚往后跳开，刀拖回右边，落地就是横斩的预备 */
   spring: foxStand(10, [7, 2.4], [-3, 2.6], { pitch: -14, bend: 24, twist: -24, head: [16, 18, 0], armR: [-26, 0, 50, 36], armL: [-20, 0, -46, 24], aimR: [0.6, 0.7, 0.2, 0.7, -0.6, 0], ears: 0.4 }),
   aloft: foxPose({ ground: 0, pitch: 10, bend: 8, twist: -30, head: [-4, 26, 0], armR: [-20, -6, 66, 24], armL: [-60, 0, -40, 40], legR: [56, 64, 8], legL: [20, 74, 8], aimR: [0.84, 0.3, 0.3, 0.3, -0.9, 0], ears: 0.7 }),
@@ -57,26 +60,31 @@ const moves = {
   search: foxStand(12, [-8.6, 3.4], [9.6, 3], { pitch: 4, bend: 14, twist: 30, head: [-2, 30, 0], armR: [-50, 58, -20, 40], armL: [20, 0, -52, 18], aimR: [-0.86, 0.2, -0.36, 0.2, 0.95, 0], ears: 0.1 }),
 } as const satisfies Record<string, FoxPose>;
 
+/** 上身照旧，脚踩成一前一后的弓步：换到跑步、从跑步换回来的那几帧，两条腿才有地方落 */
+const lunging = (p: FoxPose, R: readonly [number, number], L: readonly [number, number]): FoxPose => foxStand(12, R, L, p);
+const pushOff = (p: FoxPose) => lunging(p, [9.6, 2.4], [-11.6, 2.6]), skidding = (p: FoxPose) => lunging(p, [-8.6, 3.4], [9.6, 3]);
+
 /** 时刻写场里的秒，换成动作的秒 */
 const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t: slow(t), pose, kind });
 const before = flowTrack([
   at(b(6, 2) - 0.1, moves.carried), at(cue.bare - 2 * f, moves.carried), at(cue.toss - 4 * f, moves.tossWind, 'wind'), at(cue.toss, moves.tossHit, 'hit'), at(cue.toss + 6 * f, moves.tossEnd, 'end'),
-  at(cue.slash - 5 * f, moves.waveWind, 'wind'), at(cue.slash, moves.waveHit, 'hit'), at(cue.slash + 5 * f, moves.waveEnd, 'end'), at(b(7, 0.24), moves.halt), at(cue.beam - 2 * f, moves.halt), at(cue.beam + 5 * f, moves.bolt), at(cue.out, moves.bolt),
+  at(cue.slash - 7 * f, moves.waveWind, 'wind'), at(cue.slash, moves.waveHit, 'hit'), at(cue.slash + 7 * f, moves.waveEnd, 'end'), at(b(7, 0.24), moves.halt), at(cue.beam - 2 * f, moves.halt), at(cue.beam + 5 * f, moves.bolt), at(cue.out, moves.bolt),
 ]), after = flowTrack([
   at(cue.in - 0.02, moves.hide), at(b(7, 2.02), moves.hide), at(b(7, 2.38), moves.gaze), at(cue.tap - 5 * f, moves.tapWind, 'wind'), at(cue.tap, moves.tapHit, 'hit'), at(cue.tap + 3 * f, moves.tapEnd, 'end'), at(cue.hop, moves.spring), at(cue.far + 1 * f, moves.aloft),
   at(cue.sweep - 6 * f, moves.landWind, 'wind'), at(cue.sweep, moves.sweepHit, 'hit'), at(cue.sweep + 5 * f, moves.sweepEnd, 'end'),
   at(b(8, 0.52), sheathing(32)), at(b(8, 0.76), sheathing(16)), at(b(8, 0.9), sheathing(8)), at(cue.click, sheathing(0)), at(b(8, 1.68), moves.sink, 'wind'), at(cue.split, moves.drawHit, 'hit'), at(cue.split + 5 * f, moves.drawEnd, 'end'),
-  at(b(8, 2.75), moves.carried), at(cue.hollow - 5 * f, moves.waveWind, 'wind'), at(cue.hollow, moves.waveHit, 'hit'), at(cue.hollow + 5 * f, moves.waveEnd, 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
+  at(b(8, 2.75), pushOff(moves.carried)), at(cue.hollow - 7 * f, skidding(moves.waveWind), 'wind'), at(cue.hollow, skidding(moves.waveHit), 'hit'), at(cue.hollow + 7 * f, skidding(moves.waveEnd), 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
 ]);
-/** 腿照跑步的几成、整个人照跑步的几成 */
-const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.split + 5 * f, 0], [cue.split + 15 * f, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
+/** 腿照跑步的几成、整个人照跑步的几成。居合以后先保持弓步贴地滑出去，切到她脸上那一帧才换成跑：半路换腿会抽一下 */
+const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.close - 0.1 * f, 0], [cue.close, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
 const allRun = flow([[b(6, 2), 0], [cue.beam + 4 * f, 0], [cue.beam + 18 * f, 1], [cue.out, 1], [cue.in, 0], [cue.end, 0]]);
 const foxMoves = (t: number): FoxPose => {
   const p = t < cue.in ? before(slow(t)) : after(slow(t)), k = legsRun(t)[0]!;
   if (k <= 0) return p;
   // 上身和跑步的前倾不一样，大腿补回来，脚还踩在原处
-  const r = run(t), leg = (l: Leg): Leg => [l[0] + r.pitch - p.pitch, l[1], l[2], l[3], l[4]];
-  return mixPose(mixPose(p, { ...p, ground: r.ground, lift: r.lift, legR: leg(r.legR), legL: leg(r.legL) }, k), r, allRun(t)[0]!);
+  // 脚踝早早交给跑步定：自动踩地的那一套只掺一半，膝盖会猛地弹一下
+  const r = (t < cue.in ? run : dash)(t), own = Math.min(1, k * 5), leg = (l: Leg, stood: Leg): Leg => [lerp(stood[0], l[0] + r.pitch - p.pitch, k), lerp(stood[1], l[1], k), lerp(stood[2], l[2], k), (l[3] ?? 0) * own, (l[4] ?? 0) * own];
+  return mixPose({ ...p, ground: lerp(p.ground, r.ground, k), lift: lerp(p.lift, r.lift, k), legR: leg(r.legR, p.legR), legL: leg(r.legL, p.legL) }, r, allRun(t)[0]!);
 };
 /** 头 8 帧留给上一段的最后一个姿势补过来 */
 export const foxPoseKeys: readonly FoxKey[] = [key(b(6, 2) + 8 * f, foxMoves), key(cue.end, foxMoves)];
@@ -111,18 +119,18 @@ const lashed: HerPose = stance({ torso: { bend: -26, turn: -10, side: -6 }, look
 /** 拄着杖撑住 */
 const propped: HerPose = stance({ torso: { bend: 30, turn: -8 }, look: [0, -14], hand: [0.24, 0.5, 1.06], axis: [0.04, -0.1, 1], slide: -0.2, left: [-0.2, 0.34, 0.86], elbowL: [-0.9, -0.2, -0.6], legs: [30, 48, -20, 50], tilt: [6, 0], shift: [0, 0.06, -0.12], wings: 'droop' });
 /** 拔起手边的剑，举到脸旁边看 */
-const pull: HerPose = stance({ torso: { bend: 16, turn: 20 }, look: [-20, -16], hand: [0.44, 0.1, 1], axis: [0.26, 0.1, 0.96], left: [-0.42, 0.46, 1.0], elbowL: [-0.9, -0.2, -0.6], legs: [16, 30, -6, 28], wings: 'half' });
-const studying: HerPose = stance({ torso: { bend: 2, turn: 18 }, hip: 4, look: [-26, -4, 4], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.34, 0.42, 1.36], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
+const pull: HerPose = stance({ torso: { bend: 16, turn: 20 }, look: [-20, -16], hand: [0.44, 0.1, 1], axis: [0.26, 0.1, 0.96], left: [-0.42, 0.46, 1.0], elbowL: [-0.9, -0.2, -0.6], legs: [16, 30, -6, 28], wings: 'folded' });
+const studying: HerPose = stance({ torso: { bend: 2, turn: 18 }, hip: 4, look: [-26, -4, 4], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.34, 0.42, 1.36], elbowL: [-0.8, -0.1, -0.9], wings: 'folded' });
 
 /** 抬起眼来，下巴一扬 */
-const knowing: HerPose = stance({ torso: { bend: -2, turn: 14 }, hip: 4, look: [-6, 6, 6], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.38, 0.4, 1.3], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
+const knowing: HerPose = stance({ torso: { bend: -2, turn: 14 }, hip: 4, look: [-6, 6, 6], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.38, 0.4, 1.3], elbowL: [-0.8, -0.1, -0.9], wings: 'folded' });
 
 export const herBars: readonly PerformanceBar[] = [{ start: b(6, 2) - 0.2, dest: b(6, 2) - 0.1, pose: '站立' }];
 export const herMoveKeys: readonly HerKey[] = [
   // 往后飞出去，脚一沾地就刹住，低头看一眼伤口；看见剑又来了，杖往地上一砸
   { t: b(6, 2) + 5 * f, pose: 'reel' }, { t: b(6, 2.42), pose: wounded, ease: 'out' }, { t: b(6, 2.56), pose: wounded }, { t: cue.stomp - 4 * f, pose: lifted, ease: 'out' }, { t: cue.stomp, pose: 'stomp', ease: 'snap' }, { t: cue.riseB - 5 * f, pose: 'stomp' },
-  { t: cue.riseB, pose: summon, ease: 'out' }, { t: cue.riseC + 3 * f, pose: summon }, { t: b(6, 3.9), pose: gather }, { t: cue.clang - 1 * f, pose: gather }, { t: cue.clang + 3 * f, pose: nudged, ease: 'out' }, { t: b(7, 0.36), pose: gather }, { t: cue.beam - 3 * f, pose: gather },
-  { t: cue.beam + 3 * f, pose: touchAt(beamSpot, pouring), ease: 'snap' }, { t: cue.yank - 2 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank + 5 * f, pose: yanked, ease: 'out' }, { t: b(7, 2.3), pose: yanked },
+  { t: cue.riseB, pose: summon, ease: 'out' }, { t: cue.riseC + 3 * f, pose: summon }, { t: b(6, 3.9), pose: gather }, { t: cue.clang - 1 * f, pose: gather }, { t: cue.clang + 3 * f, pose: nudged, ease: 'out' }, { t: b(7, 0.36), pose: gather }, { t: cue.beam - 5 * f, pose: gather },
+  { t: cue.beam + 4 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank - 2 * f, pose: touchAt(beamSpot, pouring) }, { t: cue.yank + 5 * f, pose: yanked, ease: 'out' }, { t: b(7, 2.3), pose: yanked },
   { t: b(7, 2.62), pose: seize }, { t: b(7, 3.3), pose: seize }, { t: cue.skulls - 6 * f, pose: 'pushWind' }, { t: cue.skulls - 3 * f, pose: 'pushWind' }, { t: cue.skulls + 3 * f, pose: 'push', ease: 'snap' }, { t: b(8, 0), pose: 'push' },
   { t: b(8, 0.45), pose: stalk }, { t: cue.lash - 1 * f, pose: stalk }, { t: cue.lash + 11 * f, pose: lashed, ease: 'out' }, { t: b(8, 2.12), pose: propped }, { t: cue.taken, pose: pull }, { t: cue.close + 3 * f, pose: studying }, { t: cue.raise - 2 * f, pose: studying }, { t: cue.smirk, pose: knowing }, { t: cue.smoke, pose: knowing },
 ];
