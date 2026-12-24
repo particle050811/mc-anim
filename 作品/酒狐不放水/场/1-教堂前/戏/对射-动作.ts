@@ -65,8 +65,8 @@ export const foxPoseKeys: readonly FoxKey[] = [
   key(f(134.5), poses.wind), key(cue.slash[0] - 0.14, poses.wind), key(cue.slash[0], poses.across, 'linear'), key(cue.slash[0] + 0.075, poses.acrossEnd, 'out'),
   key(cue.slash[1] - 0.1, poses.over), key(cue.slash[1], poses.down, 'linear'), key(cue.slash[1] + 0.055, poses.downEnd, 'out'), key(f(171), through), key(f(178), through), key(f(184), chase), key(f(191), poses.wound), key(starts.circle - 0.01, poses.wound),
 ];
-/** 越过肩膀瞪着她：眼珠全往左边斜 */
-const glaring: FoxFace = { ...faces.fierce, look: [0.95, 0.05], shade: 0.3 };
+/** 越过肩膀瞪着她：眼珠往左边斜 */
+const glaring: FoxFace = { ...faces.fierce, lidR: 0.06, lidL: 0.06, squint: 0.2, look: [0.6, 0.05], shade: 0.2 };
 /** 横一刀以前先背过身去，再一口气拧回来：几帧转到几度（负 = 往右）、那一帧每帧转几度 */
 const turns: readonly (readonly [frame: number, deg: number, rate: number])[] = [[125, 0, 0], [133, -142, -8], [137, -156, 0], [148.3, -16, 12], [154, 8, 0], [161, 0, 0]];
 export const spin = (t: number): number => {

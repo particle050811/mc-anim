@@ -28,7 +28,7 @@ const flight = (a: Shot, t: number): GlowItem[] => {
   const out: GlowItem[] = [], gone = t - a.loose;
   if (gone < 0 || gone > 0.4) return out;
   const start = bowAt(a.loose).mouth;
-  if (gone < 0.07) out.push(new Glow(start, undefined, a.at === 'sky' ? 0.75 : 0.42, red.body, 1 - gone / 0.07, 0.5));
+  if (gone < 0.07) out.push(new Glow(start, undefined, a.at === 'sky' ? 1.1 : 0.42, red.body, 1 - gone / 0.07, 0.5));
   if (a.at === 'sky') return out;
   const goal = goalOf(a), sec = a.hit - a.loose, d = norm([goal[0] - start[0], goal[1] - start[1], goal[2] - start[2]]), k = gone / sec;
   if (k > (a.at === 'miss' ? 1.9 : 1)) return out;
@@ -53,14 +53,14 @@ const bowLight = (t: number): Ribbon[] => {
 /** 从头上烧没的那种光带 */
 class Burning extends Band {
   readonly burn: number;
-  constructor(path: readonly V3[], width: readonly number[], alpha: number, burn: number) { super(path, width, 'beam', red, alpha, 22, 1.4, 20, 0.4); this.burn = burn; }
+  constructor(path: readonly V3[], width: readonly number[], alpha: number, burn: number) { super(path, width, 'beam', red, alpha, 22, 1.9, 20, 0.4); this.burn = burn; }
 }
 /** 上天的那支：一道红光从弓口直着上去，留一会儿再从下往上散 */
 const signal = (t: number): Ribbon[] => {
   const age = t - cue.signal;
   if (age < 0 || age > 0.75) return [];
   const { mouth, dir } = bowAt(cue.signal), head = Math.min(30, 62 * age), burn = clamp01((age - 0.2) / 0.55), at = (s: number): V3 => add(mouth, dir[0] * s, dir[1] * s, dir[2] * s);
-  return [new Burning([at(0), at(head * 0.33), at(head * 0.66), at(head)], [0.05, 0.085, 0.1, 0.12], 1 - 0.4 * burn, burn)];
+  return [new Burning([at(0), at(head * 0.33), at(head * 0.66), at(head)], [0.1, 0.17, 0.2, 0.22], 1 - 0.3 * burn, burn)];
 };
 const spot = onGround(meteorSpot), marked = cue.signal + 0.42;
 /** 红箭从天上落下来那一道细光，点着地上的圈 */

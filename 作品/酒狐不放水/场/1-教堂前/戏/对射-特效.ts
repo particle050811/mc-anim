@@ -39,10 +39,11 @@ export const bursts = [
   ...groundSpots.map((at, i) => burst({ kind: 'impact', at: add(at, 0, 0, 0.1), sec: arrows.filter((a) => a.at === 'ground')[i]!.hit, strength: 0.4, dir: [0, 0, -1], seed: 720 + i, flash: 0.5, sparkScale: 0.6 })),
   ...smashSpots.map((at, i) => burst({ kind: 'clash', at, sec: cue.smashed[i]!, strength: 0.75, dir: norm([-0.8, -0.6, 0.1]), seed: 730 + i, flash: 0.8 })),
   burst({ kind: 'clash', at: swatSpot, sec: cue.swat, strength: 0.9, dir: [-0.9, -0.3, 0.2], seed: 740, flash: 0.7 }),
-  burst({ kind: 'clash', at: blockSpot, sec: cue.block, strength: 1.4, dir: [1, -0.1, 0.1], seed: 742, flash: 0.9 }),
+  // 压着点：太亮就看不见她架着杖
+  burst({ kind: 'clash', at: blockSpot, sec: cue.block, strength: 0.95, dir: [1, -0.1, 0.1], seed: 742, flash: 0.4 }),
 ];
 export const shocks: readonly Shock[] = [
-  { at: splitSpot, sec: cue.split, radius: 3.2, strength: 1.1, rim: 0.3, maxScreen: 99.5 }, { at: blockSpot, sec: cue.block, radius: 2.6, strength: 1.1, rim: 0.5, maxScreen: 99.5 },
+  { at: splitSpot, sec: cue.split, radius: 3.2, strength: 1.1, rim: 0.3, maxScreen: 99.5 }, { at: blockSpot, sec: cue.block, radius: 1.9, strength: 0.9, rim: 0.2, maxScreen: 99.5 },
 ];
 export const impacts: readonly Impact[] = [
   { sec: cue.hits[1], strength: 0.005 }, { sec: cue.hits[2], strength: 0.006 }, { sec: cue.fire, strength: 0.008 }, { sec: cue.split, strength: 0.014 }, { sec: cue.block, strength: 0.012 }, { sec: cue.trap, strength: 0.005 },
@@ -53,7 +54,7 @@ const grit = [0.42, 0.33, 0.36] as const;
 /** 脚蹭着地：from 到 to 一路扬灰，往 dir 那边 */
 const scuff = (from: number, to: number, dir: V3, seed: number, size = 0.3, alpha = 0.42) => row(Math.max(1, Math.round((to - from) / 0.033)), (i) => { const t = from + i * 0.033; return dustJet({ sec: t, at: add(foxAt(t), 0, 0, 0.08), dir, speed: 4.5, count: 3, cone: 0.5, size, life: 0.55, color: grit, floor: g, seed: seed + i, alpha }); }).flat();
 /** 她身上起的黑烟：要散了 */
-const leaving = (() => { const rand = mulberry32(909); return row(46, (i) => { const sec = f(190) + (0.42 * i) / 46, p = herAt(sec), a = rand() * 6.283, r = 0.2 + 0.25 * rand(); return new Puff({ sec, p: [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), p[2] + 0.1 + 1.5 * rand()], v: [(rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2, 0.8 + rand()], drag: 3, rise: 0.8, r0: 0.12, r1: 0.36 + 0.2 * rand(), grow: 0.2, life: 0.5 + 0.3 * rand(), alpha: 0.6, fadeIn: 0.05, color: [0.09, 0.06, 0.08], colorEnd: [0.18, 0.13, 0.17], angle: 6 * rand(), spin: 2 * (rand() - 0.5), tex: i % 4, floor: g }); }); })();
+const leaving = (() => { const rand = mulberry32(909); return row(70, (i) => { const sec = f(187) + (0.42 * i) / 70, p = herAt(sec), a = rand() * 6.283, r = 0.2 + 0.25 * rand(); return new Puff({ sec, p: [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), p[2] + 0.1 + 1.5 * rand()], v: [(rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2, 0.8 + rand()], drag: 3, rise: 0.8, r0: 0.12, r1: 0.5 + 0.26 * rand(), grow: 0.2, life: 0.55 + 0.3 * rand(), alpha: 0.85, fadeIn: 0.05, color: [0.09, 0.06, 0.08], colorEnd: [0.18, 0.13, 0.17], angle: 6 * rand(), spin: 2 * (rand() - 0.5), tex: i % 4, floor: g }); }); })();
 export const puffs: readonly Puff[] = [
   // 冲着急刹；被箭顶着往后犁：灰往前扬
   ...scuff(f(9), cue.parry, [0, 1, 0.5], 810, 0.26), ...scuff(cue.parry, f(37), [0.15, 1, 0.55], 830, 0.36, 0.5),
@@ -93,7 +94,7 @@ export const lightsAt = (t: number): readonly FxLight[] => {
   if (t >= cue.fire && t < cue.split) put(ballAt(t), lamps.fire, 46, 13);
   put(splitSpot, '#ffb060', flash(t, cue.split, 80, 0.12), 13);
   if (t > cue.slash[0] && t < cue.block) put(crossAt(t), lamps.fox, 20 * clamp01((t - cue.slash[0]) / 0.06), 7);
-  put(add(blockSpot, -0.3, 0, 0.2), lamps.fox, flash(t, cue.block, 50, 0.09), 9);
+  put(add(blockSpot, -0.3, 0, 0.2), lamps.fox, flash(t, cue.block, 20, 0.09), 9);
   put(add(onGround(meteorSpot), 0, 0, 0.6), lamps.fire, 9 * clamp01((t - cue.signal - 0.55) / 0.3), 6);
   return out;
 };
