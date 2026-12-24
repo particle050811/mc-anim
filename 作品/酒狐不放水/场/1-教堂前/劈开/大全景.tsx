@@ -50,8 +50,8 @@ const shardsAt = (t: number): Shard[] => {
 };
 
 export const Outside: React.FC<{ t: number; church: React.ReactNode }> = ({ t, church }) => {
-  const since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
-  const look: SlabLook = { sec: t, cosmicSec: cosmicClock(t) * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
+  const clock = cosmicClock(t), since = t - openAt, poses = { north: outsidePose('north', t), south: outsidePose('south', t) }, heat = 0.30 + 0.9 * Math.exp(-since / 0.9);
+  const look: SlabLook = { sec: t, cosmicSec: clock * 5, reveal: 0, bare: 1.6, cover: 1, sear: 0.06, exterior: 0.62, red: 1.7, haze: 0.0004 };
   // 这一镜不画 天光.tsx，地狱天的那几个数自己给：火光照着、沾一点星空的冷
   hellUniforms.hellMood.value.set(0, 0.75, 0.22, t);
   baseLight.block.value = 2;
