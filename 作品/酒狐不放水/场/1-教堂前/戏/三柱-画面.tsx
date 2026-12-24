@@ -20,7 +20,8 @@ import type { Ribbon } from '../../../特效/流光项.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import { girlAt, wandTipAt } from '../她的演出.ts';
 import { b, starts } from './交接.ts';
-import { skullAt, skulls, tapAt, vanish, type Skull } from './三柱-特效.ts';
+import { lashedAt, skullAt, skulls, tapAt, vanish, type Skull } from './三柱-特效.ts';
+import { pillarsCam } from './三柱-机位.ts';
 import { beamSpot, cue, herAt, ownChains, pillarA, pillarB, pillarC, ringSec, slow } from './三柱-走位.ts';
 import { groundY, row } from './小工具.ts';
 
@@ -32,10 +33,8 @@ const handAt = (t: number): V3 => { const { bonePose, pose } = girlAt(t), bones 
 const bluntAt = (tip: number) => Math.min(0.25, Math.max(0, tip - groundY - 0.98));
 /** 这个法术的光束朝目标上方 0.9 格走、到目标那个高度为止：把目标沿着光束拉近，就正好停在 beamSpot 那一点 */
 const beamTarget = (t: number): V3 => {
-  const from = wandTipAt(t), at = beamSpot(t), drop = from[2] - at[2];
-  if (drop <= 0.02) return [at[0], at[1], at[2] - 0.9];
-  const blunt = bluntAt(from[2]), k = (from[2] - groundY - blunt - 0.9) / drop;
-  return k <= 0.02 ? [at[0], at[1], at[2] - 0.9] : [lerp(from[0], at[0], k), lerp(from[1], at[1], k), groundY + blunt];
+  const from = wandTipAt(t), at = beamSpot(t), low = at[2] + bluntAt(from[2]), drop = from[2] - low, k = (drop - 0.9) / drop;
+  return drop <= 0.02 || k <= 0.02 ? [at[0], at[1], at[2] - 0.9] : [lerp(from[0], at[0], k), lerp(from[1], at[1], k), low];
 };
 const Beam: React.FC<{ t: number }> = ({ t }) => (t < cue.beam || t >= cue.beamOff ? null : <SpellPerformance id="corruption" sec={t - cue.beam} from={wandTipAt(t)} target={beamTarget(t)} seed={171} />);
 /** 光往杖尖收：从 from 攒到 to，攒满就放 */
@@ -60,7 +59,9 @@ const plowGlow = (t: number): GlowItem[] => {
     const o = beamSpot(born), a = rand() * 6.3, v = 2 + 5 * rand(), p = (s: number): V3 => [o[0] + Math.cos(a) * v * s, o[1] + Math.sin(a) * v * s, groundY + 0.1 + (4 + 4 * rand()) * 0 + 5.5 * s - 15 * s * s];
     return new Glow(p(Math.max(0, age - 0.03)), p(age), 0.022, [1, 0.42, 0.16], 1 - age / life, 0.4);
   }).filter((x): x is GlowItem => x !== null);
-  return [new Glow([at[0], at[1], at[2] + 0.55], undefined, 1.05 * beat, [1, 0.2, 0.1], 0.85, 0.1), new Glow([at[0], at[1], at[2] + 0.34], undefined, 0.5 * beat, [1, 0.62, 0.42], 1, 0.7), ...sparks];
+  // 挪到离镜头一半远、大小减半，看着一样大：贴着地画的话下半圈让地切掉，光束那个平头也露在前面
+  const near = lerpV([at[0], at[1], at[2] + 0.08], pillarsCam(t).pos, 0.5);
+  return [new Glow(near, undefined, 0.6 * beat, [1, 0.2, 0.1], 0.85, 0.1), new Glow(near, undefined, 0.31 * beat, [1, 0.62, 0.42], 1, 0.7), ...sparks];
 };
 
 // ── 骷髅群：原版凋灵之首，8×8×8 一个方盒，贴图在 (0,0)；挨刀以后上下各半个 ──
@@ -130,6 +131,19 @@ const tapGlow = (t: number): GlowItem[] => {
   ];
 };
 
+/** 链子抽在她背上：白热一点，一把火星顺着链子抽的方向（往西南）迸开 */
+const lashGlow = (t: number): GlowItem[] => {
+  const age = t - cue.lash;
+  if (age < 0 || age > 0.42) return [];
+  const sparks = row(34, (i): GlowItem | null => {
+    const rand = mulberry32(1200 + i * 7), life = 0.16 + 0.24 * rand();
+    if (age > life) return null;
+    const v: V3 = [-2.6 + 7 * (rand() - 0.5), -1.8 + 7 * (rand() - 0.5), 1 + 5 * (rand() - 0.35)], p = (s: number): V3 => [lashedAt[0] + v[0] * s, lashedAt[1] + v[1] * s, lashedAt[2] + v[2] * s - 7 * s * s];
+    return new Glow(p(Math.max(0, age - 0.035)), p(age + 0.004), 0.028, i % 3 ? [1, 0.74, 0.3] : [0.86, 0.4, 1], 1 - age / life, 0.6);
+  }).filter((x): x is GlowItem => x !== null);
+  return [...(age < 0.09 ? [new Glow(lashedAt, undefined, 0.42, [1, 0.86, 0.55], 1 - age / 0.09, 0.9)] : []), ...sparks];
+};
+
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
   if (t < starts.trio - 0.1 || t > starts.dual + 0.2) return null;
   const hand = handAt(Math.min(t, cue.smoke - f)), first = gather(t, b(6, 3.75), cue.beam, 760), second = gather(t, b(8, 0.4), cue.lash, 800), heads = skullFx(t, hand);
@@ -141,7 +155,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Chains t={t} />
       {t > cue.smoke - 0.1 && <ParticleNearFade.Provider value={[0.7, 1.5]}><DustPuffs puffs={vanish} sec={t} /></ParticleNearFade.Provider>}
       {ribbons.length > 0 && <StreamRibbons items={ribbons} sec={t} />}
-      <GlowQuads items={[...first.glows, ...second.glows, ...plowGlow(t), ...heads.glows, ...tapGlow(t)]} />
+      <GlowQuads items={[...first.glows, ...second.glows, ...plowGlow(t), ...heads.glows, ...tapGlow(t), ...lashGlow(t)]} />
     </>
   );
 };

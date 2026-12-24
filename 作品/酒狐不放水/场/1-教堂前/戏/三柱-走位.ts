@@ -23,7 +23,7 @@ export const cue = {
   /** 居合剖开骷髅群、冲出去、她拔剑 */
   split: b(8, 2.02), dash: b(8, 2.2), taken: blades.bait.taken,
   /** 切到她脸上、抬眼、懂了、化烟、酒狐砍在烟上 */
-  close: b(8, 2.45), raise: b(8, 2.78), smirk: b(8, 2.95), smoke: b(8, 3.38), hollow: b(8, 3.55), end: starts.dual,
+  close: b(8, 2.49), raise: b(8, 2.78), smirk: b(8, 2.95), smoke: b(8, 3.38), hollow: b(8, 3.55), end: starts.dual,
 } as const;
 
 /** 刀磕上去的那道亮顺着链子跑到她身上要几秒：离切镜还有六帧，两头要在同一个画面里 */
@@ -76,7 +76,7 @@ const turn = flow([
 ]), turnAway = flow([
   [cue.in, -78], [b(7, 2.7), -78], [cue.far, -74], [b(7, 3.6), -68], [cue.sweep, -60],
   // 横斩的劲带着人往左转过去，背对着她收刀
-  [b(8, 0.3), 52], [b(8, 0.6), 92], [b(8, 1), 98], [b(8, 1.3), 84], [b(8, 1.68), 52], [cue.split, -62], [b(8, 2.3), -82], [cue.close, -80], [cue.hollow, -68], [cue.end, -48],
+  [b(8, 0.3), 52], [b(8, 0.6), 92], [b(8, 1), 98], [b(8, 1.3), 84], [b(8, 1.68), 52], [cue.split, -62], [b(8, 2.3), -82], [cue.close, -82], [b(8, 3), -90], [cue.hollow, -74], [cue.end, -48],
 ]);
 export const foxYaw = (t: number) => (t < cue.in ? turn(t) : turnAway(t))[0]!;
 

@@ -15,6 +15,8 @@ import type { FoxGear, Trail } from './类型.ts';
 
 const f = 1 / 60;
 const run = runner(foxAt, starts.trio, cue.end, { armR: [34, 0, 52, 10], armL: [-22, 0, -18, 72], aimR: [0.6, -0.78, -0.12, 0.1, -0.1, -1], aimL: [-0.2, 0.75, -0.55, 0, -0.55, -0.8] });
+/** 冲过去那几步另起一条，换腿最快的那一下正好落在切镜上 */
+const dash = runner(foxAt, cue.split, cue.end);
 
 // ── 酒狐的关键姿态 ──
 const slides = { 32: [-54.9, 39.8, -4.7, 46.9], 16: [-37.3, 56.8, 2, 71.7], 8: [-32.7, 66.5, 3.2, 75.2], 0: [-28.6, 76.3, 1.5, 73.7] } as const;
@@ -74,14 +76,14 @@ const before = flowTrack([
   at(b(8, 2.75), pushOff(moves.carried)), at(cue.hollow - 7 * f, skidding(moves.waveWind), 'wind'), at(cue.hollow, skidding(moves.waveHit), 'hit'), at(cue.hollow + 7 * f, skidding(moves.waveEnd), 'end'), at(cue.end + 0.02, moves.search), at(cue.end + 0.2, moves.search),
 ]);
 /** 腿照跑步的几成、整个人照跑步的几成。居合以后先保持弓步贴地滑出去，切到她脸上那一帧才换成跑：半路换腿会抽一下 */
-const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.close - 0.5 * f, 0], [cue.close, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
+const legsRun = flow([[b(6, 2) - 0.1, 1], [cue.slash + 6 * f, 1], [b(7, 0.3), 0], [cue.beam + 3 * f, 0], [cue.beam + 12 * f, 1], [cue.out, 1], [cue.in, 0], [cue.close - 0.1 * f, 0], [cue.close, 1], [cue.hollow, 1], [b(8, 3.95), 0], [cue.end + 0.1, 0]]);
 const allRun = flow([[b(6, 2), 0], [cue.beam + 4 * f, 0], [cue.beam + 18 * f, 1], [cue.out, 1], [cue.in, 0], [cue.end, 0]]);
 const foxMoves = (t: number): FoxPose => {
   const p = t < cue.in ? before(slow(t)) : after(slow(t)), k = legsRun(t)[0]!;
   if (k <= 0) return p;
   // 上身和跑步的前倾不一样，大腿补回来，脚还踩在原处
   // 脚踝早早交给跑步定：自动踩地的那一套只掺一半，膝盖会猛地弹一下
-  const r = run(t), own = Math.min(1, k * 5), leg = (l: Leg, stood: Leg): Leg => [lerp(stood[0], l[0] + r.pitch - p.pitch, k), lerp(stood[1], l[1], k), lerp(stood[2], l[2], k), (l[3] ?? 0) * own, (l[4] ?? 0) * own];
+  const r = (t < cue.in ? run : dash)(t), own = Math.min(1, k * 5), leg = (l: Leg, stood: Leg): Leg => [lerp(stood[0], l[0] + r.pitch - p.pitch, k), lerp(stood[1], l[1], k), lerp(stood[2], l[2], k), (l[3] ?? 0) * own, (l[4] ?? 0) * own];
   return mixPose({ ...p, ground: lerp(p.ground, r.ground, k), lift: lerp(p.lift, r.lift, k), legR: leg(r.legR, p.legR), legL: leg(r.legL, p.legL) }, r, allRun(t)[0]!);
 };
 /** 头 8 帧留给上一段的最后一个姿势补过来 */
@@ -117,11 +119,11 @@ const lashed: HerPose = stance({ torso: { bend: -26, turn: -10, side: -6 }, look
 /** 拄着杖撑住 */
 const propped: HerPose = stance({ torso: { bend: 30, turn: -8 }, look: [0, -14], hand: [0.24, 0.5, 1.06], axis: [0.04, -0.1, 1], slide: -0.2, left: [-0.2, 0.34, 0.86], elbowL: [-0.9, -0.2, -0.6], legs: [30, 48, -20, 50], tilt: [6, 0], shift: [0, 0.06, -0.12], wings: 'droop' });
 /** 拔起手边的剑，举到脸旁边看 */
-const pull: HerPose = stance({ torso: { bend: 16, turn: 20 }, look: [-20, -16], hand: [0.44, 0.1, 1], axis: [0.26, 0.1, 0.96], left: [-0.42, 0.46, 1.0], elbowL: [-0.9, -0.2, -0.6], legs: [16, 30, -6, 28], wings: 'half' });
-const studying: HerPose = stance({ torso: { bend: 2, turn: 18 }, hip: 4, look: [-26, -4, 4], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.34, 0.42, 1.36], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
+const pull: HerPose = stance({ torso: { bend: 16, turn: 20 }, look: [-20, -16], hand: [0.44, 0.1, 1], axis: [0.26, 0.1, 0.96], left: [-0.42, 0.46, 1.0], elbowL: [-0.9, -0.2, -0.6], legs: [16, 30, -6, 28], wings: 'folded' });
+const studying: HerPose = stance({ torso: { bend: 2, turn: 18 }, hip: 4, look: [-26, -4, 4], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.34, 0.42, 1.36], elbowL: [-0.8, -0.1, -0.9], wings: 'folded' });
 
 /** 抬起眼来，下巴一扬 */
-const knowing: HerPose = stance({ torso: { bend: -2, turn: 14 }, hip: 4, look: [-6, 6, 6], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.38, 0.4, 1.3], elbowL: [-0.8, -0.1, -0.9], wings: 'half' });
+const knowing: HerPose = stance({ torso: { bend: -2, turn: 14 }, hip: 4, look: [-6, 6, 6], hand: [0.46, 0.02, 1.02], axis: [0.3, 0.16, 0.94], left: [-0.38, 0.4, 1.3], elbowL: [-0.8, -0.1, -0.9], wings: 'folded' });
 
 export const herBars: readonly PerformanceBar[] = [{ start: b(6, 2) - 0.2, dest: b(6, 2) - 0.1, pose: '站立' }];
 export const herMoveKeys: readonly HerKey[] = [

@@ -8,6 +8,7 @@ import type { Impact } from '@库/特效/震屏.ts';
 import { arcDrive, flyingArc, type FlyingArc } from '../../../特效/刀气项.ts';
 import type { GroundMark } from '../../../特效/地痕项.ts';
 import type { Gust } from '../../../特效/花瓣项.ts';
+import { farCuts } from '../../../特效/次元斩项.ts';
 import type { Pillar } from '../../../特效/柱群项.ts';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { lamps } from '../../../特效/颜色.ts';
@@ -26,12 +27,14 @@ export const pillars: readonly Pillar[] = [
 ];
 /** 刀尖磕在柱子西南角上 */
 export const tapAt: V3 = [pillarA[0] - 0.45, pillarA[1] - 0.44, g + 0.95];
+/** 链子抽在她左肩后头：正背后的话火星让她自己挡掉，镜头看不见 */
+export const lashedAt: V3 = add(herAt(cue.lash), 0.24, -0.24, 1.42);
 export const blows: readonly Blow[] = [
   { t: cue.clang, who: 'her', kind: 'smoke', strength: 1.5, at: chest(herAt(cue.clang), 1.2), dir: [0.2, 0.9, 0.35] },
   // 磕的是柱子，亮的是她身上的纹：护甲闪一下，火星和烟都不要
   { t: cue.tap + ringSec, who: 'her', kind: 'smoke', strength: 2.2, at: chest(herAt(cue.tap), 1.3), plain: true },
-  // 链子从背后（东北）抽上来
-  { t: cue.lash, who: 'her', kind: 'hurt', strength: 1.25, at: add(herAt(cue.lash), 0.25, 0.25, 1.25), dir: [-0.8, -0.55, 0.2] },
+  // 链子从背后（东北）抽上来。火星在 三柱-画面.tsx 自己画：公用那一套带一圈光晕和一个球，隔这么远看是她身前一团灰圆片
+  { t: cue.lash, who: 'her', kind: 'hurt', strength: 1.25, at: lashedAt, plain: true },
 ];
 export const stops: readonly Stop[] = [[cue.split, 2 * f]];
 
@@ -75,17 +78,18 @@ export const skullAt = (s: Skull, t: number, hand: V3, half: 0 | 1 | -1 = 0): V3
 export const previewDots = (t: number): V3[] => skulls.filter((s) => t >= s.born && t < s.cut + 0.16).flatMap((s) => (t <= s.cut ? [skullAt(s, t, add(herAt(t), -0.5, 0.2, 1.4))] : [skullAt(s, t, herAt(t), 1), skullAt(s, t, herAt(t), -1)]));
 
 // ── 剑技 ──
-const cutAt = (c: V3, seed: number): SwordArt => ({ kind: 'jc', jc: { sec: cue.click, center: [c[0], c[1], c[2] + 1.56], radius: 1.95, buildSec: cue.click - cue.lit, lines: 26, variant: 'A', seed }, groundZ: undefined });
+/** 三团斩线：柱子有一格粗，中心往镜 4 甲的镜头（西南）挪出来，线才不埋在里头 */
+const far = farCuts({ sec: cue.click, lit: cue.lit, at: [pillarA, pillarB, pillarC].map((p): V3 => { const d = norm([46.2 - p[0], -117.6 - p[1], 0]); return add(p, d[0] * 0.8, d[1] * 0.8, 1.8); }) });
 /** 两道飞出去的刀气：绕过柱子那一道斜着，打在护甲上；从鞘里抽出来那一道横着，把骷髅群拦腰剖开，到她跟前散完 */
 const waves: readonly FlyingArc[] = [
   { sec: cue.slash + f, hit: cue.clang, from: add(chest(foxAt(cue.slash), 1.2), 0.5, 0.4, 0), to: chest(herAt(cue.clang), 1.1), roll: -24, radius: 1.7, past: 0.5 },
   { sec: cue.split, hit: cue.split + 0.14, from: add(foxAt(cue.split), meet.d[0] * 0.9, meet.d[1] * 0.9, 1), to: add(foxAt(cue.split), meet.d[0] * 5.4, meet.d[1] * 5.4, 1.1), roll: -9, radius: 2.5, width: 0.24, past: 1.4 },
 ];
 /** 切到她脸上以后前一道的尾巴不画，免得横在她身上 */
-export const ribbons = (t: number): Ribbon[] => (t >= cue.close ? [] : waves.flatMap((w) => flyingArc(w, t)));
+export const ribbons = (t: number): Ribbon[] => (t >= cue.close ? [] : [...waves.flatMap((w) => flyingArc(w, t)), ...far.ribbons(slow(t))]);
 export const arts: readonly SwordArt[] = [
   crescent(foxAt, herAt)(cue.slash, 0.12, 1.9, blue, 0.7), ...waves.map(arcDrive),
-  crescent(foxAt, herAt)(cue.sweep, 0.06, 2, blue, 0.7), cutAt(pillarA, 41), cutAt(pillarB, 47), cutAt(pillarC, 53),
+  crescent(foxAt, herAt)(cue.sweep, 0.06, 2, blue, 0.7), ...far.arts,
   crescent(foxAt, herAt)(cue.split, 0.02, 2.2, blue, 1),
   crescent(foxAt, herAt)(cue.hollow, 0.1, 1.9, blue, 0.7),
 ];
@@ -97,7 +101,7 @@ const scuff = (from: number, to: number, seed: number, speed = 3.4) => row(Math.
 /** 离镜头两格半，场景那一层会当成糊镜头的烟淡掉，所以在 三柱-画面.tsx 里自己画。她散成的那团黑烟：原地鼓一下，被一刀扫开；一股贴着地往南钻走 */
 export const vanish: readonly Puff[] = (() => {
   // 颜色同红圈那一趟：黑里带一点烧红
-  const rand = mulberry32(88), look = (i: number) => ({ color: i % 3 ? soot : ember, colorEnd: [0.26, 0.16, 0.21] as const, heat: i % 3 ? 0 : 0.35, cool: 0.16, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
+  const rand = mulberry32(88), look = (i: number) => ({ color: i % 3 ? soot : ember, colorEnd: [0.26, 0.16, 0.21] as const, heat: i % 3 ? 0 : 0.12, cool: 0.16, angle: rand() * 6, spin: (rand() - 0.5) * 2, tex: i % 4, floor: g });
   const body = row(64, (i) => { const up = (i + rand()) / 64, a = rand() * 6.3, sec = cue.smoke - 5 * f + 4 * f * rand(); return new Puff({ sec, p: add(herStop, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.1 + 1.8 * up), v: [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.4 + 0.8 * rand()], drag: 3, rise: 0.8, r0: 0.2 + rand() * 0.12, r1: 0.44 + rand() * 0.3, grow: 0.12, life: cue.hollow + (3 + 5 * rand()) * f - sec, alpha: 0.92, fadeIn: 0.03, fadeOut: 0.72, ...look(i) }); });
   // 一刀从右往左扫过去（他朝东，往北卷）
   const swept = row(46, (i) => new Puff({ sec: cue.hollow - 2 * f + 4 * f * rand(), p: add(herStop, (rand() - 0.5) * 0.8, (rand() - 0.5) * 0.8, 0.3 + rand() * 1.5), v: [2 + 5 * rand(), 4 + 8 * rand(), 0.3 + 1.6 * rand()], drag: 3.2, rise: 0.7, r0: 0.24 + rand() * 0.16, r1: 0.55 + rand() * 0.45, grow: 0.2, life: 0.34 + rand() * 0.32, alpha: 0.78, fadeIn: 0.02, ...look(i) }));
@@ -113,7 +117,7 @@ export const puffs: readonly Puff[] = [
   ...dustRing({ sec: cue.split, at: add(foxAt(cue.split), 0, 0, 0.05), radius: 2, height: 0.45, count: 14, color: grit, floor: g, seed: 700 }), ...scuff(cue.dash, cue.hollow, 710), ...scuff(cue.hollow + 2 * f, b(8, 3.9), 730, 4.2),
 ];
 export const impacts: readonly Impact[] = [
-  { sec: cue.stomp, strength: 0.01, durationSec: 0.25 }, { sec: cue.caught, strength: 0.006, durationSec: 0.18 }, { sec: cue.beam, strength: 0.008, durationSec: 0.3 }, { sec: cue.click, strength: 0.01, durationSec: 0.4 }, { sec: cue.split, strength: 0.01, durationSec: 0.25 },
+  { sec: cue.stomp, strength: 0.01, durationSec: 0.25 }, { sec: cue.caught, strength: 0.006, durationSec: 0.18 }, { sec: cue.beam, strength: 0.008, durationSec: 0.3 }, { sec: cue.click, strength: 0.01, durationSec: 0.4 }, { sec: cue.lash, strength: 0.007, durationSec: 0.16 }, { sec: cue.split, strength: 0.01, durationSec: 0.25 },
 ];
 export const gusts: readonly Gust[] = [
   { sec: cue.stomp, at: herAt(cue.stomp), radius: 3.4, power: 0.6, kind: 'ring' }, { sec: cue.slash, at: foxAt(cue.slash), radius: 3, power: 0.6, kind: 'ring', dir: norm([herAt(cue.clang)[0] - foxAt(cue.slash)[0], herAt(cue.clang)[1] - foxAt(cue.slash)[1], 0]) },
