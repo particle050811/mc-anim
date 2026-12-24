@@ -1,11 +1,13 @@
 // 裙底不能露（九胡.tsx 文件头，用户 10-06）：不管什么姿势、从哪边平着拍还是略微仰着拍。用 酒狐裙底.ts 从四周打光线量，画面用的就是这里的骨骼和布。
 import { describe, expect, it } from 'vitest';
+import { danceEndSec } from '@库/角色/亚波伦/动作/忘情牛肉面时长.ts';
 import { demos } from '../核对/酒狐动作/示范.ts';
 import { foxFlow, skirtKey, type FoxMoment } from './酒狐飘动.ts';
 import { foxBones, foxStance } from './酒狐骨骼.ts';
 import { foxPoses } from './酒狐姿势.ts';
 import { exposure } from './酒狐裙底.ts';
 import { restNodes, skirtCols } from './酒狐裙子.ts';
+import { foxDance, foxDanceFlow } from './酒狐舞.ts';
 
 /** 四周二十四个方向，平视和仰 10 度；露得最多的那个方向露几成 */
 const around = [0, -10].flatMap((e) => Array.from({ length: 24 }, (_, i) => [i * 15, e] as const));
@@ -22,6 +24,10 @@ describe('酒狐的裙子', () => {
       expect(Math.max(...seen), d.name).toBeLessThanOrEqual(/站着|跑|转/.test(d.name) ? 0.05 : 0.2);
       expect(seen.reduce((a, b) => a + b, 0) / seen.length, d.name).toBeLessThan(1 / 30);
     }
+  });
+  it('结算那支舞：平视到仰 20 度，哪个方向都看不见裙底', () => {
+    const lower = [0, -10, -20].flatMap((e) => Array.from({ length: 24 }, (_, i) => [i * 15, e] as const));
+    for (let t = 0; t < danceEndSec; t += 1 / 15) { const flow = foxDanceFlow(t); expect(Math.max(...exposure({ loc: [0, 0, 0], yaw: 0 }, { ...foxDance(t), ...flow }, flow[skirtKey]!.pos!, lower).map((x) => x.under)), `第 ${t.toFixed(2)} 秒`).toBe(0); }
   });
   it('布不拉断：身前、两侧每一节不超过原来的 1.6 倍', () => {
     const tall = (n: ArrayLike<number>, i: number) => Math.hypot(...[0, 1, 2].map((k) => n[i * 3 + k]! - n[(i - skirtCols) * 3 + k]!));
