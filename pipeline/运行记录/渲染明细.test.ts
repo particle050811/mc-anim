@@ -138,6 +138,17 @@ describe('渲染明细', () => {
     expect(found.map((x) => x.detail.label)).toEqual(['逐帧校验:长弓/1-星之魔女']);
   });
 
+  it('同段多页：几页、渲完剩几页进明细和报告，1 页的不写', async () => {
+    const c = new DetailCollector('render:作/段:视频');
+    c.frameDone(1);
+    c.pages = { opened: 3, left: 2 };
+    const { detail } = await c.writeOut([], {}, dir);
+    expect(detail).toMatchObject({ pages: 3, pagesLeft: 2 });
+    expect(detailReport(detail)).toContain('3 页交错（中途收到 2 页）');
+    c.pages = { opened: 1, left: 1 };
+    expect((await c.writeOut([], {}, dir)).detail).not.toHaveProperty('pages');
+  });
+
   it('目录里有半截文件：照样写出、不误报，半截的也按种轮转', async () => {
     const partialFile = (n: number) => path.join(dir, `2026010${n}-000000-render_作_乙段_视频-1.json`);
     for (const n of [1, 2, 3]) fs.writeFileSync(partialFile(n), '{"标签":"render:作/乙');

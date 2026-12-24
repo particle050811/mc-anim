@@ -1,6 +1,7 @@
 // 渲染明细：每次 renderMedia、renderStill 留一份 JSON，看一段的时间花在哪一帧、等哪个 delayRender，渲的时候机器忙不忙。用 anim timing 看。
 // 不改 engine：engine 进指纹，往里加计时全片过期。数据取自 Remotion 的 verbose 日志（页面的 delayRender 清除时报标签和毫秒）和 onProgress，日志级别不进指纹、不改像素（.agents/memory/优化/渲染性能.md 有核对）。
-// 帧的毫秒是相邻两次 onProgress 的差（并发 1，每帧回调一次），含截图、交给编码器；delayRender 可能重叠，各标签加起来不等于帧的毫秒。
+// 帧的毫秒是相邻两次 onProgress 的差（每帧回调一次），含截图、交给编码器；delayRender 可能重叠，各标签加起来不等于帧的毫秒。
+// 同段多页（渲/页数.ts）时几帧交错着画、按先后交：毫秒是交出去的间隔，一阵一阵的，看快慢用平均；等待也只能记到它清除后头一个交出去的帧上。
 // 占地：每帧约 100 字节，一份最多几百 KB，只留最近 保留份数 份。
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ export type FrameRecord = { frame: number; ms: number; waits?: Record<string, nu
 export type WaitStat = { label: string; count: number; totalMs: number; maxMs: number };
 type SamplePoint = '开始' | '采样' | '结束';
 export type SystemSample = Partial<TempReading> & { timePoint?: SamplePoint; treeFootprintGiB?: number; gate?:number|null; pressure?:number|null; sec: number; load: number; freeMemoryGb: number; swapOutGb: number | null; childMemoryGb: number | null; childCpu: number | null };
-export type DetailSummary = { frameCount: number; firstFrameMs: number; medianMs: number; p90Ms: number; p99Ms: number; slowestFrames: { frame: number; ms: number }[] };
+export type DetailSummary = { frameCount: number; firstFrameMs: number; /** 首帧以后平均每帧；12-24 以前的明细没有 */ meanMs?: number; medianMs: number; p90Ms: number; p99Ms: number; slowestFrames: { frame: number; ms: number }[] };
 export type RenderDetail = {
   ticket?: string;
   version: number;
@@ -40,6 +41,9 @@ export type RenderDetail = {
   commandStages?: StageRecord[];
   system: SystemSample[];
   temperature?: { startedAt: TempReading; endedAt: TempReading; peak: TempReading };
+  /** 同段开了几页、渲完还剩几页（内存变紧会中途收）；1 页渲的不写 */
+  pages?: number;
+  pagesLeft?: number;
   frame: FrameRecord[];
 };
 
@@ -71,6 +75,7 @@ export const computeSummary = (frameRecords: readonly FrameRecord[]): DetailSumm
   return {
     frameCount: frameRecords.length,
     firstFrameMs: frameRecords[0]?.ms ?? 0,
+    meanMs: Math.round(restFrameMs.reduce((a, b) => a + b, 0) / Math.max(1, restFrameMs.length)),
     medianMs: quantile(restFrameMs, 0.5),
     p90Ms: quantile(restFrameMs, 0.9),
     p99Ms: quantile(restFrameMs, 0.99),
@@ -145,6 +150,8 @@ const tempSummary = (systemSamples: readonly SystemSample[]): NonNullable<Render
 /** 一次渲染的收集器：包住 renderMedia（把 verbose 日志收走不刷屏），onProgress 传进去，完了 写出 */
 export class DetailCollector {
   frameRecords: FrameRecord[] = [];
+  /** 同段几页、渲完剩几页：调用方填 */
+  pages: { opened: number; left: number } | undefined;
   private waiting = new Map<string, WaitStat>();
   private currentWaits: Record<string, number> = {};
   private system: SystemSample[] = [];
@@ -234,6 +241,7 @@ export class DetailCollector {
       commandStages: stages.filter((r) => r.label.startsWith('命令:')),
       system: this.system.sort((a, b) => a.sec - b.sec),
       temperature: this.system.length ? tempSummary(this.system) : undefined,
+      ...(this.pages && this.pages.opened > 1 ? { pages: this.pages.opened, pagesLeft: this.pages.left } : {}),
       frame: this.frameRecords,
     };
     try {
@@ -302,7 +310,7 @@ export const detailReport = (d: RenderDetail, file?: string) => {
   const lines = [
     `${d.label}  ${d.startedAt}  ${d.host}（${d.platform}）`,
     ...Object.entries(d.env).map(([k, v]) => `  ${k}：${v}`),
-    `总 ${d.totalSec.toFixed(1)} 秒，${d.summary.frameCount} 帧，首帧 ${fmtSec(d.summary.firstFrameMs)}；其后每帧 中位 ${d.summary.medianMs} 毫秒、P90 ${d.summary.p90Ms}、P99 ${d.summary.p99Ms}；出帧合计 ${fmtSec(frameTotalMs)}`,
+    `总 ${d.totalSec.toFixed(1)} 秒，${d.summary.frameCount} 帧${d.pages ? `，${d.pages} 页交错${d.pagesLeft !== d.pages ? `（中途收到 ${d.pagesLeft} 页）` : ''}` : ''}，首帧 ${fmtSec(d.summary.firstFrameMs)}；其后每帧 ${d.summary.meanMs === undefined ? '' : `平均 ${d.summary.meanMs}、`}中位 ${d.summary.medianMs} 毫秒、P90 ${d.summary.p90Ms}、P99 ${d.summary.p99Ms}；出帧合计 ${fmtSec(frameTotalMs)}`,
   ];
   if (d.commandStages?.length) lines.push('整条命令共享的准备时间（多段只计一次）', ...d.commandStages.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(2)} 秒`));
   if (d.stage.length) lines.push('阶段：', ...d.stage.map((r) => `  ${r.stage.padEnd(8, '　')} ${r.sec.toFixed(1)} 秒`));

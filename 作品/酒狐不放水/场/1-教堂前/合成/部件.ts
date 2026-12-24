@@ -1,7 +1,7 @@
 // 2D 那一镜到处用的几样东西（纯函数）：深色的底和星点、合成树的框和枝、配方格、数量、溅开的像素。单位跟着当时那层机位走。
-import { lerp, mulberry32, smoothstep01 } from '@engine/core/数学.ts';
+import { lerp, lerpV, mod, mulberry32 } from '@engine/core/数学.ts';
 import { flash, pop, settle, span } from './缓动.ts';
-import { blend, hex, white, type Brush, type Rgb } from './笔.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { deepRed, night, red, texel, type Cell } from './版式.ts';
 import type { View } from './镜头.ts';
 
@@ -13,8 +13,7 @@ export const paintNight = (g: Brush, u: number, [x, y, zoom]: View, strong = 1, 
   g.box(0, 0, 1280, 720, night, sky);
   if (strong <= 0) return;
   g.glow(640, 350, 980, tint, 0.85 * strong * sky, 1, 640);
-  const wrap = (v: number, n: number) => ((v % n) + n) % n;
-  for (const s of stars) g.dot(wrap(s.x - x * zoom * s.far, 1300) - 10, wrap(s.y - y * zoom * s.far, 740) - 10, s.size, s.tone, s.lit * (0.75 + 0.25 * Math.sin(u * 1.6 + s.beat)) * Math.min(1, strong) * sky);
+  for (const s of stars) g.dot(mod(s.x - x * zoom * s.far, 1300) - 10, mod(s.y - y * zoom * s.far, 740) - 10, s.size, s.tone, s.lit * (0.75 + 0.25 * Math.sin(u * 1.6 + s.beat)) * Math.min(1, strong) * sky);
 };
 
 /** 合成树上的一个框：22 格见方、切掉四角，cell 一格多大 */
@@ -44,7 +43,7 @@ export const paintBranch = (g: Brush, points: readonly (readonly [number, number
       const at = (done + (long * k) / n) / total;
       if (at < from || at > to) continue;
       const wave = flow === 0 ? 0 : flow * Math.max(0, Math.cos((2 * Math.PI * ((at * total) / cell / gap - phase)))) ** 3;
-      g.dot(lerp(x0, x1, k / n), lerp(y0, y1, k / n), cell * wide, wave > 0 ? blend(color, white, Math.min(0.7, wave * 0.5)) : color, Math.min(1, a * (1 + wave)), gain * (1 + 0.6 * wave));
+      g.dot(lerp(x0, x1, k / n), lerp(y0, y1, k / n), cell * wide, wave > 0 ? lerpV(color, white, Math.min(0.7, wave * 0.5)) : color, Math.min(1, a * (1 + wave)), gain * (1 + 0.6 * wave));
     }
     done += long;
   }
@@ -63,7 +62,7 @@ export const paintRecipe = (g: Brush, cells: readonly Cell[], u: number, open: n
     const t0 = open + Math.min(0.24, 0.00042 * Math.hypot(c.x - fromX, c.y - fromY)), k = span(u, t0, t0 + 0.12);
     if (k <= 0) return;
     const fresh = flash(u - t0, 9);
-    paintSlot(g, c.x, c.y, blend(color(i), white, 0.5 * fresh), a * k, 1 + 0.6 * fresh);
+    paintSlot(g, c.x, c.y, lerpV(color(i), white, 0.5 * fresh), a * k, 1 + 0.6 * fresh);
     if (!skipIcon) g.icon(c.icon, c.x, c.y, 16 * texel * pop(k, 2.2), a, light * (1 + 0.5 * fresh), frame);
   });
 };
@@ -73,7 +72,7 @@ const chips = Array.from({ length: 160 }, () => [rand() * Math.PI * 2, 0.35 + 0.
 export const paintSparks = (g: Brush, x: number, y: number, age: number, long: number, n: number, far: number, cell: number, color: Rgb, seed = 0, gain = 1.2) => {
   if (age <= 0 || age >= long) return;
   const t = age / long;
-  for (let i = 0; i < n; i++) { const [a, r, s] = chips[(i + seed * 37) % chips.length]!, d = far * r * settle(t, 2.6); g.dot(x + Math.cos(a) * d, y + Math.sin(a) * d, cell * s * (1 - t), i % 3 ? color : blend(color, white, 0.6), 1 - t * t, gain); }
+  for (let i = 0; i < n; i++) { const [a, r, s] = chips[(i + seed * 37) % chips.length]!, d = far * r * settle(t, 2.6); g.dot(x + Math.cos(a) * d, y + Math.sin(a) * d, cell * s * (1 - t), i % 3 ? color : lerpV(color, white, 0.6), 1 - t * t, gain); }
 };
 /** 一圈像素环推出去 */
 export const paintWave = (g: Brush, x: number, y: number, age: number, long: number, from: number, to: number, cell: number, color: Rgb, a: number) => {
@@ -88,5 +87,4 @@ export const paintHero = (g: Brush, icon: string, x: number, y: number, size: nu
   g.icon(icon, x, y, size, 1, gain, frame);
 };
 /** 没有的那种红，暗着喘气 */
-export const breathing = (u: number, lag = 0) => blend(deepRed, red, 0.62 + 0.16 * Math.sin(u * Math.PI - lag));
-export const ease = smoothstep01;
+export const breathing = (u: number, lag = 0) => lerpV(deepRed, red, 0.62 + 0.16 * Math.sin(u * Math.PI - lag));

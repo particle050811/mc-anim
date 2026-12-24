@@ -46,7 +46,7 @@ export const blinkLeap = (a: V3, b: V3, age: number, left: number, seed: number)
       if (q - p > 0.03) out.ribbons.push(new Band(line(vAddScaled(vAddScaled([0, 0, 0], side, Math.cos(ang) * w), rise, Math.sin(ang) * w), p, q), wide * (0.2 + 0.25 * r()) * keep, 'beam', hues.blue, 0.85 * keep, seed + 1 + i, 0.5));
     }
   }
-  if (age < 0.12) out.flares.push(new Flash('Star', from, 1.1 - 3 * age, 0.4, white, 0.85 * (1 - age / 0.12), 0.3));
+  if (age < 0.12) out.flares.push(new Flash('Star', from, 0.7 - 2 * age, 0.4, white, 0.85 * (1 - age / 0.12), 0.3));
   out.glows.push(...motes(a, age, seed + 11));
   return out;
 };

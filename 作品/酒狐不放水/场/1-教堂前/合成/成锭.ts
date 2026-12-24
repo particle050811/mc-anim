@@ -1,9 +1,9 @@
 // 合成那一段的 11、12 格（纯函数）：收成的那颗催化剂缩成一叠四十四颗，每半拍甩出十一颗，填满一张无尽之锭的配方；四张一起合拢，各变成一个锭；四个锭排好，头顶那把刀的枝一根根变绿，刀亮起来，化成光点落进锭里。
 // 最后一帧和锻刀那边的第一帧是同一张（交料.ts）：四个锭、纯底色，别的什么都不剩。
-import { clamp01, lerp, smoothstep01 } from '@engine/core/数学.ts';
+import { clamp01, lerp, lerpV, smoothstep01 } from '@engine/core/数学.ts';
 import { ingotRow } from '../交料.ts';
 import { flash, pop, rush, settle, span } from './缓动.ts';
-import { blend, hex, white, type Brush, type Rgb } from './笔.ts';
+import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { cue, linkAt } from './时刻.ts';
 import { paintBranch, paintFrame, paintSparks, paintWave } from './部件.ts';
 import { pixelsOf } from './图集.ts';
@@ -37,7 +37,7 @@ const paintSheets = (g: Brush, u: number) => {
     }
     stars.forEach((s, i) => { const age = u - landed(n, i); if (age > 0) g.icon('infinity_catalyst', s.x, s.y, icon * (1 + 0.4 * flash(age, 10)), 1, 1.02 + 0.5 * flash(age, 6) + 0.8 * heat, 4 * flash(age, 5) + 6 * heat); });
     // 越挤越烫，挤到最后是一块亮料，锭从它里头出来
-    if (heat > 0.02) g.box(-4.5 * pitch, -2.5 * pitch, 4.5 * pitch, 2.5 * pitch, blend(white, rays[n * 2]!.color, 0.25), 0.9 * heat, 1 + 0.5 * heat);
+    if (heat > 0.02) g.box(-4.5 * pitch, -2.5 * pitch, 4.5 * pitch, 2.5 * pitch, lerpV(white, rays[n * 2]!.color, 0.25), 0.9 * heat, 1 + 0.5 * heat);
     g.pop();
   });
 };
@@ -77,24 +77,24 @@ const paintSword = (g: Brush, u: number) => {
   g.veil(fade * span(u, 20.85, 21));
   for (let i = 0; i < 4; i++) {
     const x = ingotRow.x[i]!, on = u >= linkAt[i]!, k = span(u, linkAt[i]!, linkAt[i]! + 0.18);
-    paintBranch(g, [[x, 298], [x, busY], [640, busY]], 5.333, 1, blend(red, night, 0.45), 0.9, 1);
+    paintBranch(g, [[x, 298], [x, busY], [640, busY]], 5.333, 1, lerpV(red, night, 0.45), 0.9, 1);
     if (on) paintBranch(g, [[x, 298], [x, busY], [640, busY]], 5.333, 1, green, 1, 1.05 + 0.5 * flash(u - linkAt[i]!, 5), 0, k, 0.8, u * 3, 16);
   }
-  paintBranch(g, [[640, busY], [640, bottom]], 5.333, 1, own ? green : blend(red, night, 0.45), 1, 1.05, 0, 1, own ? 0.8 : 0, u * 3, 16);
+  paintBranch(g, [[640, busY], [640, bottom]], 5.333, 1, own ? green : lerpV(red, night, 0.45), 1, 1.05, 0, 1, own ? 0.8 : 0, u * 3, 16);
   g.pop();
   g.veil(fade);
   if (own) g.glow(640, y, 230, hex('#8fd8ff'), 0.32 + 0.4 * flash(hit, 3));
-  paintFrame(g, 640, y, swordAt.cell, own ? blend(green, white, 0.7 * flash(hit, 4)) : blend(red, night, 0.25 - 0.05 * linked), 1, own ? 1.15 : 0.9);
+  paintFrame(g, 640, y, swordAt.cell, own ? lerpV(green, white, 0.7 * flash(hit, 4)) : lerpV(red, night, 0.25 - 0.05 * linked), 1, own ? 1.15 : 0.9);
   if (own) paintWave(g, 640, y, hit, 0.7, 90, 330, 7, green, 0.8);
   g.pop();
   // 刀：先暗着，凑齐了亮；最后拆成一粒粒，落进底下四个锭里
   if (leave <= 0) { g.icon('blade', 640, y, 128, 1, own ? 1.12 + 0.7 * flash(hit, 4) : 0.34 + 0.05 * linked); return; }
   pixelsOf(g.atlas, 'blade', 0).forEach((p, n) => {
     if (n % 11) return;
-    const i = n % 4, t = span(u, cue.leave + 0.28 * ((n * 7919) % 97) / 97, cue.leave + 0.42 + 0.28 * ((n * 7919) % 97) / 97);
+    const i = n % 4, wait = 0.52 * ((n * 7919) % 97) / 97, t = span(u, cue.leave + wait, cue.leave + 0.42 + wait);
     if (t >= 1) return;
     const e = rush(t, 1.8), x0 = 640 + p.x * 128, y0 = swordAt.y + p.y * 128;
-    g.dot(lerp(x0, ingotRow.x[i]! + p.x * 60, e) + 26 * Math.sin(Math.PI * t) * (i < 2 ? -1 : 1), lerp(y0, ingotRow.y + p.y * 40, e), lerp(4.4, 3, t), blend(p.rgb, white, 0.35 * t), 1, 1.2);
+    g.dot(lerp(x0, ingotRow.x[i]! + p.x * 60, e) + 26 * Math.sin(Math.PI * t) * (i < 2 ? -1 : 1), lerp(y0, ingotRow.y + p.y * 40, e), lerp(4.4, 3, t), lerpV(p.rgb, white, 0.35 * t), 1, 1.2);
   });
   if (leave < 0.35) g.icon('blade', 640, y, 128, 1 - leave / 0.35, 1.12);
 };
@@ -103,7 +103,7 @@ const paintIngots = (g: Brush, u: number) => {
   if (age < 0) return;
   corners.forEach(([gx, gy], n) => {
     const s = ingotAt(n, u), link = flash(u - linkAt[s.i]!, 7), lit = flash(age, 3.4) + 0.6 * link;
-    if (lit * quiet > 0.004) g.glow(s.x, s.y, 210, blend(rays[n * 2]!.color, white, 0.4), 0.6 * lit * quiet);
+    if (lit * quiet > 0.004) g.glow(s.x, s.y, 210, lerpV(rays[n * 2]!.color, white, 0.4), 0.6 * lit * quiet);
     paintWave(g, gx, gy, age, 0.6, 70, 300, 9, rays[(n * 2 + 1) % 8]!.color, 0.8);
     paintSparks(g, gx, gy, age, 0.6, 26, 270, 9, rays[(n * 2 + 3) % 8]!.color, n * 3);
     if (s.moving) for (let k = 1; k < 5; k++) { const p = ingotAt(n, u - k * 0.022); g.icon('infinity_ingot', p.x, p.y, p.size, 0.24 * (1 - k / 5), 1, 0, 0.7, rays[(n * 2 + k) % 8]!.color, 0.6); }

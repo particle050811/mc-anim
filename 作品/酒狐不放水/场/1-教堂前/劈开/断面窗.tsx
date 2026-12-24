@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
+import { farthestGlsl } from '../../../地点/下界剖面/材质.ts';
 import { slab } from '../../../地点/下界剖面/体素.ts';
 import type { Side } from '../../../地点/下界剖面/姿态.ts';
 import { hellSkyGlsl, hellUniforms } from '../../../地点/教堂外/地狱天.ts';
@@ -156,12 +157,13 @@ uniform float ember;
 ${cosmicGlsl}
 ${hellSkyGlsl}
 ${paneSkyGlsl}
+${farthestGlsl}
 void main() {
   vec3 dir = normalize( vDir );
   float px = length( fwidth( dir ) ) * 0.7;
   // 天上那道口子越贴近地平线越淹在红雾里，断口就收成天边一个点；地平线底下只在两面墙合到一起的那条缝里露一线，颜色同墙的最深处
   vec3 haze = hellHaze( normalize( vec3( dir.x, - dir.z, 0.0001 ) ) ) * vec3( 0.62, 0.50, 0.50 );
-  gl_FragColor = vec4( clamp( dir.y > 0.0 ? mix( paneSky( galaxyFrame * dir, px ), haze, exp( - dir.y * 26.0 ) ) : mix( mix( abyss, vec3( 0.150, 0.026, 0.018 ), ember ), haze, exp( dir.y * mix( 14.0, 4.5, ember ) ) ), 0.0, 1.0 ), 1.0 );
+  gl_FragColor = vec4( clamp( dir.y > 0.0 ? mix( paneSky( galaxyFrame * dir, px ), haze, exp( - dir.y * 26.0 ) ) : mix( mix( abyss, haze, exp( dir.y * 14.0 ) ), farthest( dir ), ember ), 0.0, 1.0 ), 1.0 );
 }`;
 /** 天上那道口子外头：同一片天。套在单位球上，跟着镜头走，永远在最后面（不测深度、最先画）。ember 星空退掉几成：底下那条缝跟着从深蓝变成岩浆映红的雾 */
 export const domeMaterial = () => new THREE.ShaderMaterial({ vertexShader: domeVertex, fragmentShader: domeFragment, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false, uniforms: { ...galaxyUniforms(), ...hellUniforms, ember: { value: 0 } } });

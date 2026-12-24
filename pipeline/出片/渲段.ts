@@ -1,7 +1,7 @@
 // 渲段：唯一的出片路（用户 11-06「要改 改成直接出带字幕的成片」「那个 render 不用了 可以直接删了吧」，决策/0014）。
 // 每段渲出来就是成片的一截（段产物.ts）：画面按成片参数直接压成 <指纹>.mp4；声音 <指纹>.wav 和画面同一遍出（separateAudioTo，决策/0015）；成片只接不重压（拼成片.ts）。
 // 指纹对得上就不渲（✓ 已是最新）；只改了声音的沿用旧画面、重混声音（♪，验收/沿用画面.ts，2026-12-23）。要渲的每段排队过一次渲染闸（任务种 render，耗时表标签 render:<作品>/<段>:<级别>），闸里依次：
-//   画面、声音同一遍出（Remotion 直出，核帧数 = 输出窗帧数）→ 从这两份派生段签（验收/段签.ts，verify 的签名、首尾小图、声音.flac）→ 删同段同级别的旧产物（缓存/钉.ts）。
+//   画面、声音同一遍出（Remotion 直出，同段开几页按空闲内存定，渲/页数.ts；核帧数 = 输出窗帧数）→ 从这两份派生段签（验收/段签.ts，verify 的签名、首尾小图、声音.flac）→ 删同段同级别的旧产物（缓存/钉.ts）。
 // 删旧只在主检出做（worktree 渲的是没合并的改动，「旧」很可能还是 main 的当前指纹）；命中「已是最新」的也清一遍（worktree 里渲的合进来后第一次出片走这里）。
 // 段目录下 本机地形.txt 写的区段包本机没有就跳过这段（用户 10-31 定，不让一条批量渲染死在核对段上）。
 // 打包、浏览器、Remotion、闸、材质包分组都经 opts.backend（渲/后端.ts，默认真的；渲段.test.ts 换假的）。
@@ -31,6 +31,7 @@ import { realBackend, type RenderBackend } from '../渲/后端.ts';
 import { findComposition, renderLabel, missingLocalTerrain, measureRender } from '../渲/渲.ts';
 import { segmentProducts, type SegArtifact } from '../渲/段产物.ts';
 import { AudioDecodeCache } from '../渲/离线混音.ts';
+import { PagePlanner } from '../渲/页数.ts';
 import { renderSegmentMedia } from '../渲/出媒体.ts';
 import { videoInfo } from '../渲/探测.ts';
 
@@ -82,9 +83,9 @@ const adoptSoundOnly = (segments: readonly SegArtifact[], runRecord: RunRecord, 
 const resolveFilmLoadLimit = (explicit?: number) => explicit ?? (process.env.ANIM_PRIORITY === 'low' ? 2 : 0);
 
 /**
- * 缺的（或 重渲）就渲；返回各段产物（本机没有区段包、跳过的段不在里面）。全部 = 整部作品的段（排字幕、算全片位置）
+ * 缺的（或 重渲）就渲；返回各段产物（本机没有区段包、跳过的段不在里面）。全部 = 整部作品的段（排字幕、算全片位置）；pages 写死同段页数，null 是明写 auto，不给照配置
  */
-export const renderSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { rerender?: boolean; loadLimit?: number; runRecord: RunRecord; backend?: RenderBackend }): Promise<SegArtifact[]> => {
+export const renderSegments = async (allSegments: readonly SegInfo[], selected: readonly SegInfo[], level: RenderLevel, opts: { rerender?: boolean; loadLimit?: number; pages?: number | null; runRecord: RunRecord; backend?: RenderBackend }): Promise<SegArtifact[]> => {
   const backend = opts.backend ?? realBackend;
   const segments = selected.filter((s) => {
     const pack = missingLocalTerrain(s);
@@ -119,6 +120,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
     `== 要渲 ${toRender.length} 段：${toRender.map((r) => r.segment.key).join('、')}` +
       (knownEstimates.length ? `；按耗时表预计约 ${Math.round(knownEstimates.reduce((a, b) => a + b, 0))} 秒${knownEstimates.length < toRender.length ? `（另 ${toRender.length - knownEstimates.length} 段没有记录）` : ''}` : '；耗时表里还没有这些段的记录'),
   );
+  const planner = new PagePlanner({ pages: opts.pages, say: (text) => opts.runRecord.log('警告', text) });
   // 材质包按段选的一组一个打包（资产锁.ts）；不按段选的只有一组
   await backend.perResourcePackGroup(workRoot(), toRender, (r) => r.segment.key, (group) => backend.openSession(level, async (h) => {
     const audioCache = new AudioDecodeCache();
@@ -139,7 +141,8 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
         try {
           // 声音和画面同一遍出：缺哪样都整遍重渲，wav 先写临时名，画面成了再改名
           if (opts.rerender || !fs.existsSync(r.画面) || !fs.existsSync(r.sound)) {
-            console.log(`== 渲 ${segKey} 画面、声音`);
+            const pages = await planner.start(label, level);
+            console.log(`== 渲 ${segKey} 画面、声音，${pages.note}`);
             const p = r.params;
             startWholeMeasure(segKey, r.pictureFingerprint.fingerprint);
             const soundTempFile = r.sound.replace(/(\.\w+)$/, `.渲染中-${process.pid}$1`);
@@ -153,6 +156,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
                   composition,
                   browser: h.browser,
                   params: p,
+                  pages: pages.allowance,
                   envVariables: env,
                   outputLocation: tmp,
                   audioLocation: soundTempFile,
@@ -161,6 +165,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
                   audioCache,
                   runRender: (options) => measureRender(label, opts.runRecord.stage, t0, (hooks) => backend.renderMedia({ ...options, ...hooks })),
                 });
+                detailResult.pages = { opened: pages.opened, left: pages.allowance.limit };
                 holder.detail = detailResult;
                 const frameCountStartMs = Date.now();
                 const frameCount = videoInfo(tmp).frameCount;
@@ -169,6 +174,7 @@ export const renderSegments = async (allSegments: readonly SegInfo[], selected: 
                 fs.renameSync(soundTempFile, r.sound);
               });
             } finally {
+              pages.stop();
               fs.rmSync(soundTempFile, { force: true });
               cleanupSound();
             }

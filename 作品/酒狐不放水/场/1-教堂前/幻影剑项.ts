@@ -3,7 +3,7 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { clamp01, lerp, lerpV, rad } from '@engine/core/数学.ts';
 import type { FxLight } from '@库/特效/动态光.tsx';
 import type { SwordState } from '@库/特效/拔刀剑剑技/幻影剑状态.ts';
-import { vAddScaled, vDist, vNorm, vScale, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
+import { vAddScaled, vDist, vDot, vNorm, vScale, vSub } from '@库/特效/拔刀剑剑技/共用.ts';
 import { toScene, wandLine } from '../../角色/亚波伦骨架.ts';
 import { type Lights, noLights, swordBorn, swordBreak, swordGrow, swordHalo, swordHit, swordQuiver, swordTip, swordTrail } from '../../特效/幻影剑光.ts';
 import { Lamp } from '../../特效/逐帧件.ts';
@@ -20,6 +20,12 @@ const planted = (at: V3, dir: V3): BladePose => { const d = vNorm(dir); return {
 /** 她一扇翅膀上挨剑的那一点：背上到中间那根翅骨的梢，靠外一点 */
 const wingSpot = (side: 'L' | 'R', t: number): V3 => { const { loc } = girlAt(t).pose; return lerpV([loc[0]!, loc[1]!, loc[2]! + 1.35], limbTipsAt(t)[side].middle, 0.55); };
 
+/** 从 start 飞过来扎上翅膀的样子：从外侧斜着扎进去，剑身露在翅膀外头，不从她身上穿过去 */
+const intoWing = (side: 'L' | 'R', start: V3, t: number): BladePose => {
+  const { loc } = girlAt(t).pose, spot = wingSpot(side, t), out = vNorm([spot[0] - loc[0]!, spot[1] - loc[1]!, 0]), d = vNorm(vSub(spot, start)), dir = vNorm(vAddScaled(d, out, -Math.max(0, vDot(d, out) + 0.45)));
+  return { at: vAddScaled(spot, dir, 0.45 - tip), dir };
+};
+
 /** 第 i 条在 t 这一刻：扎穿翅膀的记着扎上去时的方向，跟着她转 */
 const poseOf = (stages: readonly BladeStage[], i: number, t: number): BladePose => {
   const s = stages[i]!;
@@ -32,9 +38,15 @@ const poseOf = (stages: readonly BladeStage[], i: number, t: number): BladePose 
     }
     case 'hand': { const { bonePose, pose } = girlAt(t), bones = bonePose ?? {}; return { at: toScene(wandLine(bones).left, bones, pose), dir: vNorm([0.1, 0.1, 1]) }; }
     case 'fly': {
-      const next = stages[i + 1], from = i > 0 ? poseOf(stages, i - 1, s.from) : undefined, start = from?.at ?? ([0, 0, 0] as V3), until = next?.from ?? s.from + 0.3;
-      const goal = s.to ? (typeof s.to === 'function' ? s.to(t) : s.to) : next?.how === 'wing' ? wingSpot(next.side, until) : next?.how === 'stuck' ? next.at : start, d = vNorm(vSub(goal, start));
-      return { at: lerpV(start, vAddScaled(goal, d, sink - tip), clamp01((t - s.from) / Math.max(1e-6, until - s.from))), dir: d };
+      const next = stages[i + 1], from = i > 0 ? poseOf(stages, i - 1, s.from) : undefined, start = from?.at ?? ([0, 0, 0] as V3), until = next?.from ?? s.from + 0.3, k = clamp01((t - s.from) / Math.max(1e-6, until - s.from));
+      // 要插在哪、朝哪都定了：顺着弯过去，到的时候正好是插进去的那个方向；本来就对着飞的就是一条直线
+      const end = s.to ? undefined : next?.how === 'stuck' ? planted(next.at, next.dir) : next?.how === 'wing' ? intoWing(next.side, start, until) : undefined;
+      if (end) {
+        const turn = vAddScaled(end.at, end.dir, -0.45 * vDist(start, end.at));
+        return { at: lerpV(lerpV(start, turn, k), lerpV(turn, end.at, k), k), dir: vNorm(vSub(lerpV(turn, end.at, k), lerpV(start, turn, k))) };
+      }
+      const goal = s.to ? (typeof s.to === 'function' ? s.to(t) : s.to) : start, d = vNorm(vSub(goal, start));
+      return { at: lerpV(start, vAddScaled(goal, d, sink - tip), k), dir: d };
     }
   }
 };
@@ -56,9 +68,25 @@ const scaleOf = (p: Phantom) => size * (p.scale ?? 1);
 /** 淡掉的那种，没以前这么久开始淡 */
 const fadeSec = 0.25;
 const visible = (p: Phantom, t: number) => (p.gone === 'fade' ? clamp01((p.end - t) / fadeSec) : 1);
+/** 这一刻的一把剑，用类造的来由见 逐帧件.ts */
+class Blade implements SwordState {
+  readonly at: V3;
+  readonly dir: V3;
+  readonly roll: number;
+  readonly scale: number;
+  readonly alpha: number;
+  readonly phase = 'hover';
+  constructor({ at, dir, roll = 0 }: BladePose, scale: number, alpha: number) {
+    this.at = at;
+    this.dir = dir;
+    this.roll = roll;
+    this.scale = scale;
+    this.alpha = alpha;
+  }
+}
 export const phantomStates = (items: readonly Phantom[], t: number): SwordState[] => items.flatMap((p): SwordState[] => {
   const pose = phantomPose(p, t);
-  return pose ? [{ ...pose, roll: pose.roll ?? 0, scale: scaleOf(p) * (handedIn(items, p) ? 1 : swordGrow(t - p.born)), alpha: visible(p, t) * (1 + 1.6 * glintAt(p, t)), phase: 'hover' }] : [];
+  return pose ? [new Blade(pose, scaleOf(p) * (handedIn(items, p) ? 1 : swordGrow(t - p.born)), visible(p, t) * (1 + 1.6 * glintAt(p, t)))] : [];
 });
 const seedOf = (id: string) => [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7);
 /** 尾巴是柄尾刚走过的这么多秒，扎上以后自己追到头收掉 */

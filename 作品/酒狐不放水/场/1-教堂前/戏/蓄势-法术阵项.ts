@@ -118,7 +118,6 @@ export const wall: readonly WallSpell[] = [
   beam('corruption', onCanvas(0.52, 0.02, 11), 2, 1.2, 1.4),
   beam('water_jet', onCanvas(0.42, 0.22, 9), 2.1, 1.2, 1.8),
   beam('leeching', onCanvas(0.3, 0.02, 10), 2.4, 1.1),
-  beam('killing', onCanvas(0.38, 0.68, 9), 3.4, 0.16, 1.4),
   beam('shocking', onCanvas(0.62, 0.1, 11), 2.2, 1.2),
   beam('fire_breath', onCanvas(0.36, 0.48, 9.5), 1.9, 1.4),
   beam('frost_breath', onCanvas(0.46, 0.74, 10), 2, 1.4),

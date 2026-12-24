@@ -6,6 +6,7 @@ import { cue } from './时刻.ts';
 import { barTop, paintBar, paintCursor, paintOrdering, startButton } from './终端.ts';
 import { paintNight } from './部件.ts';
 import { viewAt } from './镜头.ts';
+import { night } from './版式.ts';
 import { paintTree } from './合成树.ts';
 import { paintFarm } from './田.ts';
 import { paintSingularities } from './奇点.ts';
@@ -16,6 +17,8 @@ const violet = hex('#1a1234');
 const paintPage = (g: Brush, u: number) => {
   const come = smoothstep01(span(u, 1.8, 2.02)), leave = smoothstep01(span(u, 8.1, 8.42)), y = barTop + 78 * (1 - come + leave);
   if (come <= 0 || leave >= 1) return;
+  // 镜头往后退时有配方从标题底下过，垫一块底
+  g.box(5, 5, 27 + g.textWidth('合成树') * (8 / 3), 49, night, 0.88 * come * (1 - leave));
   g.text('合成树', 16, 16, 8 / 3, hex('#e6def5'), 0, come * (1 - leave));
   const [bx, by] = startButton, over = u >= 7.7 && u < 8.3, lit = flash(u - cue.ready, 5) + flash(u - cue.start, 7), press = u >= cue.start && u < cue.start + 0.16;
   paintBar(g, y, u < cue.ready ? 0 : over ? 2 : 1);

@@ -57,13 +57,14 @@ const Petals: React.FC<{ t: number }> = ({ t }) => {
 
 /** 离镜头近的面片淡掉，不糊住整屏：镜头要从停着的法术中间穿过去，近到半格才淡 */
 const fade = [0.45, 1.1] as const;
-/** 出刀那一镜比重拍早一帧切进来，机位就在停着的剑中间：切过去就换成 法术碎.tsx 的画法（贴着镜头的几发不画），不然酒狐鼻尖前那把剑会盖着脸闪一帧 */
-const wallAt = (t: number) => (t < cutIn ? <SpellWall t={t} /> : t < wallEnd && <BreakingWall t={wallEnd} />);
+/** 推镡那一镜画面里只留左手、镡和鞘口、缝里的光：停在半空的法术、身后炸开的火都不画。
+ * 出刀那一镜比重拍早一帧切进来，机位就在停着的剑中间：切过去就换成 法术碎.tsx 的画法（贴着镜头的几发不画），不然酒狐鼻尖前那把剑会盖着脸闪一帧 */
+const wallAt = (t: number) => (t < shotFrom.thumb ? <SpellWall t={t} /> : t >= cutIn && t < wallEnd && <BreakingWall t={wallEnd} />);
 const stone = new THREE.MeshStandardMaterial({ color: '#4a4038', roughness: 0.9 }), cube = new THREE.BoxGeometry(1, 1, 1);
 /** 擦着酒狐砸在身后的两块陨石，和炸开的火、尘、碎石；跟着全场一起停 */
 const Misses: React.FC<{ t: number; rig: Cam }> = ({ t, rig }) => {
   const sec = spellSec(t);
-  if (t < misses[0]!.rock.from || t >= toCut.t) return null;
+  if (t < misses[0]!.rock.from || t >= shotFrom.thumb) return null;
   return (
     <>
       <FireRocks items={misses.map((m) => m.rock)} sec={sec} />
@@ -83,12 +84,12 @@ export const Extra: React.FC<{ t: number; rig: Cam }> = ({ t, rig }) => (
 
 // ── 压黑 ──
 /** 停住以后圈外压到几成亮、颜色留几成：先是整片天，再收到酒狐脸上，末了只留手边那一小圈 */
-const veil = { rest: [0.55, 0.42, 0.5], color: [0.8, 0.9, 0.95], radius: [0.8, 1, 1] } as const;
+const veil = { rest: [0.55, 0.42, 0.3], color: [0.8, 0.9, 1], radius: [0.8, 1, 0.95] } as const;
 export const Overlay: React.FC<{ t: number; rig: Cam }> = ({ t, rig }) => {
   if (t < stopAt || t >= cutIn) return null;
   // 0 全场刚停住、1 推到眼睛、2 推镡
   const stage = t < shotFrom.thumb ? smoothstep01((t - stopAt - 0.15) / (shotFrom.thumb - stopAt - 0.35)) : 2, i = Math.min(1, Math.floor(stage)), of = (list: readonly [number, number, number]) => lerp(list[i]!, list[i + 1]!, stage - i);
-  const k = easeOutCubic(clamp01((t - stopAt) / 0.16)), at = stage === 2 ? near(0.1, 0.25, 0.8) : focus, seen = projectToPicture(makeCamera(rig, 16, 9), at, 1, 1), radius = of(veil.radius), rest = of(veil.rest);
+  const k = easeOutCubic(clamp01((t - stopAt) / 0.16)), at = stage === 2 ? near(-0.06, 0.2, 0.78) : focus, seen = projectToPicture(makeCamera(rig, 16, 9), at, 1, 1), radius = of(veil.radius), rest = of(veil.rest);
   const place = `ellipse ${((radius * 100 * 9) / 16).toFixed(2)}% ${(radius * 100).toFixed(2)}% at ${(seen.x * 100).toFixed(2)}% ${(seen.y * 100).toFixed(2)}%`;
   // 从中心往外一路匀着暗下去，不留一圈看得见的边；暗的地方带一点冷
   const stops = Array.from({ length: 9 }, (_, j) => { const r = j / 8, v = lerp(1, lerp(1, rest, smoothstep01(r)), k); return `rgb(${[0.9, 0.95, 1.1].map((c) => Math.round(255 * Math.min(1, lerp(1, c, k * r) * v))).join(',')}) ${(r * 100).toFixed(1)}%`; });
