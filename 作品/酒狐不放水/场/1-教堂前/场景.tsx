@@ -49,7 +49,7 @@ import { StreamRibbons } from '../../特效/流光.tsx';
 import { Pillars } from '../../特效/柱群.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, ghostAt, glowsAt, gusts, hairWindAt, healthAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, starbursts, trails, wandNear, whirls, windAt } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -90,7 +90,7 @@ const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 /** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
 const foxMoment = (x: number) => foxStateAt(actionSec(x));
 /** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住 */
-const flowAt = (t: number) => foxFlow(foxMoment, t < slashAt ? spellSec(t) : t, windAt);
+const flowAt = (t: number) => foxFlow(foxMoment, t < slashAt ? spellSec(t) : t, hairWindAt);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (
