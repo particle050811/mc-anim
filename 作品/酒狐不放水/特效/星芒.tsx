@@ -12,9 +12,10 @@ import { gold } from './颜色.ts';
 /** 炸完全部灭掉要多久（秒） */
 export const starburstSec = 1.1;
 
-export const streaksOf = ({ sec: from, at, dir, strength, color = gold, seed }: Starburst, sec: number): Streak[] => {
+export const streaksOf = ({ sec: from, at: born, dir, strength, color = gold, drift, seed }: Starburst, sec: number): Streak[] => {
   const age = sec - from;
   if (age < -1e-6 || age >= starburstSec) return [];
+  const at = drift ? vMad(born, drift, (1 - Math.exp(-5 * age)) / 5) : born;
   const rand = mulberry32(seed * 7919 + 13), out: Streak[] = [], size = 3.6 * strength ** 1.1, thick = Math.sqrt(strength), aim = dir && vNorm(dir);
   /** 越飞越慢，再往下坠一点 */
   const fly = (d: V3, reach: number, k: number, fall: number, t: number): V3 => { const s = Math.max(0, t), p = vMad(at, d, reach * (1 - Math.exp(-k * s))); return [p[0], p[1], p[2] - fall * s * s]; };
