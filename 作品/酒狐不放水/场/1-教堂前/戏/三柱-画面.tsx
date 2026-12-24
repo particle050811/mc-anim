@@ -19,7 +19,7 @@ import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { Band } from '../../../特效/逐帧件.ts';
 import { girlAt, wandTipAt } from '../她的演出.ts';
-import { b, starts } from './交接.ts';
+import { b, onGround, starts, westBlade } from './交接.ts';
 import { lashedAt, skullAt, skulls, tapAt, vanish, type Skull } from './三柱-特效.ts';
 import { pillarsCam } from './三柱-机位.ts';
 import { beamSpot, cue, herAt, ownChains, pillarA, pillarB, pillarC, ringSec, slow } from './三柱-走位.ts';
@@ -144,6 +144,14 @@ const lashGlow = (t: number): GlowItem[] => {
   return [...(age < 0.09 ? [new Glow(lashedAt, undefined, 0.42, [1, 0.86, 0.55], 1 - age / 0.09, 0.9)] : []), ...sparks];
 };
 
+/** 西边地上那把剑：她看剑的时候在远处亮一颗星，隔着五十格，光靠剑身那点光看不见 */
+const farStar = (t: number): GlowItem[] => {
+  const k = clamp01((t - cue.close) / 0.05) * (1 - clamp01((t - cue.smirk) / 0.12));
+  if (k <= 0) return [];
+  const p = onGround(westBlade), at: V3 = [p[0], p[1], p[2] + 1.1], beat = k * (0.8 + 0.2 * Math.sin((t - cue.close) * 22)), arm = (y: number, z: number, w: number) => new Glow([at[0], at[1] - y, at[2] - z], [at[0], at[1] + y, at[2] + z], w, [0.62, 0.84, 1], beat, 0.7);
+  return [new Glow(at, undefined, 0.8, [0.34, 0.62, 1], 0.7 * beat, 0.2), arm(0, 2, 0.1), arm(1.1, 0, 0.07)];
+};
+
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
   if (t < starts.trio - 0.1 || t > starts.dual + 0.2) return null;
   const hand = handAt(Math.min(t, cue.smoke - f)), first = gather(t, b(6, 3.75), cue.beam, 760), second = gather(t, b(8, 0.4), cue.lash, 800), heads = skullFx(t, hand);
@@ -155,7 +163,7 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Chains t={t} />
       {t > cue.smoke - 0.1 && <ParticleNearFade.Provider value={[0.7, 1.5]}><DustPuffs puffs={vanish} sec={t} /></ParticleNearFade.Provider>}
       {ribbons.length > 0 && <StreamRibbons items={ribbons} sec={t} />}
-      <GlowQuads items={[...first.glows, ...second.glows, ...plowGlow(t), ...heads.glows, ...tapGlow(t), ...lashGlow(t)]} />
+      <GlowQuads items={[...first.glows, ...second.glows, ...plowGlow(t), ...heads.glows, ...tapGlow(t), ...lashGlow(t), ...farStar(t)]} />
     </>
   );
 };
