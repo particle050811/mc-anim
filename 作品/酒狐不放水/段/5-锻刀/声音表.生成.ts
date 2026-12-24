@@ -106,6 +106,18 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "51b7b453134f"
     },
+    "音效/block.azalea_leaves.hit.2": {
+      "duration": 0.792208,
+      "peakDb": -12.6,
+      "loudness": -32.9,
+      "sha": "7795e37baf84"
+    },
+    "音效/block.azalea_leaves.hit.4": {
+      "duration": 0.597083,
+      "peakDb": -9.2,
+      "loudness": -32.4,
+      "sha": "2babd9a14a5b"
+    },
     "音效/block.bubble_column.bubble_pop.1": {
       "duration": 0.370612,
       "peakDb": -7.1,
@@ -148,6 +160,12 @@ const soundTable: SoundTable = {
       "loudness": -37.2,
       "sha": "7f65476a592e"
     },
+    "音效/block.deepslate.fall.6": {
+      "duration": 0.784458,
+      "peakDb": -4.5,
+      "loudness": -28.3,
+      "sha": "2e71fb598007"
+    },
     "音效/block.deepslate_bricks.break.1": {
       "duration": 0.654771,
       "peakDb": -3.1,
@@ -159,6 +177,12 @@ const soundTable: SoundTable = {
       "peakDb": -4.1,
       "loudness": -28.6,
       "sha": "d1871587c1fb"
+    },
+    "音效/block.deepslate_bricks.break.6": {
+      "duration": 0.552125,
+      "peakDb": -3.2,
+      "loudness": -30.3,
+      "sha": "54fbeabc94cf"
     },
     "音效/block.glass.break.2": {
       "duration": 0.691497,
@@ -195,6 +219,12 @@ const soundTable: SoundTable = {
       "peakDb": -0.6,
       "loudness": -27.6,
       "sha": "60ebf0ed49f2"
+    },
+    "音效/block.gravel.break.3": {
+      "duration": 0.5,
+      "peakDb": -0.8,
+      "loudness": -22.6,
+      "sha": "ab5e4b408d1e"
     },
     "音效/block.gravel.break.4": {
       "duration": 0.5,
@@ -280,6 +310,12 @@ const soundTable: SoundTable = {
       "loudness": -29.2,
       "sha": "98a5c3197845"
     },
+    "音效/block.stone.break.4": {
+      "duration": 0.5,
+      "peakDb": -2.5,
+      "loudness": -27.7,
+      "sha": "b164e7324510"
+    },
     "音效/block.stone.place.1": {
       "duration": 0.5,
       "peakDb": -4.1,
@@ -339,6 +375,30 @@ const soundTable: SoundTable = {
       "peakDb": -5.5,
       "loudness": -29.7,
       "sha": "2b65e1bdb942"
+    },
+    "音效/block.tuff.break.1": {
+      "duration": 0.346667,
+      "peakDb": -3.3,
+      "loudness": -70,
+      "sha": "3c9b16961e98"
+    },
+    "音效/block.wool.place.1": {
+      "duration": 0.203469,
+      "peakDb": -6.9,
+      "loudness": -70,
+      "sha": "8a716f2a3cbf"
+    },
+    "音效/block.wool.place.2": {
+      "duration": 0.203469,
+      "peakDb": -13.8,
+      "loudness": -70,
+      "sha": "139fc234e51f"
+    },
+    "音效/block.wool.step.2": {
+      "duration": 0.203469,
+      "peakDb": -13.8,
+      "loudness": -70,
+      "sha": "139fc234e51f"
     },
     "音效/cataclysm.remnant_shockwave": {
       "duration": 0.576916,
@@ -646,6 +706,12 @@ const soundTable: SoundTable = {
       "loudness": -22.1,
       "sha": "8fd32459f6ef"
     },
+    "音效/entity.ender_dragon.flap.3": {
+      "duration": 0.875011,
+      "peakDb": -1.7,
+      "loudness": -19.8,
+      "sha": "caa228114ea1"
+    },
     "音效/entity.experience_orb.pickup": {
       "duration": 0.75,
       "peakDb": -0.6,
@@ -850,6 +916,12 @@ const soundTable: SoundTable = {
       "loudness": -70,
       "sha": "3f1fda9cf4a1"
     },
+    "音效/item.armor.equip_generic.2": {
+      "duration": 0.215333,
+      "peakDb": -7.8,
+      "loudness": -70,
+      "sha": "3f1fda9cf4a1"
+    },
     "音效/item.armor.equip_generic.5": {
       "duration": 0.217333,
       "peakDb": -7.9,
@@ -898,6 +970,12 @@ const soundTable: SoundTable = {
       "loudness": -21.3,
       "sha": "588390abee8e"
     },
+    "音效/item.trident.hit_ground.2": {
+      "duration": 0.952917,
+      "peakDb": -0.4,
+      "loudness": -26.2,
+      "sha": "2a45cd8f5199"
+    },
     "音效/ui.button.click": {
       "duration": 0.279637,
       "peakDb": 0.4,
@@ -909,6 +987,18 @@ const soundTable: SoundTable = {
       "peakDb": 0.5,
       "loudness": -10.1,
       "sha": "29c8a8dd5c2c"
+    },
+    "音效/诡厄巫法/goety.apostle_teleport.1": {
+      "duration": 0.915714,
+      "peakDb": -0.1,
+      "loudness": -21.7,
+      "sha": "22ea617abb67"
+    },
+    "音效/诡厄巫法/goety.apostle_teleport.2": {
+      "duration": 0.523265,
+      "peakDb": 0.5,
+      "loudness": -13.3,
+      "sha": "af6d05f3202d"
     },
     "音效/诡厄巫法/goety.frost_prepare_spell.1": {
       "duration": 2.728798,

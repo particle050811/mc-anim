@@ -37,6 +37,7 @@ import { groundY, pillar } from '../../地点/教堂外/战场.ts';
 import { ChurchField } from '../../地点/教堂外/战场景.tsx';
 import { ChurchIndoor, ChurchLamps } from '../../地点/教堂外/教堂灯.tsx';
 import { FightingFox, foxBladeAt } from '../../角色/酒狐.tsx';
+import { flickEars } from '../../角色/酒狐耳朵.ts';
 import { foxFlow } from '../../角色/酒狐飘动.ts';
 import { HandTerminal } from '../../物品/手持终端.tsx';
 import { Monolith, MonolithLink } from '../../物品/黑曜石柱.tsx';
@@ -51,7 +52,7 @@ import { Pillars } from '../../特效/柱群.tsx';
 import { UnhurtHits } from '../../特效/没伤.tsx';
 import { Starbursts } from '../../特效/星芒.tsx';
 import { Whirls } from '../../特效/旋风.tsx';
-import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt, onStill, stillSec } from './全场.ts';
+import { actionSec, apollyonAt, apollyonGone, arts, bursts, cageBurns, casts, earFlicks, foxAt, foxFaceAt, foxGear, foxStateAt, foxGone, ghostAt, glowsAt, gusts, hairWindAt, healthAt, healthBarAt, hurtAt, impacts, lightsAt, linksAt, marks, pillars, puffs, ribbonsAt, rocks, shocks, shotAt, sparkAt, unhurt, starbursts, trails, wandNear, whirls, windAt, onStill, stillSec } from './全场.ts';
 import { girlAt, wandTipAt } from './她的演出.ts';
 import { armorAt } from './她的护甲.ts';
 import { moodAt } from './光色.ts';
@@ -62,6 +63,7 @@ import { spellSec } from './戏/蓄势.ts';
 import { cutIn, foxLeft, outsideAt, slashAt, splitWorldAt, swallowed } from './戏/世界斩.ts';
 import { aspect, blue, chest, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
+import { cue as opening, faceLamp, hallLamp, hallNear, inHall } from './戏/开头.ts';
 import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { BlinkFx, PhantomBlades, phantomLights } from './幻影剑.tsx';
 import { footLink } from './戏/看穿.ts';
@@ -79,12 +81,12 @@ const petalLag = slashAt - stillSec(slashAt), petalWind = (s: number): V3 => win
 /** 镜头低到这儿就换成地下的画法：贴着地面时顶面已经在近裁剪面以内，晚换一帧会露出天、闪一下白 */
 const sunk = groundY + 0.09;
 
-const PlaceRig: React.FC<{ rig: Cam; exposure: number }> = ({ rig, exposure }) => {
+const PlaceRig: React.FC<{ rig: Cam; exposure: number; near?: number }> = ({ rig, exposure, near = 0.05 }) => {
   const { camera, gl } = useThree();
   gl.toneMapping = THREE.NeutralToneMapping;
   gl.toneMappingExposure = exposure;
   gl.localClippingEnabled = true;
-  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near: 0.05, far: 4000 });
+  placeCamera(camera as THREE.PerspectiveCamera, rig, aspect, { near, far: 4000 });
   return null;
 };
 
@@ -93,7 +95,7 @@ const heldTerminal = { LeftHandLocator: <HandTerminal /> };
 /** 固定成一个函数，foxFlow 才认得出还是同一个她，接着上一帧往下算 */
 const foxMoment = (x: number) => foxStateAt(actionSec(x));
 /** 头发、尾巴、飘带、袖子、裙子那一刻的样子：照走位往后拖，也吃场上的风；抽空那一小节跟法术一起停住。换回真时间要踩在切镜上：等到重拍才换，切过去第二帧长发会跳 67 度 */
-const flowAt = (t: number) => foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt);
+const flowAt = (t: number) => flickEars(foxFlow(foxMoment, t < cutIn ? spellSec(t) : t, hairWindAt), earFlicks, t);
 const Fox: React.FC<{ t: number }> = ({ t }) => {
   const a = actionSec(t), s = foxStateAt(a), gear = foxGear(t), charge = smoothstep01(clamp01((t - b(32, 0.3)) / 1.2)), ghost = ghostAt(t);
   return (
@@ -164,14 +166,12 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
   ];
   const her = apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = t < b(1), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
-  /** 开场从教堂里飞出来：门洞在 y −75，到门口时屋里的灯收掉、门口的灯接上（镜头贴着树过，只开一半） */
-  const out = smoothstep01(clamp01((-rig.pos[1] - 60) / 17));
+  const inChurch = inHall(t), outside = outsideAt(t) && world, torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
   return (
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         {!outside && <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />}
-        <PlaceRig rig={rig} exposure={fieldExposure} />
+        <PlaceRig rig={rig} exposure={fieldExposure} near={inChurch ? hallNear : undefined} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={allShocks} drawsScene={false} />
@@ -179,17 +179,17 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
         {/* 镜头退到维度外面那一镜，场景整个换掉 */}
         {outside ? <outside.Outside t={t} church={litChurch} /> : <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0.5 * out : 1} glass={!inChurch || rig.pos[1] < -79.5} /></>}
-          {inChurch && <ChurchIndoor power={1 - out} />}
+          {buried ? <Underground sec={t} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0 : 1} glass={!inChurch} /></>}
+          {inChurch && <ChurchIndoor power={hallLamp} />}
           {inChurch && <LyingSteve />}
-          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} {...(torn ? torn.petals(t) : {})} /></group>
+          <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} adrift={t < opening.end ? 0.12 : 1} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= starts.reveal && t < swallowed && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : footLink(t)} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && !foxGone(t) && <Fox t={t} />}
           <Apollyon t={t} />
           <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
-          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc }, { at: her, black: true }]} />
+          <ActorLights {...mood} rig={rig} actors={[{ at: s.loc, front: faceLamp(t) }, { at: her, black: true }]} />
           {!buried && <Cage t={t} burns={cageBurns} />}
           {/* 法术自己的面片、弹体认 nearFadeContext，借来的原版粒子认 ParticleNearFade，两个都要给，不然贴着镜头的一团烟会糊满整屏 */}
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
