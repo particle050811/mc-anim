@@ -3,7 +3,7 @@
 // 只放「换掉就不用真渲」的那几样；段产物（指纹、路径）、地形注入、运行记录这些照旧直接引。
 import { getCompositions, renderFrames, renderMedia, renderStill } from './渲染器.ts';
 import { launchBrowser, openSession } from './会话.ts';
-import { gateHeartbeat, openGateBatch, passGate, passRenderGate } from '../闸/闸.ts';
+import { gateHeartbeat, openGateBatch, passRenderGate, passShortGate } from '../闸/闸.ts';
 import { perGroupWithResourcePacks, withSegResourcePack } from '../资产/资产锁.ts';
 
 export type RenderBackend = {
@@ -21,8 +21,8 @@ export type RenderBackend = {
   renderFrames: typeof renderFrames;
   /** 渲染闸：一张票（任务种、低优先、needsLoad、loadLimit 写在第四个参数） */
   passRenderGate: typeof passRenderGate;
-  /** 放行闸（不占渲染锁的重活：解码比对） */
-  passGate: typeof passGate;
+  /** 短活位（不占渲染锁的解码比对） */
+  passShortGate: typeof passShortGate;
   /** 批：一项一项过渲染闸，按持锁时间、指令让路 */
   openGateBatch: typeof openGateBatch;
   /** 批项里报进度 */
@@ -41,7 +41,7 @@ export const realBackend: RenderBackend = {
   renderStill,
   renderFrames,
   passRenderGate,
-  passGate,
+  passShortGate,
   openGateBatch,
   gateHeartbeat,
   perResourcePackGroup: perGroupWithResourcePacks,

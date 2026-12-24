@@ -189,7 +189,7 @@ export const executeCheckCommand = async (args: string[], runRecord: RunRecord, 
 export const checkCommands: Record<string, Command> = {
   check: {
     usage: `check [${ruleNames.join('|')}…] [--skip <规则,…>] [--list] [--timing] [--all-works] [--fast] [--deep] [--release] [--verbose]`,
-    note: '查类型、结构、分层和循环引用、清单、加载、台词、资产、规矩、平台卫生、共用函数副本、按秒写、新增中文标识符，跑和改动相关的测试（vitest、pytest）；位置参数和 --skip 均支持逗号分隔自选或排除规则，--list 列出全部可用规则，--timing 输出每条规则耗时与排行；--all-works 依次查全部作品并汇总状态与耗时（任一违规返回 1、全仓规则只跑一遍），--fast 不跑类型检查、裁级和测试，--deep 逐个核对资产字节、tsc 不用增量缓存从头查，--release 发布前、推送前用（发布锁和当前代码对不上算违规，平时只提示；还用 gh 查 Release 上附件齐不齐），--verbose 列出全部待迁移',
+    note: '查类型、结构、分层和循环引用、清单、加载、台词、资产、规矩和项目记忆的链接、平台卫生、共用函数副本、按秒写、新增中文标识符，跑和改动相关的测试（vitest、pytest）；位置参数和 --skip 均支持逗号分隔自选或排除规则，--list 列出全部可用规则，--timing 输出每条规则耗时与排行；--all-works 依次查全部作品并汇总状态与耗时（任一违规返回 1、全仓规则只跑一遍），--fast 不跑类型检查、裁级和测试，--deep 逐个核对资产字节、tsc 不用增量缓存从头查，--release 发布前、推送前用（发布锁和当前代码对不上算违规，平时只提示；还用 gh 查 Release 上附件齐不齐），--verbose 列出全部待迁移',
     跑: (args, runRecord) => executeCheckCommand(args, runRecord),
   },
 };

@@ -15,7 +15,7 @@ afterEach(() => { vi.useRealTimers(); fs.rmSync(dir, { recursive: true, force: t
 it('持锁 30 秒心跳必须现读，不能沿用领票快照，新的发热与高负载告警同步打到 stderr', async () => {
   let now = Date.now();
   const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const e: GateEnv = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), nowMs: () => now, memFloor: 30, readMemory: () => ({ grandTotal: 100, free: 80, freePercent: 80, swapTotal: 0, swapUsed: 0 }), readPressure: () => 1, load1Min: () => 0, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
+  const e: GateEnv = { ...resolveSchedulerEnv({ lockDir: dir, caller: readCaller({}, [], dir, false) }), nowMs: () => now, memFloor: 30, readMemory: () => ({ grandTotal: 100, free: 80, freePercent: 80, swapTotal: 0, swapUsed: 0 }), readPressure: () => 1, load1Min: () => 0, watchIdleCores: () => () => null, readFootprintGb: async () => null, coreCount: () => 10, sleep: vi.fn(async () => {}), clearOrphans: () => [], readMachine: readMachineSnapshot };
   vi.mocked(readMachineSnapshotParallel).mockResolvedValue(fakeMachine(80, 0, 1));
   vi.mocked(readMachineSnapshot).mockReturnValue(fakeMachine(45, 3, 25));
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

@@ -14,7 +14,7 @@ export type Attachment = {
   bytes?: string[];
   /** 同一个 tar 里 私有/ 库的字节（可见性已公开、库没搬的，.agents/memory/决策/0017-全部公开.md）：sha256 */
   privateLibBytes?: string[];
-  /** 一个地形包：解开是 terrain/<包>/<版本>/ 下的文件。backup：裁过了的包的完整包，只当备份，anim assets pull 默认不下（--full 才下，.agents/memory/取材/世界.md「裁级」） */
+  /** 一个地形包：解开是 terrain/<包>/<版本>/ 下的文件。backup：裁过了的包的完整包，只当备份，anim assets pull 默认不下（--full 才下，.agents/memory/取材/加载和裁级.md「裁级」） */
   terrain?: { pack: string; version: string; backup?: true };
 };
 export type ReleaseLock = { repo: string; label: string; attachments: Attachment[] };

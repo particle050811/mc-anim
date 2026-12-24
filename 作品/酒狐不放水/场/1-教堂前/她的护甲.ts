@@ -3,11 +3,10 @@ import type { V3 } from '@engine/core/坐标.ts';
 import { smoothstep01 } from '@engine/core/数学.ts';
 import type { HerFace } from '../../角色/亚波伦表情.ts';
 import { planArmor } from '../../特效/护甲项.ts';
-import { apollyonAt, apollyonGone, blows, foxAt, herFaces, pillars, shots } from './全场.ts';
+import { apollyonAt, apollyonGone, blows, foxAt, herFaces, pillars, shots, stillSec } from './全场.ts';
 import { starts } from './戏/交接.ts';
 import { footLink } from './戏/看穿.ts';
 import { armorCut } from './戏/世界斩.ts';
-import { spellSec } from './戏/蓄势.ts';
 import { axes, chest, mix } from './戏/小工具.ts';
 
 /** 她摆着某个表情的那几段（0～1，两头各缓一下） */
@@ -25,7 +24,7 @@ export const armorAt = planArmor({
   boots: (t) => Math.max(0.3 * lookingDown(t), 0.35 * footLink(t)),
   // 呲牙是这一镜的笑点，脸要最亮、最先看到：护甲收一半，退到后面（主 Agent 12-23 看样定）
   hush: (t) => 0.5 * grinning(t),
-  clock: spellSec, steadyAt: foundAt,
+  clock: stillSec, steadyAt: foundAt,
   // 刀从酒狐那边竖着劈过来，断面就过她身子正中
   slash: { sec: armorCut, at: chest(apollyonAt(armorCut)), normal: axes(foxAt(armorCut), apollyonAt(armorCut))[1] as V3 },
 });

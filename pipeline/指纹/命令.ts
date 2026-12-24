@@ -34,7 +34,7 @@ import { segRenderEnv } from '../渲/地形注入.ts';
 import { withPagePlan } from '../渲/加载计划.ts';
 import { recordMeasuredFrames } from '../渲/地形用量.ts';
 import { waitSolveCacheWrites } from '../渲/求解缓存收集.ts';
-import { lazyPassGate } from '../闸/闸.ts';
+import { withShortGate } from '../闸/闸.ts';
 import { recordPhase } from '../运行记录/阶段.ts';
 import { DetailCollector } from '../运行记录/渲染明细.ts';
 import { readThresholds } from '../验收/比较.ts';
@@ -61,7 +61,7 @@ const level: RenderLevel = '视频';
 // 2 GiB 是决定是否留图的软预算，明确要求重新取源或已知有微差时仍直接留图。
 const oldPngBudget = 2 * 1024 ** 3;
 // 一段只差一两张是常态。旧图齐时在本段的渲染票内核完，避免为零星差图再排一次队。
-// 多了仍过放行闸，不能为了比一大批图占住渲染锁。
+// 多了另占短活位，不能为了比一大批图占住渲染锁。
 const inlineDiffLimit = 2;
 
 type SegPlan = { segment: SegInfo; artifacts: SegArtifact; 新: SegFingerprint; oldVersion: OldVersion; source: RenderSource; frame: number[] };
@@ -195,7 +195,7 @@ export const applyReuseVerdict = (input: ReuseVerdictInput): ReuseVerdictOutcome
 };
 
 /** anim reuse：见 认指纹.ts 文件头。返回退出码：选中的过期段有没认下来的（超阈值不同、阈值内待确认、没有旧切片、找不到旧提交、旧代码出不了帧、静帧证明不了）是 1 */
-export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; freshSource?: boolean; acceptWithinThreshold?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => {
+export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { reason: string; sampleCount: number; viewOnly: boolean; freshSource?: boolean; acceptWithinThreshold?: boolean; runRecord: RunRecord; backend?: RenderBackend }): Promise<number> => withShortGate(async (waitGate) => {
   const backend = o.backend ?? realBackend;
   const acceptWithinThreshold = Boolean(o.acceptWithinThreshold);
   const { runRecord } = o;
@@ -213,8 +213,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   let microAcceptedCount = 0;
   let withinAcceptedCount = 0;
   const withinThresholdPendingSegs: string[] = [];
-  // 补段签和独立批量解码共用一次放行闸。少量差图有现成旧图时在本段渲染闸里处理。
-  const waitGate = lazyPassGate(backend.passGate);
+  // 补段签、独立批量解码占短活位，少量差图有现成旧图时在本段渲染闸里处理。去排渲染闸前先把短活位还了。
   for (const [i, s] of segments.entries()) {
     const artifact = outputs[i]!;
     const newFingerprint = artifact.pictureFingerprint;
@@ -258,6 +257,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
     for (const d of fingerprintDiff(oldVersion.segFingerprintRecord, newFingerprint).slice(0, 12)) console.log(`    ${d}`);
     plans.push({ segment: s, artifacts: artifact, 新: newFingerprint, oldVersion, source, frame: frames });
   }
+  await waitGate.done();
   if (plans.length && !o.viewOnly) {
     const estimateTiming = timingEstimator();
     const estimates = plans.map((x) => {
@@ -426,6 +426,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
             if (toDecode.length) {
               await waitGate();
               comparePending();
+              await waitGate.done();
             }
             for (const file of oldSide.png.values()) fs.rmSync(file, { force: true });
             const method = oldSide.reused && !toDecode.length ? '旧源帧摘要命中' : '旧代码出帧';
@@ -476,7 +477,7 @@ export const runFingerprintAccept = async (segments: readonly SegInfo[], o: { re
   }
   if (!o.viewOnly && acceptedCount) console.log('认了的段没真渲过：没抽到的帧没比。要补整段比对：anim --low-priority film <段> --rerender（同指纹重渲，段签自查会比签名和声音）');
   return notAcceptedCount ? 1 : 0;
-};
+}, { kind: 'reuse' }, (o.backend ?? realBackend).passShortGate);
 
 /** 按键分组，组和组内保持原顺序 */
 const groupBy = <T>(xs: readonly T[], key: (x: T) => string) => {
