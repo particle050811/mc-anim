@@ -32,7 +32,7 @@ export const moves = {
   pokeWind: foxPose({ pitch: -8, bend: 8, twist: -40, head: [8, 36, 0], armR: [10, 20, 24, 112], armL: [-70, -20, -20, 20], legR: [-18, 40, 14], legL: [44, 52, 14], aimR: [-0.06, 0.96, 0.26, 0.9, 0, 0.4] }),
   pokeHit: foxPose({ pitch: -18, bend: 2, twist: 34, head: [18, -30, 0], armR: [-112, 26, 0, 0], armL: [46, 0, -52, 10], legR: [66, 66, 12], legL: [-54, 6, 12], aimR: [0.02, 0.93, 0.36, 0.9, 0, 0.4], ears: 0.4 }),
   /** 仰身让过杖尾 */
-  leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [-60, 0, -50, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
+  leanBack: foxPose({ pitch: 26, bend: -22, twist: -18, head: [-4, 14, 0], armR: [-20, -10, 62, 16], armL: [30, 0, -60, 20], legR: [34, 50, 14], legL: [16, 62, 14], aimR: [0.88, 0.1, -0.4, 0.3, 0.1, 0.9] }),
   // ── 连格蛛腿：四下四个架法 ──
   guardRight: foxPose({ pitch: -10, bend: 10, twist: -26, head: [12, 24, 0], armR: [-78, -6, 30, 74], armL: [-40, 0, -30, 70], legR: [-16, 40, 14], legL: [44, 56, 14], aimR: [0.3, 0.32, 0.9, 0.9, 0.3, -0.3] }),
   guardLeft: foxPose({ pitch: -12, bend: 14, twist: 34, head: [26, -30, 0], armR: [-98, 46, -16, 66], armL: [24, 0, -46, 30], legR: [40, 58, 14], legL: [-22, 40, 14], aimR: [-0.4, 0.38, -0.84, -0.9, 0.2, 0.4] }),
