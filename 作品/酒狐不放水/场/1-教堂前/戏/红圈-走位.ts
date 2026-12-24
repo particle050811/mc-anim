@@ -13,7 +13,7 @@ export const cue = {
   /** 烟到红圈正中现身；人跟着闪过来 */
   back: blinks.toCircle[0], out: blinks.toCircle[0], in: blinks.toCircle[1],
   /** 陷阱在远处炸空；尖牙从外往里合；一圈扫断；四把剑升起来、到她头顶 */
-  trap: b(4, 3.4), fangs: b(4, 3.4), sweep: b(5, 0.2), rise: blades.kept.rise, over: blades.kept.over,
+  trap: b(4, 3.4), fangs: b(4, 3.4), spin: b(4, 3.7), sweep: b(5, 0.2), rise: blades.kept.rise, over: blades.kept.over,
   /** 切到她眼里 */
   eyes: b(5, 0.5),
   /** 刀尖一压、她刚要化烟、剑落下来钉住、切回来 */
