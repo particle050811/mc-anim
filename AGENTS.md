@@ -6,7 +6,7 @@
 
 - 项目用 Remotion 和 three.js 逐帧渲染 Minecraft 动画。先确定目标作品，按 `--work <名>`、当前目录、`anim.local.toml` 的 `work` 依次选择，只有一部时自动选它。作品清单以 `作品/<名>/清单.ts` 为准。
 - 从 `.agents/memory/MEMORY.md` 找相关资料。索引开头的小表写着每种任务读哪几篇。写代码前读 `.agents/memory/代码/命名.md`，再按改动查 `.agents/memory/代码/架构.md` 开头的表，只读对应的一节或一页。改已有系统先查对应的决策记录。
-- Mac/Linux 用 `./anim`，Windows 用 `anim.cmd`。命令和参数查 `anim help <命令>`，不知道有哪些命令才跑 `anim help`（全文很长）。环境用 `anim doctor`，静帧用 `anim still`，出片用 `anim film`，发布用 `anim release`。Remotion 官方技能只作 API 参考，预览和渲染都走项目命令。
+- Mac/Linux 用 `./anim`，Windows 用 `anim.cmd`。命令和参数查 `anim help`、`anim help <命令>`。环境用 `anim doctor`，静帧用 `anim still`，出片用 `anim film`，发布用 `anim release`。Remotion 官方技能只作 API 参考，预览和渲染都走项目命令。
 - 创作前看[创作复盘](.agents/memory/优化/创作复盘.md)。同段多帧一次出，跨段用 `still --also`。审片用 GPT 原生读同版视频和原声，大文件用已有可读分享版或 `preview clip` 取带切口的短段。核细节回原片和 4K 源帧。沿用已核实且没变的结论。
 - 碰到对应任务，按 `.claude/skills/<名>/SKILL.md` 执行。派活用 `subagent-brief`，收货用 `intake-check`，试看片或成片交付前用 `review-round`，AI 分层图动画或 MV 用 `ai-layered-mv`，用户说「发布」时用 `film-release`。制作可编辑 YSM 角色见 `.agents/skills/ysm-character/SKILL.md`。
 
