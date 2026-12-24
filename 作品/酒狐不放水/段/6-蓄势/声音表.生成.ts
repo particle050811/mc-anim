@@ -1390,12 +1390,6 @@ const soundTable: SoundTable = {
       "loudness": -10.8,
       "sha": "138a795a357d"
     },
-    "音效/诡厄巫法/goety.fire_projectile_fly.1": {
-      "duration": 0.972336,
-      "peakDb": -10.5,
-      "loudness": -22.8,
-      "sha": "d1f662d8a491"
-    },
     "音效/诡厄巫法/goety.frost_prepare_spell.2": {
       "duration": 2.437506,
       "peakDb": -9.5,

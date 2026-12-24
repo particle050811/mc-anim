@@ -820,12 +820,6 @@ const soundTable: SoundTable = {
       "loudness": -10.8,
       "sha": "138a795a357d"
     },
-    "音效/诡厄巫法/goety.fire_projectile_fly.1": {
-      "duration": 0.972336,
-      "peakDb": -10.5,
-      "loudness": -22.8,
-      "sha": "d1f662d8a491"
-    },
     "音效/诡厄巫法/goety.heavy_woosh.1": {
       "duration": 1.48542,
       "peakDb": -0.6,
