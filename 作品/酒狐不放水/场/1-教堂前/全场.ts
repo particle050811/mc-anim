@@ -6,6 +6,7 @@ import { faceTrack } from '../../角色/酒狐表情.ts';
 import { withInertia } from '../../角色/酒狐惯性.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
+import { cageBeats, cageGusts, cageImpacts, cagePuffs } from '../../特效/结界轨.ts';
 import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
@@ -46,8 +47,6 @@ export const apollyonYaw = (t: number) => {
   return headingOf(x, y);
 };
 export const apollyonGone = all((a) => a.her.gone);
-/** 她那圈结界的线亮几成；这一段没说就是 undefined */
-export const cageAt = (t: number) => actAt(t).cage?.(t);
 /** 柱子连着她的紫线亮几成；她不在场就没有 */
 export const linksAt = (t: number) => (within(apollyonGone, t) ? 0 : actAt(t).links?.(t) ?? 1);
 
@@ -71,6 +70,10 @@ export const herMoves = all((a) => a.her.moves);
 export const herFaces = all((a) => a.her.faces);
 export const casts = [...all((a) => a.casts)].sort((x, y) => x.sec - y.sec);
 export const wandNear = wandNearOf(apollyonAt, foxAt);
+// ── 她的结界：各段写的接成一串，震屏、灰、掀花瓣、声音都跟着来 ──
+export const cageMoves = all((a) => a.cageMoves);
+/** 每一步最响的那一下。这里没有骨骼，杖尖取个大概；画面上要准的在 她的结界.ts */
+export const cageThuds = cageBeats(cageMoves, { her: apollyonAt, wand: wandNear });
 // ── 地面上的黑曜石柱：升起、碎掉的震、灯、烟、掀花瓣都跟着来 ──
 export const pillars = all((a) => a.pillars);
 
@@ -96,10 +99,10 @@ export const bursts = [
   }),
 ];
 export const shocks = [...bursts.flatMap((p) => p.shocks), ...all((a) => a.shocks)];
-export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars)].map((x) => ({ ...x, seed: x.seed ?? seedAt(x.sec) + Math.round(x.strength * 1e6) }));
+export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars), ...cageImpacts(cageThuds)].map((x) => ({ ...x, seed: x.seed ?? seedAt(x.sec) + Math.round(x.strength * 1e6) }));
 export const arts = all((a) => a.arts);
-export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars)];
-export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars)];
+export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars), ...cagePuffs(cageThuds, groundY)];
+export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars), ...cageGusts(cageThuds)];
 /** 这一刻的风 */
 export const windAt = (t: number): V3 => actAt(t).wind?.(t) ?? [-0.8, 0.5 + 0.3 * Math.sin(t * 0.7), 0];
 /** 这一刻吹着酒狐头发、尾巴、袖子、裙子的风 */
