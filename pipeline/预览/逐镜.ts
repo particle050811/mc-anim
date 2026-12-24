@@ -9,14 +9,14 @@ import { UsageError } from '../cli/参数.ts';
 import { config } from '../环境/配置.ts';
 import { registerCleanup } from '../环境/收尾.ts';
 import { lowPriority, runCmd } from '../环境/子进程.ts';
-import { passGate } from '../闸/闸.ts';
+import { passShortGate } from '../闸/闸.ts';
 import { timelineFileName, type FilmTimeline } from '../出片/时间轴.ts';
 import { probeVideo } from '../渲/探测.ts';
 import { writeGrids, type GridTile } from '../渲/拼图.ts';
 import { frameSelectExpr } from '../验收/帧流.ts';
 import { flashSummary } from '../验收/闪光命令.ts';
 import { findCuts, scanFilm, type LumaScan } from '../验收/整屏亮度.ts';
-import { readFilmManifest, segFrameFromManifest, type SegFrame } from '../验收/对比配对.ts';
+import { filmFrameLabel, readFilmManifest, segFrameFromManifest, type SegFrame } from '../验收/对比配对.ts';
 import { newPreviewDir } from './预览.ts';
 
 const thumbWidth = 240;
@@ -87,7 +87,7 @@ export const reviewShots = async (video: string, topic: string, o: { events: boo
   const undo = registerCleanup(() => fs.rmSync(tmp, { recursive: true, force: true }));
   try {
     const proxy = path.join(tmp, '小片.mp4');
-    const scan = await passGate(() => scanFilm(video, fps, { file: proxy, width: thumbWidth }));
+    const scan = await passShortGate(() => scanFilm(video, fps, { file: proxy, width: thumbWidth }), undefined, {}, { kind: 'preview shots' });
     const total = scan.mean.length;
     const marks: BoundaryMark[] = [
       ...findCuts(scan).map((frame) => ({ frame, basis: '硬切' as const })),
@@ -98,10 +98,7 @@ export const reviewShots = async (video: string, topic: string, o: { events: boo
     const boundaries = mergeBoundaries(marks, total);
     const shots = shotsBetween(boundaries, total);
     const segFrame = (f: number) => manifest && segFrameFromManifest(manifest, f);
-    const at = (f: number) => {
-      const seg = segFrame(f);
-      return `${(f / fps).toFixed(2)} 秒，第 ${f} 帧${seg ? `（${seg.segKey}:${seg.frame}）` : ''}`;
-    };
+    const at = (f: number) => filmFrameLabel(f, fps, segFrame(f));
     const cuts = boundaries.map((b) => ({ ...b, before: around(b.frame, cutBefore, total), after: around(b.frame, cutAfter, total) }));
     const thumbs = await extractThumbs(proxy, [...shots.flatMap(evenly), ...cuts.flatMap((c) => [...c.before, ...c.after])], tmp);
     const strip = (frames: readonly number[]) => frames.map((f) => thumbs.get(f)!);

@@ -145,7 +145,8 @@ export const strays: readonly Stray[] = (() => {
   return Array.from({ length: count }, (_, i): Stray => {
     const a = Math.PI * (0.02 + 0.96 * rand()), r = 0.95 + 4.2 * rand() ** 1.4, speed = 46 + 22 * rand();
     return { at: near(0, r * Math.cos(a), 0.5 + 0.85 * r * Math.sin(a)), launch: b(31, 1.7 + (1.7 * i) / count), speed, length: speed * (0.05 + 0.05 * rand()), width: 0.035 + 0.05 * rand(), tint: i, seed: 40 + i };
-  }).filter((s) => clearOf(s.at) > 0.9 && clearOfFace(s.at) > 1);
+  // 第 1 镜正对着她的脸：这时候出手的流光头朝镜头，会像一道竖着的光插在她额头上，等切到第 2 镜再放
+  }).filter((s) => s.launch > shotFrom.pour && clearOf(s.at) > 0.9 && clearOfFace(s.at) > 1);
 })();
 
 /** 第 i 发停在哪（场景坐标）：世界斩照它分南北两半 */

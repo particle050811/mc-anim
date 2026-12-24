@@ -28,9 +28,11 @@ import { groundY, trench } from '../地点/教堂外/战场.ts';
 import type { GroundMark } from './地痕项.ts';
 import type { Gust } from './花瓣项.ts';
 
-const frames = 12, frameSize = 3;
+/** 一条里有几张花瓣 */
+export const petalFrames = 12;
+const frames = petalFrames, frameSize = 3;
 /** 12 张 3×3 的小图横着排成一条 */
-const petalStrip = () => {
+export const petalStrip = () => {
   const dir = pngDir(assetDir({ './0.png': cherry0, './1.png': cherry1, './2.png': cherry2, './3.png': cherry3, './4.png': cherry4, './5.png': cherry5, './6.png': cherry6, './7.png': cherry7, './8.png': cherry8, './9.png': cherry9, './10.png': cherry10, './11.png': cherry11 }));
   const px = new Uint8Array(frames * frameSize * frameSize * 4);
   for (let f = 0; f < frames; f++) for (let y = 0; y < frameSize; y++) px.set(dir[f]!.px.subarray(y * frameSize * 4, (y + 1) * frameSize * 4), (y * frames + f) * frameSize * 4);
@@ -332,13 +334,16 @@ export type PetalFieldProps = {
   settledBy?: number;
   /** 比平时多积了多厚，0～1（过了很久） */
   pile?: number;
+  /** 飘在空中的留几成，不写是 1 */
+  adrift?: number;
   /** 地上开了竖槽：槽口上方的花瓣不画 */
   cut?: boolean;
   /** 世界劈成两半：场景 y 小于 edge 的那些花瓣跟着 by 走 */
   carry?: { edge: number; by: THREE.Matrix4 } | null;
 };
-export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], settledBy, pile = 0, cut = false, carry }) => {
+export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], settledBy, pile = 0, adrift: amount = 1, cut = false, carry }) => {
   const { lying, adrift, kicked, uniforms: u, ground } = useMemo(build, []);
+  (adrift.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(adriftCount * amount);
   const past = [
     ...gusts.map((g) => ({ sec: g.sec, at: g.at, far: g.radius, power: g.power, dir: g.dir, kind: gustKinds[g.kind] as number })),
     ...marks.filter((m) => cleared[m.kind]).map((m) => ({ sec: m.sec, at: m.at, far: m.size * cleared[m.kind]!, power: 1, dir: m.kind === 'sweep' ? m.dir : undefined, kind: gustKinds.sweep as number })),

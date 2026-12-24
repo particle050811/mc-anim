@@ -2,7 +2,7 @@
 // 响度：配乐 −16 LUFS 在上面，这些都压在下面；数是 Agent 取的，用户没听过。
 import { mulberry32 } from '@engine/core/数学.ts';
 import { groundY } from '../../地点/教堂外/战场.ts';
-import { fallSec, type Pillar } from '../../特效/柱群项.ts';
+import { fallSec, landsAt, type Pillar } from '../../特效/柱群项.ts';
 import { velocity, type PosAt } from './轨.ts';
 import { b } from './戏/交接.ts';
 import { caveAt, sinkAt } from './戏/看穿.ts';
@@ -35,7 +35,7 @@ export const pillarSounds = (items: readonly Pillar[]): SceneSound[] => items.fl
   const fall = fallSec[p.style ?? 'burst'];
   // 黑曜石脆：玻璃碎的高频放慢，底下垫深板岩和一声闷炸
   sounds.push(at(`音效/block.glass.break.${(k % 3) + 1}`, p.breakAt, -11, `柱碎${i}-`, 0.52 + 0.04 * k), at(`音效/block.deepslate.break.${k}`, p.breakAt, -8, `柱断${i}-`, 0.62), at('音效/诡厄巫法/goety.soul_explode.1', p.breakAt, -17, `紫线断${i}-`, 1.1));
-  if (fall > 0) sounds.push(at(`音效/block.basalt.break.${k}`, p.breakAt + fall, -10, `柱砸${i}-`, 0.6), at('音效/诡厄巫法/goety.dirt_debris.1', p.breakAt + fall, -16, `柱渣${i}-`, 0.9));
+  if (fall > 0) sounds.push(at(`音效/block.basalt.break.${k}`, landsAt(p), -10, `柱砸${i}-`, 0.6), at('音效/诡厄巫法/goety.dirt_debris.1', landsAt(p), -16, `柱渣${i}-`, 0.9));
   return sounds;
 });
 

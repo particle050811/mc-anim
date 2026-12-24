@@ -1,7 +1,8 @@
 // 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
 import type { V3 } from '@engine/core/坐标.ts';
-import { rad } from '@engine/core/数学.ts';
+import { rad, smoothstep01 } from '@engine/core/数学.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
+import { swordArtShocks } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
 import { withInertia } from '../../角色/酒狐惯性.ts';
 import { foxTrack } from '../../角色/酒狐姿势.ts';
@@ -9,6 +10,7 @@ import { groundY } from '../../地点/教堂外/战场.ts';
 import { cageBeats, cageGusts, cageImpacts, cagePuffs } from '../../特效/结界轨.ts';
 import { pillarMarks } from '../../特效/地痕项.ts';
 import { pillarGusts, pillarImpacts, pillarLights, pillarPuffs } from '../../特效/柱群项.ts';
+import { unhurtImpacts, type Unhurt } from '../../特效/没伤项.ts';
 import { facing, headingOf, type PosAt } from './轨.ts';
 import { opening } from './戏/开头.ts';
 import { salvo } from './戏/对射.ts';
@@ -21,10 +23,10 @@ import { finale } from './戏/大招.ts';
 import { reveal } from './戏/看穿.ts';
 import { order } from './戏/下单.ts';
 import { catchBlade } from './戏/接刀.ts';
-import { brace } from './戏/蓄势.ts';
+import { brace, spellSec } from './戏/蓄势.ts';
 import { slashAt, worldCut } from './戏/世界斩.ts';
 import { actionClock, chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
-import type { Act, Shot, Span } from './戏/类型.ts';
+import type { Act, Blow, Shot, Span } from './戏/类型.ts';
 
 export const acts: readonly Act[] = [opening, salvo, circle, trio, bait, draw, ring, finale, reveal, order, catchBlade, brace, worldCut];
 for (let i = 1; i < acts.length; i++) if (Math.abs(acts[i]!.from - acts[i - 1]!.to) > 1e-9) throw new Error(`${acts[i - 1]!.name} 和 ${acts[i]!.name} 的时间没接上`);
@@ -35,13 +37,17 @@ const within = (spans: readonly Span[], t: number) => spans.some(([p, q]) => t >
 // ── 站位 ──
 export const foxAt: PosAt = (t) => actAt(t).fox.at(t);
 export const apollyonAt: PosAt = (t) => actAt(t).her.at(t);
-export const foxCuts = [...all((a) => a.fox.cuts), order.to];
+/** 瞬步：out 到 in 之间不画人；画法在 瞬步.tsx */
+export const blinks = [...all((a) => a.blinks)].sort((x, y) => x.out - y.out);
+export const foxGone = (t: number) => blinks.some((k) => t >= k.out && t < k.in);
+export const foxCuts = [...all((a) => a.fox.cuts), ...blinks.map((k) => k.in), order.to];
 export const apollyonCuts = [...all((a) => a.her.cuts), order.to];
 const foxTurn = facing(foxAt, (t) => (actAt(t).fox.lookAt ?? apollyonAt)(t), foxCuts, { locked: all((a) => a.fox.eyesOn) });
 export const foxYaw = (t: number) => { const own = actAt(t).fox.yaw; return own ? own(t) : foxTurn(t); };
 /** 她一直朝着酒狐；挨了世界斩以后不再跟着转 */
 export const apollyonYaw = (t: number) => {
-  const act = actAt(t), lazy = act.her.lazy?.(t) ?? 0;
+  const act = actAt(t), own = act.her.yaw?.(t), lazy = act.her.lazy?.(t) ?? 0;
+  if (own !== undefined) return own;
   let [x, y] = [0, 0];
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);
@@ -59,6 +65,23 @@ export const linksAt = (t: number) => (within(apollyonGone, t) ? 0 : actAt(t).li
 // ── 酒狐的动作 ──
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
 export const actionSec = actionClock(all((a) => a.stops));
+/** 各段写的全场定住（Act.freeze）：眨眼工夫刹住，停的时候还极慢地挪一点，放开以后半秒里赶回来 */
+const freezes = acts.flatMap((a) => (a.freeze ? [a.freeze] : [])), freezeBrake = 0.032, freezeCreep = 0.015, thaw = 0.5;
+const frozenSec = (t: number): number => {
+  for (const [from, to] of freezes) {
+    if (t <= from || t >= to + thaw) continue;
+    const held = (u: number) => freezeBrake * (1 - Math.exp(-u / freezeBrake)) + freezeCreep * u;
+    if (t < to) return from + held(t - from);
+    return t - (to - from - held(to - from)) * (1 - smoothstep01((t - to) / thaw));
+  }
+  return t;
+};
+/** 她的动作走哪只钟：打中停顿之外，全场定住的时候也停 */
+export const herSec = (t: number) => actionSec(frozenSec(t));
+/** 没主的东西（花瓣、烟、法术、结界、流光）走哪只钟：全场定住、第 32 小节歌抽空都停 */
+export const stillSec = (t: number) => spellSec(frozenSec(t));
+/** 按场里的秒排的一条，换到会停的钟上 */
+export const onStill = <T extends { sec: number }>(items: readonly T[]): readonly T[] => items.map((x) => ({ ...x, sec: stillSec(x.sec) }));
 const foxFeet: PosAt = (a) => { const p = foxAt(a); return [p[0], p[1], p[2] + (actAt(a).fox.lift?.(a) ?? 0)]; };
 /** 打中的时刻：刀要碰在排好的地方，前后这几帧不加惯性 */
 const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) => x.t), ...all((a) => a.fox.trails).filter((x) => x.to - x.from < 0.3).map((x) => (x.from + x.to) / 2)];
@@ -66,6 +89,7 @@ const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) 
 export const foxStateAt = withInertia(foxFeet, (a) => foxYaw(a) + (actAt(a).fox.spin?.(a) ?? 0), foxTrack(all((a) => a.fox.poses)), { cuts: foxCuts, exact: contacts, amount: (a) => actAt(a).fox.inertia?.(a) ?? 1, leftArm: (a) => (actAt(a).fox.gear(a).hold === 'R' ? 1 : 0) });
 export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
 export const foxGear = (t: number) => actAt(t).fox.gear(t);
+export const earFlicks = all((a) => a.fox.earFlicks);
 export const trails = all((a) => a.fox.trails);
 const ghosts = all((a) => a.fox.ghosts);
 export const ghostAt = (t: number) => ghosts.find((g) => within([g.span], t));
@@ -84,8 +108,18 @@ export const cageThuds = cageBeats(cageMoves, { her: apollyonAt, wand: wandNear 
 // ── 地面上的黑曜石柱：升起、碎掉的震、灯、烟、掀花瓣都跟着来 ──
 export const pillars = all((a) => a.pillars);
 
+// ── 幻影剑：画法在 幻影剑.tsx ──
+export const phantoms = all((a) => a.phantoms);
+
 // ── 打中 ──
 export const blows = all((a) => a.blows);
+/** 打在哪、刀往哪边去：段里没写的，按那一刻两个人站的地方估 */
+const struck = (x: Blow): { at: V3; dir: V3 } => {
+  const her = apollyonAt(x.t), fox = foxAt(x.t);
+  return { at: x.at ?? chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir: x.dir ?? (x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25])) };
+};
+/** 砍上去没伤着的那几下：灰白的烟顺着刀喷出去 */
+export const unhurt: readonly Unhurt[] = blows.filter((x) => x.kind === 'smoke' && !x.plain).map((x) => ({ sec: x.t, ...struck(x), power: x.strength }));
 /** 挨打闪红：只有真掉血的那几下闪 */
 export const hurtAt = (t: number, who: 'her' | 'fox') => (blows.some((x) => x.kind === 'hurt' && x.who === who && t >= x.t && t < x.t + 0.42) ? 1 : 0);
 const healthSteps = all((a) => a.health);
@@ -103,15 +137,11 @@ export const dimAt = (t: number) => actAt(t).dim?.(t) ?? 0;
 export const sparkAt = (t: number) => actAt(t).spark?.(t) ?? 0;
 export const bursts = [
   ...all((a) => a.bursts),
-  ...blows.filter((x) => !x.plain).map((x) => {
-    const her = apollyonAt(x.t), fox = foxAt(x.t), at = x.at ?? chest(x.who === 'fox' ? mix(fox, her, 0.2) : mix(her, fox, 0.18), 1.15), dir = x.who === 'fox' ? norm([fox[0] - her[0], fox[1] - her[1], 0.3]) : norm([her[0] - fox[0], her[1] - fox[1], 0.25]);
-    const kind = x.kind === 'clash' ? 'parry' : x.kind === 'hurt' ? 'blade' : 'impact';
-    return planHitBurst({ kind, at, sec: x.t, strength: x.kind === 'smoke' ? Math.min(2.4, x.strength) : x.strength, dir, ground: groundY, seed: seedAt(x.t), invert: false, cracks: false, debris: x.kind === 'hurt', flash: x.kind === 'smoke' ? 0.55 : 0.85, sparkScale: x.kind === 'smoke' ? 0.35 : 1 });
-  }),
+  ...blows.filter((x) => !x.plain && x.kind !== 'smoke').map((x) => planHitBurst({ kind: x.kind === 'clash' ? 'parry' : 'blade', ...struck(x), sec: x.t, strength: x.strength, ground: groundY, seed: seedAt(x.t), invert: false, cracks: false, debris: x.kind === 'hurt', flash: 0.85, sparkScale: 1 })),
 ];
-export const shocks = [...bursts.flatMap((p) => p.shocks), ...all((a) => a.shocks)];
-export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars), ...cageImpacts(cageThuds)].map((x) => ({ ...x, seed: x.seed ?? seedAt(x.sec) + Math.round(x.strength * 1e6) }));
+export const impacts = [...bursts.flatMap((p) => p.impacts), ...all((a) => a.impacts), ...pillarImpacts(pillars), ...cageImpacts(cageThuds), ...unhurtImpacts(unhurt)].map((x) => ({ ...x, seed: x.seed ?? seedAt(x.sec) + Math.round(x.strength * 1e6) }));
 export const arts = all((a) => a.arts);
+export const shocks = [...bursts.flatMap((p) => p.shocks), ...swordArtShocks(arts), ...all((a) => a.shocks)];
 export const puffs = [...all((a) => a.puffs), ...pillarPuffs(pillars), ...cagePuffs(cageThuds, groundY)];
 export const gusts = [...all((a) => a.gusts), ...pillarGusts(pillars), ...cageGusts(cageThuds)];
 /** 这一刻的风 */

@@ -1,6 +1,6 @@
 // 《熔星坊》南入北作，西炉东架。格心为 (x,y+.5,z)，给室内漫游和验收保留同一条通道。
 // 匠魂的机器直接占用方块格。楼梯高边按游戏的 facing，倒扣楼梯在檐下，窗台与材料架用半砖。
-import type { MachineKind,MachinePlacement } from './工坊构件.tsx';
+import type { MachineKind,MachinePlacement } from '@库/物品/匠魂工坊构件.tsx';
 type Vec=[number,number,number];
 type Cell={p:Vec;state:string};
 type Fixture=Omit<MachinePlacement,'at'|'kind'>;

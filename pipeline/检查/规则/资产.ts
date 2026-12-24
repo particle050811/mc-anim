@@ -365,7 +365,7 @@ export const checkAssets = async (c: CheckContext, report: CheckReport) => {
     else if (actualSha !== l.sha256) report.错(`「${id}」库里的字节 sha256 是 ${actualSha!.slice(0, 12)}，资产锁记的是 ${l.sha256.slice(0, 12)}`);
     else if (fs.statSync(f).size !== l.size) report.错(`「${id}」库里的字节大小和资产锁不一致`);
   }
-  // 裁过了的包：正式出片读裁过的，它必须在；完整包只往细里看时读，不在只提示（笔记本生成的世界只传裁过的回来，.agents/memory/取材/世界.md「裁级」）
+  // 裁过了的包：正式出片读裁过的，它必须在；完整包只往细里看时读，不在只提示（笔记本生成的世界只传裁过的回来，.agents/memory/取材/加载和裁级.md「裁级」）
   const terrainDirs = Object.entries(terrainTable.pack ?? {}).flatMap(([packName, v]) => [{ packName, v, backup: !!v.trimmed }, ...(v.trimmed ? [{ packName, v: v.trimmed, backup: false }] : [])]);
   for (const { packName, v, backup } of terrainDirs) {
     const dir = path.join(dataRoot, 'terrain', packName, v.version);
