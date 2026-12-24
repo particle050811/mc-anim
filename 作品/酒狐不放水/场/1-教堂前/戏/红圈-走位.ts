@@ -39,9 +39,9 @@ const foxPath = flowPath(([
 ] satisfies PathKey[]).map((k) => ({ ...k, p: onGround(k.p) })));
 export const foxAt: PosAt = slow.play(foxPath);
 
-/** 她：站着挨刀的假样子 → 化烟贴地飘十六格 → 红圈正中，一步不挪 → 挨刀往东北东飞 */
+/** 她：站着挨刀的假样子 → 化烟贴地飘十七格，往北绕一点（直着走会从镜头跟前擦过去、出画） → 红圈正中，一步不挪 → 挨刀往东北东飞 */
 const herPath = flowPath(([
-  { t: starts.circle, p: toCircle.her, speed: [0.4, 0, 0] }, { t: cue.smoke, p: [60.05, -100.45, 0.1], speed: [-6, -5, 0] }, { t: cue.back - 1e-3, p: [meteorSpot[0], meteorSpot[1], 0.1], speed: [-3, -2.6, 0] },
+  { t: starts.circle, p: toCircle.her, speed: [0.4, 0, 0] }, { t: cue.smoke, p: [60.05, -100.45, 0.1], speed: [-10, 1, 0] }, { t: cue.smoke + 11 * frame, p: [54.6, -101.4, 0.1], speed: [-46, -17, 0] }, { t: cue.back - 1e-3, p: [meteorSpot[0], meteorSpot[1], 0.1], speed: [-4, -40, 0] },
   { t: cue.back, p: meteorSpot, cut: true }, { t: cue.slip, p: meteorSpot }, { t: cue.pinned, p: [48.12, -110.95, 0] }, { t: cue.pinned + 8 * frame, p: meteorSpot }, { t: act(cue.hit), p: meteorSpot, speed: [0, 0, 0] },
   { t: act(cue.hit) + 1e-3, p: meteorSpot, speed: [46, 14, 7] }, { t: act(cue.end), p: toTrio.her, speed: [8, 2.4, -2] },
 ] satisfies PathKey[]).map((k) => ({ ...k, p: onGround(k.p) })));

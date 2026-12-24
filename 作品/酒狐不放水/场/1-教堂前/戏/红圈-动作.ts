@@ -49,12 +49,12 @@ const moves = {
 
 const at = (t: number, pose: FoxPose, kind?: FlowKind): FlowKey => ({ t, pose, kind }), hit = slow.act(cue.hit);
 const before = flowTrack([
-  at(starts.circle, moves.cutWind), at(cue.cut - 5 * f, moves.cutWind, 'wind'), at(cue.cut, moves.cutHit, 'hit'), at(cue.cut + 5 * f, moves.cutEnd, 'end'), at(cue.out + 2 * f, moves.notice),
+  at(starts.circle, moves.cutWind), at(cue.cut - 4 * f, moves.cutWind, 'wind'), at(cue.cut, moves.cutHit, 'hit'), at(cue.cut + 5 * f, moves.cutEnd, 'end'), at(cue.out + 2 * f, moves.notice),
 ]), after = flowTrack([
   at(cue.in - 2 * f, moves.moonWind), at(cue.spin, moves.moonWind, 'wind'), at(cue.spin + 8 * f, moves.moonHit, 'hit'), at(cue.sweep + 2 * f, moves.moonEnd, 'end'), at(cue.eyes + 4 * f, moves.moonEnd),
-  at(cue.press - 4 * f, moves.pressWind), at(cue.press, moves.pressWind, 'wind'), at(cue.press + 8 * f, moves.pressDown, 'end'), at(cue.pinned + 3 * f, moves.pressDown),
-  at(cue.sheathed - 9 * f, moves.sheathOut), at(cue.sheathed, moves.sheathIn), at(cue.beam, moves.sink),
-  at(hit - 4 * f, moves.coil, 'wind'), at(hit, moves.drawHit, 'hit'), at(hit + 5 * f, moves.drawEnd, 'end'), at(hit + 11 * f, moves.overhead), at(slow.act(cue.end), moves.carried), at(slow.act(cue.end) + 0.2, moves.carried),
+  at(cue.press - 11 * f, moves.pressWind), at(cue.wide + 5 * f, moves.pressWind, 'wind'), at(cue.pinned, moves.pressDown, 'end'), at(cue.pinned + 2 * f, moves.pressDown),
+  at(cue.sheathed - 6 * f, moves.sheathOut), at(cue.sheathed + f, moves.sheathIn), at(cue.beam, moves.sink),
+  at(hit - 3 * f, moves.coil, 'wind'), at(hit, moves.drawHit, 'hit'), at(hit + 5 * f, moves.drawEnd, 'end'), at(hit + 11 * f, moves.overhead), at(slow.act(cue.end), moves.carried), at(slow.act(cue.end) + 0.2, moves.carried),
 ]);
 const foxMoves = slow.play((a: number): FoxPose => (a < cue.in ? before(a) : after(a)));
 /** 头 8 帧留给上一段的最后一个姿势补过来 */
@@ -92,8 +92,8 @@ const pull = stance({ torso: { bend: -2, turn: 22 }, hip: 6, look: [0, 2, 4], ha
 const gaze = stance({ torso: { bend: -10, turn: 6 }, look: [6, 40, 2], hand: [0.4, 0.22, 1.04], axis: [0.08, -0.04, 1], slide: -0.55, left: [-0.42, 0.12, 1.06], elbowL: [-1, -0.4, -0.4], legs: [6, 12, -6, 14], wings: 'half' });
 /** 身子一缩要化烟走 */
 const slip = stance({ torso: { bend: 16, turn: 26 }, hip: 14, look: [4, -4], hand: [0.4, 0.2, 1.3], axis: [0.5, -0.3, 0.8], left: [-0.34, 0.3, 1.24], elbowL: [-0.9, -0.2, -0.7], legs: [28, 50, -12, 46], shift: [0, -0.16, 0.06], wings: 'raised' });
-/** 两扇翅膀被剑钉在地上：整个人被拽得往后一坐 */
-export const nailed: WingShape = { ...wingShapes.downed, lift: -30, sweep: 34, wrist: 12, fan: 1.2, curl: 0.7, wrap: 0, shiver: 0 };
+/** 两扇翅膀往后摊开、被剑钉在地上：整个人被拽得往后一坐。身子前后倒的时候大臂反着抬，翅梢才留在剑底下不动 */
+const nailed: WingShape = { ...wingShapes.downed, lift: -14, sweep: 46, wrist: 16, fan: 1.7, curl: 0.8, wrap: 0, shiver: 0 };
 const yanked = stance({ torso: { bend: -20, turn: 6 }, look: [0, 8], hand: [0.5, 0.36, 1.44], axis: [0.5, 0.36, 0.78], slide: 0.1, left: [-0.5, 0.42, 1.5], elbow: [0.8, -0.5, -0.4], elbowL: [-0.8, -0.5, -0.4], legs: [30, 40, 12, 52], tilt: [-8, 0], shift: [0, -0.06, -0.1], wings: nailed });
 /** 往前挣：身子弓下去，脖子梗着 */
 const tug = stance({ torso: { bend: 34, turn: -8, side: 3 }, look: [0, 2, 3], hand: [0.42, 0.42, 1.06], axis: [0.46, 0.2, 0.86], left: [-0.4, 0.44, 1.04], elbow: [0.9, -0.3, -0.4], elbowL: [-0.9, -0.3, -0.4], legs: [34, 40, -26, 30], tilt: [8, 0], shift: [0, 0.14, -0.08], wings: { ...nailed, shiver: 4 } });
@@ -109,10 +109,11 @@ export const herBars: readonly PerformanceBar[] = [{ start: starts.circle, dest:
 export const herMoveKeys: readonly HerKey[] = [
   { t: cue.back, pose: plantWind }, { t: cue.back + 5 * f, pose: plant, ease: 'snap' }, { t: cue.fangs - 4 * f, pose: plant }, { t: cue.fangs + 2 * f, pose: seize, ease: 'out' }, { t: cue.sweep - 4 * f, pose: pull }, { t: cue.sweep + 1 * f, pose: pull }, { t: cue.eyes, pose: gaze, ease: 'out' },
   { t: cue.wide - 3 * f, pose: gaze }, { t: cue.slip + 3 * f, pose: slip, ease: 'out' }, { t: cue.pinned - 1 * f, pose: slip }, { t: cue.pinned + 3 * f, pose: yanked, ease: 'snap' }, { t: cue.tug[0] - 4 * f, pose: yanked }, { t: cue.tug[0] + 2 * f, pose: tug, ease: 'out' }, { t: cue.tug[1] - 6 * f, pose: slack }, { t: cue.tug[1] + 1 * f, pose: tug, ease: 'out' },
-  { t: cue.raise, pose: slack }, { t: cue.beam, pose: raised, ease: 'out' }, ...slow.keys([{ t: slow.act(cue.beam + 8 * f), pose: holdUp }, { t: hit, pose: holdUp }, { t: hit + 3 * f, pose: struck, ease: 'snap' as const }, { t: hit + 9 * f, pose: struck }, { t: slow.act(cue.end) - f, pose: 'reel' as const }]),
+  { t: cue.raise - 2 * f, pose: slack }, { t: cue.beam + 3 * f, pose: raised }, ...slow.keys([{ t: slow.act(cue.beam + 8 * f), pose: holdUp }, { t: hit, pose: holdUp }, { t: hit + 3 * f, pose: struck, ease: 'snap' as const }, { t: hit + 9 * f, pose: struck }, { t: slow.act(cue.end) - f, pose: 'reel' as const }]),
 ];
+const held = (lift: number, shiver = 0): WingShape => ({ ...nailed, lift, shiver });
 export const herWingKeys: readonly WingKey[] = [
-  { t: cue.pinned - 3 * f, pose: 'body' }, { t: cue.pinned, pose: nailed, ease: 'out' }, { t: cue.hit, pose: nailed }, { t: cue.hit + 7 * f, pose: 'swept', ease: 'out' }, { t: cue.end - 5 * f, pose: 'swept' }, { t: cue.end, pose: 'body', ease: 'snap' },
+  { t: cue.pinned - 5 * f, pose: 'body' }, { t: cue.pinned - f, pose: held(-9), ease: 'out' }, { t: cue.tug[0] - 4 * f, pose: held(-9) }, { t: cue.tug[0] + 2 * f, pose: held(-27, 4), ease: 'out' }, { t: cue.tug[1] - 6 * f, pose: held(-21) }, { t: cue.tug[1] + f, pose: held(-33, 4), ease: 'out' }, { t: cue.raise, pose: held(-21, 2) }, { t: cue.beam, pose: held(-6, 3), ease: 'out' }, { t: cue.hit, pose: held(2, 5) }, { t: cue.hit + 7 * f, pose: 'swept', ease: 'out' }, { t: cue.end - 5 * f, pose: 'swept' }, { t: cue.end, pose: 'body', ease: 'snap' },
 ];
 export const herFaces: readonly HerFaceKey[] = [
   { t: starts.circle, face: 'smirk' }, { t: cue.sweep + 2 * f, face: 'calm' }, { t: cue.wide - 2 * f, face: 'glare' }, { t: cue.pinned, face: 'shock', sec: 0.04 }, { t: cue.tug[0] - 2 * f, face: 'strain', sec: 0.08 }, { t: cue.raise - 2 * f, face: 'shock', sec: 0.06 }, { t: cue.beam + 4 * f, face: 'strain' }, { t: cue.hit, face: 'hurt', sec: 0.03 },

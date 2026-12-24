@@ -17,6 +17,7 @@ import { wandTipAt } from '../她的演出.ts';
 import { meteorSpot, onGround, starts } from './交接.ts';
 import { GroundRune } from './对射-地圈.tsx';
 import { foxYaw } from './红圈-动作.ts';
+import { pierced } from './红圈-幻影剑.ts';
 import { pressure, ringCenter, sweptAt } from './红圈-特效.ts';
 import { cue, foxAt, frame as f, gazeAt, herEye, loomAt, meteorAt, rockSize, slowest } from './红圈-走位.ts';
 import { add, groundY as g, norm, row } from './小工具.ts';
@@ -25,22 +26,22 @@ const spot = onGround(meteorSpot), along = (p: V3, d: V3, k: number): V3 => add(
 
 // ── 尖牙：两圈从外往里冒，合嘴；刀转到哪颗断哪颗 ──
 type Tooth = { at: V3; out: V3; deg: number; rise: number; cut: number; seed: number; size: number };
-const teeth: readonly Tooth[] = [[13, 2.55, 0, 0.92], [9, 1.78, 6, 0.8]].flatMap(([n, r, late, size], ring) => row(n!, (i) => {
+const teeth: readonly Tooth[] = [[14, 2.5, 0, 0.7], [9, 1.75, 6, 0.6]].flatMap(([n, r, late, size], ring) => row(n!, (i) => {
   const rand = mulberry32(7000 + ring * 100 + i), deg = -90 + ((i + 0.5 * ring + 0.2 * rand()) / n!) * 360, a = (deg * Math.PI) / 180, out: V3 = [Math.cos(a), Math.sin(a), 0];
   return { at: along(ringCenter, out, r! + 0.12 * (rand() - 0.5)), out, deg, rise: cue.fangs + (late! - 1 + 3 * rand()) * f, cut: sweptAt(deg), seed: 7000 + ring * 100 + i, size: size! };
 })).filter((x) => Math.hypot(x.at[0] - spot[0], x.at[1] - spot[1]) > 0.85);
 /** 出土几成：前五帧张着嘴顶上来，再三帧合上 */
-const jaw = (t: number, rise: number) => { const x = (t - rise) * 60; return x <= 0 ? 0 : x < 5 ? 1 + 6.2 * (x / 5) : Math.min(10.5, 7.2 + 1.1 * (x - 5)); };
+const jaw = (t: number, rise: number) => { const x = (t - rise) * 60; return x <= 0 ? 0 : x < 5 ? 1 + 6.2 * (x / 5) : Math.min(8.6, 7.2 + 0.7 * (x - 5)); };
 const Tooth: React.FC<{ k: Tooth; t: number }> = ({ k, t }) => {
   const a = jaw(Math.min(t, k.cut), k.rise), facing = (k.deg * Math.PI) / 180, age = t - k.cut;
   if (a <= 0) return null;
   if (age <= 0) return <group position={k.at} scale={k.size}><Fang 位={[0, 0, 0]} facingAngle={facing} warmup={0} 刻={a + 1} /></group>;
   // 齐根断：上头那截顺着刀的方向打着转飞出去，地里留一点桩子
-  const rand = mulberry32(k.seed), way: V3 = [-k.out[1] * 5.5 + k.out[0] * (2 + 2.5 * rand()), k.out[0] * 5.5 + k.out[1] * (2 + 2.5 * rand()), 3.6 + 2.4 * rand()], p: V3 = [k.at[0] + way[0] * age, k.at[1] + way[1] * age, Math.max(g + 0.1, k.at[2] + 0.3 + way[2] * age - 8 * age * age)], turn = (7 + 7 * rand()) * age, shrink = 1 - clamp01((age - 0.34) / 0.16);
+  const rand = mulberry32(k.seed), way: V3 = [-k.out[1] * 5.5 + k.out[0] * (2 + 2.5 * rand()), k.out[0] * 5.5 + k.out[1] * (2 + 2.5 * rand()), 3.6 + 2.4 * rand()], p: V3 = [k.at[0] + way[0] * age, k.at[1] + way[1] * age, Math.max(g + 0.1, k.at[2] + 0.3 + way[2] * age - 8 * age * age)], turn = (7 + 7 * rand()) * age, shrink = 1 - clamp01((age - 0.12) / 0.22);
   return (
     <>
       <group position={k.at} scale={k.size}><Fang 位={[0, 0, 0]} facingAngle={facing} warmup={0} 刻={2.7} /></group>
-      {shrink > 0.02 && <group position={p} rotation={[k.out[1] * -turn, k.out[0] * turn, turn * 0.6]} scale={k.size * shrink}><Fang 位={[0, 0, -0.45]} facingAngle={facing} warmup={0} 刻={a + 1} /></group>}
+      {shrink > 0.02 && <group position={p} rotation={[k.out[1] * -turn, k.out[0] * turn, turn * 0.6]} scale={k.size * shrink * 0.7}><Fang 位={[0, 0, -0.45]} facingAngle={facing} warmup={0} 刻={a + 1} /></group>}
     </>
   );
 };
@@ -61,7 +62,7 @@ const beam = (t: number): { ribbons: Ribbon[]; glows: GlowItem[] } => {
   const on = clamp01((t - cue.beam) / (4 * f)), off = clamp01((t - cue.hit) / (4 * f)), ribbons: Ribbon[] = [], glows: GlowItem[] = [];
   if (on <= 0 || off >= 1) return { ribbons, glows };
   const tip = wandTipAt(Math.min(t, cue.hit)), end = contact(t, tip), head = lerpV(tip, end, on), k = pressure(t), hum = 1 + 0.12 * Math.sin(t * 70) + 0.08 * Math.sin(t * 113), wide = (0.13 + 0.1 * k) * hum * (1 - off), d = norm(minus(end, tip)), side = norm([d[1], -d[0], 0]), up = norm([d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]]), far = Math.hypot(...minus(head, tip));
-  ribbons.push(new Band([tip, lerpV(tip, head, 0.5), head], wide * 2.3, 'beam', hues.red, 0.5, 701, 1.2, 20), new Band([tip, lerpV(tip, head, 0.33), lerpV(tip, head, 0.66), head], [wide * 0.7, wide, wide, wide * 1.15], 'bolt', black, 1, 702, 1, 26, 0.3));
+  ribbons.push(new Band([tip, lerpV(tip, head, 0.5), head], wide * 3, 'beam', hues.red, 0.3, 701, 1.2, 20), new Band([tip, lerpV(tip, head, 0.33), lerpV(tip, head, 0.66), head], [wide * 1.1, wide * 1.5, wide * 1.5, wide * 1.8], 'bolt', black, 1, 702, 1, 26, 0.3));
   // 两缕细电绕着光束爬
   for (let j = 0; j < 3; j++) ribbons.push(new Band(row(15, (i) => { const s = i / 14, a = s * far * 3.4 - t * 26 + j * 2.1, r = wide * (1.5 + 0.5 * Math.sin(s * 9 + t * 31 + j)) * Math.sin(Math.PI * Math.min(1, s * 1.15 + 0.05)); return add(lerpV(tip, head, s), (side[0] * Math.cos(a) + up[0] * Math.sin(a)) * r, (side[1] * Math.cos(a) + up[1] * Math.sin(a)) * r, (side[2] * Math.cos(a) + up[2] * Math.sin(a)) * r); }), 0.026, 'beam', hues.red, 0.85 * (1 - off), 705 + j, 0.6, 20, 0.35));
   glows.push(new Glow(tip, undefined, 0.42 * hum * (1 - off), hues.red.body, 0.8, 0.35, 0.3), new Glow(head, undefined, (0.55 + 0.5 * k) * hum * (1 - off), hues.fire.body, 0.75, 0.5, 0.6));
@@ -113,6 +114,14 @@ const rushing = (t: number): GlowItem[] => {
   return out;
 };
 
+/** 剑穿过翅膀的地方一点冷光；她一挣就亮一下 */
+const nails = (t: number): GlowItem[] => {
+  const age = t - cue.pinned;
+  if (age < 0 || t > cue.hit + 2 * f) return [];
+  const pull = Math.max(...cue.tug.map((s) => (t < s ? 0 : Math.exp(-(t - s) / 0.09))), Math.exp(-age / 0.08));
+  return pierced.flatMap((p) => [new Glow(p, undefined, 0.13 + 0.16 * pull, hues.blue.body, 0.75, 0.3 + 0.5 * pull, 0.25), new Glow(p, undefined, 0.05, hues.white.body, 0.9, 0.9, 0.3)]);
+};
+
 // ── 居合前 ──
 /** 拇指把刀顶开，鞘口漏一线光；最慢的那几帧最亮 */
 const hiltAt = (t: number): V3 => { const p = foxAt(t), y = (foxYaw(t) * Math.PI) / 180, [fx, fy] = [-Math.sin(y), Math.cos(y)], [lx, ly] = [-Math.cos(y), -Math.sin(y)]; return add(p, fx * 0.32 + lx * 0.16, fy * 0.32 + ly * 0.16, 0.82); };
@@ -129,10 +138,10 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
   return (
     <>
       {t < cue.eyes && teeth.map((x) => <Tooth key={x.seed} k={x} t={t} />)}
-      <GlowQuads items={[...(wide ? [] : snaps(t)), ...shot.glows, ...cracks(t), ...embers(t), ...rushing(t)]} />
+      <GlowQuads items={[...(wide ? [] : snaps(t)), ...shot.glows, ...cracks(t), ...embers(t), ...rushing(t), ...nails(t)]} />
       <StreamRibbons items={[...shot.ribbons, ...lunge(t)]} sec={t} />
       {wide && t < cue.hit && <GroundRune at={spot} radius={2.5} color={[1, 0.24, 0.14]} glow={1.5 * k ** 1.6} spin={t * 0.35} />}
-      {wide && t < cue.hit - 2 * f && hilt > 0.02 && <Flares items={[new Flash('Star', hiltAt(t), 0.2 + 0.5 * hilt, 0.2, hues.white.body, hilt, 0.5), new Flash('Halo', hiltAt(t), 0.16 + 0.22 * hilt, 0.4, hues.blue.body, 0.6 * hilt, 0.5)]} />}
+      {wide && t < cue.hit - 2 * f && hilt > 0.02 && <Flares items={[new Flash('Star', hiltAt(t), 0.12 + 0.2 * hilt, 0.2, hues.white.body, 0.9 * hilt, 0.5), new Flash('Halo', hiltAt(t), 0.1 + 0.14 * hilt, 0.4, hues.blue.body, 0.6 * hilt, 0.5)]} />}
     </>
   );
 };
