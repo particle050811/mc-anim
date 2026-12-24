@@ -1,6 +1,6 @@
 // 把 戏/ 里一段段的安排拼成一整场（纯数据、纯函数）：问哪一刻，就由管那一刻的那段回答。画面、声音都从这里取，不直接去引某一段。
 import type { V3 } from '@engine/core/坐标.ts';
-import { rad } from '@engine/core/数学.ts';
+import { rad, smoothstep01 } from '@engine/core/数学.ts';
 import { planHitBurst } from '@库/特效/打中计划.ts';
 import { swordArtShocks } from '@库/特效/拔刀剑剑技/剑技.ts';
 import { faceTrack } from '../../角色/酒狐表情.ts';
@@ -23,7 +23,7 @@ import { finale } from './戏/大招.ts';
 import { reveal } from './戏/看穿.ts';
 import { order } from './戏/下单.ts';
 import { catchBlade } from './戏/接刀.ts';
-import { brace } from './戏/蓄势.ts';
+import { brace, spellSec } from './戏/蓄势.ts';
 import { slashAt, worldCut } from './戏/世界斩.ts';
 import { actionClock, chest, mix, norm, wandNear as wandNearOf } from './戏/小工具.ts';
 import type { Act, Blow, Shot, Span } from './戏/类型.ts';
@@ -64,6 +64,23 @@ export const linksAt = (t: number) => (within(apollyonGone, t) ? 0 : actAt(t).li
 // ── 酒狐的动作 ──
 /** 打击停顿：打中那几帧动作定住、随后追回来，歌的拍子不受影响 */
 export const actionSec = actionClock(all((a) => a.stops));
+/** 各段写的全场定住（Act.freeze）：眨眼工夫刹住，停的时候还极慢地挪一点，放开以后半秒里赶回来 */
+const freezes = acts.flatMap((a) => (a.freeze ? [a.freeze] : [])), freezeBrake = 0.032, freezeCreep = 0.015, thaw = 0.5;
+const frozenSec = (t: number): number => {
+  for (const [from, to] of freezes) {
+    if (t <= from || t >= to + thaw) continue;
+    const held = (u: number) => freezeBrake * (1 - Math.exp(-u / freezeBrake)) + freezeCreep * u;
+    if (t < to) return from + held(t - from);
+    return t - (to - from - held(to - from)) * (1 - smoothstep01((t - to) / thaw));
+  }
+  return t;
+};
+/** 她的动作走哪只钟：打中停顿之外，全场定住的时候也停 */
+export const herSec = (t: number) => actionSec(frozenSec(t));
+/** 没主的东西（花瓣、烟、法术、结界、流光）走哪只钟：全场定住、第 32 小节歌抽空都停 */
+export const stillSec = (t: number) => spellSec(frozenSec(t));
+/** 按场里的秒排的一条，换到会停的钟上 */
+export const onStill = <T extends { sec: number }>(items: readonly T[]): readonly T[] => items.map((x) => ({ ...x, sec: stillSec(x.sec) }));
 const foxFeet: PosAt = (a) => { const p = foxAt(a); return [p[0], p[1], p[2] + (actAt(a).fox.lift?.(a) ?? 0)]; };
 /** 打中的时刻：刀要碰在排好的地方，前后这几帧不加惯性 */
 const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) => x.t), ...all((a) => a.fox.trails).filter((x) => x.to - x.from < 0.3).map((x) => (x.from + x.to) / 2)];
