@@ -46,7 +46,8 @@ const foxTurn = facing(foxAt, (t) => (actAt(t).fox.lookAt ?? apollyonAt)(t), fox
 export const foxYaw = (t: number) => { const own = actAt(t).fox.yaw; return own ? own(t) : foxTurn(t); };
 /** 她一直朝着酒狐；挨了世界斩以后不再跟着转 */
 export const apollyonYaw = (t: number) => {
-  const act = actAt(t), lazy = act.her.lazy?.(t) ?? 0;
+  const act = actAt(t), own = act.her.yaw?.(t), lazy = act.her.lazy?.(t) ?? 0;
+  if (own !== undefined) return own;
   let [x, y] = [0, 0];
   for (let i = -8; i <= 8; i++) {
     const s = Math.min(t + i * 0.045, slashAt);
@@ -88,6 +89,7 @@ const contacts = [...all((a) => a.blows).filter((x) => x.who !== 'fox').map((x) 
 export const foxStateAt = withInertia(foxFeet, (a) => foxYaw(a) + (actAt(a).fox.spin?.(a) ?? 0), foxTrack(all((a) => a.fox.poses)), { cuts: foxCuts, exact: contacts, amount: (a) => actAt(a).fox.inertia?.(a) ?? 1, leftArm: (a) => (actAt(a).fox.gear(a).hold === 'R' ? 1 : 0) });
 export const foxFaceAt = faceTrack(all((a) => a.fox.faces));
 export const foxGear = (t: number) => actAt(t).fox.gear(t);
+export const earFlicks = all((a) => a.fox.earFlicks);
 export const trails = all((a) => a.fox.trails);
 const ghosts = all((a) => a.fox.ghosts);
 export const ghostAt = (t: number) => ghosts.find((g) => within([g.span], t));

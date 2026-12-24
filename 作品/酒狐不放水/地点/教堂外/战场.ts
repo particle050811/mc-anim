@@ -34,7 +34,7 @@ export const stoneLamps: readonly (readonly [x: number, z: number])[] = [
 const nearLamp = (x: number, z: number, d: number) => stoneLamps.some(([a, c]) => Math.max(Math.abs(a - x), Math.abs(c - z)) <= d);
 
 /** 樱花树：主干带一两根斜枝，树冠是几片扁平的云 */
-const cherry = (b: Builder, x: number, z: number, seed: number) => {
+export const cherry = (b: Builder, x: number, z: number, seed: number) => {
   const h = 5 + Math.floor(hash(x, 1, z, seed) * 3), log = (axis: string) => state('cherry_log', { axis });
   for (let i = 0; i < h; i++) b.put(x, groundY + i, z, log('y'), 'plant');
   const arms = 2 + Math.floor(hash(x, 2, z, seed) * 2), turn = hash(x, 3, z, seed) * Math.PI * 2;

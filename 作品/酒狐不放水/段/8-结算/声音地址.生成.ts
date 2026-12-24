@@ -4,13 +4,15 @@ import type { SoundUrl } from '@engine/段/段画面.tsx';
 import { privateMusic } from '@engine/audio/私有配乐.ts';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:音效/block.sculk_shrieker.shriek.1";
-import sound1 from "asset:音效/entity.experience_orb.pickup";
+import sound1 from "asset:音效/entity.ender_dragon.flap.3";
+import sound2 from "asset:音效/entity.ender_dragon.flap.6";
 
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/结算舞/DreamFunk忘情牛肉面": privateMusic("配乐/结算舞/DreamFunk忘情牛肉面"),
     "音效/block.sculk_shrieker.shriek.1": sound0,
-    "音效/entity.experience_orb.pickup": sound1,
+    "音效/entity.ender_dragon.flap.3": sound1,
+    "音效/entity.ender_dragon.flap.6": sound2,
   },
   表: soundTable,
 };

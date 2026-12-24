@@ -10,6 +10,8 @@ import type { RunRecord } from '../运行记录/记录.ts';
 
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-试看出片测试-'));
 process.env.ANIM_DATA = dataRoot;
+// 同段几页照机器此刻的内存定（渲/页数.test.ts 管），这里写死，不读真机器
+process.env.ANIM_RENDER_PAGES = '1';
 const trialJson = '{"台阶并色":{"off":true}}';
 
 const fake = vi.hoisted(() => ({ segments: [] as unknown[], renderCalls: [] as Record<string, unknown>[] }));
