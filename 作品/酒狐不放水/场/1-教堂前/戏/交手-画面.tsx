@@ -10,6 +10,7 @@ import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { faceMaterial } from '@库/法术/演出/零件/材质.ts';
 import { MinecraftSpace, ModelPart, type EntityModelData } from '@库/法术/演出/零件/实体.tsx';
 import { GlowQuads } from '@库/特效/光片.tsx';
+import { Glow } from '@库/特效/光片项.ts';
 import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import type { InvertState } from '@库/特效/打中计划.ts';
 import { InvertFlash } from '@库/特效/反色帧.tsx';
@@ -23,10 +24,11 @@ import { foxBladeAt } from '../../../角色/酒狐.tsx';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { hues, type Hue } from '../../../特效/斩光.ts';
+import { UnhurtHits } from '../../../特效/没伤.tsx';
 import { limbTipsAt, wandAt, wandTipAt } from '../她的演出.ts';
 import { actionSec, foxStateAt, shotAt } from '../全场.ts';
 import { b } from './交接.ts';
-import { beamEnd, beamTarget, contact, landedRocks, vanishSmoke } from './交手-特效.ts';
+import { Band, beamEnd, beamTarget, contact, heelFires, landedRocks, unhurt, vanishSmoke } from './交手-特效.ts';
 import { cue, foxAt, herAt, skullAt, skullFrom } from './交手-走位.ts';
 import { row } from './小工具.ts';
 
@@ -51,7 +53,7 @@ const FlyingSword: React.FC<{ at: V3; along: V3; turn: number }> = ({ at, along,
 };
 const Swords: React.FC<{ t: number }> = ({ t }) => {
   const live = swords.filter((s) => t >= s.sec && t < s.hit + 0.5);
-  const tails = live.map((s, i): Ribbon => ({ path: row(9, (k) => swordAt(s, Math.max(s.sec, t - 0.13 * (1 - k / 8)))), width: t < s.hit ? 0.2 : 0.13, look: 'comet', ...hues.blue, alpha: t < s.hit ? 0.95 : 1 - (t - s.hit) / 0.5, seed: 500 + i }));
+  const tails = live.map((s, i): Ribbon => new Band(row(9, (k) => swordAt(s, Math.max(s.sec, t - 0.13 * (1 - k / 8)))), t < s.hit ? 0.2 : 0.13, 'comet', hues.blue, t < s.hit ? 0.95 : 1 - (t - s.hit) / 0.5, 500 + i));
   return (
     <>
       {live.map((s, i) => { const spun = Math.max(0, t - s.hit); return <FlyingSword key={i} at={swordAt(s, t)} along={spun > 0 ? s.away : vSub(s.to, wandTipAt(s.sec))} turn={-spun * 26} />; })}
@@ -67,8 +69,8 @@ const Skull: React.FC<{ t: number }> = ({ t }) => {
   if (t < skullFrom || t >= cue.skullBack) return null;
   // 去的时候脸朝东对着酒狐，被抽回来以后打着滚、脸冲着亚波伦
   const at = skullAt(t), returned = t >= cue.bat, spin = returned ? (t - cue.bat) * 24 : 0;
-  const tail: Ribbon = { path: row(10, (k) => skullAt(Math.max(returned ? cue.bat : skullFrom, t - 0.17 * (1 - k / 9)))), width: 0.46, look: 'fire', ...ghostly, alpha: 1, seed: 520, flow: 9 };
-  const aura: GlowItem[] = [{ a: at, w: 0.62, color: [0.24, 0.5, 1], alpha: 0.6, hot: 0.2 }, { a: at, w: 0.34, color: [0.5, 0.8, 1], alpha: 0.35, hot: 0.5 }];
+  const tail = new Band(row(10, (k) => skullAt(Math.max(returned ? cue.bat : skullFrom, t - 0.17 * (1 - k / 9)))), 0.46, 'fire', ghostly, 1, 520, 9);
+  const aura = [new Glow(at, undefined, 0.62, [0.24, 0.5, 1], 0.6, 0.2), new Glow(at, undefined, 0.34, [0.5, 0.8, 1], 0.35, 0.5)];
   return (
     <>
       <MinecraftSpace 位={at}><group rotation={[0, 0, returned ? spin : 0]}><group position={[0, -0.32, 0]} scale={[-1.28, -1.28, 1.28]}><ModelPart model={skullModel} image={png(witherPng)} 画法="镂空" brightness={1} 色={[2.6, 3, 4.2]} partPoses={{ head: { rot: [0, returned ? Math.PI / 2 : -Math.PI / 2, 0] } }} /></group></group></MinecraftSpace>
@@ -81,6 +83,9 @@ const Skull: React.FC<{ t: number }> = ({ t }) => {
 // ── 黑光束：起点跟着杖尖走，从北往南横扫 ──
 const Beam: React.FC<{ t: number }> = ({ t }) => (t < cue.beam + 0.012 || t >= beamEnd + 0.05 ? null : <SpellPerformance id="corruption" sec={t - cue.beam} from={wandTipAt(t)} target={beamTarget(t)} seed={171} />);
 
+// ── 酒狐脚后跟那一溜蓝火：只画在断柱那一镜里 ──
+const HeelFires: React.FC<{ t: number }> = ({ t }) => (Math.abs(t - cue.pillarA) >= 0.19 ? null : <>{heelFires.map((c, i) => <SpellPerformance key={i} id={c.id} sec={t - c.sec} from={wandTipAt(c.sec)} target={c.target} seed={c.seed} />)}</>);
+
 // ── 爆开的火 ──
 const fires = [
   ...landedRocks.flatMap((r) => fireBurst({ sec: r.t, at: vAdd(r.spot, [0, 0, 0.4]), radius: 0.8 + 0.7 * r.size, count: 22, floor: groundY, seed: r.seed })),
@@ -92,13 +97,13 @@ const fires = [
 const staffSweep = (from: number, to: number, t: number, hue: Hue): Ribbon[] => {
   if (t <= from + 0.01 || t >= to + 0.2) return [];
   const newest = Math.min(t, to), burn = clamp01((t - to) / 0.2), poses = row(17, (i) => wandAt(lerp(from, newest, i / 16)));
-  return [{ path: poses.map((w) => lerpV(w.tail, w.tip, 0.84)), spread: poses.map((w) => vSub(w.tip, w.tail)), width: poses.map((_, i) => 0.26 * (i / 16) ** 0.6), look: 'blade', ...hue, alpha: 1 - burn ** 2, burn: 0.95 * burn, seed: Math.round(from * 60) }];
+  return [new Band(poses.map((w) => lerpV(w.tail, w.tip, 0.84)), poses.map((_, i) => 0.26 * (i / 16) ** 0.6), 'blade', hue, 1 - burn ** 2, Math.round(from * 60), undefined, poses.map((w) => vSub(w.tip, w.tail)), 0.95 * burn)];
 };
 const mid = (p: V3, q: V3) => lerpV(p, q, 0.5);
 const clawAt = (t: number): V3 => { const tips = limbTipsAt(t); return mid(mid(tips.L.outer, tips.R.outer), mid(tips.L.middle, tips.R.middle)); };
 const clawTrails = (t: number): Ribbon[] => cue.stabs.flatMap((hit, i): Ribbon[] => {
   const from = hit - 0.06, burn = clamp01((t - hit) / 0.14);
-  return t <= from + 0.012 || burn >= 1 ? [] : [{ path: row(8, (k) => clawAt(lerp(from, Math.min(t, hit), k / 7))), width: 0.2, look: 'comet', ...crimson, alpha: 1 - burn ** 2, seed: 540 + i }];
+  return t <= from + 0.012 || burn >= 1 ? [] : [new Band(row(8, (k) => clawAt(lerp(from, Math.min(t, hit), k / 7))), 0.2, 'comet', crimson, 1 - burn ** 2, 540 + i)];
 });
 /** 掌风：一缕缕从她手心往西喷出去 */
 const palmWind = (t: number): Ribbon[] => {
@@ -107,7 +112,7 @@ const palmWind = (t: number): Ribbon[] => {
   return row(16, (i): Ribbon => {
     const rand = mulberry32(560 + i * 13), a = rand() * Math.PI * 2, wide = 0.25 + 0.75 * rand(), fast = 24 + 22 * rand(), head = fast * age * (1 - age), tail = Math.max(0, head - 2.2 - 2 * rand());
     const at = (s: number): V3 => [contact.blast[0] - s, contact.blast[1] + Math.cos(a + s * 0.35) * wide * (0.35 + s * 0.16), contact.blast[2] + Math.sin(a + s * 0.35) * wide * (0.3 + s * 0.12)];
-    return { path: row(7, (k) => at(lerp(tail, head, k / 6))), width: 0.05 + 0.09 * rand(), look: 'wind', ...hues.white, alpha: 0.85 * (1 - age / 0.34), seed: 580 + i };
+    return new Band(row(7, (k) => at(lerp(tail, head, k / 6))), 0.05 + 0.09 * rand(), 'wind', hues.white, 0.85 * (1 - age / 0.34), 580 + i);
   });
 };
 
@@ -117,8 +122,8 @@ const glint = (t: number): GlowItem[] => {
   const u = (t - glintSec) / 0.2;
   if (u <= 0 || u >= 1) return [];
   const s = foxStateAt(actionSec(t)), { root, tip } = foxBladeAt(s.loc, s.yaw, s.pose, 'R'), at = lerpV(root as V3, tip as V3, 0.55 + 0.45 * u), k = Math.sin(Math.PI * u), color = [0.86, 0.7, 1] as const;
-  const ray = (d: V3, long: number): GlowItem => ({ a: vMad(at, d, -long * k), b: vMad(at, d, long * k), w: 0.03 * k, color, alpha: 1, hot: 0.9 });
-  return [{ a: at, w: 0.3 * k, color, alpha: 0.8, hot: 0.6 }, ray([0, 0, 1], 1.3), ray([1, 0, 0], 0.9), ray(vScale([0.7, 0, 0.7], 1), 0.4), ray(vScale([0.7, 0, -0.7], 1), 0.4)];
+  const ray = (d: V3, long: number) => new Glow(vMad(at, d, -long * k), vMad(at, d, long * k), 0.03 * k, color, 1, 0.9);
+  return [new Glow(at, undefined, 0.3 * k, color, 0.8, 0.6), ray([0, 0, 1], 1.3), ray([1, 0, 0], 0.9), ray(vScale([0.7, 0, 0.7], 1), 0.4), ray(vScale([0.7, 0, -0.7], 1), 0.4)];
 };
 
 /** 举刀的时候四面的光往刀上收 */
@@ -130,9 +135,9 @@ const gather = (t: number): { glows: GlowItem[]; ribbons: Ribbon[] } => {
     const rand = mulberry32(700 + i * 11), born = rand() * 0.72, age = (u - born) / 0.28, aim = on(0.25 + 0.75 * rand()), a = rand() * Math.PI * 2, h = rand() * 2 - 1, far = 1.5 + 1.3 * rand();
     if (age <= 0.05 || age >= 1) return null;
     const at = (k: number): V3 => { const r = far * (1 - k) ** 1.6, turn = a + 2.2 * k; return [aim[0] + Math.cos(turn) * r, aim[1] + Math.sin(turn) * r, aim[2] + h * r]; };
-    return { path: row(6, (k) => at(Math.max(0, age - 0.3 * (1 - k / 5)))), width: 0.045, look: 'comet', ...hues.purple, alpha: Math.sin(Math.PI * age), seed: 720 + i };
+    return new Band(row(6, (k) => at(Math.max(0, age - 0.3 * (1 - k / 5)))), 0.045, 'comet', hues.purple, Math.sin(Math.PI * age), 720 + i);
   }).filter((r): r is Ribbon => r !== null);
-  return { ribbons, glows: [{ a: on(0.05), b: on(1), w: 0.05 + 0.09 * strong, color: [0.72, 0.36, 1], alpha: 0.75 * strong, hot: 0.35 }] };
+  return { ribbons, glows: [new Glow(on(0.05), on(1), 0.05 + 0.09 * strong, [0.72, 0.36, 1], 0.75 * strong, 0.35)] };
 };
 /** 化烟的时候从烟里窜出来的暗红、紫的光点 */
 const motes = (t: number): GlowItem[] => {
@@ -144,7 +149,7 @@ const motes = (t: number): GlowItem[] => {
     const rand = mulberry32(760 + i * 7), born = 0.2 * rand() - 0.07, life = 0.25 + 0.4 * rand(), own = age - born, a = rand() * Math.PI * 2, out = 0.6 + 2.6 * rand(), up = 0.6 + 3.4 * rand(), curl = (rand() - 0.5) * 7, from: V3 = [at[0] + (rand() - 0.5) * 0.7, at[1] + 0.6 - 1.5 * rand(), at[2] + 0.15 + 0.8 * rand()];
     if (own < 0 || own > life) return null;
     const p = (s: number): V3 => { const r = (out / 3) * (1 - Math.exp(-3 * s)); return [from[0] + Math.cos(a + curl * s) * r, from[1] + Math.sin(a + curl * s) * r, from[2] + up * s - 1.5 * s * s]; };
-    return { a: p(Math.max(0, own - 0.035)), b: p(own), w: 0.012 + 0.012 * rand(), color: i % 3 ? [0.72, 0.3, 1] : [1, 0.22, 0.3], alpha: Math.min(1, own / 0.04) * (1 - own / life), hot: 0.35 };
+    return new Glow(p(Math.max(0, own - 0.035)), p(own), 0.012 + 0.012 * rand(), i % 3 ? [0.72, 0.3, 1] : [1, 0.22, 0.3], Math.min(1, own / 0.04) * (1 - own / life), 0.35);
   }).filter((g): g is GlowItem => g !== null);
 };
 
@@ -153,7 +158,7 @@ const aura = (t: number): GlowItem[] => {
   const k = clamp01((t - cue.ascend - 0.12) / 0.16) * clamp01((cue.steps[1] - t) / 0.3);
   if (k <= 0) return [];
   const her = herAt(t), fox = foxAt(t), d = vNorm([her[0] - fox[0], her[1] - fox[1], her[2] - fox[2]]), at = vMad([her[0], her[1], her[2] + 1.1], d, 1.4), beat = 1 + 0.08 * Math.sin(t * 31);
-  return [{ a: at, w: 2.5 * beat, color: [1, 0.16, 0.08], alpha: 0.5 * k, hot: 0 }, { a: at, w: 1.25 * beat, color: [1, 0.42, 0.16], alpha: 0.45 * k, hot: 0.1 }];
+  return [new Glow(at, undefined, 2.5 * beat, [1, 0.16, 0.08], 0.5 * k), new Glow(at, undefined, 1.25 * beat, [1, 0.42, 0.16], 0.45 * k, 0.1)];
 };
 
 /** 最重那下定住的头三帧：按亮度过成黑白两色，两个人身后垫一团白，只剩剪影。星芒等这三帧过了再炸，不然整个糊成一团 */
@@ -163,7 +168,7 @@ const backlight = (t: number): GlowItem[] => {
   if (!impactFrame(t)) return [];
   const eye = shotAt(t).cam(t).pos, at = contact.skyCut;
   const behind = vMad(at, vNorm(vSub(at, eye)), 2.2);
-  return [7, 4.5].map((w) => ({ a: behind, w, color: [1, 1, 1], alpha: 1, hot: 1 }));
+  return [7, 4.5].map((w) => new Glow(behind, undefined, w, [1, 1, 1], 1, 1));
 };
 
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
@@ -175,10 +180,12 @@ export const Extra: React.FC<{ t: number }> = ({ t }) => {
       <Swords t={t} />
       <Skull t={t} />
       <Beam t={t} />
+      <HeelFires t={t} />
       <FirePuffs puffs={fires} sec={t} />
       <ParticleNearFade.Provider value={[0.3, 0.9]}><DustPuffs puffs={vanishSmoke} sec={t} /></ParticleNearFade.Provider>
       {sweeps.length > 0 && <StreamRibbons items={sweeps} sec={t} />}
       <GlowQuads items={[...aura(t), ...charge.glows, ...glint(t), ...motes(t), ...backlight(t)]} />
+      <UnhurtHits items={unhurt} sec={t} faces={[vAdd(herAt(t), [0, 0, 1.5])]} />
       <InvertFlash state={impactFrame(t)} />
     </>
   );

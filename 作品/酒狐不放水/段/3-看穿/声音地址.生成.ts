@@ -10,7 +10,7 @@ import sound4 from "asset:音效/block.gravel.break.2";
 import sound5 from "asset:音效/block.lava.ambient";
 import sound6 from "asset:音效/block.pointed_dripstone.land.2";
 import sound7 from "asset:音效/block.portal.trigger";
-import sound8 from "asset:音效/block.stone.step.2";
+import sound8 from "asset:音效/block.stone.step.5";
 import sound9 from "asset:音效/block.tuff.break.3";
 import sound10 from "asset:音效/cataclysm.remnant_stomp";
 import sound11 from "asset:音效/entity.blaze.burn";
@@ -42,7 +42,7 @@ const soundUrl: SoundUrl = {
     "音效/block.lava.ambient": sound5,
     "音效/block.pointed_dripstone.land.2": sound6,
     "音效/block.portal.trigger": sound7,
-    "音效/block.stone.step.2": sound8,
+    "音效/block.stone.step.5": sound8,
     "音效/block.tuff.break.3": sound9,
     "音效/cataclysm.remnant_stomp": sound10,
     "音效/entity.blaze.burn": sound11,
