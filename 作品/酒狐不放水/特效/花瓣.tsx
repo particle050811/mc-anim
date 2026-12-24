@@ -2,6 +2,7 @@
 // 地上的怎么铺见 地点/教堂外/落花.ts；风来了从风口往外推，推到哪就躺在哪，不回去。
 // 掀到半空的是另外一批：风头扫到哪、哪儿的就窜起来，翻着转、慢慢落；人贴地冲过去，身后带起一溜。
 // 空中的：几千片绕着镜头循环，跟着风漂，风大时斜着飞、拉成短线；贴着镜头的收小不画，另有十来片大的偶尔从画面边上掠过去。
+// 镜头到人头、上身之间的那几片收小不画，不挡表情（keepClear）。
 // 每一刻只看时间，不靠上一帧。
 import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -48,6 +49,8 @@ const gustMax = 128;
 /** 哪几种地痕会把花瓣清开、清到半径的几倍 */
 const cleared: Partial<Record<GroundMark['kind'], number>> = { sweep: 1, scorch: 1.05, crater: 1.3 };
 const gustKinds = { ring: 0, wake: 1, lift: 2, sweep: 3 } as const;
+/** 最多给几处让开视线 */
+const clearMax = 4;
 const windUniforms = () => ({
   petalTime: { value: 0 },
   gustCount: { value: 0 },
@@ -59,6 +62,7 @@ const windUniforms = () => ({
   usual: { value: 0 },
   carryEdge: { value: -1e9 },
   carryBy: { value: new THREE.Matrix4() },
+  clearSpot: { value: Array.from({ length: clearMax }, () => new THREE.Vector4()) },
 });
 type WindUniforms = ReturnType<typeof windUniforms>;
 const windGlsl = /* glsl */ `
@@ -115,6 +119,22 @@ float petalFly( inout vec2 p, vec3 r ) {
 uniform float carryEdge;
 uniform mat4 carryBy;
 void petalCarry( float y, inout vec3 at, inout mat3 turn ) { if ( y < carryEdge ) { at = ( carryBy * vec4( at, 1.0 ) ).xyz; turn = mat3( carryBy ) * turn; } }
+// 别挡着人：从镜头看过去，落在这几处（x、y、z、半径）前头的收小，越近收得越干净
+uniform vec4 clearSpot[ ${clearMax} ];
+float petalClear( vec3 at, float spare ) {
+  vec3 eye = vec3( cameraPosition.x, - cameraPosition.z, cameraPosition.y ), d = at - eye;
+  float keep = 1.0;
+  for ( int i = 0; i < ${clearMax}; i ++ ) {
+    vec4 c = clearSpot[ i ];
+    if ( c.w <= 0.0 ) continue;
+    vec3 to = c.xyz - eye;
+    float far = length( to ), along = dot( d, to ) / max( far, 0.01 );
+    if ( along <= 0.0 || along > far + 0.1 ) continue;
+    float off = max( length( d - to / far * along ) - spare, 0.0 );
+    keep *= smoothstep( 1.0, 1.6, off / ( c.w * along / far ) );
+  }
+  return keep;
+}
 mat3 petalTurn( float spin, float tilt ) {
   float a = cos( spin ), b = sin( spin ), c = cos( tilt ), d = sin( tilt );
   return mat3( a, b, 0.0, - b * c, a * c, d, b * d, - a * d, c );
@@ -175,6 +195,7 @@ void petalPlace( out vec3 at, out mat3 turn, out float size, out vec3 streak ) {
     vec4 c = projectionMatrix * viewMatrix * vec4( q.x, q.z, - q.y, 1.0 );
     size *= smoothstep( 0.5, 0.75, length( c.xy / max( c.w, 0.01 ) ) );
   }
+  size *= petalClear( q, 0.6 * size );
   if ( inChurch || q.z < ${(groundY + 0.05).toFixed(2)} ) size = 0.0;
 }`;
 
@@ -189,6 +210,7 @@ void petalPlace( out vec3 at, out mat3 turn, out float size, out vec3 streak ) {
   float near = distance( at, vec3( cameraPosition.x, - cameraPosition.z, cameraPosition.y ) );
   size = spot.w * smoothstep( 1.0, 2.8, near ) * ( 1.0 + 0.5 * smoothstep( 7.0, 26.0, near ) );
   streak = rush.xyz * 0.016 * smoothstep( 1.4, 3.4, near );
+  size *= petalClear( at, 0.6 * size );
   petalCarry( at.y, at, turn );
 }`;
 
@@ -340,8 +362,10 @@ export type PetalFieldProps = {
   cut?: boolean;
   /** 世界劈成两半：场景 y 小于 edge 的那些花瓣跟着 by 走 */
   carry?: { edge: number; by: THREE.Matrix4 } | null;
+  /** 别挡着这几处：在哪、让开多大一圈（格），最多 4 处 */
+  keepClear?: readonly { at: V3; radius: number }[];
 };
-export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], settledBy, pile = 0, adrift: amount = 1, cut = false, carry }) => {
+export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breeze, runs, marks = [], settledBy, pile = 0, adrift: amount = 1, cut = false, carry, keepClear = [] }) => {
   const { lying, adrift, kicked, uniforms: u, ground } = useMemo(build, []);
   (adrift.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(adriftCount * amount);
   const past = [
@@ -355,6 +379,7 @@ export const PetalField: React.FC<PetalFieldProps> = ({ sec, gusts, wind = breez
   });
   u.gustCount.value = past.length;
   u.petalTime.value = sec;
+  u.clearSpot.value.forEach((v, i) => { const c = keepClear[i]; if (c) v.set(...c.at, c.radius); else v.set(0, 0, 0, 0); });
   kick(gusts, sec, runs, wind, kicked, settledBy);
   u.drift.value.set(...driftAt(wind, sec));
   u.gale.value.set(...wind(sec));
