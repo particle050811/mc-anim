@@ -14,7 +14,7 @@ import { ScreenAo } from '@engine/voxel/屏幕AO.tsx';
 import { GirlYaBoLun } from '@库/角色/亚波伦/娘化亚波伦.tsx';
 import { Steve } from '@库/角色/史蒂夫.tsx';
 import { standPose } from '@库/角色/骨架.tsx';
-import { church, PinkChurch } from '@库/地点/粉色教堂.tsx';
+import { PinkChurch } from '@库/地点/粉色教堂.tsx';
 import { guiScale, YaBoLunHealthBar } from '@库/界面/战斗界面.tsx';
 import { SpellPerformance } from '@库/法术/演出/注册表.tsx';
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
@@ -63,7 +63,10 @@ import { spellSec, tether } from './戏/蓄势.ts';
 import { cutIn, foxLeft, pillarCut, risingAt, slashAt, splitWorldAt } from './戏/世界斩.ts';
 import { aspect, blue, chest, purple } from './戏/小工具.ts';
 import { bladeSpark, sparkLights } from './刀上电.ts';
-import { cue as opening, faceLamp, hallLamp, hallNear, inHall } from './戏/开头.ts';
+import { cue as opening, faceLamp, inHall } from './戏/开头.ts';
+import { hallGirlAt } from './殿内演出.ts';
+import { hallCut } from './戏/殿内.ts';
+import type { HallCut, SteveLying } from './戏/殿内-共用.ts';
 import { FightExtras, FightOverlays } from './戏/打戏画面.tsx';
 import { BlinkFx, PhantomBlades, phantomLights } from './幻影剑.tsx';
 import { footLink } from './戏/看穿.ts';
@@ -111,16 +114,17 @@ const Fox: React.FC<{ t: number }> = ({ t }) => {
     </>
   );
 };
-const Apollyon: React.FC<{ t: number }> = ({ t }) => {
+const hallPose = (hall: HallCut, t: number) => { const { loc, yaw } = hallGirlAt(hall, t).pose; return { loc: [...loc], yaw }; };
+const Apollyon: React.FC<{ t: number; hall?: HallCut }> = ({ t, hall }) => {
+  if (hall) return t >= hall.gone ? null : <GirlYaBoLun {...hallGirlAt(hall, t)} pose={hallPose(hall, t)} holdWand />;
   if (apollyonGone.some(([p, q]) => t >= p && t < q)) return null;
   const { pose, ...rest } = girlAt(t);
   return <GirlYaBoLun {...rest} pose={{ loc: [...pose.loc], yaw: pose.yaw }} holdWand hurt={hurtAt(t, 'her')} />;
 };
-const steveLying: V3 = [church.dancePos[0] + 1.1, church.dancePos[1] - 5.6, church.dancePos[2] + 0.13];
-/** 1-01 教堂里四仰八叉的史蒂夫（同上一部结算舞那个摆法） */
-const LyingSteve: React.FC = () => (
-  <group position={steveLying} rotation={[0, 0, 2.5 + Math.PI]}><group rotation={[Math.PI / 2, 0, 0]}>
-    <Steve pose={{ ...standPose([0, 0, 0]), ground: 0, armR: 0, armRRoll: -80, armL: 0, armLRoll: -80, legL: 0, legLRoll: -28, legR: 0, legRRoll: -28, headPitch: -20, headYaw: 14 }} />
+/** 教堂里四仰八叉的史蒂夫：脚朝 head 的反方向，仰面 */
+const LyingSteve: React.FC<SteveLying> = ({ at, head, roll = 0, dip = 0, pose }) => (
+  <group position={at} rotation={[0, 0, ((head - 180) * Math.PI) / 180]}><group rotation={[Math.PI / 2 + (dip * Math.PI) / 180, (roll * Math.PI) / 180, 0]}>
+    <Steve pose={{ ...standPose([0, 0, 0]), ground: 0, ...pose }} />
   </group></group>
 );
 
@@ -151,22 +155,22 @@ export type TornWorld = {
   Extra: React.FC<{ t: number }>;
   Overlay: React.FC<{ t: number; rig: Cam }>;
 };
-/** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒 */
-export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld }> = ({ t, dpr, world }) => {
-  const shot = shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
+/** dpr 平时不给，照出片的倍数画；给小了就是故意画成大颗粒。hallAs 教堂里那一镜换一版来放，只有核对段给 */
+export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld; hallAs?: HallCut }> = ({ t, dpr, world, hallAs = hallCut }) => {
+  const hall = inHall(t) ? hallAs : undefined, shot = hall ? hall.shots.findLast((x) => x.from <= t + 1e-6)! : shotAt(t), rig = shakeCam(shot.cam(t), t, impacts), underground = rig.pos[2] < sunk;
   // 全场定住、抽空那一小节：没主的东西（花瓣、烟、结界、流光）跟法术走同一只钟
   const still = stillSec(t);
-  const mood = moodAt(t), slash = t - slashAt, buried = underground && !splitWorldAt(t) && !risingAt(t), sword = swordArtFrame(arts, t);
+  const mood = hall ? { ...moodAt(t), dim: hall.dim } : moodAt(t), slash = t - slashAt, buried = underground && !splitWorldAt(t) && !risingAt(t), sword = swordArtFrame(arts, t);
   const s = foxStateAt(actionSec(t));
   const electric = sparkAt(t), held = foxGear(t).hold, blades = electric > 0 ? (['R', 'L'] as const).filter((h) => held === 'both' || held === h).map((h) => ({ ...foxBladeAt(s.loc, s.yaw, s.pose, h), color: h === 'R' ? purple : blue })) : [];
   const spark = blades.flatMap((e) => bladeSpark(e.root, e.tip, t, e.color, electric));
   const lights: FxLight[] = [
     ...bursts.flatMap((p) => (t >= p.sec && t < p.sec + 0.8 ? [{ at: p.light.at, color: p.light.color, intensity: p.light.peak * Math.exp(-(t - p.sec) / p.light.decaySec), distance: p.light.distance }] : [])),
-    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...cageGlow(t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t), ...phantomLights(t),
+    ...sword.lights, ...rockLights(rocks, t), ...burnLights(cageBurns, t), ...cageGlow(t), ...blades.flatMap((e) => sparkLights(e.root, e.tip, t, e.color, electric)), ...lightsAt(t), ...phantomLights(t), ...(hall?.lights(t) ?? []),
   ];
-  const her = apollyonAt(t);
+  const her = hall ? hall.her.at(t) : apollyonAt(t);
   // 世界劈开以后，场地、天、柱子都按南北两半画
-  const inChurch = inHall(t), torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
+  const torn = splitWorldAt(t) && world, rubble = torn ? torn.rubbleCarry(t) : undefined;
   // 托酒狐脸的灯架在朝镜头两格多的地方：亚波伦正好站在那儿时压暗，不然她的黑帽子、刘海被照成灰的
   const [toEyeX, toEyeY] = [rig.pos[0] - s.loc[0], rig.pos[1] - s.loc[1]], toEye = Math.hypot(toEyeX, toEyeY) || 1;
   const lampRoom = lerp(0.25, 1, smoothstep01((Math.hypot(s.loc[0] + (2.3 * toEyeX) / toEye - her[0], s.loc[1] + (2.3 * toEyeY) / toEye - her[1]) - 1.2) / 1.6));
@@ -174,22 +178,22 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
     <AbsoluteFill>
       <ThreeCanvas width={page.width} height={page.height} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={dpr ?? canvasDpr(1)}>
         <FieldSky {...mood} dim={buried ? 0.9 : mood.dim} sec={t} air={still} dome={!torn} />
-        <PlaceRig rig={rig} exposure={fieldExposure} near={inChurch ? hallNear : undefined} />
+        <PlaceRig rig={rig} exposure={fieldExposure} near={hall?.near(t)} />
         <ScreenAo />
         <NightfallBloom drawsScene={false} />
         <ShockDistortion sec={t} shocks={allShocks} drawsScene={false} />
         <SpaceShatter shatter={sword.shatter} />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           {/* 镜头钻到地下，地面上的场地整个不画，换成另搭的地下 */}
-          {buried ? <Underground sec={t} /> : world && risingAt(t) ? <world.OpenGround t={t} eyeZ={rig.pos[2]} church={litChurch} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={inChurch ? 0 : 1} glass={!inChurch} /></>}
-          {inChurch && <ChurchIndoor power={hallLamp} />}
-          {inChurch && <LyingSteve />}
+          {buried ? <Underground sec={t} /> : world && risingAt(t) ? <world.OpenGround t={t} eyeZ={rig.pos[2]} church={litChurch} /> : torn ? <torn.SplitWorld t={t} eye={rig.pos} church={litChurch} /> : <><ChurchField /><PinkChurch hide={doorHide} /><ChurchLamps power={hall ? 0 : 1} glass={!hall} /></>}
+          {hall && <ChurchIndoor power={hall.indoor} />}
+          {hall && <LyingSteve {...hall.steve(t)} />}
           <group visible={!buried}><PetalField sec={still} gusts={stillGusts} wind={petalWind} runs={(ago) => [foxAt(t - ago), apollyonAt(t - ago)]} marks={stillMarks} settledBy={t >= starts.brace ? stillSec(starts.brace) : undefined} adrift={t < opening.end ? 0.12 : 1} keepClear={[her, s.loc].flatMap((at) => [{ at: chest(at, 1.55), radius: 0.36 }, { at: chest(at, 1.1), radius: 0.34 }])} {...(torn ? torn.petals(t) : {})} /></group>
           {buried && t < pillarCut && <group position={[pillar.x, -pillar.z, pillar.y]}><Monolith sec={t} /></group>}
           {t >= starts.reveal && t < pillarCut && <MonolithLink from={[pillar.x, -pillar.z, pillar.y + pillar.height / 2]} to={[her[0], her[1], her[2] + 0.05]} sec={t} strength={underground || slash > 0 ? 1 : Math.max(footLink(t), tether(t))} />}
           {buried && <pointLight position={[rig.pos[0], rig.pos[1], rig.pos[2] + 0.3]} color="#d8b6ff" intensity={16 * smoothstep01(clamp01((groundY - rig.pos[2]) / 1.4))} distance={13} decay={1.4} />}
           {t < foxLeft && !foxGone(t) && <Fox t={t} />}
-          <Apollyon t={t} />
+          <Apollyon t={t} hall={hall} />
           <Armor look={armorAt(t)} body={girlAt(t)} rig={rig} />
           <ActorLights {...mood} rig={rig} actors={[{ at: s.loc, front: faceLamp(t) * lampRoom }, { at: her, black: true }]} />
           {!buried && <Cage t={t} burns={cageBurns} />}
@@ -197,15 +201,15 @@ export const ChurchFight: React.FC<{ t: number; dpr?: number; world?: TornWorld 
           <ParticleNearFade.Provider value={spellFade}><nearFadeContext.Provider value={spellFade}><Spells t={t} /></nearFadeContext.Provider></ParticleNearFade.Provider>
           <SwordArtLayer frame={sword} /><PhantomBlades t={t} /><BlinkFx t={t} />
           <UnhurtHits items={stillUnhurt} sec={still} faces={[chest(her, 1.6), chest(s.loc, 1.5)]} />
-          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={stillPuffs} sec={still} /></ParticleNearFade.Provider>
+          <ParticleNearFade.Provider value={[2.4, 4.6]}><HitBursts plans={bursts} sec={t} cam={rig} /><DustPuffs puffs={hall ? [...stillPuffs, ...hall.puffs] : stillPuffs} sec={still} /></ParticleNearFade.Provider>
           <GroundMarks items={marks} sec={t} carry={rubble} />
           <Pillars items={pillars} sec={t} to={[her[0], her[1], her[2] + 1]} link={linksAt(t)} carry={rubble} />
           <FireRocks items={rocks} sec={t} />
           <Whirls items={whirls} sec={t} />
           <StreamRibbons items={[...ribbonsAt(t), ...spark]} sec={still} />
           <Starbursts items={starbursts} sec={t} />
-          <GlowQuads items={glowsAt(t)} />
-          <FightExtras t={t} /><RevealExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} rig={rig} />{world && <world.Extra t={t} />}
+          <GlowQuads items={hall?.glows ? [...glowsAt(t), ...hall.glows(t)] : glowsAt(t)} />
+          <FightExtras t={t} hall={hall} /><RevealExtra t={t} /><CatchExtra t={t} /><BraceExtra t={t} rig={rig} />{world && <world.Extra t={t} />}
           <FxLightPool lights={lights} />
         </group>
       </ThreeCanvas>

@@ -34,18 +34,6 @@ const soundTable: SoundTable = {
       "loudness": -38.1,
       "sha": "ba77cb905a84"
     },
-    "音效/block.wool.place.1": {
-      "duration": 0.203469,
-      "peakDb": -6.9,
-      "loudness": -70,
-      "sha": "8a716f2a3cbf"
-    },
-    "音效/block.wool.place.2": {
-      "duration": 0.203469,
-      "peakDb": -13.8,
-      "loudness": -70,
-      "sha": "139fc234e51f"
-    },
     "音效/item.armor.equip_generic.2": {
       "duration": 0.215333,
       "peakDb": -7.8,

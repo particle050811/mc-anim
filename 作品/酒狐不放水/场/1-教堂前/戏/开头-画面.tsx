@@ -23,13 +23,15 @@ import { charge, front } from './开头.ts';
 import { airSpot, cue, foxSpot, inHall, shots } from './开头-走位.ts';
 import { foxTake } from './开头-酒狐.ts';
 import { laneOf, type FoxTake } from './开头-酒狐-共用.ts';
+import { hallCut } from './殿内.ts';
+import type { HallCut } from './殿内-共用.ts';
 import { groundY, row } from './小工具.ts';
 
 /** 雨下在酒狐站的那一片，一直下到能从教堂里看见的地方；第一镜里镜头到她脸上那几条线让开（哪几条由选中的那版定） */
 const face: V3 = [foxSpot[0], foxSpot[1], foxSpot[2] + 1.4];
 export const rainFor = (take: FoxTake): PetalRainPlan => ({
   x: [37.5, 53.5], y: [-112.5, -83], top: groundY + 8, floor: groundY, count: 1150, seed: 4021,
-  clear: [...take.clear, { from: shots[2].cam(cue.open).pos, to: face, wide: 0.3 }],
+  clear: [...take.clear, { from: shots[1].cam(cue.open).pos, to: face, wide: 0.3 }],
   blast: { sec: cue.open, at: airSpot, front, dir: [0.12, -0.99, 0.02], speed: 24 },
 });
 const rain = rainFor(foxTake);
@@ -47,10 +49,10 @@ const star = (at: V3, size: number, color: Rgb, alpha: number, across: V3): Glow
 
 /** 从教堂里望出去，树底下亮起两点：啪地亮，再稳住；亚波伦转过来对上的时候又亮一下 */
 const amber: Rgb = [1, 0.62, 0.24], ember: Rgb = [1, 0.3, 0.12];
-const eyes = (t: number): GlowItem[] => {
+const eyes = (t: number, met: number): GlowItem[] => {
   const s = t - cue.lit;
   if (s <= 0 || t >= cue.yard) return [];
-  const flare = Math.exp(-s * 9) + (t > cue.met ? 0.6 * Math.exp(-(t - cue.met) * 8) : 0), k = smoothstep01(clamp01(s / 0.05));
+  const flare = Math.exp(-s * 9) + (t > met ? 0.6 * Math.exp(-(t - met) * 8) : 0), k = smoothstep01(clamp01(s / 0.05));
   // 两点比真眼睛分得开一点，不然隔着九十格糊成一颗
   return onFox(t, 'Head', [[2.7, 2, -3.7], [-2.7, 2, -3.7]]).flatMap((p) => { const wide = 0.12 + 0.6 * flare; return [new Glow(p, undefined, 0.062 * (1 + 0.8 * flare), amber, k, 0.9, 0.2), new Glow(p, undefined, 0.16 * (1 + 1.6 * flare), ember, 0.6 * k, 0, 0.2), new Glow(vMad(p, [1, 0, 0], -wide), vMad(p, [1, 0, 0], wide), 0.018 * (1 + flare), ember, 0.7 * k, 0.25, 0.2)]; });
 };
@@ -82,15 +84,16 @@ const sweep = (t: number): Ribbon[] => {
   const burn = clamp01((t - swept.to) / 0.22), poses = row(15, (i) => wandAt(lerp(swept.from, Math.min(t, swept.to), i / 14)));
   return [new Band(poses.map((w) => lerpV(w.tail, w.tip, 0.86)), poses.map((_, i) => 0.3 * (i / 14) ** 0.6), 'blade', crimson, 1 - burn ** 2, 921, 1.2, undefined)];
 };
-export const Extra: React.FC<{ t: number }> = ({ t }) => {
+/** hall 教堂里那一镜用哪一版（核对段换着放） */
+export const Extra: React.FC<{ t: number; hall?: HallCut }> = ({ t, hall = hallCut }) => {
   if (t >= cue.end) return null;
-  const glow = [...eyes(t), ...click(t), ...tip(t)], bands = sweep(t), lane = t < cue.hall && !inHall(t) ? laneOf(foxTake, t) : undefined;
+  const glow = [...eyes(t, hall.met), ...click(t), ...tip(t)], bands = sweep(t), lane = t < cue.hall && !inHall(t) ? laneOf(foxTake, t) : undefined;
   return (
     <>
       <GateTrees />
       {lane && <DoorLane light={lane} />}
       {/* 教堂里望出去，雨压到比眼光暗；门外那一镜贴着镜头过的先缩没，不糊脸 */}
-      <PetalRain plan={rain} sec={t} light={inHall(t) ? 0.3 : 1} near={t < cue.yard ? [0.8, 1.7] : [2, 4.4]} />
+      <PetalRain plan={rain} sec={t} light={inHall(t) ? hall.rain ?? 0.3 : 1} near={t < cue.yard ? [0.8, 1.7] : [2, 4.4]} />
       {glow.length > 0 && <GlowQuads items={glow} />}
       {bands.length > 0 && <StreamRibbons items={bands} sec={t} />}
     </>
