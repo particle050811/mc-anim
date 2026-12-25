@@ -38,29 +38,30 @@ import sound32 from "asset:音效/efn.parry.2";
 import sound33 from "asset:音效/efn.parry.3";
 import sound34 from "asset:音效/efn.parry.4";
 import sound35 from "asset:音效/efn.whoosh_light_2";
-import sound36 from "asset:音效/efn.yamato_in";
-import sound37 from "asset:音效/entity.experience_orb.pickup";
-import sound38 from "asset:音效/entity.firework_rocket.large_blast";
-import sound39 from "asset:音效/entity.illusioner.mirror_move.1";
-import sound40 from "asset:音效/entity.illusioner.prepare_mirror";
-import sound41 from "asset:音效/entity.item.pickup";
-import sound42 from "asset:音效/entity.player.attack.knockback.1";
-import sound43 from "asset:音效/entity.player.attack.knockback.2";
-import sound44 from "asset:音效/entity.player.attack.knockback.4";
-import sound45 from "asset:音效/epicfight.entity.hit.blunt.1";
-import sound46 from "asset:音效/epicfight.entity.hit.blunt.2";
-import sound47 from "asset:音效/epicfight.entity.hit.blunt.3";
-import sound48 from "asset:音效/epicfight.entity.hit.clash";
-import sound49 from "asset:音效/irons_spellbooks.spell.gust.charge";
-import sound50 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
-import sound51 from "asset:音效/item.armor.equip_generic.2";
-import sound52 from "asset:音效/item.armor.equip_iron.2";
-import sound53 from "asset:音效/item.armor.equip_iron.5";
-import sound54 from "asset:音效/item.book.page_turn.1";
-import sound55 from "asset:音效/ui.button.click";
-import sound56 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
-import sound57 from "asset:音效/诡厄巫法/goety.updraft_blast.1";
-import sound58 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
+import sound36 from "asset:音效/efn.whoosh_light_4";
+import sound37 from "asset:音效/efn.yamato_in";
+import sound38 from "asset:音效/entity.experience_orb.pickup";
+import sound39 from "asset:音效/entity.firework_rocket.large_blast";
+import sound40 from "asset:音效/entity.illusioner.mirror_move.1";
+import sound41 from "asset:音效/entity.illusioner.prepare_mirror";
+import sound42 from "asset:音效/entity.item.pickup";
+import sound43 from "asset:音效/entity.player.attack.knockback.1";
+import sound44 from "asset:音效/entity.player.attack.knockback.2";
+import sound45 from "asset:音效/entity.player.attack.knockback.4";
+import sound46 from "asset:音效/epicfight.entity.hit.blunt.1";
+import sound47 from "asset:音效/epicfight.entity.hit.blunt.2";
+import sound48 from "asset:音效/epicfight.entity.hit.blunt.3";
+import sound49 from "asset:音效/epicfight.entity.hit.clash";
+import sound50 from "asset:音效/irons_spellbooks.spell.gust.charge";
+import sound51 from "asset:音效/irons_spellbooks.spell.shockwave.cast";
+import sound52 from "asset:音效/item.armor.equip_generic.2";
+import sound53 from "asset:音效/item.armor.equip_iron.2";
+import sound54 from "asset:音效/item.armor.equip_iron.5";
+import sound55 from "asset:音效/item.book.page_turn.1";
+import sound56 from "asset:音效/ui.button.click";
+import sound57 from "asset:音效/诡厄巫法/goety.heavy_woosh.1";
+import sound58 from "asset:音效/诡厄巫法/goety.updraft_blast.1";
+import sound59 from "asset:音效/酒狐不放水/ambient.basalt_deltas.loop";
 
 const soundUrl: SoundUrl = {
   urls: {
@@ -100,29 +101,30 @@ const soundUrl: SoundUrl = {
     "音效/efn.parry.3": sound33,
     "音效/efn.parry.4": sound34,
     "音效/efn.whoosh_light_2": sound35,
-    "音效/efn.yamato_in": sound36,
-    "音效/entity.experience_orb.pickup": sound37,
-    "音效/entity.firework_rocket.large_blast": sound38,
-    "音效/entity.illusioner.mirror_move.1": sound39,
-    "音效/entity.illusioner.prepare_mirror": sound40,
-    "音效/entity.item.pickup": sound41,
-    "音效/entity.player.attack.knockback.1": sound42,
-    "音效/entity.player.attack.knockback.2": sound43,
-    "音效/entity.player.attack.knockback.4": sound44,
-    "音效/epicfight.entity.hit.blunt.1": sound45,
-    "音效/epicfight.entity.hit.blunt.2": sound46,
-    "音效/epicfight.entity.hit.blunt.3": sound47,
-    "音效/epicfight.entity.hit.clash": sound48,
-    "音效/irons_spellbooks.spell.gust.charge": sound49,
-    "音效/irons_spellbooks.spell.shockwave.cast": sound50,
-    "音效/item.armor.equip_generic.2": sound51,
-    "音效/item.armor.equip_iron.2": sound52,
-    "音效/item.armor.equip_iron.5": sound53,
-    "音效/item.book.page_turn.1": sound54,
-    "音效/ui.button.click": sound55,
-    "音效/诡厄巫法/goety.heavy_woosh.1": sound56,
-    "音效/诡厄巫法/goety.updraft_blast.1": sound57,
-    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound58,
+    "音效/efn.whoosh_light_4": sound36,
+    "音效/efn.yamato_in": sound37,
+    "音效/entity.experience_orb.pickup": sound38,
+    "音效/entity.firework_rocket.large_blast": sound39,
+    "音效/entity.illusioner.mirror_move.1": sound40,
+    "音效/entity.illusioner.prepare_mirror": sound41,
+    "音效/entity.item.pickup": sound42,
+    "音效/entity.player.attack.knockback.1": sound43,
+    "音效/entity.player.attack.knockback.2": sound44,
+    "音效/entity.player.attack.knockback.4": sound45,
+    "音效/epicfight.entity.hit.blunt.1": sound46,
+    "音效/epicfight.entity.hit.blunt.2": sound47,
+    "音效/epicfight.entity.hit.blunt.3": sound48,
+    "音效/epicfight.entity.hit.clash": sound49,
+    "音效/irons_spellbooks.spell.gust.charge": sound50,
+    "音效/irons_spellbooks.spell.shockwave.cast": sound51,
+    "音效/item.armor.equip_generic.2": sound52,
+    "音效/item.armor.equip_iron.2": sound53,
+    "音效/item.armor.equip_iron.5": sound54,
+    "音效/item.book.page_turn.1": sound55,
+    "音效/ui.button.click": sound56,
+    "音效/诡厄巫法/goety.heavy_woosh.1": sound57,
+    "音效/诡厄巫法/goety.updraft_blast.1": sound58,
+    "音效/酒狐不放水/ambient.basalt_deltas.loop": sound59,
   },
   表: soundTable,
 };

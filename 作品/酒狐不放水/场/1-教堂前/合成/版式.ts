@@ -53,9 +53,14 @@ export const rays: readonly Ray[] = [
 /** 塞奇点的那张配方格：三行九列，镜头从田里回来时单独看它，不在星盘上 */
 export const singularityCells: readonly Cell[] = ores.map((_, i) => ({ x: ((i % 9) - 4) * pitch, y: 386 + (Math.floor(i / 9) - 1) * pitch }));
 
-/** 树干上面那几样：刀、锭在正中，旁边是已经有的（绿）和还没有的（红） */
-export const trunk = { blade: -487, ingot: -247, owned: [['dragon_egg', -390], ['obsidian_cube', -195], ['soul_crystal', 195]], missing: [['crystal_matrix_ingot', -330, '40'], ['neutron_ingot', 330, '96']] } as const;
-/** 地面在树底下多深；田里一格方块在树的坐标里多宽 */
-export const ground = 2400, block = 120;
 /** 无尽之锭的配方：N 中子锭、C 水晶矩阵锭、X 无尽催化剂 */
 export const ingotRecipe = ['NNNNNNNNN', 'NCXXCXXCN', 'NXCCXCCXN', 'NCXXCXXCN', 'NNNNNNNNN'] as const;
+/** 锻造台（1.12.2 的神匠锻铸之砧）的配方：三块焦黑砖、一个工具台、四个无尽块。一个无尽块是九个锭，摊成 9×9 正好一格一个，看过去就是一张桌子。B 焦黑砖、S 工具台、I 无尽锭 */
+export const forgeRecipe = ['BBBBBBBBB', 'BBBBBBBBB', 'BBBBBBBBB', 'IIISSSIII', 'IIISSSIII', 'IIISSSIII', 'III...III', 'III...III', 'III...III'] as const;
+const has = (recipe: readonly string[], what: string) => [...recipe.join('')].filter((c) => c === what).length;
+/** 刀要几个锭；连锻造台一共几个锭、几颗催化剂。锻造台也是无尽材料做的，一样得贷（用户 12-24） */
+export const bladeIngots = 4, ingotsOwed = bladeIngots + has(forgeRecipe, 'I'), catalystsOwed = ingotsOwed * has(ingotRecipe, 'X');
+/** 树干上面那几样：刀、锭在正中，左边是已经有的（绿），右边是锻造台和它要的无尽块；底下催化剂旁边是还没有的（红） */
+export const trunk = { blade: -487, ingot: -247, owned: [['dragon_egg', -510], ['obsidian_cube', -350], ['soul_crystal', -190]], block: 215, forge: 430, missing: [['crystal_matrix_ingot', -330, ingotsOwed * has(ingotRecipe, 'C')], ['neutron_ingot', 330, ingotsOwed * has(ingotRecipe, 'N')]] } as const;
+/** 地面在树底下多深；田里一格方块在树的坐标里多宽 */
+export const ground = 2400, block = 120;

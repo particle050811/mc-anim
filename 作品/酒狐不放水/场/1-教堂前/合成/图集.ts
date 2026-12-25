@@ -92,6 +92,35 @@ const cubeIcon = (top: Png, side: Png, n = 32): Png => {
   return { w: n, h: n, px };
 };
 
+/** 一块带模型的方块在物品栏里的样子：面照 方块模型.tsx 的 quads 排，机位和明暗同 cubeIcon，近的挡住远的 */
+const modelIcon = (quads: readonly (readonly number[])[], tileOf: (texture: number) => Png, n = 64): Png => {
+  const px = new Uint8Array(n * n * 4), near = new Float32Array(n * n).fill(-9), rad = Math.PI / 180, [cy, sy, cx, sx] = [Math.cos(225 * rad), Math.sin(225 * rad), Math.cos(30 * rad), Math.sin(30 * rad)];
+  // 模型里 x 朝东、z 朝上、y 从 0 往 −1 是由北到南
+  const put = (a: number, b: number, c: number) => { const [x, y, z] = [a - 0.5, c - 0.5, -b - 0.5], x1 = cy * x + sy * z, z1 = -sy * x + cy * z; return [n / 2 + x1 * 0.625 * n, n / 2 - (cx * y - sx * z1) * 0.625 * n, sx * y + cx * z1] as const; };
+  for (const q of quads) {
+    const p = [0, 1, 2, 3].map((i) => put(q[1 + 3 * i]!, q[2 + 3 * i]!, q[3 + 3 * i]!)), uv = [0, 1, 2, 3].map((i) => [q[13 + 2 * i]!, q[14 + 2 * i]!] as const), tile = tileOf(q[0]!), k = q[23]! > 0 ? 1 : q[21]! ? 0.8 : 0.6;
+    const [o, a, b] = [p[0]!, p[1]!, p[3]!], [ax, ay, bx, by] = [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1]], det = ax * by - ay * bx;
+    if (Math.abs(det) < 1e-6) continue;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x + 0.5 - o[0], dy = y + 0.5 - o[1], s = (dx * by - dy * bx) / det, t = (ax * dy - ay * dx) / det, at = y * n + x, z = o[2] + s * (a[2] - o[2]) + t * (b[2] - o[2]);
+      if (s < 0 || t < 0 || s >= 1 || t >= 1 || z <= near[at]!) continue;
+      near[at] = z;
+      const u = uv[0]![0] + s * (uv[1]![0] - uv[0]![0]) + t * (uv[3]![0] - uv[0]![0]), v = uv[0]![1] + s * (uv[1]![1] - uv[0]![1]) + t * (uv[3]![1] - uv[0]![1]), edge = (f: number) => Math.min(tile.w - 1, Math.max(0, Math.floor(f * tile.w))), i = (edge(v) * tile.w + edge(u)) * 4;
+      for (let c = 0; c < 3; c++) px[at * 4 + c] = tile.px[i + c]! * k;
+      px[at * 4 + 3] = 255;
+    }
+  }
+  return { w: n, h: n, px };
+};
+/** 会动的图标：无尽块来回闪的那一串，一帧一张竖着排 */
+const shimmer = (strip: Png, draw: (face: Png) => Png): Png => {
+  const last = strip.h / strip.w - 1, frames = [...Array(last + 1).keys(), ...Array.from({ length: last - 1 }, (_, i) => last - 1 - i)].map((f) => draw(cut(strip, 0, f * strip.w, strip.w))), n = frames[0]!.w, px = new Uint8Array(n * n * 4 * frames.length);
+  frames.forEach((f, i) => px.set(f.px, i * n * n * 4));
+  return { w: n, h: n * frames.length, px };
+};
+/** 匠魂那几样（1.12.2 的模型和贴图）：锻造台、工具台的模型和它们的贴图，无尽块、焦黑砖 */
+export type SmithyArt = { model: { textures: readonly { key: string; x: number; y: number; size: number }[]; parts: Record<string, { quads: readonly (readonly number[])[] }> }; sheet: Png; infinityBlock: Png; brick: Png };
+
 /** 大图里切一块出来 */
 const cut = (p: Png, x: number, y: number, w: number, h = w): Png => {
   const px = new Uint8Array(w * h * 4);
@@ -102,7 +131,7 @@ const cut = (p: Png, x: number, y: number, w: number, h = w): Png => {
 const bladeIcon = (sheet: Png) => (sheet.w === 128 ? sheet : cut(sheet, 256, 640, 128));
 
 /** 从 jar 里取的贴图再拼出几样现成没有的：方块物品的小方块、各色奇点、两层叠好的永恒奇点和超级煲、开了花的作物。small 是一张拼好的小图和它的位置表 */
-export const buildAtlas = (files: Record<string, Png>, small: Png, table: Record<string, readonly number[]>, blades: Png, glyphs: GlyphTable, ores: readonly { id: string; crop: string; under: string; over: string }[], rgb: (s: string) => readonly [number, number, number]): Atlas => {
+export const buildAtlas = (files: Record<string, Png>, small: Png, table: Record<string, readonly number[]>, blades: Png, glyphs: GlyphTable, ores: readonly { id: string; crop: string; under: string; over: string }[], { model, sheet, infinityBlock, brick }: SmithyArt, rgb: (s: string) => readonly [number, number, number]): Atlas => {
   const all: Record<string, Png> = { ...files, blade: bladeIcon(blades) };
   for (const [name, [x, y, size]] of Object.entries(table)) all[name] = cut(small, x!, y!, size!);
   const f = (n: string) => { const p = all[n]; if (!p) throw new Error(`没有贴图「${n}」`); return p; }, out: Record<string, Png> = { ...all };
@@ -112,6 +141,11 @@ export const buildAtlas = (files: Record<string, Png>, small: Png, table: Record
   out.deepslate_cube = cubeIcon(f('deepslate_top'), f('deepslate'));
   out.eternal = stackTinted([{ png: f('eternal_singularity') }, { png: f('eternal_singularity2') }]);
   out.stew = stackTinted([{ png: f('ultimate_stew') }, { png: f('stew_overlay') }]);
+  const tileOf = (i: number) => { const t = model.textures[i]!; return cut(sheet, t.x, t.y, t.size); };
+  out.brick_cube = cubeIcon(brick, brick);
+  out.infinity_block_cube = shimmer(infinityBlock, (face) => cubeIcon(face, face, 64));
+  out.toolstation = modelIcon(model.parts.toolstation!.quads, tileOf);
+  out.toolforge = shimmer(infinityBlock, (face) => modelIcon(model.parts.toolforge!.quads, (i) => (model.textures[i]!.key === 'minecraft:blocks/iron_block' ? face : tileOf(i))));
   for (const o of ores) {
     out[`singularity_${o.id}`] = stackTinted([{ png: f('singularity'), tint: rgb(o.under) }, { png: f('singularity_overlay'), tint: rgb(o.over) }]);
     out[`crop_${o.id}`] = stackTinted([{ png: f('mystical_resource_crop_7') }, { png: f(`${o.crop}_flower`) }]);

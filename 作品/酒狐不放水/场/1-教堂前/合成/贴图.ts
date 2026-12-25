@@ -2,7 +2,7 @@
 import { png } from '@engine/model/贴图.ts';
 import type { GlyphTable } from '@库/界面/像素字表.ts';
 import { hex } from './笔.ts';
-import { buildAtlas, type Atlas } from './图集.ts';
+import { buildAtlas, type Atlas, type SmithyArt } from './图集.ts';
 import { ores } from './版式.ts';
 import glyphs from 'asset:字体/合成/像素字';
 import smallTable from 'asset:数据/合成树/小图表';
@@ -15,6 +15,10 @@ import terminalPng from 'asset:贴图/界面/AE终端/terminal';
 import planPng from 'asset:贴图/界面/AE终端/craftingreport';
 import transmutePng from 'asset:贴图/界面/转化桌/transmute';
 import handheldPng from 'asset:贴图/界面/AE终端/wireless_crafting_terminal';
+import worksModel from 'asset:模型/天陨/工坊构件';
+import worksPng from 'asset:贴图/天陨/工坊构件';
+import infinityBlockPng from 'asset:贴图/天陨/无尽块';
+import brickPng from 'asset:贴图/天陨/焦黑砖';
 import infinityCatalystPng from 'asset:贴图/物品/无尽/infinity_catalyst';
 import infinityIngotPng from 'asset:贴图/物品/无尽/infinity_ingot';
 import amethystEssencePng from 'asset:贴图/物品/催化剂配料/amethyst_essence';
@@ -137,4 +141,4 @@ const files: Record<string, string> = {
   
 };
 let built: Atlas | undefined;
-export const flowAtlas = (): Atlas => (built ??= buildAtlas(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, png(v)])), png(smallPng), smallTable as unknown as Record<string, readonly number[]>, png(bladesPng), glyphs as unknown as GlyphTable, ores, hex));
+export const flowAtlas = (): Atlas => (built ??= buildAtlas(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, png(v)])), png(smallPng), smallTable as unknown as Record<string, readonly number[]>, png(bladesPng), glyphs as unknown as GlyphTable, ores, { model: worksModel as unknown as SmithyArt['model'], sheet: png(worksPng), infinityBlock: png(infinityBlockPng), brick: png(brickPng) }, hex));

@@ -1,8 +1,8 @@
 // 合成那一段的声音：画面每变一次有一声，时刻都从画面那几份时刻里取，跟着拍子走。纯数据，时间是歌里的秒。
-// 响度是 Agent 取的，用户没听过：配乐 −16 LUFS，平常的小动静峰值 −22～−14 dB，踩在拍上的 −12 上下，树炸开、收成一颗、四个锭成形这三下到 −10。开头刀弹开的那一声归上一段放，这里不再放。
+// 响度是 Agent 取的，用户没听过：配乐 −16 LUFS，平常的小动静峰值 −22～−14 dB，踩在拍上的 −12 上下，树炸开、收成一颗、四十个锭炸开、锻造台成形这几下到 −10。开头刀弹开的那一声归上一段放，这里不再放。
 import type { SceneSound } from '../戏/类型.ts';
 import { doneAt } from './奇点.ts';
-import { cue, hopAt, litAt, pressAt, ringAt, secOf } from './时刻.ts';
+import { cue, litAt, pressAt, ringAt, secOf } from './时刻.ts';
 import { packed, reapAt } from './田.ts';
 import { pullAt } from './转化桌.ts';
 import { emerald } from './版式.ts';
@@ -26,6 +26,7 @@ const ordering = [
 const growing = [
   on(cue.blade, 'create.contraption_assemble.1', -11, { rate: 0.8 }), on(cue.blade, 'entity.illusioner.cast_spell.1', -15, { long: 0.7, fade: 0.4 }),
   on(cue.ingot, 'create.contraption_assemble.3', -12, { rate: 0.9 }), on(cue.ingot, 'block.metal.hit.2', -15, { rate: 0.8 }),
+  on(cue.forge, 'create.contraption_assemble.2', -13, { rate: 0.8 }), on(cue.block, 'block.metal.hit.4', -14, { rate: 0.75 }), on(cue.owed, 'block.anvil.land', -14, { rate: 1.1 }), ...many(4, (i) => on(cue.owed + 0.04 * i, 'entity.item.pickup', -19, { rate: scale(i + 1) })),
   on(cue.catalyst, 'create.contraption_assemble.4', -12, { rate: 0.8 }), on(cue.catalyst, 'block.respawn_anchor.set_spawn.1', -14, { rate: 0.8, long: 0.8, fade: 0.4 }), ...many(5, (i) => on(cue.catalyst + 0.07 * i, 'entity.item.pickup', -21, { rate: scale(i) })),
   on(3.4, 'efn.whoosh_light_4', -17, { rate: 0.8 }),
   on(cue.star, 'entity.firework_rocket.large_blast', -10, { rate: 0.9 }), on(cue.star, 'cataclysm.remnant_shockwave', -13), ...many(4, (i) => on(cue.star + 0.06 + 0.024 * i, `block.amethyst_block.hit.${i + 1}`, -17, { rate: scale(i) })),
@@ -56,7 +57,7 @@ const own: readonly (readonly [keyof typeof litAt, readonly (readonly [string, n
   ['E', [['entity.illusioner.mirror_move.1', -15, { rate: 1.2, long: 0.6, fade: 0.3 }]]], ['SE', [['block.amethyst_block.break.1', -12], ['block.amethyst_block.break.3', -13]]],
 ];
 const branches = own.flatMap(([ray, list], k) => [on(pullAt(ray), 'entity.item.pickup', -19, { rate: 0.95 + 0.04 * k }), on(litAt[ray], 'create.crafter_craft', -13, { rate: 0.94 + 0.03 * k }), on(litAt[ray], `block.amethyst_block.hit.${(k % 4) + 5}`, -15, { rate: scale(k) }), ...list.map(([asset, db, extra]) => on(litAt[ray], asset, db, extra))]);
-/** 10、11：整棵树一收，停住一拍；那颗往后退，料一圈圈拍满，整张翻开，连压三下砸成四个锭 */
+/** 10、11：整棵树一收，停住一拍；那颗往后退，料一圈圈拍满，整张翻开，连压三下炸出四十个锭 */
 const making = [
   on(cue.fold - 0.05, 'entity.warden.sonic_charge.2', -16, { rate: 1.75 }), on(cue.one, 'entity.firework_rocket.large_blast', -10), on(cue.one, 'item.totem.use', -15, { long: 0.9, fade: 0.5 }), on(cue.one, 'entity.generic.explode.2', -18, { long: 0.9, fade: 0.6 }),
   on(cue.away + 0.06, 'efn.whoosh_light_1', -15, { rate: 0.85 }),
@@ -65,9 +66,13 @@ const making = [
   ...pressAt.slice(0, 2).flatMap((t, i) => [on(t - 0.1, 'create.mechanical_press_activation', -13, { rate: 1.1 + 0.2 * i }), on(t, 'block.anvil.land', -11, { rate: 0.6 + 0.15 * i }), on(t, 'cataclysm.heavy_smash', -15, { long: 0.5, fade: 0.3 })]),
   on(cue.burst, 'block.anvil.land', -9, { rate: 1.1 }), on(cue.burst, 'entity.firework_rocket.large_blast', -11, { rate: 0.8 }), on(cue.burst, 'entity.firework_rocket.large_blast_far', -13, { long: 0.9, fade: 0.5 }), on(cue.burst + 0.03, 'entity.player.levelup', -14, { rate: 1.25, long: 0.45, fade: 0.2 }),
 ];
-/** 12：四个锭挨个亮一下，一起往下掉。落在砧面上的四声在 锻刀/声音.ts */
-const falling = [
-  ...hopAt.flatMap((t, i) => [on(t, `block.amethyst_block.hit.${i + 1}`, -12, { rate: scale(i) }), on(t, 'entity.experience_orb.pickup', -17, { rate: scale(i) })]),
-  on(cue.drop - 0.1, '诡厄巫法/goety.heavy_woosh.1', -12, { rate: 0.95 }), on(cue.drop + 0.1, 'efn.whoosh_light_4', -14, { rate: 0.8 }),
+/** 12：砖一排排铺上、工具台落下、两把锭拼成桌腿，九个一并成无尽块，再并成锻造台，一起往下掉。落在锻冶场的几声在 锻刀/声音.ts */
+const tabling = [
+  ...many(5, (i) => on(cue.bricks - 0.06 + 0.035 * i, `create.crafter_click.${i + 1}`, -17, { rate: 0.7 + 0.05 * i })), on(cue.bricks, 'block.anvil.land', -13, { rate: 0.5 }),
+  on(cue.station, 'create.contraption_assemble.1', -12, { rate: 0.7 }), on(cue.station, 'block.metal.hit.2', -15, { rate: 0.7 }),
+  ...[cue.thighs, cue.shins].flatMap((t, k) => [on(t - 0.3, 'efn.whoosh_light_1', -17, { rate: 1.1 + 0.15 * k }), on(t, 'create.crafter_craft', -11, { rate: 0.85 + 0.12 * k }), ...many(6, (i) => on(t - 0.06 + 0.024 * i, `block.metal.hit.${i + 1}`, -16, { rate: scale(i + 2 * k) }))]),
+  on(cue.fuse - 0.16, 'create.mechanical_press_activation', -14, { rate: 1.2 }), on(cue.fuse, 'block.anvil.land', -11, { rate: 0.75 }), ...many(4, (i) => on(cue.fuse + 0.03 * i, `block.amethyst_block.hit.${i + 1}`, -14, { rate: scale(i) })),
+  on(cue.fuse + 0.2, 'entity.warden.sonic_charge.1', -17, { rate: 1.9 }), on(cue.forged, 'block.anvil.land', -9, { rate: 0.9 }), on(cue.forged, 'entity.firework_rocket.large_blast', -12, { rate: 0.8 }), on(cue.forged + 0.03, 'entity.player.levelup', -15, { rate: 1.25, long: 0.4, fade: 0.2 }),
+  on(cue.drop - 0.06, '诡厄巫法/goety.heavy_woosh.1', -12, { rate: 0.95 }), on(cue.drop + 0.06, 'efn.whoosh_light_4', -14, { rate: 0.8 }),
 ];
-export const synthesisSounds: readonly SceneSound[] = [...ordering, ...growing, ...farm, ...packing, ...branches, ...making, ...falling];
+export const synthesisSounds: readonly SceneSound[] = [...ordering, ...growing, ...farm, ...packing, ...branches, ...making, ...tabling];
