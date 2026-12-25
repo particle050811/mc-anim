@@ -1,6 +1,6 @@
 // 合成那一段的 09 格左半边（纯函数）：等价交换的转化桌。种田只种出一颗永恒奇点，扔进火苗那格换成 EMC、学会；右边那圈里八样主料各取 440 份（刀和锻造台一共要的），取一样树上亮一道角。
 // 用户 12-24：工业做到这一步，账上本来就有点存款；余额照真实价钱一路减成负数，蹭「贷款」的梗；游戏里不许欠，这里就是不讲道理。这是小巧思，只有左下角那行数字会说，别放大、别变色、别停下来提示。
-// 格子和字的位置照 ProjectE 1.12.2 的 TransmutationContainer、GUITransmutation；价钱是 1.20.1 的 ProjectE 默认表加 Re:Avaritia 1.4.5 自带的联动，和玩家实机提示框一致。
+// 格子和字的位置照 ProjectE 1.12.2 的 TransmutationContainer、GUITransmutation；价钱是 1.20.1 的 ProjectE 默认表加 Re:Avaritia 1.4.5 自带的联动。
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
 import { flash, pop, rush, settle, span } from './缓动.ts';
 import { hex, white, type Brush } from './笔.ts';
@@ -10,8 +10,11 @@ import { paintCount } from './部件.ts';
 import { catalystsOwed, rays, singularityCells, texel, type Ray } from './版式.ts';
 import { mainCell, seatOf } from './星盘.ts';
 
+// 永恒奇点按无需额外模组的 14 种原料计价，每种一万份。星盘另展示 13 种依赖模组标签的奇点，未指定整合包，不把它们算入基础价。
+// 超级煲里金胡萝卜和闪烁的西瓜片共用 16 粒金粒。ProjectE 的 HiddenFractionSpecificTest 按 2048 ÷ 9 截尾，BaseRecipeTypeMapper 扣回蜂蜜瓶返还的玻璃瓶。
+const stew = 22_361 + 16 * Math.floor(2048 / 9) - 1;
 /** 一份值多少 EMC */
-export const price: Record<Ray['id'], number> = { S: 575_530_000, SE: 458_752, E: 337_944, SW: 41_472, NE: 26_009, W: 20_000, NW: 5_376, N: 1_024 };
+export const price: Record<Ray['id'], number> = { S: 575_530_000, SE: 458_752, E: 337_944, SW: 41_472, NE: stew, W: 20_000, NW: 5_376, N: 1_024 };
 /** 原来的存款，数是 Agent 填的，约合 6.7 颗永恒奇点。用户 12-24：要有零头，别凑成刚好够几颗，像真实的存款 */
 export const savings = 3_862_917_453;
 /** 料从桌上飞到树上要几拍；几时取的 */
