@@ -125,9 +125,10 @@ void main(){
   gl_FragColor=vec4(mix(vec3(.0021,.0012,.0048)+.0127*keep,c*max(reveal,1.),min(reveal,1.)),1.);
 }`;
 
-const ringVertex = /* glsl */ `varying vec2 at; void main(){ at=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+const ringVertex = /* glsl */ `varying vec2 at; varying float away; void main(){ at=position.xy; vec4 mv=modelViewMatrix*vec4(position,1.); away=-mv.z; gl_Position=projectionMatrix*mv; }`;
 const ringPixel = /* glsl */ `
 varying vec2 at;
+varying float away;
 uniform float turn, open, power;
 uniform vec3 tint;
 const float tau=6.2831853;
@@ -153,7 +154,8 @@ void main(){
     vec2 n=vec2(cos(s),sin(s));
     ink+=line(dot(at,n)-.3885,.0016)*step(r,.777)*.7;
   }
-  ink*=shown;
+  // 离镜头太近的那一截淡掉，不然字放得比刀还大
+  ink*=shown*smoothstep(3.5,6.5,away);
   gl_FragColor=vec4(tint*(ink*1.25+head*ink*4.)*power,1.);
 }`;
 

@@ -1,5 +1,5 @@
-// 聚合：界面退掉，部件停在原来的屏幕位置，身后亮起一条星河。鞘的两排让到两边，刀身从柄头往刀尖一段段扣上，扣一段就长出那一截真刀；第 29 小节第一拍刀尖归位，光着的整把刀亮给人看。
-// 随后两排鞘熔成两片真鞘，从两边合上、扣严，绑在外边的短刀从背后贴上来；星河收进刀里，唱到「彩虹」整把刀连着鞘亮开。谁在哪在 聚合动作.ts，光在 聚合光.ts，星河在 星河.tsx。
+// 聚合：界面退掉，部件从原来的屏幕位置炸散，被身后亮起的星河带着绕刀转。镜头贴近，刀身从柄头往刀尖一段段旋进来扣上，扣一段就长出那一截真刀；第 29 小节第一拍刀尖归位，光着的整把刀甩一圈亮给人看。
+// 随后两排鞘一对对扣成两片真鞘，绕着刀旋半圈合严，绑在外边的短刀从背后甩上来；星河收进刀里，唱到「彩虹」整把刀连着鞘亮开。谁在哪在 聚合动作.ts，光在 聚合光.ts，星河在 星河.tsx。
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import React, { useMemo } from 'react';
@@ -15,8 +15,8 @@ import type { Rgb } from '@库/特效/命中火花状态.ts';
 import { InfinityBlade, InfinityPiece, InfinityRunes } from '../../../物品/无尽拔刀剑.tsx';
 import { barAt as b } from '../../../配乐/雨爱.ts';
 import { gatherGlows, inkAt, segmentInk, towards } from './聚合光.ts';
-import { bladeGrown, bladeSeat, halfSeat, heroRunes, heroSword, latchOf, lean, partAt, sheathGrown, startFov, twinGrown, twinSeat, viewAt, type Pose } from './聚合动作.ts';
-import { bladeLatch, collapseAt, detachAt, flashAt, sheathFrom, sheathShut, shineAt, twinFrom, twinLatch } from './时刻.ts';
+import { bladeGrown, halfSeat, heroRunes, heroSword, latchOf, lean, partAt, sheathGrown, startFov, swordSeat, twinGrown, twinSeat, viewAt, type Pose } from './聚合动作.ts';
+import { bladeLatch, collapseAt, detachAt, flashAt, fuseAt, sheathShut, shineAt, twinFrom, twinLatch } from './时刻.ts';
 import { DeepSky, Galaxy, RuneRing } from './星河.tsx';
 import { spectrumGlsl } from './彩虹.ts';
 import { outlineSprite, partSprite } from './部件图.ts';
@@ -25,17 +25,19 @@ import { parts } from './部件表.ts';
 const skins = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
 /** 刚从二维接过来的头半秒，暗部要垫回去几成 */
 const keepAt = (t: number) => 1 - smoothstep(0, 0.45, t - detachAt);
-/** 中性映射会把最暗的那一截再往下压，先垫回去，部件的颜色才和二维界面里一样 */
+/** 中性映射会把最暗的那一截再往下压，先垫回去，部件的颜色才和二维界面里一样；solid 是按面的朝向分出明暗，离开合成表以后像一根实心的料，不是一张纸片 */
 const keepDarks = (skin: THREE.MeshBasicMaterial) => {
-  const keep = (skin.userData.keep = { value: 1 });
+  const keep = (skin.userData.keep = { value: 1 }), solid = (skin.userData.solid = { value: 0 });
   skin.onBeforeCompile = (shader) => {
     shader.uniforms.keep = keep;
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float keep;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nfloat low=min(gl_FragColor.r,min(gl_FragColor.g,gl_FragColor.b));\ngl_FragColor.rgb+=keep*(low<.04?sqrt(low/6.25)-low:.04);');
+    shader.uniforms.solid = solid;
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 seen;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nseen=mvPosition.xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float keep, solid;\nvarying vec3 seen;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nvec3 face=normalize(cross(dFdx(seen),dFdy(seen)));\ngl_FragColor.rgb*=mix(1.,(.42+.95*max(0.,dot(face,normalize(vec3(-.5,.55,.67)))))*(1.5-.45*max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))),solid);\nfloat low=min(gl_FragColor.r,min(gl_FragColor.g,gl_FragColor.b));\ngl_FragColor.rgb+=keep*(low<.04?sqrt(low/6.25)-low:.04);');
   };
   skin.customProgramCacheKey = () => 'keepDarks';
 };
 /** 挤成一像素厚的物品片，不受光：亮度 1 时和二维界面里一个颜色。lit 是加色的（描边、扣上那一下的剪影） */
-const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; color: Rgb; keep?: number; lit?: boolean }> = ({ tex, pose, scale = 1, flip, color, keep = 0, lit = false }) => {
+const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; color: Rgb; keep?: number; lit?: boolean; /** 几倍厚 */ thick?: number }> = ({ tex, pose, scale = 1, flip, color, keep = 0, lit = false, thick = 1 }) => {
   const made = itemMesh([{ tex }]);
   const skin = useMemo(() => {
     let base = skins.get(made.tex);
@@ -45,28 +47,29 @@ const Plate: React.FC<{ tex: Png; pose: Pose; scale?: number; flip?: boolean; co
     return own;
   }, [made.tex, lit]);
   skin.color.setRGB(color[0], color[1], color[2]);
-  if (!lit) (skin.userData.keep as { value: number }).value = keep;
+  if (!lit) { (skin.userData.keep as { value: number }).value = keep; (skin.userData.solid as { value: number }).value = pose.loose; }
   const s = pose.size * scale;
-  return <mesh geometry={made.g} material={skin} position={pose.at} quaternion={pose.turn} scale={[flip ? -s : s, s, s * 1.4]} />;
+  return <mesh geometry={made.g} material={skin} position={pose.at} quaternion={pose.turn} scale={[flip ? -s : s, s, s * 1.4 * thick]} />;
 };
 const times = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
-/** 合成表上的部件：扣上那一下亮成自己颜色的剪影，随后由真刀、真鞘接着画 */
-const Pieces: React.FC<{ t: number }> = ({ t }) => (
-  <>
+/** 合成表上的部件：扣上那一下亮成自己颜色的剪影，随后由真刀、真鞘接着画。描边离镜头近了就收暗，露出原来的像素画 */
+const Pieces: React.FC<{ t: number }> = ({ t }) => {
+  const eye = new THREE.Vector3(...viewAt(t).eye);
+  return <>
     {parts.map((p, i) => {
       const after = t - latchOf(p);
       if (after > 0.12) return null;
-      const pose = partAt(i, t), ink = inkAt(i, t), flip = p.flip ?? false, rim = pose.loose * (0.32 + 0.5 * pose.dive), shine = 1 + 0.12 * pose.loose, struck = after >= 0 ? 1 - after / 0.12 : 0;
+      const pose = partAt(i, t), ink = inkAt(i, t), flip = p.flip ?? false, rim = pose.loose * (0.34 + 0.6 * pose.dive) * lerp(0.4, 1, smoothstep(2.4, 5.5, eye.distanceTo(new THREE.Vector3(...pose.at)))), thick = 1 + 0.75 * pose.loose, struck = after >= 0 ? 1 - after / 0.12 : 0;
       return (
         <React.Fragment key={i}>
-          {after < 0.034 && <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={flip} color={[shine, shine, shine]} keep={keepAt(t)} />}
-          {after < 0 && rim > 0.02 && <Plate tex={outlineSprite(p.sheetRow)} pose={pose} scale={18 / 16} flip={flip} color={times(ink, rim)} lit />}
-          {struck > 0.04 && <Plate tex={outlineSprite(p.sheetRow, true)} pose={pose} scale={18 / 16} flip={flip} color={times(p.of === 'blade' ? ink : towards(ink, 0.7), 2.4 * struck * struck)} lit />}
+          {after < 0.034 && <Plate tex={partSprite(p.sheetRow, t)} pose={pose} flip={flip} color={[1, 1, 1]} keep={keepAt(t)} thick={thick} />}
+          {after < 0 && rim > 0.02 && <Plate tex={outlineSprite(p.sheetRow)} pose={pose} scale={18 / 16} flip={flip} color={times(ink, rim)} lit thick={thick * 0.6} />}
+          {struck > 0.04 && <Plate tex={outlineSprite(p.sheetRow, true)} pose={pose} scale={18 / 16} flip={flip} color={times(p.of === 'blade' ? ink : towards(ink, 0.7), 1.2 * struck * struck)} lit />}
         </React.Fragment>
       );
     })}
-  </>
-);
+  </>;
+};
 
 const haloVertex = /* glsl */ `varying vec2 at; void main(){ at=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const haloPixel = /* glsl */ `
@@ -105,7 +108,7 @@ const Rig: React.FC<{ t: number }> = ({ t }) => {
   camera.fov = view.fov;
   camera.position.set(...view.eye);
   camera.up.set(0, 1, 0);
-  camera.lookAt(0, 0, 0);
+  camera.lookAt(...view.look);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   return null;
@@ -122,15 +125,15 @@ const Weapon: React.FC<{ t: number }> = ({ t }) => {
   if (t < bladeLatch[0]!) return null;
   const last = bladeLatch.reduce((k, at, i) => (t >= at ? i : k), 0), hot = Math.exp(-(t - bladeLatch[last]!) * 6), shut = t - sheathShut, tied = t - twinLatch;
   // 光着的那一阵刀自己发亮；合了鞘压下来，憋到第 30 小节第一拍
-  const lit = smoothstep(shineAt - 0.1, shineAt + 0.1, t), bare = lit * (1 - smoothstep(-0.25, 0.05, shut));
+  const lit = smoothstep(shineAt - 0.1, shineAt + 0.1, t), bare = lit * (1 - smoothstep(-0.25, 0.05, shut)), seat = swordSeat(t);
   return (
     <>
-      <group matrix={bladeSeat} matrixAutoUpdate={false}>
-        <InfinityPiece piece="blade" upTo={bladeGrown(t)} heat={1.1 * hot} tint={segmentInk(last, t)} glow={1 + 0.9 * bare} />
+      <group matrix={seat} matrixAutoUpdate={false}>
+        <InfinityPiece piece="blade" upTo={bladeGrown(t)} heat={0.75 * hot} tint={segmentInk(last, t)} glow={1 + 0.9 * bare} />
         <InfinityRunes turn={heroRunes(t)} lit={0.9 * lit} />
       </group>
-      {t > sheathFrom && shut < 0 && both.map((side) => <group key={side} matrix={halfSeat(side, t)} matrixAutoUpdate={false}><InfinityPiece piece="sheath" half={side} upTo={sheathGrown(t)} heat={0.7} tint={[0.8, 0.9, 1.4]} seam={0.7} glow={0.8} /></group>)}
-      {shut >= 0 && <group matrix={bladeSeat} matrixAutoUpdate={false}><InfinityPiece piece="sheath" seam={2.2 * Math.exp(-shut * 9)} glow={0.7 + 2 * Math.exp(-shut * 14)} /></group>}
+      {t > fuseAt[0]! && shut < 0 && both.map((side) => <group key={side} matrix={halfSeat(side, t)} matrixAutoUpdate={false}><InfinityPiece piece="sheath" half={side} upTo={sheathGrown(t)} heat={0.7} tint={[0.8, 0.9, 1.4]} seam={0.7} glow={0.8} /></group>)}
+      {shut >= 0 && <group matrix={seat} matrixAutoUpdate={false}><InfinityPiece piece="sheath" seam={1.7 * Math.exp(-shut * 10)} glow={0.7 + 1.1 * Math.exp(-shut * 16)} /></group>}
       {t > twinFrom && <group matrix={twinSeat(t)} matrixAutoUpdate={false}><InfinityPiece piece="twin" upTo={twinGrown(t)} heat={0.8 * Math.exp(-(t - twinFrom) * 7)} tint={[0.7, 0.9, 1.5]} glow={0.7 + (tied >= 0 ? 1.6 * Math.exp(-tied * 14) : 0)} /></group>}
     </>
   );
@@ -140,6 +143,8 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
   const age = t - detachAt, after = t - flashAt, camera = useMemo(() => new THREE.PerspectiveCamera(startFov, 16 / 9, 0.05, 200), []);
   const ripples = [...bladeLatch, sheathShut, twinLatch].filter((at) => t >= at && t - at < 1).slice(-6).map((at) => ({ at: (t - at) * 11, strength: 0.8 * Math.exp(-(t - at) * 3.2) }));
   const gather = easeInCubic((t - collapseAt) / (flashAt - collapseAt)), open = smoothstep(b(28, 2.7), b(29, 0.6), t), rings = after < 0 ? open * (1 - gather) : 0, dpr = canvasDpr(1);
+  // 部件飞的时候星河压暗一点，眼睛跟着部件走；刀尖归位那一下重新亮开
+  const hush = 1 - 0.42 * smoothstep(b(28, 1.6), b(28, 2.6), t) * (1 - smoothstep(bladeLatch[7]!, shineAt + 0.15, t));
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <ThreeCanvas width={1280} height={720} camera={camera} dpr={dpr} gl={{ antialias: false }}>
@@ -148,7 +153,7 @@ export const Gathering: React.FC<{ t: number }> = ({ t }) => {
         <DeepSky reveal={smoothstep(0, 0.45, age) * (after >= 0 ? 1.25 : 1 - 0.6 * gather)} calm={after >= 0 ? 1 : 0.5} keep={keepAt(t)} />
         {/* 盘面朝镜头这边多仰一点：镜头不用掀得太高，刀不缩短，星河也铺得开 */}
         <group rotation={[0, 0, -lean]}><group rotation={[-0.34 * smoothstep(0, 0.9, age), 0, 0]}>
-          <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={smoothstep(0.02, 0.7, age) * (1 - smoothstep(0.3, 0.75, gather))} ripples={ripples} height={720 * dpr * 0.68} /></group>
+          <group scale={0.68}><Galaxy spin={0.85 * age + 0.5 * age * age + 3 * gather * gather} gather={gather} reveal={hush * smoothstep(0.02, 0.5, age) * (1 - smoothstep(0.3, 0.75, gather))} ripples={ripples} height={720 * dpr * 0.68} /></group>
           <group rotation={[-Math.PI / 2, 0, 0]} scale={5.4 * (1 - 0.8 * gather)}><RuneRing turn={t * 0.5} open={open} power={0.3 * rings} /></group>
         </group></group>
         <hemisphereLight args={['#dff0ff', '#5a4a9a', 1.5]} />
