@@ -3,10 +3,11 @@
 import { getSpellMeta } from '@库/法术/演出/元表.ts';
 import { spellSoundAt } from '@库/法术/演出/接口.ts';
 import { castSounds } from '@库/法术/施放声.ts';
+import { synthesisSounds } from './合成/声音.ts';
 import { artSounds, blinkSounds, blowSounds, bodySounds, cageSounds, herMoveSounds, phantomSounds, rockSounds, swingSounds, whirlSounds } from './动作声.ts';
 import { actSounds, arts, blinks, blows, cageThuds, casts, foxAt, foxCuts, herMoves, phantoms, pillars, rocks, trails, wandNear, whirls } from './全场.ts';
 import { ambience, footsteps, pillarSounds } from './自动声.ts';
-import { foxSounds } from './狐火/声音.ts';
+import { forgeSounds } from './锻刀/声音.ts';
 import { b } from './戏/交接.ts';
 import { openAt, slashAt } from './戏/世界斩.ts';
 import type { SceneSound } from './戏/类型.ts';
@@ -32,5 +33,5 @@ export const sounds: readonly SceneSound[] = settleCrowd([
   { asset: '配乐/战斗/雨爱DJ', 在: { sec: 0 }, loudness: -16, name: '雨爱' },
   ...ambience, ...footsteps(foxAt, onField, foxCuts), ...bodySounds(foxAt, onField, foxCuts), ...pillarSounds(pillars),
   ...blowSounds(blows), ...swingSounds(trails), ...artSounds(arts), ...phantomSounds(phantoms), ...blinkSounds(blinks), ...rockSounds(rocks), ...whirlSounds(whirls), ...herMoveSounds(herMoves), ...cageSounds(cageThuds),
-  ...actSounds, ...foxSounds, ...spells,
+  ...actSounds, ...synthesisSounds, ...forgeSounds, ...spells,
 ], [[slashAt - 0.05, openAt + 0.25]]);
