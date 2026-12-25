@@ -89,7 +89,7 @@ const picture: ShotPicture = {
   overlay: ({ clock: { film }, frame, page }) => {
     if (film < heartbeat - 0.08) return null;
     const { brace, push, pull } = riseAt(film);
-    const { at, scale } = heartSpot(frame.cam, [-0.95 + 0.22 * pull, 0, 0.96 + 0.13 * brace + 0.46 * push + 0.47 * pull], page);
+    const { at, scale } = heartSpot(frame.cam, [-0.95 + 0.22 * pull, 0, 0.96 + 0.13 * brace + 0.37 * push + 0.11 * pull], page);
     const pop = hitPulse(film, heartbeat, 0.16, 0.08);
     return <Hearts film={film} left={4} at={at} pixel={(scale * (0.31 + 0.05 * pull) * (1 + 0.17 * pop)) / 9} tilt={-6} opacity={smoothstep(heartbeat - 0.08, heartbeat, film)} />;
   },

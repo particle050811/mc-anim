@@ -1,4 +1,4 @@
-// S13 裂缝：南瓜落雪、沉住、撑起、回头各占一拍。右边的绿光接双果。
+// S13 裂缝：南瓜落雪、沉住、撑起、伸手各占一拍。右边的绿光接双果。
 import { lerp, smoothstep } from '@engine/core/数学.ts';
 import { mixLook, redDark } from '../../演出/布光.ts';
 import { fromBlack, liveCam } from '../../演出/卡点.ts';
@@ -27,13 +27,13 @@ export default defineShot({
     const p = falling(sec);
     // 追落时先看清南瓜下面整片雪，落地后贴近雪面，看见两只手先后支住、身子离开雪坑。
     const { brace, push, pull } = riseAt(film);
-    const reveal = smoothstep(0, landingSec, sec), climb = 0.16 * brace + 0.36 * push + 0.48 * pull;
+    const reveal = smoothstep(0, landingSec, sec), climb = 0.22 * brace + 0.57 * push + 0.21 * pull;
     const settle = smoothstep(landing, landing + 0.16, film);
-    const aim = lerp(p.z, 0.66 - 0.13 * settle + 0.691 * climb, smoothstep(0.18, landingSec + 0.02, sec));
+    const aim = lerp(p.z, 0.66 - 0.13 * settle + 0.34 * climb, smoothstep(0.18, landingSec + 0.02, sec));
     const cam = liveCam({
       pos: [lerp(-0.38, 0.69, reveal), -5.4, aim + 0.42 + 0.55 * (1 - reveal)],
-      tgt: [p.x * (1 - 0.7 * reveal) + 0.407 * climb, p.y, aim],
-      lens: 61 - 20 * Math.sin(Math.PI * reveal) - 4 * reveal - 18 * climb,
+      tgt: [p.x * (1 - 0.7 * reveal) + 0.2 * climb + 0.12 * pull, p.y, aim],
+      lens: 61 - 20 * Math.sin(Math.PI * reveal) - 4 * reveal - 9 * climb,
     }, k, film, { punch: 0.006, push: 0, hits: [landing], shake: 0.035 });
     const look = lightCrevice(mixLook(redDark, {
       sky: { top: '#9fc4ff', horizon: '#6f95d8', bottom: '#04060d', strength: 0.5, stars: 0 },
