@@ -21,14 +21,16 @@ export const resultAt = b(28);
 export const fadeAt = b(28, 0.85), detachAt = b(28, 1.25);
 
 // ── 聚合 ──
-/** 刀身从柄头往刀尖一段段扣上：柄头、两节柄、镡、四节刀条，刀尖压在第 29 小节第一拍 */
-export const bladeLatch = [2, 2.35, 2.7, 3, 3.3, 3.55, 3.8, 4].map((beat) => b(28, beat));
+/** 刀身从柄头往刀尖一段段扣上，全在十六分音符上：柄头、两节柄、镡是一句，四节刀条是一句；镡压在第四拍，刀尖压在第 29 小节第一拍 */
+export const bladeLatch = [2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4].map((beat) => b(28, beat));
 /** 光着的整把刀亮给人看：一道光从刀根跑到刀尖 */
-export const shineAt = b(29, 0.4);
-/** 两片鞘从两边合上来，扣严 */
-export const sheathFrom = b(29, 2), sheathShut = b(29, 3);
+export const shineAt = b(29, 0.5);
+/** 五对鞘一对对扣成真鞘，从鞘口往鞘尾，也在十六分音符上 */
+export const fuseAt = [1.25, 1.5, 1.75, 2, 2.25].map((beat) => b(29, beat));
+/** 两片鞘绕着刀旋半圈合上来，扣严 */
+export const sheathFrom = b(29, 2.25), sheathShut = b(29, 3);
 /** 鞘扣严了，绑在外边的那把短刀才从左后方现形，贴上来扣住 */
-export const twinFrom = b(29, 3.02), twinLatch = b(29, 3.6);
+export const twinFrom = b(29, 3.02), twinLatch = b(29, 3.5);
 /** 星河往刀里收 */
 export const collapseAt = b(29, 3.15);
 /** 唱到「彩虹」：带鞘的整把刀亮开，名字和属性弹出来 */
