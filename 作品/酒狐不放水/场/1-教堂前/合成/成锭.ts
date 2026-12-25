@@ -84,15 +84,15 @@ const paintRoom = (g: Brush, u: number) => {
   placed.sort((a, b) => b.z - a.z);
   const shake = 9 * beat;
   g.push(640 + shake * Math.sin(u * 131), 360 + shake * Math.sin(u * 173 + 1), 1, 640, 360, twistAt(u));
-  g.glow(640, 360, 420 * core + 460 * heat, lerpV(violet, white, 0.4 * heat), 0.7 + 0.3 * beat, 1);
+  g.glow(640, 360, 420 * core + 460 * heat, lerpV(violet, white, 0.4 * heat), 0.7 + 0.16 * beat, 1);
   for (const p of placed) {
     // 尽头那团光照着，越靠里越亮
-    const lit = lerp(0.62, 1.2, clamp01(1 - (deep - p.z) / 900)) + 0.5 * beat;
+    const lit = lerp(0.62, 1.2, clamp01(1 - (deep - p.z) / 900)) + 0.26 * beat;
     paintCell(g, p.cell, u, p.x, p.y, p.ax, p.ay, p.bx, p.by, lit, clamp01(heat), clamp01((eye + p.z - front) / 60) * (p.far ? span(turn, 1.38, 1.5) : 1));
   }
   // 尽头剩下的那一颗：料都往它身上压
-  g.icon('infinity_catalyst', 640, 360, icon * core * lerp(1.15, 2.1, heat) * (1 + 0.25 * beat), 1, 1.15 + 0.5 * beat + 0.5 * heat);
-  g.glow(640, 360, 190 + 210 * heat, white, 0.25 * heat + 0.3 * beat, 1);
+  g.icon('infinity_catalyst', 640, 360, icon * core * lerp(1.15, 2.1, heat) * (1 + 0.25 * beat), 1, 1.15 + 0.3 * beat + 0.5 * heat);
+  g.glow(640, 360, 190 + 210 * heat, white, 0.25 * heat + 0.16 * beat, 1);
   for (let i = 0; i < 40; i++) {
     // 往里吸的光丝，屋子每压一下跟着抽一下
     const a = i * 2.39996, go = mod(((i * 37) % 100) / 100 - u * 1.7, 1), r = 90 + 700 * go;
