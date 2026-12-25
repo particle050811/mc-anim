@@ -116,12 +116,12 @@ export default defineSceneTimeline({
     hit('entity.generic.explode.1', '血浪砸中', beatAt(12, 3), -5, { stop: beatAt(13) }),
     hit(shared('entity.evoker_fangs.attack'), '满嘴牙合上', beatAt(12, 3) - 0.02, -8, { 速率: 0.65 }),
     hit(shared('block.glass.break.2'), '两颗红心一起碎光', beatAt(12, 4), -13, { stop: beatAt(13) - 0.04, fade: 0.12 }),
-    // 重生借用原地缝的四拍，南瓜落雪和心跳各占一拍，双果及后续弹幕仍对齐原片（用户 2026-12-25）。
-    hit(shared('efn.whoosh_light_2'), '南瓜坠入裂缝', beatAt(13, 2) - 0.12, -19, { 速率: 0.78, stop: beatAt(13, 3) }),
-    hit('block.snow.break.1', '南瓜砸进积雪', beatAt(13, 3), -10),
-    hit(shared('block.powder_snow.break.1'), '枝条破雪而出', beatAt(13, 3) + 0.15, -17),
-    hit(shared('block.powder_snow.break.2'), '撑住雪面拔出身体', beatAt(13, 3) + 0.44, -13),
-    hit(shared('entity.warden.heartbeat.1'), '两颗心重新跳动', beatAt(13, 4), -10, { stop: beatAt(14), fade: 0.11 }),
+    // 从低处落下，给南瓜陷在雪里缓一拍。双果和后续弹幕仍对齐原片（用户 2026-12-25）。
+    hit(shared('efn.whoosh_light_2'), '南瓜坠入裂缝', beatAt(13, 1.32), -19, { stop: beatAt(13, 2), fade: 0.12 }),
+    hit('block.snow.break.1', '南瓜砸进积雪', beatAt(13, 2), -10),
+    hit(shared('block.powder_snow.break.1'), '枝条破雪而出', beatAt(13, 2.85), -16, { 速率: 1.2 }),
+    hit(shared('entity.warden.heartbeat.1'), '两颗心重新跳动', beatAt(13, 3), -10, { stop: beatAt(13, 4), fade: 0.11 }),
+    hit(shared('block.powder_snow.break.2'), '撑住雪面拔出身体', beatAt(13, 3.5), -13),
     hit(shared('block.amethyst_block.hit.1'), '两株果子亮起', beatAt(14), -15),
     hit(shared('block.amethyst_block.hit.3'), '枝条手碰到果子', beatAt(14, 3), -17),
     hit(shared('block.growing_plant.crop'), '摘下阴郁果', beatAt(14, 4), -12),
