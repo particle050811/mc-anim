@@ -9,7 +9,7 @@ import type { FoxPart, Shot } from './类型.ts';
 
 /** 甲、乙、丙、丁 */
 export const foxTakes = { walkUp, passBy, akimbo, pushIn } as const satisfies Record<string, FoxTake>;
-export const foxTake: FoxTake = foxTakes.akimbo;
+export const foxTake: FoxTake = foxTakes.passBy;
 
 const first = (t: number) => t < cue.hall - 1e-6;
 /** 第一镜换成 take 的，后面照原来的 */

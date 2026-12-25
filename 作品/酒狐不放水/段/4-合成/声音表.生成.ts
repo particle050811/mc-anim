@@ -238,6 +238,12 @@ const soundTable: SoundTable = {
       "loudness": -19.5,
       "sha": "062c3175b3ab"
     },
+    "音效/block.grass.step.1": {
+      "duration": 0.5,
+      "peakDb": -23.9,
+      "loudness": -38.6,
+      "sha": "2959b1742d6f"
+    },
     "音效/block.grass.step.2": {
       "duration": 0.609388,
       "peakDb": -21.5,
@@ -249,6 +255,12 @@ const soundTable: SoundTable = {
       "peakDb": -21.4,
       "loudness": -36.2,
       "sha": "6e06a73583c8"
+    },
+    "音效/block.grass.step.4": {
+      "duration": 0.53127,
+      "peakDb": -21.9,
+      "loudness": -38.1,
+      "sha": "ba77cb905a84"
     },
     "音效/block.gravel.break.1": {
       "duration": 0.5,
@@ -423,18 +435,6 @@ const soundTable: SoundTable = {
       "peakDb": -23.7,
       "loudness": -43,
       "sha": "80903e62e308"
-    },
-    "音效/block.wool.step.2": {
-      "duration": 0.203469,
-      "peakDb": -13.8,
-      "loudness": -70,
-      "sha": "139fc234e51f"
-    },
-    "音效/block.wool.step.3": {
-      "duration": 0.203469,
-      "peakDb": -12.8,
-      "loudness": -70,
-      "sha": "ac49293ab32a"
     },
     "音效/cataclysm.heavy_smash": {
       "duration": 2.142857,
@@ -885,12 +885,6 @@ const soundTable: SoundTable = {
       "peakDb": 0.1,
       "loudness": -17.2,
       "sha": "22cc3fe0419f"
-    },
-    "音效/entity.player.small_fall": {
-      "duration": 0.25,
-      "peakDb": 0.3,
-      "loudness": -70,
-      "sha": "f6c607669ba7"
     },
     "音效/entity.warden.heartbeat.1": {
       "duration": 1.26225,

@@ -6,4 +6,4 @@ import { enthroned } from './殿内-等人.ts';
 import { peeking } from './殿内-偷看.ts';
 
 export const hallCuts = { 甲: dragging, 乙: enthroned, 丙: peeking, 丁: chanting } as const satisfies Record<string, HallCut>;
-export const hallCut: HallCut = hallCuts.甲;
+export const hallCut: HallCut = hallCuts.乙;
