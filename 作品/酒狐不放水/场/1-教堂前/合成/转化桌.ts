@@ -1,4 +1,4 @@
-// 合成那一段的 09 格左半边（纯函数）：等价交换的转化桌。种田只种出一颗永恒奇点，扔进火苗那格换成 EMC、学会；右边那圈里八样主料各取 44 份，取一样树上亮一道角。
+// 合成那一段的 09 格左半边（纯函数）：等价交换的转化桌。种田只种出一颗永恒奇点，扔进火苗那格换成 EMC、学会；右边那圈里八样主料各取 440 份（刀和锻造台一共要的），取一样树上亮一道角。
 // 用户 12-24：工业做到这一步，账上本来就有点存款；余额照真实价钱一路减成负数，蹭「贷款」的梗；游戏里不许欠，这里就是不讲道理。这是小巧思，只有左下角那行数字会说，别放大、别变色、别停下来提示。
 // 格子和字的位置照 ProjectE 1.12.2 的 TransmutationContainer、GUITransmutation；价钱是 1.20.1 的 ProjectE 默认表加 Re:Avaritia 1.4.5 自带的联动，和玩家实机提示框一致。
 import { lerp, smoothstep01 } from '@engine/core/数学.ts';
@@ -7,11 +7,10 @@ import { hex, white, type Brush } from './笔.ts';
 import { cue, litAt } from './时刻.ts';
 import { toPage, viewAt, type View } from './镜头.ts';
 import { paintCount } from './部件.ts';
-import { rays, singularityCells, texel, type Ray } from './版式.ts';
+import { catalystsOwed, rays, singularityCells, texel, type Ray } from './版式.ts';
 import { mainCell, seatOf } from './星盘.ts';
 
-/** 要几份；一份值多少 EMC */
-export const lots = 44;
+/** 一份值多少 EMC */
 export const price: Record<Ray['id'], number> = { S: 575_530_000, SE: 458_752, E: 337_944, SW: 41_472, NE: 26_009, W: 20_000, NW: 5_376, N: 1_024 };
 /** 原来的存款，数是 Agent 填的，约合 6.7 颗永恒奇点。用户 12-24：要有零头，别凑成刚好够几颗，像真实的存款 */
 export const savings = 3_862_917_453;
@@ -19,7 +18,7 @@ export const savings = 3_862_917_453;
 const flight = 0.24;
 export const pullAt = (id: Ray['id']) => litAt[id] - flight;
 /** 桌上还剩多少 EMC：存款加上进账的一颗永恒奇点，再一样样往外取 */
-export const balanceAt = (u: number) => rays.reduce((left, { id }) => (u >= pullAt(id) ? left - lots * price[id] : left), savings + (u < cue.deposit ? 0 : price.S));
+export const balanceAt = (u: number) => rays.reduce((left, { id }) => (u >= pullAt(id) ? left - catalystsOwed * price[id] : left), savings + (u < cue.deposit ? 0 : price.S));
 
 /** 底图只画上半截：底下的物品栏用户 12-24 说不用展示。从第 cut 行起补几行空的，接上原来的底边（底图第 192 行起五行） */
 const cut = 116, blank = 4, brim = { from: 192, tall: 5 } as const;
@@ -48,7 +47,8 @@ export const paintTable = (g: Brush, u: number, view: View) => {
   g.piece('transmute', 0, brim.from, w, brim.tall, x, y + (cut + blank) * scale, scale);
   g.text('转化桌', x + 6 * scale, y + 8 * scale, scale, ink, 0, 1, false);
   g.text('EMC：', x + 6 * scale, y + 92 * scale, scale, ink, 0, 1, false);
-  g.text(digits(balanceAt(u)), x + 6 * scale, y + 102 * scale, scale, ink, 0, 1, false);
+  // 欠到十二位数，照原来的字号会压到书和火苗那两颗按钮，小一号
+  g.text(digits(balanceAt(u)), x + 6 * scale, y + 102.5 * scale, 7 / 3, ink, 0, 1, false);
   known.forEach((icon, i) => {
     const ray = rays.find((r) => r.icon === icon), [px, py] = slotAt(u, seats[i]!), hover = ray ? flash(Math.abs(u - pullAt(ray.id)), 9) : 0;
     // 永恒奇点没学会之前，那一格是空的
@@ -77,6 +77,6 @@ const paintTaken = (g: Brush, u: number, view: View) => {
     const [x, y] = at(k), [tx, ty] = at(Math.max(0, k - 0.22)), size = lerp(16 * sheet.scale, 16 * mainCell * view[2], k) * pop(0.55 + 0.45 * k, 1.4);
     g.beam(x, y, tx, ty, 26, r.color, 0.75, 1, 0, 1.1);
     g.icon(r.icon, x, y, size, 1, 1.05, u * r.fps * 0.426);
-    paintCount(g, String(lots), x + size / 2, y + size / 2, 8 / 3);
+    paintCount(g, String(catalystsOwed), x + size / 2, y + size / 2, 8 / 3);
   }
 };

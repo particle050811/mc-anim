@@ -1,5 +1,5 @@
 // 基地崖顶的锻冶场，夜里，冶炼炉烧着，正中一座神匠锻铸之砧，金属面是无尽块，和四界篇锻长弓的是同一座（库/物品/匠魂工坊构件.tsx）。
-// 合成段最后一小节半切到这里，四个锭砸在砧面上（落锭.ts）；界面打开以后只当背景，压暗、虚掉，每落一件部件炉火跟着亮一下。
+// 合成段最后一小节半切到这里，刚合成好的锻造台先落地，四个锭再砸在砧面上（落锭.ts）；界面打开以后只当背景，压暗、虚掉，每落一件部件炉火跟着亮一下。
 import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import React from 'react';
@@ -19,7 +19,7 @@ import type { GlowItem } from '@库/特效/命中火花状态.ts';
 import infinityBlock from 'asset:贴图/天陨/无尽块';
 import { BaseSky } from '../../../地点/基地/光景.tsx';
 import { BaseScene } from '../../../地点/基地/场景.tsx';
-import { floor, ingotPose, ingotThick, landing, landingGlows, rigAt, table } from './落锭.ts';
+import { floor, ingotPose, ingotThick, landing, landingGlows, rigAt, table, tablePose } from './落锭.ts';
 import { ingotSprite } from './部件图.ts';
 import { openAt } from './时刻.ts';
 import { strikeAtTable } from './工具台.tsx';
@@ -42,7 +42,7 @@ const Rig: React.FC<{ rig: Cam }> = ({ rig }) => {
 };
 const ingots = [0, 1, 2, 3] as const;
 const Smithy: React.FC<{ t: number }> = ({ t }) => {
-  const hit = landing(t), heat = strikeAtTable(t) + 0.9 * hit, flicker = 1 + 0.08 * Math.sin(t * 23) + 0.06 * Math.sin(t * 13.7 + 1), lit = 0.5 + 0.5 * smoothstep(openAt - 0.4, openAt + 0.1, t), rig = rigAt(t);
+  const hit = landing(t), heat = strikeAtTable(t) + 0.9 * hit, flicker = 1 + 0.08 * Math.sin(t * 23) + 0.06 * Math.sin(t * 13.7 + 1), lit = 0.5 + 0.5 * smoothstep(openAt - 0.4, openAt + 0.1, t), rig = rigAt(t), bench = tablePose(t);
   return (
     <AbsoluteFill>
       <ThreeCanvas width={1280} height={720} shadows="percentage" gl={{ antialias: true, logarithmicDepthBuffer: true }} dpr={canvasDpr(1)}>
@@ -60,7 +60,9 @@ const Smithy: React.FC<{ t: number }> = ({ t }) => {
           })}
           <GlowQuads items={[...embers(t, heat), ...landingGlows(t)]} nearFade={[0.15, 0.5]} />
         </group>
-        <Machine kind="toolforge" at={[table[0], table[2] + 0.5 - 0.016 * hit, -table[1]]} metal={infinityBlockAt(t)} />
+        <group position={[table[0], table[2] + bench.up - 0.016 * hit, -table[1]]} rotation={[0, bench.turn, 0]} scale={[1 + 0.5 * bench.squash, 1 - bench.squash, 1 + 0.5 * bench.squash]}>
+          <Machine kind="toolforge" at={[0, 0.5, 0]} metal={infinityBlockAt(t)} />
+        </group>
       </ThreeCanvas>
     </AbsoluteFill>
   );

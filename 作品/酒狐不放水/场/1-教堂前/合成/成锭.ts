@@ -1,12 +1,13 @@
-// 合成那一段的 11、12 格（纯函数）：收成的那颗催化剂往后退，原来是整屏一张无尽之锭配方的正中一格，料一圈圈踩着拍拍满。
-// 整张配方往四边翻开，成了一间六面都是料的屋子，镜头在里头；屋子拧着往里连压三下，砸成四个锭。锭排开、挨个亮一下，一起往下掉出画框，下一镜砸在锻冶场的砧面上。
+// 合成那一段的 11 格（纯函数）：收成的那颗催化剂往后退，原来是整屏一张无尽之锭配方的正中一格，料一圈圈踩着拍拍满。
+// 整张配方往四边翻开，成了一间六面都是料的屋子，镜头在里头；屋子拧着往里连压三下，炸出四十个锭，接到 成桌.ts。
 import { clamp01, lerp, lerpV, mod } from '@engine/core/数学.ts';
-import { flash, pop, rush, settle, span } from './缓动.ts';
+import { flash, rush, settle, span } from './缓动.ts';
 import { hex, shape, white, type Brush, type Rgb } from './笔.ts';
-import { cue, hopAt, pressAt, ringAt } from './时刻.ts';
-import { paintSparks, paintWave } from './部件.ts';
+import { cue, pressAt, ringAt } from './时刻.ts';
+import { paintWave } from './部件.ts';
 import { track } from './镜头.ts';
 import { bigCell, paintOne } from './合成树.ts';
+import { paintTableFrom } from './成桌.ts';
 import { ingotRecipe, rays } from './版式.ts';
 
 // ── 一格料 ──
@@ -83,15 +84,15 @@ const paintRoom = (g: Brush, u: number) => {
   placed.sort((a, b) => b.z - a.z);
   const shake = 9 * beat;
   g.push(640 + shake * Math.sin(u * 131), 360 + shake * Math.sin(u * 173 + 1), 1, 640, 360, twistAt(u));
-  g.glow(640, 360, 420 * core + 460 * heat, lerpV(violet, white, 0.4 * heat), 0.7 + 0.3 * beat, 1);
+  g.glow(640, 360, 420 * core + 460 * heat, lerpV(violet, white, 0.4 * heat), 0.7 + 0.16 * beat, 1);
   for (const p of placed) {
     // 尽头那团光照着，越靠里越亮
-    const lit = lerp(0.62, 1.2, clamp01(1 - (deep - p.z) / 900)) + 0.5 * beat;
+    const lit = lerp(0.62, 1.2, clamp01(1 - (deep - p.z) / 900)) + 0.26 * beat;
     paintCell(g, p.cell, u, p.x, p.y, p.ax, p.ay, p.bx, p.by, lit, clamp01(heat), clamp01((eye + p.z - front) / 60) * (p.far ? span(turn, 1.38, 1.5) : 1));
   }
   // 尽头剩下的那一颗：料都往它身上压
-  g.icon('infinity_catalyst', 640, 360, icon * core * lerp(1.15, 2.1, heat) * (1 + 0.25 * beat), 1, 1.15 + 0.5 * beat + 0.5 * heat);
-  g.glow(640, 360, 190 + 210 * heat, white, 0.25 * heat + 0.3 * beat, 1);
+  g.icon('infinity_catalyst', 640, 360, icon * core * lerp(1.15, 2.1, heat) * (1 + 0.25 * beat), 1, 1.15 + 0.3 * beat + 0.5 * heat);
+  g.glow(640, 360, 190 + 210 * heat, white, 0.25 * heat + 0.16 * beat, 1);
   for (let i = 0; i < 40; i++) {
     // 往里吸的光丝，屋子每压一下跟着抽一下
     const a = i * 2.39996, go = mod(((i * 37) % 100) / 100 - u * 1.7, 1), r = 90 + 700 * go;
@@ -101,37 +102,9 @@ const paintRoom = (g: Brush, u: number) => {
   pressAt.slice(0, 2).forEach((t, i) => paintWave(g, 640, 360, u - t, 0.4, 260 - 90 * i, 660 - 120 * i, 10, i ? hex('#ffb3e6') : hex('#a8e8ff'), 0.7));
 };
 
-// ── 12 四个锭 ──
-const size = 240, spacing = 262;
-const ingotAt = (i: number, u: number) => {
-  const out = pop(span(u, cue.burst, cue.burst + 0.42), 1.15), hop = Math.sin(Math.PI * span(u, hopAt[i]!, hopAt[i]! + 0.32)), rise = settle(span(u, cue.drop - 0.24, cue.drop), 2), fall = span(u, cue.drop + 0.03 * i, cue.drop + 0.4 + 0.03 * i);
-  return { x: lerp(640, 640 + (i - 1.5) * spacing, out), y: 360 + (i % 2 ? -1 : 1) * 120 * Math.sin(Math.PI * clamp01(out)) * (1 - span(u, cue.burst, cue.burst + 0.42)) - 34 * hop - 40 * rise + 780 * rush(fall, 2.3), fall };
-};
-const paintIngots = (g: Brush, u: number) => {
-  const age = u - cue.burst, gone = span(u, cue.drop, cue.drop + 0.4), glow = settle(span(age, 0, 0.3)) * (1 - gone);
-  // 背后慢慢转的八色光：把一排锭托出来
-  g.push(640, 360, 1, 640, 360, 0.22 * age);
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * Math.PI, far = i % 2 ? 760 : 980; g.beam(640, 360, 640 + far * Math.cos(a), 360 + far * Math.sin(a), i % 2 ? 90 : 150, rays[i % 8]!.color, (0.2 + 0.5 * flash(age, 3.4)) * glow, 1, 0, 1); }
-  g.pop();
-  g.glow(640, 360, 760, violet, 0.42 * glow, 1, 420);
-  g.glow(640, 360, 150, white, 0.5 * glow);
-  g.glow(640, 360, 620, white, 0.55 * flash(age, 7), 1);
-  [0, 2, 5].forEach((ray, i) => paintWave(g, 640, 360, age - 0.05 * i, 0.75, 60, 900 - 170 * i, 12, rays[ray]!.color, 0.75));
-  for (let i = 0; i < 4; i++) paintSparks(g, 640, 360, age, 0.8, 34, 720, 11, rays[(i * 2 + 1) % 8]!.color, i * 5);
-  // 往下掉的时候身后全是往上走的光丝
-  if (gone > 0) for (let i = 0; i < 46; i++) { const x = (i * 389) % 1280, y = 900 - mod(((i * 211) % 1100) + 2600 * gone, 1500); g.beam(x, y, x, y + 120 + 260 * gone, 7, rays[i % 8]!.color, 0.55 * gone, 1, 0, 1); }
-  for (let i = 0; i < 4; i++) {
-    const p = ingotAt(i, u), lit = flash(u - hopAt[i]!, 5), born = settle(span(age, 0, 0.26), 2), big = size * lerp(0.4, 1, born) * (1 + 0.2 * flash(age, 7) + 0.1 * lit), stretch = 1 + 0.5 * p.fall;
-    g.glow(p.x, p.y, 230, lerpV(rays[i * 2]!.color, white, 0.3), 0.32 * born + 0.5 * lit);
-    if (age < 0.4 || p.fall > 0) for (let k = 1; k < 6; k++) { const q = ingotAt(i, u - k * 0.018); g.icon('infinity_ingot', q.x, q.y, big * (1 - 0.05 * k), 0.22 * (1 - k / 6), 1, 0, 0.75, rays[(i * 2 + k) % 8]!.color, 0.7); }
-    g.icon('infinity_ingot', p.x, p.y, big / stretch ** 0.5, 1, 1.02 + 0.9 * flash(age, 6) + 0.5 * lit, 0, 0, white, 0, big * stretch);
-    if (lit > 0.02) paintSparks(g, p.x, p.y, u - hopAt[i]!, 0.5, 14, 190, 7, rays[(i * 2 + 3) % 8]!.color, i * 7);
-  }
-};
-
 export const paintIngotsFrom = (g: Brush, u: number) => {
   if (u < cue.away) return;
   if (u < cue.open) paintSheet(g, u);
   else if (u < cue.burst) paintRoom(g, u);
-  else paintIngots(g, u);
+  else paintTableFrom(g, u);
 };

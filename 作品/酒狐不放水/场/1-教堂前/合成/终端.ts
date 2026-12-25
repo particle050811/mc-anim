@@ -6,15 +6,17 @@ import { hex, white, type Brush, type Rgb } from './笔.ts';
 import { cue } from './时刻.ts';
 import { paintCount, paintSparks } from './部件.ts';
 import { toPage, viewAt } from './镜头.ts';
-import { trunk } from './版式.ts';
+import { catalystsOwed, ingotsOwed, trunk } from './版式.ts';
 
 const ink = hex('#413f54'), black: Rgb = [0, 0, 0];
-/** 终端、合成计划摆在页面哪里、一个界面像素几个页面像素 */
-export const terminalSheet = { x: 250, y: 24, w: 195, h: 168, scale: 4 } as const;
-const planSheet = { x: 290, y: 16, w: 238, h: 206, scale: 10 / 3 } as const;
+/** 终端、合成计划摆在页面哪里、一个界面像素几个页面像素。靠右摆，左边让给举着终端的酒狐 */
+export const terminalSheet = { x: 484, y: 24, w: 195, h: 168, scale: 4 } as const;
+const planSheet = { x: 470, y: 16, w: 238, h: 206, scale: 10 / 3 } as const;
 const stock = [['diamond', '3.2K'], ['gold_ingot', '18K'], ['iron_ingot', '41K'], ['blade', '合成'], ['redstone', '64K'], ['lapis_lazuli', '22K'], ['copper_ingot', '9.1K'], ['amethyst_shard', '1.4K'], ['nether_star', '96'], ['ender_pearl', '4.8K'], ['end_stone_cube', '12K'], ['netherite_scrap', '310'], ['emerald', '2.6K'], ['coal', '80K'], ['quartz', '15K'], ['glowstone_dust', '7K'], ['dragon_egg', '1'], ['obsidian_cube', '33K'], ['golden_apple', '640'], ['beef', '2.1K'], ['music_disc_mellohi', '30'], ['porkchop', '1.9K'], ['melon_slice', '15K'], ['deepslate_cube', '1.8M'], ['honey_bottle', '256'], ['egg', '980'], ['pufferfish', '71']] as const;
 const bladeSlot = 3;
-const wanted = [['blade', '1'], ['infinity_ingot', '4'], ['infinity_catalyst', '44'], ['eternal', '44'], ['crystal_matrix_ingot', '84'], ['neutron_ingot', '316'], ['cosmic_meatballs', '44'], ['stew', '44'], ['endest_pearl', '44'], ['record_fragment', '44'], ['bedrock_cube', '44'], ['diamond_lattice', '336'], ['singularity_redstone', '44'], ['singularity_gold', '44'], ['singularity_diamond', '44']] as const;
+const perCatalyst = (icon: string, n = 1) => [icon, n * catalystsOwed] as const;
+/** 合成计划里那十五样：刀、锻造台和它的四个无尽块，锭和催化剂是两样加起来的数（40、440）；中子锭、钻石格子连催化剂里头的一起算 */
+const wanted: readonly (readonly [string, number])[] = [['blade', 1], ['toolforge', 1], ['infinity_block_cube', 4], ['infinity_ingot', ingotsOwed], perCatalyst('infinity_catalyst'), perCatalyst('eternal'), ['crystal_matrix_ingot', 840], ['neutron_ingot', 3160], ['diamond_lattice', 3360], perCatalyst('cosmic_meatballs'), perCatalyst('stew'), perCatalyst('endest_pearl'), perCatalyst('record_fragment'), perCatalyst('bedrock_cube'), perCatalyst('singularity_diamond')];
 const slotAt = (i: number) => [terminalSheet.x + (16 + 18 * (i % 9)) * terminalSheet.scale, terminalSheet.y + (26 + 18 * Math.floor(i / 9)) * terminalSheet.scale] as const;
 const planAt = (i: number) => [planSheet.x + (9 + 68 * (i % 3)) * planSheet.scale, planSheet.y + (19 + 23 * Math.floor(i / 3)) * planSheet.scale] as const;
 const [bladeX, bladeY] = slotAt(bladeSlot), [firstX, firstY] = [planAt(0)[0] + 55 * planSheet.scale, planAt(0)[1] + 11 * planSheet.scale];
@@ -26,8 +28,6 @@ export const paintButton = (g: Brush, x: number, y: number, w: number, scale: nu
   g.piece('buttons', 200 - Math.ceil(w / 2), 20 * state, Math.ceil(w / 2), 20, x + Math.floor(w / 2) * scale, y, scale, a);
   g.text(label, x + (w * scale) / 2, y + 6 * scale, scale, state === 0 ? hex('#a0a0a0') : state === 2 ? hex('#ffffa0') : white, 0.5, a);
 };
-const arrow = ['#..........', '##.........', '#o#........', '#oo#.......', '#ooo#......', '#oooo#.....', '#ooooo#....', '#oooooo#...', '#ooooooo#..', '#oooooooo#.', '#ooooo#####', '#oo#oo#....', '#o#.#oo#...', '##..#oo#...', '#....#oo#..', '.....#oo#..', '......##...'];
-const paintCursor = (g: Brush, x: number, y: number, scale: number, a = 1) => arrow.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== '.') g.box(x + c * scale, y + r * scale, x + (c + 1) * scale, y + (r + 1) * scale, row[c] === '#' ? black : white, a); });
 const paintRim = (g: Brush, x0: number, y0: number, x1: number, y1: number, t: number, color: Rgb, a: number, gain = 1) => { g.box(x0, y0, x1, y0 + t, color, a, gain); g.box(x0, y1 - t, x1, y1, color, a, gain); g.box(x0, y0 + t, x0 + t, y1 - t, color, a, gain); g.box(x1 - t, y0 + t, x1, y1 - t, color, a, gain); };
 
 const paintTerminal = (g: Brush, u: number) => {
@@ -67,7 +67,7 @@ const paintPlan = (g: Brush, u: number) => {
     if (k <= 0) return;
     g.box(cx, cy, cx + 67 * scale, cy + 22 * scale, white, 0.75 * flash(u - t0, 5));
     if (i) g.icon(icon, cx + 55 * scale, cy + 11 * scale, 16 * scale * pop(k, 2.4), 1, 1, u * 4);
-    g.text(`合成数量：${n}`, cx + 45 * scale, cy + 8 * scale, 2, ink, 1, k, false);
+    g.text(String(Math.max(1, Math.round(n * settle(span(u, t0, t0 + 0.26), 2)))), cx + 43 * scale, cy + 6.5 * scale, 4, ink, 1, k, false);
   });
   paintButton(g, x + 19 * scale, y + 138 * scale, 180, scale, '合成CPU：自动分配', 1);
   paintButton(g, x + 6 * scale, y + 181 * scale, 50, scale, '取消', 1);
@@ -102,10 +102,6 @@ const paintBlade = (g: Brush, u: number) => {
     g.icon('blade', lerp(firstX, root[0], fly), lerp(firstY, root[1], fly) - 40 * Math.sin(Math.PI * fly), size, 1, 1 + 0.4 * flash(u - cue.plan, 7));
   }
 };
-const cursorAt = (u: number) => {
-  const a = smoothstep01(span(u, 0.1, 0.45)), b = smoothstep01(span(u, 1.08, 1.6)), bx = treeButton.x + 13 * planSheet.scale, by = treeButton.y + 12 * planSheet.scale;
-  return [lerp(lerp(900, bladeX + 8, a), bx, b), lerp(lerp(600, bladeY + 8, a) + 60 * Math.sin(Math.PI * b), by, b)] as const;
-};
 /** 从终端亮着，到合成计划退场（第 2 拍） */
 export const paintOrdering = (g: Brush, u: number) => {
   const shut = rush(span(u, cue.pick + 0.08, cue.pick + 0.22), 2), open = pop(span(u, cue.pick + 0.2, cue.pick + 0.38), 1.3), leave = smoothstep01(span(u, cue.tree + 0.04, cue.tree + 0.21));
@@ -114,6 +110,4 @@ export const paintOrdering = (g: Brush, u: number) => {
   if (u >= cue.pick) for (let i = 0; i < 3; i++) { const t = span(u, cue.pick + 0.04 * i, cue.pick + 0.34 + 0.04 * i), d = 36 + 130 * settle(t, 2); if (t > 0 && t < 1) paintRim(g, bladeX - d, bladeY - d, bladeX + d, bladeY + d, 4, white, 0.9 * (1 - t)); }
   paintSparks(g, firstX, firstY, u - cue.plan, 0.5, 14, 70, 6, hex('#bfe9ff'), 1);
   paintBlade(g, u);
-  const [cx, cy] = cursorAt(u), pressed = Math.max(flash(Math.abs(u - cue.pick), 16), flash(Math.abs(u - cue.tree), 16));
-  paintCursor(g, cx, cy, (8 / 3) * (1 - 0.16 * pressed), 1 - span(u, cue.tree + 0.08, cue.tree + 0.2));
 };

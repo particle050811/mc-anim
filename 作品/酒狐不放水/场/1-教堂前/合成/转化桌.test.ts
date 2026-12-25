@@ -12,10 +12,10 @@ describe('转化桌的余额', () => {
     expect(pulls[0]!).toBeGreaterThan(cue.deposit);
     expect(balanceAt(pulls[0]!)).toBeLessThan(0);
   });
-  it('越取越欠，取完欠 44 颗催化剂减存款、减一颗奇点的钱', () => {
+  it('越取越欠，取完欠 440 颗催化剂减存款、减一颗奇点的钱', () => {
     const left = pulls.map(balanceAt);
     left.slice(1).forEach((n, i) => expect(n).toBeLessThan(left[i]!));
-    expect(left.at(-1)).toBe(-20_924_057_935);
+    expect(left.at(-1)).toBe(-249_186_606_427);
   });
   it('桌子让开之前全取完', () => expect(pulls.at(-1)!).toBeLessThan(cue.leave));
 });

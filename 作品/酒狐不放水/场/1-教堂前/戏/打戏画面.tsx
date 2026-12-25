@@ -9,7 +9,8 @@ import * as bait from './诱饵-画面.tsx';
 import * as draw from './抽刀-画面.tsx';
 import * as ring from './六柱-画面.tsx';
 import * as finale from './大招-画面.tsx';
+import type { HallCut } from './殿内-共用.ts';
 
 const parts = Object.entries({ opening, salvo, circle, trio, bait, draw, ring, finale });
-export const FightExtras: React.FC<{ t: number }> = ({ t }) => <>{parts.map(([name, { Extra }]) => <Extra key={name} t={t} />)}</>;
+export const FightExtras: React.FC<{ t: number; hall?: HallCut }> = ({ t, hall }) => <>{parts.map(([name, { Extra }]) => <Extra key={name} t={t} hall={hall} />)}</>;
 export const FightOverlays: React.FC<{ t: number; rig: Cam }> = ({ t, rig }) => <>{parts.map(([name, { Overlay }]) => <Overlay key={name} t={t} rig={rig} />)}</>;
