@@ -135,8 +135,42 @@ describe('通用钩子 sched-hook.mjs 协议与客户端校验', () => {
     expect(forClaude.ANTIGRAVITY_AGENT).toBeUndefined();
   });
 
+  it.each([
+    'pgrep -fl vitest | cut -c1-160',
+    'n=$(pgrep -f chrome-headless-shell | wc -l); echo $n',
+    'for i in 1 2 3; do pgrep -f film || break; sleep 1; done',
+    'while IFS= read -r f; do echo "$f"; sleep 0.1; done < list',
+    'while read a; do echo $a; done < l; for i in 1 2; do sleep 1; done',
+    'i=0; while [ "$i" -lt 5 ]; do i=$((i+1)); sleep 1; done',
+    'until grep -q ok log; do sleep 6; [ $((SECONDS)) -gt 400 ] && break; done',
+    'until [ -s a.jpg ] || (( ++n > 60 )); do sleep 1; done',
+    "timeout 60 bash -c 'until [ -s a.jpg ]; do sleep 1; done'",
+    "cat > 说明.md <<'EOF'\npkill -f chrome\nEOF",
+    'git commit -m "钩子：bash -c 里的 pkill -f 也拦"',
+  ])('守卫放行只查看和有上限的写法：%s', (command) => {
+    expect(checkForbiddenCommand(command)).toEqual([]);
+  });
+
+  it.each([
+    ['pkill -f chrome', /杀进程/],
+    ['pkill --full chrome', /杀进程/],
+    ['bash -c "pkill -f chrome"', /杀进程/],
+    ["zsh -lc 'echo 1; pkill -9 -f chrome'", /杀进程/],
+    ['kill $(pgrep -f chrome)', /杀进程/],
+    ['pgrep -f chrome | xargs kill -9', /杀进程/],
+    ['while pgrep -f "film 1" >/dev/null; do :; done', /pgrep -f/],
+    ['until [ -s a.jpg ] || ! pgrep -f r.sh; do sleep 5; done', /没有上限/],
+    ['until [ -f x ]; do sleep 5; done', /没有上限/],
+    ['until [ $(ls | wc -l) -ge 5 ]; do sleep 5; done', /没有上限/],
+    ['i=0; while [ ! -f x ] || [ $i -lt 5 ]; do i=$((i+1)); sleep 1; done', /没有上限/],
+    ['while true; do for i in 1 2; do echo $i; done; sleep 5; done', /没有上限/],
+    ["bash -c 'while true; do sleep 5; done'", /没有上限/],
+  ])('守卫拦下误杀和停不下来的写法：%s', (command, reason) => {
+    expect(checkForbiddenCommand(command).join('\n')).toMatch(reason);
+  });
+
   it('PreToolUse 守卫按三端协议返回拒绝/放行，引号和 heredoc 里的字不误拦', () => {
-    expect(checkForbiddenCommand('pgrep -f anim')).toHaveLength(1);
+    expect(checkForbiddenCommand('pkill -f anim')).toHaveLength(1);
     expect(checkForbiddenCommand('while true; do sleep 5; done')).toHaveLength(1);
     expect(checkForbiddenCommand('git commit -m "不要写 pgrep -f 和 while do sleep done"')).toHaveLength(0);
     expect(isHeavyAnimCommand('./anim --low-priority film 6-斩娜迦')).toBe(true);
@@ -190,7 +224,7 @@ describe('通用钩子 sched-hook.mjs 协议与客户端校验', () => {
     expect(JSON.parse(whoami.stdout)).toMatchObject({ ok: true, client: 'gemini', shortSession: 'gm777777', watchMode: 'sync-poll' });
 
     const shimDeny = spawnSync(process.execPath, [claudeGuardShim, '前'], {
-      input: JSON.stringify({ session_id: 'cl888888-0000', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'pgrep -f anim' } }),
+      input: JSON.stringify({ session_id: 'cl888888-0000', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'pkill -f anim' } }),
       encoding: 'utf8',
       env: { PATH: process.env.PATH },
     });

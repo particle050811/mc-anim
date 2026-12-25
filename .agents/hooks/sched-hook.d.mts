@@ -20,7 +20,7 @@ export function normalizeClient(raw: unknown): HookClient | 'auto' | null;
 export function detectHookClient(payload?: Record<string, unknown>, env?: NodeJS.ProcessEnv, explicitRaw?: string): HookClientIdentity;
 export function normalizeEvent(rawEvent: unknown, payload?: Record<string, unknown>): string;
 export function stripLiterals(s: unknown): string;
-export function checkForbiddenCommand(command: unknown): string[];
+export function checkForbiddenCommand(command: unknown, limited?: boolean): string[];
 export function isHeavyAnimCommand(command: unknown): boolean;
 export function extractToolCommand(client: HookClient, payload?: Record<string, unknown>): { command: string; isBackground: boolean };
 export function formatPreToolResponse(client: HookClient, reasons: readonly string[]): Record<string, unknown> | null;
