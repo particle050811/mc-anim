@@ -1,4 +1,4 @@
-// S12 血浪：血肉巨浪像一张嘴从它头顶合下来，浪上的眼睛、小嘴、牙、触手各干各的；它张开两条枝条手挡在前面。第 3 拍咬死，全黑里浮出它那两颗红心，右边那颗整颗碎掉，左边那颗跟着碎剩一半，和 S13 接上。
+// S12 血浪：血肉巨浪像一张嘴从它头顶合下来，浪上的眼睛、小嘴、牙、触手各干各的；它张开两条枝条手挡在前面。第 3 拍咬死，全黑里浮出它那两颗红心，两颗一起碎光，留一瞬空框。
 import { clamp01, smoothstep } from '@engine/core/数学.ts';
 import type { V3 } from '@engine/core/坐标.ts';
 import { openArmsPose, strain } from '../../角色/姿势.ts';
@@ -40,11 +40,12 @@ const picture: ShotPicture = {
   },
   overlay: ({ clock: { film }, page }) => {
     if (film < heartFrom) return null;
-    // 先是完整的两颗，一抽一抽地跳；右边那颗碎光，左边那颗跟着碎掉半边，剩下半颗一亮一暗
+    // 第 4 拍只有一击，两颗一起碎。碎片落尽后留出约四分之一秒看清两个空框（用户 2026-12-25）。
     const broken = film - heartBreak, fear = 2.5 * smoothstep(heartBreak - 0.25, heartBreak, film) * (broken < 0 ? 1 : 0), kick = hitPulse(film, heartBreak, 0.25, 0.1);
+    const shards = clamp01(broken / 0.4);
     return (
       <Hearts
-        film={film} left={1} shatter={[clamp01((broken - 0.16) / 0.62), clamp01(broken / 0.62)]} blink={broken > 0.3 ? 0.6 : 0} hop={broken < 0 ? 1.2 : 0.4}
+        film={film} left={0} shatter={[shards, shards]} hop={broken < 0 ? 1.2 : 0}
         at={[page.width / 2 + fear * strain(film, 3) + 6 * kick * strain(film, 6), page.height / 2 + 7 * kick]} pixel={13 * (1 + 0.18 * kick)} opacity={smoothstep(heartFrom, heartFrom + 0.07, film)}
       />
     );

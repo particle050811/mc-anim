@@ -1,20 +1,16 @@
 // S13 地缝底：左边是肉、右边是冻土和冰的断面，往左上斜着合拢，只在主角头顶破开一个口，天光从那里斜照到底；尽头一线天，光里飘雪。
 // 光斑不是贴上去的：口子就是按 镜头/S13-裂缝 的主光方向挖的，影子自己照出那一块；光柱是几条半透明的台阶边薄片。
-// 舞台坐标：主角在原点。镜头在 y = −5.4、胸口高，往里看。
+// 舞台坐标：主角在原点。镜头从高处跟着南瓜落进光斑。
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '@engine/core/坐标.ts';
-import { clamp01, lerp, rad, smoothstep } from '@engine/core/数学.ts';
+import { clamp01, lerp, smoothstep } from '@engine/core/数学.ts';
 import { hash2 } from '@engine/core/噪声.ts';
 import { png } from '@engine/model/贴图.ts';
-import { strain } from '../../角色/姿势.ts';
-import { SnowGolem } from '../../角色/雪傀儡.tsx';
-import { beatPulse, beatSec, beatsAt } from '../../演出/节拍.ts';
 import { ownSway } from '../../演出/摆动.ts';
 import { Ink } from '../../演出/画布.tsx';
 import type { ShotFrame } from '../../演出/镜头.ts';
-import { Splash, Swarm } from '../方块群.tsx';
-import { beatIn, perform, type Cue } from '../戏.ts';
+import { Swarm } from '../方块群.tsx';
 import { Sprouts, type Sprout } from '../血肉植被.tsx';
 import { fleshSkin, frostSkin, frostTile, frostTileCount, tileCount, tileOf } from '../肉皮.ts';
 import { Spores } from '../孢子.tsx';
@@ -36,8 +32,8 @@ const build = () => {
   const center = (y: number, z: number) => leanX * z + 0.35 * rough(y / 5, 3, 0);
   // 顺着光往回看都是空的，光才到得了地
   const open = (x: number, y: number, z: number) => Math.hypot((x - leanX * z - pool.x) / (pool.rx + 0.2), (y - leanY * z - pool.y) / (pool.ry + 0.2)) < 1 + 0.16 * rough(x / 1.2, y / 1.2, z / 2.5);
-  // 镜头（见 镜头/S13-裂缝）到主角之间不留墙，只让两边画框里各露一条
-  const sight = (x: number, y: number, z: number) => y < 0.8 && z < 3 && Math.abs(x - 0.4 + 0.074 * (y + 5.4)) < 0.41 * (y + 5.9);
+  // 镜头（见 镜头/S13-裂缝）到主角之间不留墙，只让两边画框里各露一条。向下摇镜时也给近处的冰壁让出视野
+  const sight = (x: number, y: number, z: number) => y < 0.8 && z < 6 && Math.abs(x - 0.4 + 0.074 * (y + 5.4) + 0.5 * Math.max(0, z - 2)) < 0.41 * (y + 5.9) + 0.55 + 1.45 * smoothstep(2.4, 4.3, z);
   for (let k = -1; k < tall / cell; k++) for (let j = -8; j < 22; j++) for (let i = -20; i < 16; i++) {
     const [x, y, z] = [(i + 0.5) * cell, (j + 0.5) * cell, (k + 0.5) * cell];
     const off = x - center(y, z);
@@ -61,7 +57,7 @@ const build = () => {
   return { flesh: flesh.tileGeometry(cell, [0, 0, 0], tileCount), frost: frost.tileGeometry(cell, [0, 0, 0], frostTileCount) };
 };
 
-/** 缝底的碎肉和残雪：八分之一米一格的高低。雪留在光照得到的那一条上，主角半埋在里头 */
+/** 缝底的碎肉和残雪：八分之一米一格的高低。雪留在光照得到的那一条上，中间是一片连起来的积雪 */
 const rubble = () => {
   const c = 0.125, v = makeVoxels(), image = png(malignantFlesh);
   const bump = noise3(83), clump = noise3(89), drift = noise3(97);
@@ -69,10 +65,12 @@ const rubble = () => {
     const [x, y] = [(i + 0.5) * c, (j + 0.5) * c];
     const lumps = Math.max(0, 0.28 * bump(x / 0.7, y / 0.7, 0) + 0.3 * clump(x / 1.7, y / 1.7, 1)) + 0.05;
     const side = 0.55 * smoothstep(1.2, 2.6, Math.abs(x)) + 0.35 * smoothstep(-2.4, -3.8, y) * smoothstep(0.4, 1.5, Math.abs(x - 0.3));
-    // 它枕着的雪堆，和埋住下半身的那一堆
-    const pile = 0.5 * Math.exp(-((x - 0.95) ** 2) / 0.22 - ((y - 0.25) ** 2) / 0.3) + 0.36 * Math.exp(-((x + 0.42) ** 2) / 0.12 - ((y + 0.02) ** 2) / 0.16);
-    const snowy = 1 - Math.hypot((x - pool.x) / 1.6, (y - pool.y) / 1.3) + 0.45 * drift(x / 0.8, y / 0.8, 2);
-    return { snow: snowy > 0.12, h: Math.max(1, Math.round((lumps * (snowy > 0.12 ? 0.35 : 1) + side + pile + (snowy > 0.12 ? 0.12 : 0)) / c)) };
+    // 雪块埋在雪地里，落点和手撑住的地方都是平的，只在外沿散落少量碎雪（用户 2026-12-25）。
+    const dist = Math.hypot((x - 0.12) / 1.85, y / 1.45);
+    const snowy = dist < 1 + 0.34 * drift(x / 0.8, y / 0.8, 2);
+    if (dist < 0.69) return { snow: true, h: 2 };
+    const height = side + (snowy ? 0.19 + 0.45 * lumps : lumps);
+    return { snow: snowy, h: Math.max(1, Math.round(height / c)) };
   };
   for (let i = -26; i < 26; i++) for (let j = -34; j < 60; j++) {
     const { h, snow } = heightAt(i, j);
@@ -121,7 +119,6 @@ const sprouts: readonly Sprout[] = [
 ];
 /** 从肉壁上垂下来的筋：起点、几节 */
 const cords: readonly (readonly [number, number, number, number])[] = [[-2.1, 1.2, 2.6, 7], [-2.5, 2.8, 3.2, 9], [-1.9, 4.2, 3.4, 8], [0.7, 3.6, 3.5, 6], [-2.2, -0.9, 2.5, 5], [1.4, 5.4, 3.3, 7]];
-const powder = new THREE.Color('#f4f9ff');
 const cordColors = ['#3d0b1a', '#5d162b', '#8a2a44'].map((c) => new THREE.Color(c));
 
 export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film, frame }) => {
@@ -152,69 +149,8 @@ export const CreviceSet: React.FC<{ film: number; frame: ShotFrame }> = ({ film,
           }}
         />
       </Ink>
+      <Spores center={[-1.1, -0.45, 4.6]} size={[3.8, 3.2, 3.4]} film={film} cam={frame.cam} count={78} grain={[0.01, 0.026]} snow={1} wind={[0.08, 0.02, -0.28]} seed={12} />
       <Spores center={[-0.35, 0.2, 1.6]} size={[2.6, 3.4, 3.4]} film={film} cam={frame.cam} count={90} snow={0.96} wind={[0.12, 0.02, -0.15]} />
     </>
   );
 };
-
-// ---------- 主角 ----------
-/** tip 是整只往画面右边倒下去几度，lie 是躺着的样子；头和两条手的意思同角色姿势；shake 是使劲时的抖 */
-type FallPose = { tip: number; roll: number; headRoll: number; headPitch: number; headYaw: number; raiseL: number; swingL: number; raiseR: number; swingR: number; shake: number; squash: number };
-const lie: FallPose = { tip: 56, roll: 6, headRoll: 14, headPitch: 14, headYaw: -8, raiseL: 6, swingL: 62, raiseR: -48, swingR: 30, shake: 0, squash: 0 };
-/** 抽一下，撑一下，没撑起来：第 2 拍前后整个一抽；接着左手杵着地一路把身子撑起来、抬头看光，越撑越抖；第 4 拍手一滑，摔回去。一个接一个连着，中间不停 */
-const struggle: readonly Cue<FallPose>[] = [
-  [1.95, { tip: 50, roll: 0, headRoll: -4, headPitch: 2, raiseR: 4, swingR: 58 }, { lead: 0.9 }],
-  [2.55, { tip: 55, roll: 5, headRoll: 10, headPitch: 12, raiseR: -40, swingR: 36, raiseL: -30, swingL: 24 }, { soft: true }],
-  [3.45, { tip: 28, roll: -3, headRoll: -24, headPitch: -20, headYaw: 10, raiseL: -58, swingL: 4, raiseR: -12, swingR: 52, shake: 1 }],
-  [4.12, { tip: 60, roll: 9, headRoll: 24, headPitch: 22, headYaw: -10, raiseL: 8, swingL: 66, raiseR: 26, swingR: 40, shake: 0, squash: -0.05 }, { lead: 0.92, wind: 0, over: 0.05 }],
-  [4.75, { tip: 57, headRoll: 16, headPitch: 18, raiseR: -46, swingR: 32, squash: 0 }, { soft: true }],
-];
-const fallAt = (film: number, start: number) => perform(lie, struggle, beatIn(film, start));
-/** 撑起来几成，心跟着它往上让 */
-export const headLift = (film: number, start: number) => clamp01((lie.tip - fallAt(film, start).tip) / 26);
-/** 歪倒在雪堆里，枕着右边那堆雪，下半身埋住。角色组件的 roll 是脚不动、逐节歪，倒不下去，所以在外面整只转。start 是第 1 拍 */
-export const FallenHero: React.FC<{ film: number; start: number }> = ({ film, start }) => {
-  const p = fallAt(film, start), breath = 0.8 * Math.sin((beatsAt(film) / 4) * Math.PI), quiver = p.shake * strain(film, 4);
-  const pose: React.ComponentProps<typeof SnowGolem>['pose'] = {
-    roll: [2, p.roll + breath + 1.2 * quiver, p.headRoll - 2 * quiver],
-    pitch: [-3, 3, p.headPitch + 1.4 * quiver],
-    headYaw: p.headYaw,
-    squash: p.squash,
-    left: { raise: p.raiseL + 2.5 * quiver, swing: p.swingL },
-    right: { raise: p.raiseR, swing: p.swingR },
-  };
-  return (
-    <group position={[-0.3, 0.02, 0.04]} rotation={[0, rad(p.tip + quiver), 0]}>
-      <SnowGolem at={[-0.34, 0, 0]} yaw={16} pose={pose} hurt={{ crack: true, bite: true }} />
-    </group>
-  );
-};
-/** 身子一动，积在南瓜和肩上的雪扑簌簌掉下来：抽的时候一点，撑起来的时候一大把 */
-export const ShakenSnow: React.FC<{ film: number; start: number }> = ({ film, start }) => {
-  const turn = new THREE.Quaternion(), axis = new THREE.Vector3(), beat = beatIn(film, start);
-  return (
-    <Ink id={6} weight={0.5} reach={1.5}>
-      <Swarm
-        max={80}
-        write={(put) => {
-          for (const [at, count, x, z] of [[2, 18, 0.72, 1.2], [3, 46, 0.45, 1.5]] as const) {
-            const t = (beat - at) * beatSec + 0.05;
-            if (t < 0 || t > 1) continue;
-            for (let i = 0; i < count; i++) {
-              const r = (k: number) => hash2(i, 733 + at, k), late = 0.14 * r(1), s = t - late;
-              if (s < 0) continue;
-              const p = [x + (r(2) - 0.5) * 0.75 + (r(3) - 0.35) * 0.9 * s, -0.12 + (r(4) - 0.5) * 0.6 - 0.7 * r(5) * s, z - 0.25 * r(6) + (0.5 + 1.1 * r(7)) * s - 4.6 * s * s];
-              if (p[2]! < 0.35) continue;
-              axis.set(r(8) - 0.5, r(9) - 0.5, r(10) - 0.5).normalize();
-              put(p, lerp(0.025, 0.075, r(11) ** 2), powder, turn.setFromAxisAngle(axis, 6 * r(12) + 7 * s));
-            }
-          }
-        }}
-      />
-      {/* 摔回雪堆里，溅起来一圈 */}
-      <Splash at={[0.78, -0.1, 0.45]} sec={(beat - 4) * beatSec} count={56} dir={[0.1, -0.3, 1]} wide={1.1} speed={[0.9, 3]} size={[0.025, 0.085]} gravity={7} floor={0.32} life={0.8} colors={[powder]} from={0.35} seed={4} />
-    </Ink>
-  );
-};
-/** 剩下那半颗心微弱地一亮一暗：0～1，一下重一下轻 */
-export const faintHeart = (film: number) => 0.25 + 0.75 * beatPulse(film, 2.4) * (0.78 + 0.22 * Math.cos(Math.PI * beatsAt(film)));

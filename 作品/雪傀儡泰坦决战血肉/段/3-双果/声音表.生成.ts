@@ -22,12 +22,6 @@ const soundTable: SoundTable = {
       "loudness": -36.9,
       "sha": "bb10dc0b6e5a"
     },
-    "音效/block.glass.hit.6": {
-      "duration": 0.609388,
-      "peakDb": -5.5,
-      "loudness": -29.7,
-      "sha": "2b65e1bdb942"
-    },
     "音效/block.growing_plant.crop": {
       "duration": 0.375011,
       "peakDb": -1.1,

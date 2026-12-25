@@ -23,7 +23,7 @@ const lowerBox = { at: [0, 0, 6 * m] as V3, size: [11 * m, 11 * m, 11.6 * m] as 
 const upperBox = { at: [0, 0, 4.4 * m] as V3, size: [9 * m, 9 * m, 9.6 * m] as V3, px: [10, 10, 10] as V3, uv: [0, 16] as [number, number] };
 /** 下身半宽，整只歪倒时绕这条底边翻 */
 const foot = 5.5 * m;
-const headSize = (10 * m) / pumpkinCells;
+const headSize = 10 * m;
 
 /** 南瓜刻孔的光：左右是它自己的左右手边（迎面看时它的左眼在画面右边）；crack 是裂纹里漏的光，不给就照嘴或眼的一半 */
 export type PumpkinGlow = { left?: GlowSpot; right?: GlowSpot; mouth?: GlowSpot; crack?: GlowSpot };
@@ -41,6 +41,8 @@ export type GolemProps = {
   yaw?: number;
   scale?: number;
   pose?: GolemPose;
+  /** 生成时枝条从肩关节伸出，1 为原长 */
+  armGrowth?: number;
   glow?: PumpkinGlow;
   hurt?: GolemHurt;
   /** 影子里南瓜自己透的暖色 0～0.2，暗场给高一点 */
@@ -96,7 +98,14 @@ const Solid: React.FC<{ pile: PileGeometry; material: THREE.Material }> = ({ pil
   </>
 );
 
-export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, glow = {}, hurt = {}, lift = 0.05, gain = 1.3, hold = 0.35, children }) => {
+/** 坠落的南瓜和重生后头上的南瓜共用刻孔和裂纹。原点在底面中心，边长 1 米。 */
+export const CarvedHead: React.FC<{ cracked: boolean; material: THREE.Material }> = ({ cracked, material }) => (
+  <group scale={1 / pumpkinCells}>
+    <Solid pile={head(cracked)} material={material} />
+  </group>
+);
+
+export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose = {}, armGrowth = 1, glow = {}, hurt = {}, lift = 0.05, gain = 1.3, hold = 0.35, children }) => {
   const g = (shared ??= geometries());
   const materials = useMemo(
     () => ({
@@ -137,14 +146,14 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
                 <mesh geometry={g.upper} material={materials.body} castShadow receiveShadow />
               )}
               <group position={[4.4 * m, 0, 7.8 * m]} rotation={[rad(-(left.fore ?? 0)), 0, rad(-left.swing)]}>
-                <group rotation={[0, rad(-left.raise), 0]}>
+                <group rotation={[0, rad(-left.raise), 0]} scale={[armGrowth, 1, 1]}>
                   <group position={stickAt} scale={stickSize}>
                     <Solid pile={stick()} material={materials.stick} />
                   </group>
                 </group>
               </group>
               <group position={[-4.4 * m, 0, 7.8 * m]} rotation={[rad(-(right.fore ?? 0)), 0, Math.PI + rad(right.swing)]}>
-                <group rotation={[0, rad(-right.raise), 0]}>
+                <group rotation={[0, rad(-right.raise), 0]} scale={[armGrowth, 1, 1]}>
                   <group position={stickAt} scale={stickSize}>
                     <Solid pile={stick()} material={materials.stick} />
                   </group>
@@ -152,7 +161,7 @@ export const SnowGolem: React.FC<GolemProps> = ({ at, yaw = 0, scale = 1, pose =
               </group>
               <group position={[0, -nod * m, 9 * m]} rotation={[rad(pitch[2]), rad(roll[2]), rad(pose.headYaw ?? 0), 'ZXY']}>
                 <group position={[0, 0, 0.1 * m]} scale={headSize}>
-                  <Solid pile={head(!!hurt.crack)} material={materials.rind} />
+                  <CarvedHead cracked={!!hurt.crack} material={materials.rind} />
                 </group>
                 {children}
               </group>

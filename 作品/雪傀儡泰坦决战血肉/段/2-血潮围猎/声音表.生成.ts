@@ -10,11 +10,11 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "b27fd580adb8"
     },
-    "音效/block.glass.hit.6": {
-      "duration": 0.609388,
-      "peakDb": -5.5,
-      "loudness": -29.7,
-      "sha": "2b65e1bdb942"
+    "音效/block.glass.break.2": {
+      "duration": 0.691497,
+      "peakDb": -1,
+      "loudness": -22.8,
+      "sha": "7288bb874add"
     },
     "音效/block.lava.pop": {
       "duration": 0.131497,

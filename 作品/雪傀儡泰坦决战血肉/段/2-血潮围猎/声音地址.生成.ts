@@ -3,7 +3,7 @@
 import type { SoundUrl } from '@engine/段/段画面.tsx';
 import soundTable from './声音表.生成.ts';
 import sound0 from "asset:配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE";
-import sound1 from "asset:音效/block.glass.hit.6";
+import sound1 from "asset:音效/block.glass.break.2";
 import sound2 from "asset:音效/block.lava.pop";
 import sound3 from "asset:音效/block.powder_snow.break.4";
 import sound4 from "asset:音效/block.wood.break.1";
@@ -44,7 +44,7 @@ import sound37 from "asset:音效/雪傀儡泰坦/entity.warden.sonic_boom.1";
 const soundUrl: SoundUrl = {
   urls: {
     "配乐/雪傀儡泰坦决战血肉-BAIXO_XEQUE": sound0,
-    "音效/block.glass.hit.6": sound1,
+    "音效/block.glass.break.2": sound1,
     "音效/block.lava.pop": sound2,
     "音效/block.powder_snow.break.4": sound3,
     "音效/block.wood.break.1": sound4,

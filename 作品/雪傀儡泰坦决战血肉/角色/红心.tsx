@@ -96,7 +96,9 @@ export const Hearts: React.FC<HeartsProps> = ({ film, left, shatter, at, pixel, 
   const step = heartCells - 1 + 0.6;
   const width = step + heartCells;
   const pad = 18;
-  const pulse = beatPulse(film, 4.5), lean = sway(film), dim = 1 - 0.7 * blink * (1 - pulse);
+  // 归零后让红光与心跳一起停，避免两个空框在切入地缝前又跳一下。
+  const empty = left === 0 && (!shatter || shatter.every((k) => k === 1));
+  const pulse = empty ? 0 : beatPulse(film, 4.5), lean = sway(film), dim = 1 - 0.7 * blink * (1 - pulse);
   // 掉血那一下框闪一下白，和原版一样
   const struck = shatter?.some((k) => k > 0 && k < 0.22);
   const box = useMemo(() => ({ position: 'absolute' as const, overflow: 'visible' as const }), []);
@@ -106,7 +108,7 @@ export const Hearts: React.FC<HeartsProps> = ({ film, left, shatter, at, pixel, 
       height={(heartCells + pad * 2) * pixel}
       viewBox={`${-pad} ${-pad} ${width + pad * 2} ${heartCells + pad * 2}`}
       shapeRendering="crispEdges"
-      style={{ ...box, left: at[0] - (width / 2 + pad) * pixel, top: at[1] - (heartCells / 2 + pad) * pixel, transform: `rotate(${tilt}deg)`, opacity, filter: `drop-shadow(0 0 ${pixel * (1.2 + 1.6 * pulse)}px rgba(255, 40, 60, ${0.35 + 0.4 * pulse}))` }}
+      style={{ ...box, left: at[0] - (width / 2 + pad) * pixel, top: at[1] - (heartCells / 2 + pad) * pixel, transform: `rotate(${tilt}deg)`, opacity, filter: empty ? 'none' : `drop-shadow(0 0 ${pixel * (1.2 + 1.6 * pulse)}px rgba(255, 40, 60, ${0.35 + 0.4 * pulse}))` }}
     >
       {[0, 1].map((i) => {
         // 两颗轮着跳：这一拍一颗高一颗低，落点压扁
