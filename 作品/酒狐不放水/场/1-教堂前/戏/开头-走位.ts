@@ -34,8 +34,8 @@ export const gateYaw = headingOf(way[0], way[1]);
 const pace = 19, warm = 0.13;
 const run = (t: number) => { const s = Math.max(0, t - cue.dash); return pace * (s - warm * (1 - Math.exp(-s / warm))); };
 export const foxAt: PosAt = (t) => { const s = run(t); return [foxSpot[0] + way[0] * s, foxSpot[1] + way[1] * s, foxSpot[2]]; };
-/** 先冲着镜头站（她是背对着大门低头听的），再往右转过去正对大门 */
-export const foxYaw = (t: number) => lerp(150, gateYaw, smoothstep01(progress(t, cue.turn, cue.lit - 0.04)));
+/** 从头到尾正对大门（用户 12-24：「怎么还是背对这个教堂」）。第一镜怎么走、怎么站在 开头-酒狐.ts */
+export const foxYaw = (_t: number) => gateYaw;
 
 export const herAt: PosAt = moveTrack([
   { t: 0, p: hallSpot }, { t: cue.yard, p: airSpot, cut: true },

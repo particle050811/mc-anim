@@ -10,6 +10,7 @@ import type { GlowItem, Rgb } from '@库/特效/命中火花状态.ts';
 import { vAdd, vMad, vScale } from '@库/特效/向量.ts';
 import { GateTrees } from '../../../地点/教堂外/院口樱花.tsx';
 import { foxBones, foxStance } from '../../../角色/酒狐骨骼.ts';
+import { DoorLane } from '../../../特效/门光.tsx';
 import { StreamRibbons } from '../../../特效/流光.tsx';
 import type { Ribbon } from '../../../特效/流光项.ts';
 import { PetalRain, type PetalRainPlan } from '../../../特效/花瓣雨.tsx';
@@ -20,15 +21,18 @@ import { actionSec, foxStateAt } from '../全场.ts';
 import { wandAt } from '../她的演出.ts';
 import { charge, front } from './开头.ts';
 import { airSpot, cue, foxSpot, inHall, shots } from './开头-走位.ts';
+import { foxTake } from './开头-酒狐.ts';
+import { laneOf, type FoxTake } from './开头-酒狐-共用.ts';
 import { groundY, row } from './小工具.ts';
 
-/** 雨下在酒狐站的那一片，一直下到能从教堂里看见的地方；第一镜里镜头到她脸上那条线让开 */
+/** 雨下在酒狐站的那一片，一直下到能从教堂里看见的地方；第一镜里镜头到她脸上那几条线让开（哪几条由选中的那版定） */
 const face: V3 = [foxSpot[0], foxSpot[1], foxSpot[2] + 1.4];
-const rain: PetalRainPlan = {
+export const rainFor = (take: FoxTake): PetalRainPlan => ({
   x: [37.5, 53.5], y: [-112.5, -83], top: groundY + 8, floor: groundY, count: 1150, seed: 4021,
-  clear: [{ from: shots[0].cam(0).pos, to: face, wide: 0.42 }, { from: shots[2].cam(cue.open).pos, to: face, wide: 0.3 }],
+  clear: [...take.clear, { from: shots[2].cam(cue.open).pos, to: face, wide: 0.3 }],
   blast: { sec: cue.open, at: airSpot, front, dir: [0.12, -0.99, 0.02], speed: 24 },
-};
+});
+const rain = rainFor(foxTake);
 
 /** 她头上、上身上的一点（模型像素，原点是骨骼自己的轴）在场景里哪儿 */
 const onFox = (t: number, bone: string, points: readonly V3[], seat = new THREE.Matrix4()): V3[] => {
@@ -80,10 +84,11 @@ const sweep = (t: number): Ribbon[] => {
 };
 export const Extra: React.FC<{ t: number }> = ({ t }) => {
   if (t >= cue.end) return null;
-  const glow = [...eyes(t), ...click(t), ...tip(t)], bands = sweep(t);
+  const glow = [...eyes(t), ...click(t), ...tip(t)], bands = sweep(t), lane = t < cue.hall && !inHall(t) ? laneOf(foxTake, t) : undefined;
   return (
     <>
       <GateTrees />
+      {lane && <DoorLane light={lane} />}
       {/* 教堂里望出去，雨压到比眼光暗；门外那一镜贴着镜头过的先缩没，不糊脸 */}
       <PetalRain plan={rain} sec={t} light={inHall(t) ? 0.3 : 1} near={t < cue.yard ? [0.8, 1.7] : [2, 4.4]} />
       {glow.length > 0 && <GlowQuads items={glow} />}
