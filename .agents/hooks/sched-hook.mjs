@@ -1,7 +1,7 @@
 // 通用渲染/调度告警钩子：一套实现同时接入 Claude Code、Antigravity（Gemini App/IDE/agy）与 Gemini CLI（用户 12-07 定）。
 // 职责：
 // 1. 严格识别并核验接入客户端（claude / antigravity / gemini）及本会话 id，客户端与载荷冲突时拒绝串台；
-// 2. 命令守卫（pre-tool）：拦 pgrep -f / pkill -f 与手写 until/while + sleep 等待循环（.agents/memory/优化/调度.md「盯与等」）；
+// 2. 命令守卫（pre-tool）：拦 pkill -f、等待循环里的 pgrep -f、没有上限的 until/while + sleep（.agents/memory/优化/调度.md「盯与等」）；
 // 3. 调度告警接入：
 //    - Claude Code：沿用 asyncRewake 后台常驻 `anim sched watch --max-sec 300 --source claude --session <id>`，有本会话告警退 2 叫醒模型；
 //    - Antigravity / Gemini CLI（同步钩子，不支持 asyncRewake）：每轮快检 `anim sched watch --once --source <client> --session <id>`，
@@ -29,6 +29,7 @@ const allClientEnvKeys = [
 ];
 
 export const alternatives = [
+  '杀进程：先 `pgrep -fl <串>` 看清是哪个，再 `kill <pid>`；',
   '等进程结束：`./anim sched wait --pid <pid>`（前台，默认最长 540 秒）或 `kill -0 <pid>` 判活；',
   '等 anim 任务：`./anim sched watch --task \'#<pid>\'`；',
   '等文件、闸空、内存：`./anim sched wait --file <路径> | --gate-empty | --memory <n>`；',
@@ -147,21 +148,77 @@ export const normalizeEvent = (rawEvent, payload = {}) => {
   return 'watch';
 };
 
-/** 去掉 heredoc 正文和引号里的字：提交说明、文档里写到 pgrep -f、until 这些字不算 */
-export const stripLiterals = (s) =>
-  String(s ?? '')
-    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' ')
-    .replace(/'[^']*'/g, "''")
-    .replace(/"(?:[^"\\]|\\[\s\S])*"/g, '""');
+const nestedShellRe = /(?:^|[\s;&|(])(?:\S*\/)?(?:ba|z|da|k)?sh(?:\s+-\w+)*\s+-\w*c\s+$|(?:^|[\s;&|(])eval\s+$/;
+const timeLimitRe = /\bg?timeout\s+(?:-\S+\s+)*\d\S*\s+\S*$/;
 
-export const checkForbiddenCommand = (command) => {
-  const stripped = stripLiterals(command);
-  const reasons = [];
-  if (/\bp(?:grep|kill)\b[^|;&\n]*\s-[A-Za-z]*f/.test(stripped))
-    reasons.push('pgrep -f / pkill -f 会匹配到这条命令外层 shell 自己的命令行（里面也写着同一串字）：拿它判「进程没了」永远不成立，pkill 会把自己杀掉。');
-  if (/\b(?:until|while)\b[\s\S]*?\bdo\b[\s\S]*?\bsleep\b[\s\S]*?\bdone\b/.test(stripped))
-    reasons.push('不要手写 until/while + sleep 的等待循环（.agents/memory/优化/调度.md「盯与等」）：条件写偏就永远停不下来，资源闸告警也盖不住。');
-  return reasons;
+/** 去掉 heredoc 正文和引号里的字（提交说明、文档里写到 pgrep -f、until 不算），只留引号里单独的变量名；`bash -c`、`eval` 后面那段会真执行，另外交出来 */
+const splitCommand = (raw) => {
+  const scripts = [];
+  const source = String(raw ?? '').replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g, ' ');
+  const text = source.replace(/\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"/g, (part, offset) => {
+    if (part[0] === '\\') return part;
+    const inner = part.slice(1, -1);
+    const before = source.slice(0, offset);
+    if (nestedShellRe.test(before))
+      scripts.push({ command: part[0] === '"' ? inner.replace(/\\(["$`\\])/g, '$1') : inner, limited: timeLimitRe.test(before.replace(/\s+-\w*c\s+$/, '')) });
+    return part[0] === '"' && /^\$\{?\w+\}?$/.test(inner) ? inner : part[0] + part[0];
+  });
+  return { text, scripts };
+};
+
+export const stripLiterals = (s) => splitCommand(s).text;
+
+/** 取出 until/while 循环（含嵌套）的条件和正文；for 有次数上限，只配对不返回 */
+const findLoops = (text) => {
+  const loops = [];
+  const open = [];
+  for (const m of text.matchAll(/(?<=(?:^|[;&|(){}\n!`]|\b(?:do|then|else))\s*)\b(until|while|for|select|do|done)\b/g)) {
+    if (m[1] === 'do') {
+      const top = open.at(-1);
+      if (top && top.bodyAt === undefined) top.bodyAt = m.index;
+    } else if (m[1] === 'done') {
+      const top = open.pop();
+      if (top?.bodyAt !== undefined && (top.kind === 'until' || top.kind === 'while'))
+        loops.push({ kind: top.kind, condition: text.slice(top.at + top.kind.length, top.bodyAt), body: text.slice(top.bodyAt, m.index) });
+    } else open.push({ kind: m[1], at: m.index });
+  }
+  return loops;
+};
+
+/** 循环有没有次数或时间上限：拿 SECONDS 或循环里自增自减的变量比大小，写在条件里，或在正文里比完就 break */
+const isBoundedLoop = ({ kind, condition, body }) => {
+  const whole = `${condition}\n${body}`;
+  const counters = new Set(['SECONDS', 'EPOCHSECONDS']);
+  for (const re of [/\b(\w+)=\$\(\(\s*\$?\{?\1\b\}?\s*[+-]/g, /\(\(\s*(\w+)\s*(?:\+\+|--|[+-]=)/g, /\(\(\s*(?:\+\+|--)(\w+)/g, /\blet\s+(\w+)\s*(?:\+\+|--|[+-]=)/g])
+    for (const m of whole.matchAll(re)) counters.add(m[1]);
+  const names = [...counters].join('|');
+  const compare = `(?:\\b(?:${names})\\b[^;&|\\n]{0,12}?(?:\\s-(?:lt|le|gt|ge|eq|ne)\\b|[<>]=?|==)|(?:\\s-(?:lt|le|gt|ge|eq|ne)|[<>]=?|==)\\s*\\$?\\{?(?:${names})\\b)`;
+  // while 里用 || 、until 里用 && 接上限，另一半条件成立时照样停不下来
+  if (new RegExp(compare).test(condition) && !condition.includes(kind === 'while' ? '||' : '&&')) return true;
+  return new RegExp(`${compare}[^\\n]{0,40}?(?:&&|\\bthen\\b)\\s*\\{?[^\\n}]{0,80}?\\b(?:break|exit|return)\\b`).test(body);
+};
+
+const fullMatchRe = (name) => new RegExp(`\\b${name}\\b[^|;&\\n]*\\s-(?:[A-Za-z]*f|-full\\b)`);
+const pgrepFullRe = fullMatchRe('pgrep');
+const pkillFullRe = fullMatchRe('pkill');
+const killByPgrepRe = /\bkill\b[^|;&\n]*(?:\$\(|`)\s*pgrep\b[^|;&\n)`]*\s-(?:[A-Za-z]*f|-full\b)|\bpgrep\b[^|;&\n]*\s-(?:[A-Za-z]*f|-full\b)[^;&\n]*\|\s*xargs\b[^|;&\n]*\bkill\b/;
+
+/** 只看一眼的 pgrep -f、有上限的循环、while read 逐行读都放行（用户 12-24 定） */
+export const checkForbiddenCommand = (command, limited = false) => {
+  const { text, scripts } = splitCommand(command);
+  const reasons = new Set();
+  if (pkillFullRe.test(text) || killByPgrepRe.test(text))
+    reasons.add('不要按整条命令行匹配来杀进程（pkill -f、kill $(pgrep -f …)）：几个会话共用这台机器，别的会话的 shell、任务命令行里带同一串字也会被杀掉。');
+  for (const loop of findLoops(text)) {
+    if (/^\s*(?:IFS=\S*\s+)?read\b/.test(loop.condition)) continue;
+    if (pgrepFullRe.test(loop.condition) || pgrepFullRe.test(loop.body))
+      reasons.add('不要在等待循环里用 pgrep -f 判断进程结束：别的 shell（另一个等待循环、别的会话）命令行里写着同一串字也会匹配到，几个循环互相等，永远停不下来。');
+    if (!limited && /\bsleep\b/.test(loop.condition + loop.body) && !isBoundedLoop(loop))
+      reasons.add('不要手写没有上限的 until/while + sleep 等待循环（.agents/memory/优化/调度.md「盯与等」）：条件写偏就永远停不下来，资源闸告警也盖不住。');
+  }
+  for (const script of scripts)
+    for (const reason of checkForbiddenCommand(script.command, limited || script.limited)) reasons.add(reason);
+  return [...reasons];
 };
 
 // 子命令前可以有全局选项（--low-priority、--debug、--work <名>），照样算重活
