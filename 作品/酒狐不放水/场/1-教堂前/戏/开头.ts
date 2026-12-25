@@ -9,6 +9,7 @@ import { Lamp } from '../../../特效/逐帧件.ts';
 import { earFlicks, foxFaceKeys, foxPoseKeys, herBars, herFaces, herMoves, pressed } from './开头-动作.ts';
 import { airSpot, cue, foxAt, foxSpot, foxYaw, hallNear, hallSpot, herAt, herLook, herYaw, inHall, landSpot, shots } from './开头-走位.ts';
 import { sounds } from './开头-声音.ts';
+import { foxTake, takeShot, withTake } from './开头-酒狐.ts';
 import { add, groundY, progress, row } from './小工具.ts';
 import type { Act, FoxGear } from './类型.ts';
 
@@ -63,6 +64,7 @@ const altar = new Lamp([46.6, -35, 13.4], '#ffb894', 40, 11);
 /** 头顶那只眼睛的火光落在她帽檐、头发、肩上，背影才分得出边 */
 const crownLamp = (t: number) => new Lamp(add(hallSpot, 0, 0, 2.3), '#ff7a3a', 0.2 + 3 * smoothstep01(progress(t, cue.look, cue.met)), 5);
 const lights = (t: number): Lamp[] => {
+  if (t < cue.hall && !inHall(t)) return [...foxTake.lights(t)];
   if (inHall(t) && t < cue.yard - 0.1) return [altar, crownLamp(t)];
   if (t < cue.yard - 0.1 || t >= cue.end) return [];
   const s = t - cue.open, glow = s < 0 ? 14 * clamp01(1 + s / 0.42) : 14 + 190 * Math.exp(-s * 11), her = herAt(t);
@@ -72,15 +74,15 @@ const lights = (t: number): Lamp[] => {
 
 /** 拇指一顶，刀出来两像素多 */
 const gear = (t: number): FoxGear => ({ hold: 'none', weapon: 'dual', sheaths: true, loneSheath: true, mask: true, ...(t < cue.hall ? { sling: pressed } : {}), slip: 2.6 * smoothstep01(progress(t, cue.thumb - 0.03, cue.thumb + 0.03)) });
-/** 前两镜里酒狐站在树荫底下，镜头这边补的那盏灯收掉大半：脸才沉得下去，从教堂里望过去只有眼睛亮 */
-export const faceLamp = (t: number) => (t < cue.yard ? 0.22 : 1);
+/** 第二镜里酒狐站在树荫底下，镜头这边补的那盏灯收掉大半：从教堂里望过去只有眼睛亮。第一镜各版自己定 */
+export const faceLamp = (t: number) => (t < cue.hall && !inHall(t) ? foxTake.front(t) : t < cue.yard ? 0.22 : 1);
 
 export const opening: Act = {
   name: '开头', from: 0, to: cue.end,
-  fox: { at: foxAt, yaw: foxYaw, poses: foxPoseKeys, faces: foxFaceKeys, earFlicks, gear },
+  fox: withTake(foxTake, { at: foxAt, yaw: foxYaw, poses: foxPoseKeys, faces: foxFaceKeys, earFlicks, gear }),
   her: { at: herAt, cuts: [cue.yard], lookAt: herLook, yaw: herYaw, bars: herBars, moves: herMoves, faces: herFaces, gone: [[cue.gone, cue.open - 1e-6]] },
-  shots, healthBar: (t) => progress(t, cue.open, cue.open + 0.2), dim: (t) => (inHall(t) ? 0.8 : 0), wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
+  shots: [takeShot(foxTake), ...shots.slice(1)], healthBar: (t) => progress(t, cue.open, cue.open + 0.2), dim: (t) => (inHall(t) ? 0.8 : 0), wind, hairWind, puffs: [...veil, ...gather, ...burst, ...kicked], glows: flash, lights,
   shocks: [{ at: heart, sec: cue.open, radius: 7, strength: 1, sphereSec: 0.02, blur: 0.03 }],
   impacts: [{ sec: cue.open, strength: 0.014, dir: [0, -1, 0.2], durationSec: 0.32 }, { sec: struck, strength: 0.006, dir: [0, -1, 0], durationSec: 0.3, freq: 14 }],
-  sounds,
+  sounds: [...foxTake.sounds, ...sounds.filter((x) => (x.在 as { sec: number }).sec >= cue.hall)],
 };

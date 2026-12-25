@@ -23,6 +23,7 @@ export const manifest: readonly ManifestEntry[] = [
   { key: '核对-特效', 章: '核对' },
   { key: '核对-裂缝', 章: '核对' },
   { key: '核对-抽刀', 章: '核对' },
+  { key: '核对-开头酒狐', 章: '核对' },
   { key: '核对-封面', 章: '核对' },
 ];
 

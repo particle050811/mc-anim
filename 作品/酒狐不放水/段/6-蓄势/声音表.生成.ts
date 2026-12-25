@@ -112,18 +112,6 @@ const soundTable: SoundTable = {
       "loudness": -12,
       "sha": "51b7b453134f"
     },
-    "音效/block.azalea_leaves.hit.2": {
-      "duration": 0.792208,
-      "peakDb": -12.6,
-      "loudness": -32.9,
-      "sha": "7795e37baf84"
-    },
-    "音效/block.azalea_leaves.hit.4": {
-      "duration": 0.597083,
-      "peakDb": -9.2,
-      "loudness": -32.4,
-      "sha": "2babd9a14a5b"
-    },
     "音效/block.basalt.break.1": {
       "duration": 0.501708,
       "peakDb": -0.1,
@@ -273,6 +261,18 @@ const soundTable: SoundTable = {
       "peakDb": -0.4,
       "loudness": -19.5,
       "sha": "062c3175b3ab"
+    },
+    "音效/block.grass.step.2": {
+      "duration": 0.609388,
+      "peakDb": -21.5,
+      "loudness": -39.1,
+      "sha": "226e6e9270b4"
+    },
+    "音效/block.grass.step.3": {
+      "duration": 0.484376,
+      "peakDb": -21.4,
+      "loudness": -36.2,
+      "sha": "6e06a73583c8"
     },
     "音效/block.gravel.break.1": {
       "duration": 0.5,
@@ -437,12 +437,6 @@ const soundTable: SoundTable = {
       "sha": "8a716f2a3cbf"
     },
     "音效/block.wool.place.2": {
-      "duration": 0.203469,
-      "peakDb": -13.8,
-      "loudness": -70,
-      "sha": "139fc234e51f"
-    },
-    "音效/block.wool.step.2": {
       "duration": 0.203469,
       "peakDb": -13.8,
       "loudness": -70,
